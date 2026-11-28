@@ -83,6 +83,7 @@ Launch flags: `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--ask
 ./kotlin test -m tools -p jvm
 ./kotlin test -m build-info             # the BuildInfo generator
 ./kotlin check detekt                   # lint; CI fails on any finding
+scripts/coverage.sh                     # JVM tests of shared and tools under JaCoCo; CI fails under 85% of lines
 ./kotlin run -m desktopApp
 ./kotlin run -m tools -- sparse 1 /tmp/sparse.wav
 ./kotlin run -m tools -- video 90 /tmp/demo.mp4      # needs ffmpeg
