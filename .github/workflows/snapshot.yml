@@ -183,3 +183,5 @@ jobs:
         run: |
           curl -fsSI https://aether-snapshot.meshtastic.org/webApp.wasm | head -1
           curl -fsS https://aether-snapshot.meshtastic.org/ | grep -q webApp.mjs
+          curl -fsS https://aether-snapshot.meshtastic.org/connections | grep -q webApp.mjs
+          curl -fsS https://aether-snapshot.meshtastic.org/.well-known/assetlinks.json | grep -q org.meshtastic.aether

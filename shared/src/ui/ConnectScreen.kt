@@ -30,24 +30,34 @@ internal fun defaultWebSocketUrl(secure: Boolean): String =
 
 private const val DEFAULT_HOST = "meshtastic.local"
 
-/** A pending automatic reconnect: shown as a banner with a cancel button while [countdown] runs. */
-internal class PendingConnect(val link: LinkChoice, val countdown: Countdown) {
+/**
+ * A pending connect, shown as a banner: an automatic reconnect while [countdown] runs, or, when [confirm], a deep
+ * link's connection that waits for Connect.
+ */
+internal class PendingConnect(val link: LinkChoice, val countdown: Countdown, val confirm: Boolean = false) {
     val label: String get() = link.label()
 
     /** The seconds the countdown started with, for the progress bar. */
     val totalSeconds: Int = countdown.secondsLeft
 
     /** The banner line for [seconds] left. */
-    fun text(seconds: Int): String = line("$seconds s")
+    fun text(seconds: Int): String = if (confirm) question() else line("$seconds s")
 
     /** [text] for a screen reader, with the unit spelled out. */
-    fun spoken(seconds: Int): String = line(if (seconds == 1) "1 second" else "$seconds seconds")
+    fun spoken(seconds: Int): String =
+        if (confirm) question() else line(if (seconds == 1) "1 second" else "$seconds seconds")
+
+    private fun question(): String = "Connect to $label?"
 
     private fun line(time: String): String =
         if (link == LinkChoice.Demo) "Starting Demo Mode in $time" else "Connecting to $label in $time"
+
+    companion object {
+        /** A deep link's [link], asked about rather than counted down. */
+        fun confirm(link: LinkChoice): PendingConnect = PendingConnect(link, Countdown(0), confirm = true)
+    }
 }
 
-/** A short name for a link, for the countdown banner. */
 internal fun LinkChoice.label(): String = when (this) {
     LinkChoice.Demo -> "the demo"
     LinkChoice.Replay -> "the capture replay"
@@ -208,9 +218,12 @@ private const val FORM_FIELDS = 4
 
 private fun connectForm(context: ConnectContext, kinds: List<Transport>, secureWebSocket: Boolean): ConnectForm {
     val pendingLink = context.pending?.link
+    // A deep link's question fills the fields with its address; a countdown keeps the last typed one.
+    val asked = context.pending?.takeIf { it.confirm }?.link as? LinkChoice.Tcp
+    val tcp = asked ?: context.lastTcp
     return ConnectForm(
-        host = context.lastTcp?.host ?: DEFAULT_HOST,
-        port = (context.lastTcp?.port ?: LinkChoice.DEFAULT_TCP_PORT).toString(),
+        host = tcp?.host ?: DEFAULT_HOST,
+        port = (tcp?.port ?: LinkChoice.DEFAULT_TCP_PORT).toString(),
         ws = (pendingLink as? LinkChoice.WebSocket)?.url ?: defaultWebSocketUrl(secureWebSocket),
         kind = initialTransport(kinds, pendingLink?.transport(), context.lastTransport),
         mqtt = mqttEntry(context.lastMqtt, browser = secureWebSocket),
@@ -263,7 +276,15 @@ internal fun ConnectScreen(
         if (context.failure != null && form.failureShowsOn(selected)) ErrorSurface(context.failure)
     }
     val slots = ConnectSlots(
-        banner = active?.let { p -> { CountdownBanner(p, onNow = link?.let { l -> { choose(selected, l) } }) } },
+        banner = active?.let { p ->
+            // A deep link's question connects to the link it names; a countdown's Connect now uses what is on screen.
+            val now = if (p.confirm) {
+                { choose(p.link.kind() ?: selected, p.link) }
+            } else {
+                link?.let { l -> { choose(selected, l) } }
+            }
+            { CountdownBanner(p, onNow = now) }
+        },
         heading = { PaneHeading(selected) },
         chooser = {
             LinkTypeChooser(kinds, selected, onSelect = {

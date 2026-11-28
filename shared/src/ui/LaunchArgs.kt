@@ -21,6 +21,10 @@ class LaunchArgs(
 /** The `--log-level` asked for, or null for the build's default or a bad value, which [parseLaunchArgs] reports. */
 fun launchLogLevel(args: Array<String>): Level? = valueAfter(args, "--log-level")?.let(::parseLevel)
 
+/** A deep link's connection among [args], which the connect screen asks about before connecting; null for none. */
+fun launchPrompt(args: Array<String>): LinkChoice? =
+    (args.firstNotNullOfOrNull(::parseDeepLink) as? DeepLink.Connect)?.link
+
 /** `standard`, `projector` or `oled` (also `oled-night`), any case; null for anything else. */
 fun parseLook(text: String): PaletteChoice? = when (text.lowercase().filter { it.isLetterOrDigit() }) {
     "standard" -> PaletteChoice.Standard
@@ -43,11 +47,12 @@ fun resolveBrightness(flag: PaletteChoice?, saved: Float?, fullscreenLaunch: Boo
  * `--look standard|projector|oled` picks the look, `--ask` ignores the saved link and any `--demo`, `--replay` or
  * `--tcp` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name is or contains NAME,
  * `--log-level debug|info|warn|error` overrides the build's log level. A bad `--tcp`, `--look` or `--log-level` value
- * is an error to show, not a choice.
+ * is an error to show, not a choice. A deep link ([parseDeepLink]) among the arguments shows the connect screen, as
+ * `--ask` does; [launchPrompt] reads the connection it asks about.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val fullscreen = "--fullscreen" in args
-    val ask = "--ask" in args
+    val ask = "--ask" in args || args.any { parseDeepLink(it) != null }
     val lookValue = valueAfter(args, "--look")
     val look = lookValue?.let(::parseLook)
     val levelValue = valueAfter(args, "--log-level")

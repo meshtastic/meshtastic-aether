@@ -35,7 +35,7 @@ private const val ONE_SECOND_MS = 1_000
 /**
  * The [pending] automatic connect: its line over a determinate wavy bar that fills as the countdown runs, then Connect
  * now ([onNow], absent while the fields describe no link) and Cancel. The first second's line is a polite live region,
- * so a screen reader hears it once and not on every tick.
+ * so a screen reader hears it once and not on every tick. A deep link's question has no bar, and its button is Connect.
  */
 @Composable
 internal fun CountdownBanner(pending: PendingConnect, onNow: (() -> Unit)?, modifier: Modifier = Modifier) {
@@ -60,12 +60,14 @@ internal fun CountdownBanner(pending: PendingConnect, onNow: (() -> Unit)?, modi
                 },
             )
             // The line above says the time left; the bar's per-second progress would only repeat it.
-            LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth().clearAndSetSemantics {})
+            if (!pending.confirm) {
+                LinearWavyProgressIndicator({ progress }, Modifier.fillMaxWidth().clearAndSetSemantics {})
+            }
             // Spaced as a standard button group; `ButtonGroup` would compose an unplaced, unnamed overflow button.
             Row(horizontalArrangement = ButtonGroupDefaults.HorizontalArrangement) {
                 if (onNow != null) {
                     FilledTonalButton(onNow, ButtonDefaults.shapes(), Modifier.heightIn(min = MinTouch)) {
-                        Text("Connect now")
+                        Text(if (pending.confirm) "Connect" else "Connect now")
                     }
                 }
                 TextButton(pending.countdown::cancel, ButtonDefaults.shapes(), Modifier.heightIn(min = MinTouch)) {
