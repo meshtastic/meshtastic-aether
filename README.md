@@ -33,7 +33,7 @@ The connect screen, with the settings cog at the top right, and Settings on a wi
 
 ![The connect screen with its link types and the settings cog](docs/screenshots/connect.jpg)
 
-![Settings with the Updates, MIDI output and About topics beside the MIDI output section](docs/screenshots/settings.jpg)
+![Settings with the MIDI output and About topics beside the MIDI output section](docs/screenshots/settings.jpg)
 
 ## Run
 
@@ -91,7 +91,7 @@ The HUD has a status card at the top left (link, node count, key and mode, secti
 - Headphones: a toggle that places the dry voices to the side of the head instead of panning them for speakers. It is remembered and eases in over a fraction of a second. Leave it off for speakers, where the delay and shading sound wrong.
 - Drivers: a toggle that lists each mesh-driven parameter with its live value and driver. The panel sits at the right on windows 840 dp and wider, and above the toolbar (up to half the window height) on narrower ones.
 - Fullscreen: on desktop, on web, and on Android phones and tablets, where it shows or hides the system bars. Hidden on a TV.
-- Update: shown only when a newer build is out. It opens a panel with Install on Android, Install and restart on the desktop jar, or a link to the download page on an installed desktop app.
+- Update: shown only when a newer build is out that this copy can install itself. It opens a panel with Install on Android or Install and restart on the desktop jar; an installed desktop app names the newer version under Settings > About instead.
 - Disconnect: the power glyph, in the error color.
 
 Under 600 dp the toolbar splits into two rows, volume and look above the actions. With a keyboard each button shows a tooltip with its name.
@@ -187,7 +187,7 @@ The render tool runs the simulated mesh through the composer and synth offline. 
 
 ## Updates and privacy
 
-Aether only listens: it sends nothing to the mesh. It keeps the saved link, the last link type, the volume, mute, headphone mode, look and MIDI choices on the device, and writes a local log. MIDI goes only to an output on the same computer. On Android the Spatial view's AR mode uses the camera only while it is open, through Google Play Services for AR (ARCore), which Google provides under the Google Privacy Policy. Android and desktop builds from [Releases](https://github.com/meshtastic/meshtastic-aether/releases) check this repository's releases for a newer build shortly after launch and then daily, and download one only when asked. A release build follows releases and a snapshot build follows snapshots until Settings (the cog on the connect screen) picks the other track; Settings also checks on demand. Store installs, iOS, the web build and local builds never check.
+Aether only listens: it sends nothing to the mesh. It keeps the saved link, the last link type, the volume, mute, headphone mode, look and MIDI choices on the device, and writes a local log. MIDI goes only to an output on the same computer. On Android the Spatial view's AR mode uses the camera only while it is open, through Google Play Services for AR (ARCore), which Google provides under the Google Privacy Policy. Android and desktop builds from [Releases](https://github.com/meshtastic/meshtastic-aether/releases) check this repository's releases for a newer build shortly after launch and then daily, and download one only when asked. A release build follows releases and a snapshot build follows snapshots until the Snapshot builds switch under Settings > About (the cog on the connect screen) picks the other track; tapping the version there checks on demand. Store installs, iOS, the web build and local builds never check.
 
 ## Verified on
 

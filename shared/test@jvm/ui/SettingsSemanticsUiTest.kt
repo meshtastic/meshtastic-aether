@@ -31,7 +31,7 @@ class SettingsSemanticsUiTest {
         val midiRow = onNode(hasText("MIDI output") and hasClickAction())
         midiRow.performClick()
         midiRow.assert(role(Role.Button)).assert(isSelected())
-        onNode(hasText("Updates") and hasClickAction()).assert(role(Role.Button))
+        onNode(hasText("About") and hasClickAction()).assert(role(Role.Button))
         onNode(hasText("Play the built-in synth too")).assert(role(Role.Switch))
         onNode(hasText("Settings") and isHeading()).assertExists()
         onNode(hasText("MIDI output") and isHeading()).assertExists()
