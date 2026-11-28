@@ -307,13 +307,13 @@ class ConnectScreenUiTest {
         onNode(hasText("Demo Mode") and isHeading()).assertExists()
     }
 
-    // The wordmark sets the name as Æther, but a screen reader hears it as spelled everywhere else.
+    // The wordmark sets the name as æther, but a screen reader hears it as spelled everywhere else.
     @Test
     fun `the wordmark is a heading read as Aether`() = runComposeUiTest {
         show(width = 800, height = 600)
         onNode(hasContentDescription(APP_NAME) and isHeading()).assertExists()
         onNodeWithText(WORDMARK).assertDoesNotExist()
-        assertEquals(APP_NAME, WORDMARK.replace("\u00C6", "Ae"))
+        assertEquals(APP_NAME, WORDMARK.replace("\u00E6", "Ae"))
     }
 
     // Regression: touch targets under 44 dp are hard to hit with gloves or on a phone.

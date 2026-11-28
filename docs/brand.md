@@ -80,15 +80,15 @@ docs.
 
 ## Wordmark
 
-The wordmark is the name set in Instrument Serif at `displayMedium`, upright, as **Æther**: the ligature is the
-word's historical spelling, and the display face draws it well. The ligature is artwork only:
+The wordmark is the name set in Instrument Serif at `displayMedium`, upright and all lowercase, as **æther**. The
+ligature is the word's historical spelling, and the display face draws it well. It is artwork only:
 
 - One constant, `WORDMARK` in `shared/src/ui/ConnectLayout.kt`, used by the connect screen's wordmark. Its semantics
   are cleared and set to `contentDescription = "Aether"` and `heading()`, so a screen reader says the name as it is
   spelled everywhere else. A UI test checks both.
 - Display sizes only (32 sp and up). Below that, and anywhere the name is text, it is "Aether".
 - The ligature is never typed into a string, title, file name, store listing, or doc as the name.
-- No Æ monogram. The app's mark is the glyph (below); a second mark would compete with it and with the Meshtastic M.
+- No æ monogram. The app's mark is the glyph (below); a second mark would compete with it and with the Meshtastic M.
 
 ## Glyph
 
