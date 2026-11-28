@@ -32,7 +32,6 @@ import org.meshtastic.aether.update.InstallMode
 import org.meshtastic.aether.update.InstallState
 import org.meshtastic.aether.update.PublishedBuild
 import org.meshtastic.aether.update.UpdateState
-import org.meshtastic.aether.update.UpdateTrack
 import org.meshtastic.aether.update.Updater
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -371,8 +370,6 @@ private class ReadyUpdater : Updater {
     override val install: StateFlow<InstallState> = MutableStateFlow(InstallState.Idle)
 
     override fun modeFor(latest: PublishedBuild) = InstallMode.INSTALL
-
-    override fun follow(track: UpdateTrack) = Unit
 
     override suspend fun check(): UpdateState = update.value
 

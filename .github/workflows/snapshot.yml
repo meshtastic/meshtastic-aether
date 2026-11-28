@@ -1,9 +1,10 @@
 name: Snapshot
 
 # After CI passes on a push to main, build that commit and move the rolling `snapshot` prerelease to it. The release
-# is updated in place, with update.properties uploaded after every file it names and after update-notes.tsv, so the
-# app's update check never meets a missing manifest, a manifest naming a file not yet there, or an older build's notes.
-# Skipped in a private repository, like CI.
+# is updated in place. The app's update check reads it from GitHub's releases API: the title `Snapshot <label> (build
+# <code>)` names the build, and only files named for that label count. So the new files and update-notes.tsv go up
+# first, the retitle then switches the check to them, and only after it are the previous build's files deleted: the
+# check never meets a title naming files not yet there. Skipped in a private repository, like CI.
 on:
   workflow_run:
     workflows: [CI]
@@ -66,8 +67,9 @@ jobs:
         env:
           CODE: ${{ steps.name.outputs.code }}
           DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          published=$(curl -fsSL "https://github.com/${{ github.repository }}/releases/download/snapshot/update.properties" | sed -n 's/^code=//p' || true)
+          published=$(gh release view snapshot --repo "${{ github.repository }}" --json name --jq .name 2>/dev/null | sed -n 's/.*(build \([0-9]*\))$/\1/p' || true)
           if [ -n "$published" ] && { [ "$published" -gt "$CODE" ] || { [ "$published" -eq "$CODE" ] && [ "$DISPATCH" != true ]; }; }; then
             echo "::notice::the published snapshot is build $published; this is build $CODE, so nothing is published"
             echo "newer=false" >> "$GITHUB_OUTPUT"
@@ -122,22 +124,20 @@ jobs:
       - name: Write the update notes
         run: scripts/update-notes.sh snapshot > update-notes.tsv
 
-      - name: Write the update manifest
-        run: scripts/update-manifest.sh "$LABEL" "$CODE" snapshot artifacts/android/* artifacts/desktop-*/* > update.properties
-
       - name: Move the prerelease
         run: |
           files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv)
+          title="Snapshot $LABEL (build $CODE)"
           if gh release view snapshot >/dev/null 2>&1; then
+            # The new files go up under the old title, which the check reads as the old build, then the retitle moves it.
+            gh release upload snapshot --clobber "${files[@]}"
             gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/snapshot" -f sha="$SHA" -F force=true >/dev/null
-            gh release edit snapshot --prerelease --title "Snapshot $LABEL" --notes-file snapshot-notes.md
+            gh release edit snapshot --prerelease --title "$title" --notes-file snapshot-notes.md
           else
-            gh release create snapshot --prerelease --target "$SHA" --title "Snapshot $LABEL" --notes-file snapshot-notes.md
+            gh release create snapshot --prerelease --target "$SHA" --title "$title" --notes-file snapshot-notes.md "${files[@]}"
           fi
-          gh release upload snapshot --clobber "${files[@]}"
-          gh release upload snapshot --clobber update.properties
-          # Then drop the previous build's files, which no manifest names any more.
-          keep=$(printf '%s\n' update.properties "${files[@]##*/}")
+          # Then drop the previous build's files, which the title no longer names.
+          keep=$(printf '%s\n' "${files[@]##*/}")
           gh release view snapshot --json assets -q '.assets[].name' | while read -r name; do
             grep -qxF "$name" <<<"$keep" || gh release delete-asset snapshot "$name" --yes </dev/null
           done

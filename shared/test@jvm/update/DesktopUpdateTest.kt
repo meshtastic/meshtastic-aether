@@ -1,21 +1,16 @@
 package org.meshtastic.aether.update
 
 import com.sun.net.httpserver.HttpServer
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.net.InetSocketAddress
 import java.nio.file.Files
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class DesktopUpdateTest {
     private val dir: File = Files.createTempDirectory("aether-update").toFile()
@@ -81,16 +76,10 @@ class DesktopUpdateTest {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", sha)
     }
 
-    private class TestUpdater(
-        url: String,
-        code: Long,
-        besideManifest: Boolean = false,
-        manifestFor: (UpdateTrack) -> String? = { null },
-    ) : HttpUpdater(
+    private class TestUpdater(url: String, code: Long, besideRelease: Boolean = false) : HttpUpdater(
         url,
         code,
-        assetsBesideManifest = besideManifest,
-        manifestFor = manifestFor,
+        assetsBesideRelease = besideRelease,
         // Notes come from the local server, never GitHub: the test server answers 404 for any it does not serve.
         notesUrlOf = { "${url.substringBeforeLast('/')}/$NOTES_NAME" },
     ) {
@@ -105,69 +94,59 @@ class DesktopUpdateTest {
         withTimeout(10_000) { updater.check() }.also { assertEquals(it, updater.update.value) }
     }
 
-    // Regression: GitHub's 404 before the first release, or mid-replace, would show as a failure on every device.
+    /** A GitHub release object as the workflows title it, carrying the notes file when [notes] is set. */
+    private fun releaseBody(version: String, code: Int, tag: String, notes: Boolean = false): ByteArray {
+        val assets = if (notes) """{"name":"$NOTES_NAME","digest":"sha256:${"c".repeat(64)}"}""" else ""
+        return """{"tag_name":"$tag","name":"Aether $version (build $code)","assets":[$assets]}""".encodeToByteArray()
+    }
+
+    // Regression: GitHub's 404 before the first release would show as a failure on every device.
     @Test
-    fun `a missing manifest means nothing is published and a served one is compared`() {
+    fun `a missing release means nothing is published and a served one is compared`() {
         serve("/missing", 404, ByteArray(0))
-        serve("/manifest", 200, "version=0.2.0\ncode=60\ntag=v0.2.0\n".encodeToByteArray())
+        serve("/release", 200, releaseBody("0.2.0", 60, "v0.2.0"))
         server.start()
         assertEquals(UpdateState.NothingPublished, answer(TestUpdater("$base/missing", 57)))
-        val available = assertIs<UpdateState.Available>(answer(TestUpdater("$base/manifest", 57)))
+        val available = assertIs<UpdateState.Available>(answer(TestUpdater("$base/release", 57)))
         assertEquals(60L, available.latest.code)
-        assertIs<UpdateState.UpToDate>(answer(TestUpdater("$base/manifest", 60)))
+        assertIs<UpdateState.UpToDate>(answer(TestUpdater("$base/release", 60)))
+    }
+
+    // Regression: GitHub's rate limit answers 403; read as "nothing published" it would hide a real outage.
+    @Test
+    fun `a refused API request is a failed check`() {
+        serve("/limited", 403, "{}".encodeToByteArray())
+        server.start()
+        assertEquals(UpdateState.Failed, answer(TestUpdater("$base/limited", 57)))
     }
 
     // Regression: notes for the running build's own changes or for a build newer than the offered one, or a notes failure
     // that failed the check, all mislead.
     @Test
     fun `an offered build carries the changes after the running one and missing notes cost only the list`() {
-        serve("/with/update.properties", 200, manifestBody("0.2.0", 60, "v0.2.0"))
+        serve("/with/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0", notes = true))
         serve("/with/update-notes.tsv", 200, "61\tadded\tNot in the offered build.\n60\tadded\tNew.\n58\tfixed\tInstalled already.\n".encodeToByteArray())
-        serve("/without/update.properties", 200, manifestBody("0.2.0", 60, "v0.2.0"))
+        serve("/without/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0", notes = true))
         serve("/without/update-notes.tsv", 404, ByteArray(0))
         server.start()
-        val with = assertIs<UpdateState.Available>(answer(TestUpdater("$base/with/update.properties", 58, besideManifest = true)))
+        val with = assertIs<UpdateState.Available>(answer(TestUpdater("$base/with/release.json", 58, besideRelease = true)))
         assertEquals(listOf(Change(60, ChangeSection.ADDED, "New.")), with.changes)
-        val without = assertIs<UpdateState.Available>(answer(TestUpdater("$base/without/update.properties", 58, besideManifest = true)))
+        val without = assertIs<UpdateState.Available>(answer(TestUpdater("$base/without/release.json", 58, besideRelease = true)))
         assertEquals(emptyList(), without.changes)
     }
 
-    private fun manifestBody(version: String, code: Int, tag: String) = "version=$version\ncode=$code\ntag=$tag\n".encodeToByteArray()
-
-    // Regression: following the other track kept offering the old track's build, or read its manifest again.
+    // Regression: fetching notes a release does not list costs a request and a 404 on every check.
     @Test
-    fun `following another track reads its manifest and forgets the old answer`() {
-        serve("/release", 200, manifestBody("0.2.0", 60, "v0.2.0"))
-        serve("/snapshot", 200, manifestBody("0.3.0-SNAPSHOT-abc1234", 70, "snapshot"))
-        server.start()
-        val updater = TestUpdater("$base/release", 57) { if (it == UpdateTrack.Snapshot) "$base/snapshot" else "$base/release" }
-        assertEquals(60L, assertIs<UpdateState.Available>(answer(updater)).latest.code)
-        updater.follow(UpdateTrack.Snapshot)
-        assertEquals(UpdateState.Idle, updater.update.value)
-        assertEquals(70L, assertIs<UpdateState.Available>(answer(updater)).latest.code)
-    }
-
-    // Regression: a check already in flight finished after a track switch and put the old track's build back on screen.
-    @Test
-    fun `a check that was in flight when the track changed does not land`() = runBlocking {
-        val entered = CountDownLatch(1)
-        val release = CountDownLatch(1)
-        server.createContext("/slow") { exchange ->
-            entered.countDown()
-            release.await(10, TimeUnit.SECONDS)
-            val body = manifestBody("0.2.0", 60, "v0.2.0")
-            exchange.sendResponseHeaders(200, body.size.toLong())
-            exchange.responseBody.use { it.write(body) }
+    fun `notes a release does not list are never fetched`() {
+        var asked = 0
+        server.createContext("/bare/update-notes.tsv") { exchange ->
+            asked++
+            exchange.sendResponseHeaders(404, -1)
             exchange.close()
         }
-        serve("/snapshot", 200, manifestBody("0.3.0-SNAPSHOT-abc1234", 70, "snapshot"))
+        serve("/bare/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0"))
         server.start()
-        val updater = TestUpdater("$base/slow", 57) { "$base/snapshot" }
-        val inFlight = async(Dispatchers.IO) { updater.check() }
-        assertTrue(entered.await(10, TimeUnit.SECONDS))
-        updater.follow(UpdateTrack.Snapshot)
-        release.countDown()
-        withTimeout(10_000) { inFlight.await() }
-        assertEquals(UpdateState.Idle, updater.update.value)
+        assertIs<UpdateState.Available>(answer(TestUpdater("$base/bare/release.json", 58, besideRelease = true)))
+        assertEquals(0, asked)
     }
 }

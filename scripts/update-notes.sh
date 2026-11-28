@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Print the update-notes.tsv a release carries beside update.properties, which the app's "What's new" list reads.
+# Print the update-notes.tsv a release carries beside its files, which the app's "What's new" list reads.
 #
 #   scripts/update-notes.sh snapshot [<limit>]        every changelog.d bullet at the build code where its fragment landed
 #   scripts/update-notes.sh release <version> <code>  every bullet of CHANGELOG.md's <version> section at <code>

@@ -19,7 +19,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -49,38 +48,29 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.update.BuildInfo
 import org.meshtastic.aether.update.UpdateState
-import org.meshtastic.aether.update.UpdateTrack
 import org.meshtastic.aether.update.Updater
 
 private val SettingsWidth = 640.dp
-
-/** What the snapshot switch says while [track] is followed. */
-internal fun trackDetail(track: UpdateTrack): String = when (track) {
-    UpdateTrack.Release -> "Tagged releases only; switching back never downgrades this build"
-    UpdateTrack.Snapshot -> "Every build of main that passes its checks"
-}
 
 /** What the check row says about [state] for the build that is running as [runningCode]. */
 internal fun checkStatus(state: UpdateState, runningCode: Long = BuildInfo.CODE): String = when (state) {
     UpdateState.Idle -> "Not checked yet"
     UpdateState.Checking -> "Checking"
-    // A snapshot ahead of the newest release is not "up to date with" an older version.
+    // A build newer than its channel's newest (a dispatch rebuilt it, or the release lags) is not "up to date with" it.
     is UpdateState.UpToDate -> if (state.latest.code < runningCode) {
         "Nothing newer than this build; the latest is ${state.latest.version}"
     } else {
         "Up to date with ${state.latest.version}"
     }
     is UpdateState.Available -> "Aether ${state.latest.version} is ready"
-    UpdateState.NothingPublished -> "Nothing is published on this track yet"
+    UpdateState.NothingPublished -> "Nothing is published for this build yet"
     UpdateState.Failed -> "Couldn't check for updates. Check the network connection and try again."
 }
 
-/** What the update controls edit: the [updater], the [track] it follows, and [onTrack] to follow another. */
+/** What the update controls show: the [updater], which follows the build's own channel. */
 @Stable
 internal class TrackedUpdates(
     val updater: Updater,
-    val track: UpdateTrack,
-    val onTrack: (UpdateTrack) -> Unit,
     /** False on a TV, which has no browser to open the download page in. */
     val canBrowse: Boolean = true,
 )
@@ -227,7 +217,7 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
 }
 
 /**
- * The running version. With an updater, tapping it checks for a newer build, a switch follows snapshots, and an
+ * The running version. With an updater, tapping it checks for a newer build on the build's own channel, and an
  * offered build lists what changed and, where this platform can install it, gets its install button; without one it
  * opens the releases page.
  */
@@ -246,24 +236,14 @@ private fun VersionSection(updates: TrackedUpdates?) {
     val updater = updates.updater
     val state by updater.update.collectAsState()
     val scope = rememberCoroutineScope()
-    val snapshot = updates.track == UpdateTrack.Snapshot
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         SegmentedListItem(
             onClick = { scope.launch { updater.check() } },
-            shapes = ListItemDefaults.segmentedShapes(0, 2),
+            shapes = ListItemDefaults.segmentedShapes(0, 1),
             enabled = state != UpdateState.Checking,
             trailingContent = { if (state == UpdateState.Checking) LoadingIndicator(Modifier.padding(4.dp)) },
             supportingContent = { Text(checkStatus(state), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
             content = { Text("Aether ${BuildInfo.VERSION}") },
-        )
-        SegmentedListItem(
-            checked = snapshot,
-            onCheckedChange = { updates.onTrack(if (it) UpdateTrack.Snapshot else UpdateTrack.Release) },
-            modifier = Modifier.semantics { role = Role.Switch },
-            shapes = ListItemDefaults.segmentedShapes(1, 2),
-            trailingContent = { Switch(checked = snapshot, onCheckedChange = null) },
-            supportingContent = { Text(trackDetail(updates.track)) },
-            content = { Text("Snapshot builds") },
         )
     }
     (state as? UpdateState.Available)?.let { WhatsNewList(it.changes) }

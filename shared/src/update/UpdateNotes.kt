@@ -1,6 +1,6 @@
 package org.meshtastic.aether.update
 
-/** The notes file a published build carries beside [MANIFEST_NAME], written by `scripts/update-notes.sh`. */
+/** The notes file a published build carries beside its files, written by `scripts/update-notes.sh`. */
 const val NOTES_NAME = "update-notes.tsv"
 
 /** The changelog sections, in the order the "What's new" list shows them: Added and Changed before Fixed. */

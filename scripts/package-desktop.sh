@@ -9,6 +9,8 @@
 # Toolchain has downloaded it) or at $AETHER_JDK, which must be a JBR SDK with jlink and jpackage.
 # On macOS the dmg carries the Bluetooth and local-network usage strings and is signed ad hoc.
 # jpackage needs a numeric version: the leading X.Y.Z of <label>, with the major raised by one on macOS, which rejects 0.
+# With AETHER_BUILD_CHANNEL=snapshot (set by CI) the installer is its own app, "Aether Snapshot": its own deb package,
+# bundle identifier and Windows upgrade code, so it installs beside a release and never upgrades or replaces one.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,6 +28,14 @@ case $id in
   *) echo "not a platform id: '$id'" >&2; exit 2 ;;
 esac
 version="$((10#$major)).$((10#$minor)).$((10#$patch))"
+
+if [ "${AETHER_BUILD_CHANNEL:-}" = snapshot ]; then
+  name="Aether Snapshot" deb_name=aether-snapshot bundle_id=org.meshtastic.aether.snapshot
+  upgrade_uuid=a6852a93-1a35-47ba-b403-df1dc3c08a74
+else
+  name=Aether deb_name=aether bundle_id=org.meshtastic.aether
+  upgrade_uuid=6f3b8f0e-2d4a-4c57-9b1e-7a5d3c2e8f41
+fi
 
 find_jdk() {
   if [ -n "${AETHER_JDK:-}" ]; then echo "$AETHER_JDK"; return; fi
@@ -53,7 +63,7 @@ modules=java.base,java.desktop,java.instrument,java.logging,java.management,java
 "$jdk/bin/jlink" --add-modules "$modules" --strip-debug --no-header-files --no-man-pages --output "$work/runtime"
 
 common=(--input "$work/in" --main-jar aether.jar --runtime-image "$work/runtime"
-  --name Aether --app-version "$version" --vendor "Meshtastic LLC" --copyright "Meshtastic LLC"
+  --name "$name" --app-version "$version" --vendor "Meshtastic LLC" --copyright "Meshtastic LLC"
   --description "Ambient music shaped by the packets your Meshtastic node hears" --icon "$icon"
   --java-options --enable-native-access=ALL-UNNAMED --dest "$work/dist")
 
@@ -69,26 +79,26 @@ fix_deb_depends() {
 
 case $type in
   deb)
-    "$jdk/bin/jpackage" --type deb "${common[@]}" --license-file "$root/LICENSE" --linux-package-name aether --linux-shortcut \
+    "$jdk/bin/jpackage" --type deb "${common[@]}" --license-file "$root/LICENSE" --linux-package-name "$deb_name" --linux-shortcut \
       --linux-menu-group "Audio;Network" --linux-app-category sound --linux-deb-maintainer developers@meshtastic.org
     fix_deb_depends "$(find "$work/dist" -maxdepth 1 -name '*.deb')"
     ;;
   dmg)
     # The Bluetooth and local-network strings are keys jpackage cannot add, and macOS ends the app on its first BLE use
     # without them, so build the bundle, add them, re-sign it ad hoc, and wrap that in the dmg.
-    "$jdk/bin/jpackage" --type app-image "${common[@]}" --mac-package-name Aether --mac-package-identifier org.meshtastic.aether \
+    "$jdk/bin/jpackage" --type app-image "${common[@]}" --mac-package-name "$name" --mac-package-identifier "$bundle_id" \
       --mac-app-category utilities
-    plist=$work/dist/Aether.app/Contents/Info.plist
+    plist="$work/dist/$name.app/Contents/Info.plist"
     /usr/libexec/PlistBuddy -c "Add :NSBluetoothAlwaysUsageDescription string Aether uses Bluetooth to listen to a Meshtastic radio." "$plist"
     /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string Aether uses your local network to reach a Meshtastic node over Wi-Fi." "$plist"
-    codesign --force --deep --sign - "$work/dist/Aether.app"
-    "$jdk/bin/jpackage" --type dmg --app-image "$work/dist/Aether.app" --name Aether --app-version "$version" \
-      --mac-package-name Aether --mac-package-identifier org.meshtastic.aether --dest "$work/dmg"
+    codesign --force --deep --sign - "$work/dist/$name.app"
+    "$jdk/bin/jpackage" --type dmg --app-image "$work/dist/$name.app" --name "$name" --app-version "$version" \
+      --mac-package-name "$name" --mac-package-identifier "$bundle_id" --dest "$work/dmg"
     mv "$work"/dmg/*.dmg "$work/dist/"
     ;;
   msi)
     "$jdk/bin/jpackage" --type msi "${common[@]}" --win-menu --win-menu-group Meshtastic --win-shortcut --win-dir-chooser \
-      --win-upgrade-uuid 6f3b8f0e-2d4a-4c57-9b1e-7a5d3c2e8f41 # WiX shows a license as RTF, so LICENSE is left out
+      --win-upgrade-uuid "$upgrade_uuid" # WiX shows a license as RTF, so LICENSE is left out
     ;;
 esac
 
