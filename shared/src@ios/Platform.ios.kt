@@ -1,5 +1,7 @@
 package org.meshtastic.aether
 
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.skiaPaint
 import androidx.compose.ui.graphics.ImageBitmap
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.sdk.RadioTransport
@@ -45,3 +47,7 @@ private class UserDefaultsStore : KeyValueStore {
 internal actual fun createKeyValueStore(): KeyValueStore = UserDefaultsStore()
 
 internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap = bitmap
+
+internal actual fun Paint.dither(on: Boolean) {
+    skiaPaint.isDither = on
+}

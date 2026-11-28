@@ -3,41 +3,24 @@ package org.meshtastic.aether.visual
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.LinearGradientShader
 import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.ShaderBrush
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import org.meshtastic.aether.dither
 import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.music.Rng
-import org.meshtastic.aether.readyToDraw
 import org.meshtastic.aether.theme.AmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
 import kotlin.math.ceil
 import kotlin.math.sqrt
-
-private const val DITHER_SIZE = 96
-private const val DITHER_SEED = 77L
-
-/**
- * The dither's strength, baked into the tile: a per-draw alpha on the shader brush costs a full-screen offscreen pass
- * on a weak GPU. White at two of 255 lifts a dark pixel by up to two code values and black leaves it, enough to break
- * a band and no more.
- */
-private const val DITHER_ALPHA_CODE = 2
-private const val ALPHA_SHIFT = 24
-private const val WHITE_RGB = 0xFFFFFF
-private const val WHITE_SHARE = 0.5
 
 /** The background gradient sways around the centre; [SceneModel.sway] integrates its phase. */
 private const val GRADIENT_CENTER = 0.5f
@@ -90,7 +73,9 @@ private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
 /** Draws one frame of the scene. Holds every buffer a frame needs, so a steady frame allocates nothing new. */
 internal class SceneRenderer {
-    private val ditherBrush = ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated))
+    // Skia dithers the gradients themselves, so projectors and LCDs do not band without a full-screen dither pass.
+    private val backgroundPaint = Paint()
+    private val hazePaint = Paint().apply { dither(true) }
     private val screen = ScreenProjector()
     private val pa = Projected()
     private val pb = Projected()
@@ -124,7 +109,6 @@ internal class SceneRenderer {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
             sat = scene.saturation
             drawBackground(scene, palette, t)
-            if (!palette.trueBlack) drawRect(ditherBrush)
             screen.begin(scene, size.width, size.height)
             dp1 = 1.dp.toPx()
             drawHaze(scene, palette)
@@ -144,13 +128,14 @@ internal class SceneRenderer {
         val sway = scene.sway.toFloat()
         val top = shiftColor(palette.backgroundTop, hueDeg, sat, dim * breathe)
         val bottom = shiftColor(palette.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, dim * breathe)
-        drawRect(
-            Brush.linearGradient(
-                listOf(top, bottom),
-                start = Offset(size.width * (GRADIENT_CENTER + sway), 0f),
-                end = Offset(size.width * (GRADIENT_CENTER - sway), size.height),
-            ),
+        backgroundPaint.shader = LinearGradientShader(
+            from = Offset(size.width * (GRADIENT_CENTER + sway), 0f),
+            to = Offset(size.width * (GRADIENT_CENTER - sway), size.height),
+            colors = listOf(top, bottom),
         )
+        // A true-black look stays undithered: dither would light pixels an OLED keeps off.
+        backgroundPaint.dither(!palette.trueBlack)
+        drawIntoCanvas { it.drawRect(Rect(Offset.Zero, size), backgroundPaint) }
     }
 
     private fun DrawScope.drawHaze(scene: SceneModel, palette: AmbientPalette) {
@@ -158,11 +143,8 @@ internal class SceneRenderer {
             val center = Offset(screen.cx, screen.cy)
             val hazeRadius = screen.radius * HAZE_SPREAD
             val hazeColor = desaturate(palette.haze, sat).copy(alpha = (scene.haze * HAZE_ALPHA * dim).toFloat())
-            drawCircle(
-                Brush.radialGradient(listOf(hazeColor, Color.Transparent), center = center, radius = hazeRadius),
-                radius = hazeRadius,
-                center = center,
-            )
+            hazePaint.shader = RadialGradientShader(center, hazeRadius, listOf(hazeColor, Color.Transparent))
+            drawIntoCanvas { it.drawCircle(center, hazeRadius, hazePaint) }
         }
     }
 
@@ -283,33 +265,6 @@ internal class SceneRenderer {
             )
         }
     }
-}
-
-/** The dither tile's pixels as ARGB: half white and half black at a faint alpha, so the gradient does not band. */
-internal fun ditherPixels(): IntArray {
-    val rng = Rng(DITHER_SEED)
-    val alpha = DITHER_ALPHA_CODE shl ALPHA_SHIFT
-    return IntArray(DITHER_SIZE * DITHER_SIZE) {
-        val white = rng.nextDouble() < WHITE_SHARE
-        alpha or if (white) WHITE_RGB else 0
-    }
-}
-
-/**
- * The dither tile; laid over the gradient so projectors and LCDs do not band. A [AmbientPalette.trueBlack] look
- * draws none: any white dither lights a black pixel, and black dither cannot move one so dark.
- */
-private fun ditherTile(): ImageBitmap {
-    val bmp = ImageBitmap(DITHER_SIZE, DITHER_SIZE)
-    val canvas = Canvas(bmp)
-    val paint = Paint()
-    ditherPixels().forEachIndexed { i, argb ->
-        val x = i % DITHER_SIZE
-        val y = i / DITHER_SIZE
-        paint.color = Color(argb)
-        canvas.drawRect(Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f), paint)
-    }
-    return readyToDraw(bmp)
 }
 
 /** [c] pulled toward a cool blue by [mix] 0..1. */

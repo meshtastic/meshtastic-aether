@@ -1,6 +1,8 @@
 package org.meshtastic.aether
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.skiaPaint
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.aether.update.BuildInfo
 import org.meshtastic.aether.update.Channel
@@ -67,3 +69,7 @@ private class PreferencesStore : KeyValueStore {
 internal actual fun createKeyValueStore(): KeyValueStore = PreferencesStore()
 
 internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap = bitmap
+
+internal actual fun Paint.dither(on: Boolean) {
+    skiaPaint.isDither = on
+}

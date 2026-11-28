@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.nativePaint
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -77,3 +79,7 @@ internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap =
     bitmap.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
         .also { it.prepareToDraw() }
         .asImageBitmap()
+
+internal actual fun Paint.dither(on: Boolean) {
+    nativePaint.isDither = on
+}

@@ -1,6 +1,7 @@
 package org.meshtastic.aether
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.mqtt.MqttTransportFactory
 import org.meshtastic.sdk.RadioTransport
@@ -66,3 +67,6 @@ internal expect fun mqttTransports(): MqttTransportFactory
  * each frame, which a weak TV GPU cannot afford for a sprite drawn hundreds of times a frame.
  */
 internal expect fun readyToDraw(bitmap: ImageBitmap): ImageBitmap
+
+/** Sets Skia's dither flag on this paint, which dithers the gradients it fills so they do not band. */
+internal expect fun Paint.dither(on: Boolean)

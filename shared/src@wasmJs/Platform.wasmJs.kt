@@ -2,6 +2,8 @@
 
 package org.meshtastic.aether
 
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.skiaPaint
 import androidx.compose.ui.graphics.ImageBitmap
 import kotlin.js.ExperimentalWasmJsInterop
 import org.meshtastic.aether.audio.resumeAudioFromGesture
@@ -57,3 +59,7 @@ private class LocalStorageStore : KeyValueStore {
 internal actual fun createKeyValueStore(): KeyValueStore = LocalStorageStore()
 
 internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap = bitmap
+
+internal actual fun Paint.dither(on: Boolean) {
+    skiaPaint.isDither = on
+}
