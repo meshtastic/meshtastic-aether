@@ -17,7 +17,6 @@ import org.meshtastic.aether.update.InstallMode
 import org.meshtastic.aether.update.InstallState
 import org.meshtastic.aether.update.PublishedBuild
 import org.meshtastic.aether.update.UpdateState
-import org.meshtastic.aether.update.UpdateTrack
 import org.meshtastic.aether.update.Updater
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -41,8 +40,6 @@ private class FakeUpdater(
 
     override fun modeFor(latest: PublishedBuild) = mode
 
-    override fun follow(track: UpdateTrack) = Unit
-
     override suspend fun check(): UpdateState = update.value
 
     override fun install(latest: PublishedBuild) {
@@ -57,10 +54,9 @@ class SettingsUpdateUiTest {
     private fun androidx.compose.ui.test.ComposeUiTest.settings(
         updater: Updater,
         canBrowse: Boolean,
-        onTrack: (UpdateTrack) -> Unit = {},
     ) = setContent {
         AmbientTheme {
-            val updates = TrackedUpdates(updater, UpdateTrack.Snapshot, onTrack, canBrowse)
+            val updates = TrackedUpdates(updater, canBrowse)
             SettingsTopicPane(SettingsTopic.About, SettingsContent(updates, midi = null), PaneChrome(onBack = {}))
         }
     }
@@ -93,12 +89,12 @@ class SettingsUpdateUiTest {
         onNodeWithText("Open download page").assertDoesNotExist()
     }
 
+    // Regression: a snapshot and a release are separate apps now, so a channel switch would follow builds it cannot install.
     @Test
-    fun `turning Snapshot builds off in About follows releases`() = runComposeUiTest {
-        val picked = mutableListOf<UpdateTrack>()
-        settings(FakeUpdater(), canBrowse = true, onTrack = { picked += it })
-        onNodeWithText("Snapshot builds").performScrollTo().performClick()
-        assertEquals(listOf(UpdateTrack.Release), picked)
+    fun `About offers no channel switch`() = runComposeUiTest {
+        settings(FakeUpdater(), canBrowse = true)
+        onNodeWithText("Aether ${LATEST.version} is ready").performScrollTo()
+        onNodeWithText("Snapshot builds").assertDoesNotExist()
     }
 
     @Test

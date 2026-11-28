@@ -28,16 +28,17 @@ private fun checkFailed(previous: UpdateState, e: Exception): UpdateState {
     return if (previous is UpdateState.Available) previous else UpdateState.Failed
 }
 /**
- * An offered build with what changed since [runningCode], from the notes [fetch] reads beside its files. The notes are
- * optional: a missing or unreadable file gives no changes and never fails the check.
+ * An offered build with what changed since [runningCode], from the notes [fetch] reads beside its files when [latest]
+ * lists them. The notes are optional: a missing or unreadable file gives no changes and never fails the check.
  */
 private suspend fun withChanges(
     state: UpdateState,
     runningCode: Long,
+    latest: PublishedBuild,
     notesUrl: String,
     fetch: suspend (String) -> String,
 ): UpdateState {
-    if (state !is UpdateState.Available) return state
+    if (state !is UpdateState.Available || !latest.hasNotes) return state
     val notes = try {
         parseNotes(fetch(notesUrl))
     } catch (e: IOException) {
@@ -47,31 +48,34 @@ private suspend fun withChanges(
         Log.i(TAG, "no update notes: ${e.message}")
         emptyList()
     }
-    // A snapshot's notes are replaced before its manifest, so they can describe a build newer than the one offered.
+    // The snapshot's notes go up before its retitle, so they can describe a build newer than the one its title names.
     return state.copy(changes = changesSince(notes, runningCode).filter { it.code <= state.latest.code })
 }
 
 private const val CONNECT_TIMEOUT_MS = 15_000
 private const val READ_TIMEOUT_MS = 30_000
-private const val MAX_MANIFEST_BYTES = 64 * 1024
+/** A release object lists every file with its uploader and the whole changelog section; a few tens of KB today. */
+private const val MAX_RESPONSE_BYTES = 1024 * 1024
 private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
 private const val READ_BUFFER_BYTES = 8 * 1024
 private const val FULL_PERCENT = 100
 
-/** `AETHER_UPDATE_MANIFEST` points the check at another manifest, for testing an install against a local server. */
-internal fun manifestOverride(): String? = System.getenv("AETHER_UPDATE_MANIFEST")?.takeIf { it.isNotBlank() }
+/**
+ * `AETHER_UPDATE_RELEASE` points the check at another release object (GitHub's JSON, saved anywhere), whose files sit
+ * beside it, for testing an install against a local server.
+ */
+internal fun releaseOverride(): String? = System.getenv("AETHER_UPDATE_RELEASE")?.takeIf { it.isNotBlank() }
 
 /**
- * The manifest check and verified download that Android and desktop share; each platform says how a downloaded file
+ * The release check and verified download that Android and desktop share; each platform says how a downloaded file
  * goes in. One per process, so a download outlives the dialog that started it.
  */
 internal abstract class HttpUpdater(
-    initialManifest: String,
+    /** The GitHub Releases API URL of the build's channel ([releaseUrl]), or a test release. */
+    private val release: String,
     private val runningCode: Long,
-    /** A test manifest names files that sit beside it, not on GitHub. */
-    private val assetsBesideManifest: Boolean = false,
-    /** The manifest a track's builds publish; tests point it at a local server. */
-    private val manifestFor: (UpdateTrack) -> String? = { manifestUrl(it.channel) },
+    /** A test release names files that sit beside it, not on GitHub. */
+    private val assetsBesideRelease: Boolean = false,
     /** Where an offered build's notes are; tests point it at a local server. */
     private val notesUrlOf: (PublishedBuild) -> String = { it.notesUrl },
 ) : Updater {
@@ -80,49 +84,30 @@ internal abstract class HttpUpdater(
     override val update: StateFlow<UpdateState> = _update.asStateFlow()
     protected val installState = MutableStateFlow<InstallState>(InstallState.Idle)
     override val install: StateFlow<InstallState> = installState.asStateFlow()
-    @Volatile private var currentManifest = initialManifest
     private val checkLock = Mutex()
-
-    /** Makes a track change and a check's write atomic: a check never lands an old track's answer after [follow]. */
-    private val stateLock = Any()
     private var installing: Job? = null
 
-    override fun follow(track: UpdateTrack) {
-        // A test manifest is the one being tested; a track has no say over it.
-        if (assetsBesideManifest) return
-        val next = manifestFor(track) ?: return
-        synchronized(stateLock) {
-            currentManifest = next
-            _update.value = UpdateState.Idle
-        }
-    }
-
     override suspend fun check(): UpdateState = checkLock.withLock {
-        val manifest = currentManifest
         val previous = _update.value
         // An offered update stays offered while the next check runs, so the Update button does not blink.
         if (previous !is UpdateState.Available) _update.value = UpdateState.Checking
         val answer = try {
-            fetchLatest(manifest, assetsBesideManifest)?.let { latest ->
+            fetchLatest(release, assetsBesideRelease)?.let { latest ->
                 Log.i(TAG, "running $runningCode, published ${latest.version} (${latest.code})")
-                withChanges(compare(runningCode, latest), runningCode, notesUrlOf(latest), ::fetchText)
+                withChanges(compare(runningCode, latest), runningCode, latest, notesUrlOf(latest), ::fetchText)
             } ?: UpdateState.Failed
         } catch (e: CancellationException) {
-            synchronized(stateLock) { if (manifest == currentManifest) _update.value = previous }
+            _update.value = previous
             throw e
         } catch (_: NotPublished) {
-            // The snapshot's manifest is briefly missing while it is replaced; an offer already made stands.
+            // GitHub answers 404 before the channel's first release; an offer already made stands.
             if (previous is UpdateState.Available) previous else UpdateState.NothingPublished
         } catch (e: IOException) {
             checkFailed(previous, e)
         } catch (e: SecurityException) {
             checkFailed(previous, e)
         }
-        // The track changed while this ran: the answer belongs to the old one, and follow() already reset the state.
-        synchronized(stateLock) {
-            if (manifest != currentManifest) return@withLock _update.value
-            _update.value = answer
-        }
+        _update.value = answer
         answer
     }
 
@@ -194,15 +179,15 @@ internal abstract class HttpUpdater(
     protected abstract fun browse(url: String)
 
     companion object {
-        /** The build [manifest] publishes; with [assetsBesideManifest] its files are fetched from beside it. */
-        private suspend fun fetchLatest(manifest: String, assetsBesideManifest: Boolean): PublishedBuild? =
-            PublishedBuild.parse(fetchText(manifest))
-                ?.let { if (assetsBesideManifest) it.copy(downloadBase = manifest.substringBeforeLast('/')) else it }
+        /** The build [release] describes; with [assetsBesideRelease] its files are fetched from beside it. */
+        private suspend fun fetchLatest(release: String, assetsBesideRelease: Boolean): PublishedBuild? =
+            PublishedBuild.parse(fetchText(release))
+                ?.let { if (assetsBesideRelease) it.copy(downloadBase = release.substringBeforeLast('/')) else it }
 
         private suspend fun fetchText(url: String): String = withContext(Dispatchers.IO) {
             open(url).useResponse { connection ->
-                val bytes = connection.inputStream.use { it.readNBytesCompat(MAX_MANIFEST_BYTES + 1) }
-                if (bytes.size > MAX_MANIFEST_BYTES) throw IOException("manifest over $MAX_MANIFEST_BYTES bytes")
+                val bytes = connection.inputStream.use { it.readNBytesCompat(MAX_RESPONSE_BYTES + 1) }
+                if (bytes.size > MAX_RESPONSE_BYTES) throw IOException("response over $MAX_RESPONSE_BYTES bytes")
                 bytes.decodeToString()
             }
         }
@@ -273,6 +258,10 @@ internal abstract class HttpUpdater(
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = READ_TIMEOUT_MS
             connection.setRequestProperty("User-Agent", "Aether")
+            if (uri.host == GITHUB_API_HOST) {
+                connection.setRequestProperty("Accept", "application/vnd.github+json")
+                connection.setRequestProperty("X-GitHub-Api-Version", GITHUB_API_VERSION)
+            }
             return connection
         }
 
@@ -293,12 +282,12 @@ internal abstract class HttpUpdater(
         }
 
         private const val MAX_REDIRECTS = 5
+        private const val GITHUB_API_HOST = "api.github.com"
+        private const val GITHUB_API_VERSION = "2022-11-28"
         private val SUCCESS_STATUS = 200..299
         private val REDIRECT_STATUS = 300..399
 
-        /**
-         * GitHub's 404 for a release asset: nothing is published on the channel yet, or the snapshot is mid-replace.
-         */
+        /** GitHub's 404: nothing is published on the channel yet. */
         private class NotPublished : IOException("not published")
 
         private inline fun <T> HttpURLConnection.useResponse(block: (HttpURLConnection) -> T): T = try {

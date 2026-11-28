@@ -4,34 +4,23 @@ import kotlinx.coroutines.flow.StateFlow
 
 const val REPOSITORY_URL = "https://github.com/meshtastic/meshtastic-aether"
 
-/** The manifest each published build carries, at a URL that always answers with the channel's newest. */
-fun manifestUrl(channel: Channel): String? = when (channel) {
+private const val RELEASES_API = "https://api.github.com/repos/meshtastic/meshtastic-aether/releases"
+
+/**
+ * The GitHub Releases API answer for the newest build of [channel]: the latest release (which skips prereleases) for a
+ * release build, the rolling `snapshot` prerelease for a snapshot, nothing for a local build. Each build follows only
+ * its own channel; a snapshot and a release are separate apps.
+ */
+fun releaseUrl(channel: Channel): String? = when (channel) {
     Channel.DEV -> null
-    Channel.RELEASE -> "$REPOSITORY_URL/releases/latest/download/$MANIFEST_NAME"
-    Channel.SNAPSHOT -> "$REPOSITORY_URL/releases/download/snapshot/$MANIFEST_NAME"
-}
-
-const val MANIFEST_NAME = "update.properties"
-
-/** Which published builds the person asked to follow; it starts as the running build's own channel. */
-enum class UpdateTrack(val channel: Channel) {
-    Release(Channel.RELEASE),
-    Snapshot(Channel.SNAPSHOT),
-    ;
-
-    companion object {
-        /**
-         * The track a build of [channel] follows until the person picks another; null for a local build, which never
-         * checks.
-         */
-        fun of(channel: Channel): UpdateTrack? = entries.firstOrNull { it.channel == channel }
-    }
+    Channel.RELEASE -> "$RELEASES_API/latest"
+    Channel.SNAPSHOT -> "$RELEASES_API/tags/snapshot"
 }
 
 /** One downloadable file of a published build. */
 data class Asset(val name: String, val sha256: String)
 
-/** A published build as its `update.properties` describes it. */
+/** A published build as its GitHub release describes it. */
 data class PublishedBuild(
     val version: String,
     /** The build's commit count; a higher one is newer. */
@@ -40,7 +29,9 @@ data class PublishedBuild(
     val tag: String,
     /** Files by platform key: `android`, `desktop-linux-x64`, `desktop-macos-arm64`. */
     val assets: Map<String, Asset>,
-    /** Where the files are; the release's download folder unless a test manifest elsewhere says they sit beside it. */
+    /** Whether the release carries [NOTES_NAME]. */
+    val hasNotes: Boolean = false,
+    /** Where the files are; the release's download folder unless a test release elsewhere says they sit beside it. */
     val downloadBase: String = "$REPOSITORY_URL/releases/download/$tag",
 ) {
     val pageUrl: String get() = "$REPOSITORY_URL/releases/tag/$tag"
@@ -51,43 +42,49 @@ data class PublishedBuild(
     val notesUrl: String get() = "$downloadBase/$NOTES_NAME"
 
     companion object {
-        private val SHA256 = Regex("[0-9a-f]{64}")
-        private val SAFE_NAME = Regex("[A-Za-z0-9._+-]+")
+        private val SHA256_DIGEST = Regex("sha256:([0-9a-fA-F]{64})")
         private val SAFE_TAG = Regex("snapshot|v\\d+\\.\\d+\\.\\d+")
 
+        /** `Snapshot <label> (build <code>)` or `Aether <label> (build <code>)`, as the workflows title a release. */
+        private val TITLE = Regex("""(?:Snapshot|Aether) ([0-9A-Za-z.+-]+) \(build ([1-9][0-9]{0,17})\)""")
+
+        /** The platform key of each file the workflows attach, by the suffix after `aether-<label>-`. */
+        private val PLATFORM_FILES = mapOf(
+            "android.apk" to "android",
+            "desktop-linux-x64.jar" to "desktop-linux-x64",
+            "desktop-macos-arm64.jar" to "desktop-macos-arm64",
+        )
+
         /**
-         * Reads an `update.properties`: `key=value` lines, `#` comments, and per platform `<key>=<file>` with
-         * `<key>.sha256=<hex>`. Null when `version`, a positive `code` or a valid `tag` is missing. A platform whose
-         * file name or digest is malformed is left out rather than failing the whole build.
+         * Reads a GitHub release object. The title carries the label and build code, and only files named for that
+         * label count, so while the snapshot is being replaced the title and its files always agree: the workflow
+         * uploads the new files, then retitles the release, then deletes the old files. Each file's SHA-256 is the
+         * `digest` GitHub computed on upload; a file without one is left out (an unsigned APK never matches, since its
+         * name ends in `-unsigned.apk`). Null when the title or tag is not one the workflows write, or the JSON is
+         * malformed.
          */
-        fun parse(text: String): PublishedBuild? {
-            val values = keyValues(text)
-            val version = values["version"]?.takeIf { it.isNotEmpty() }
-            val code = values["code"]?.toLongOrNull()?.takeIf { it > 0 }
-            val tag = values["tag"]?.takeIf { SAFE_TAG.matches(it) }
-            if (version == null || code == null || tag == null) return null
-            return PublishedBuild(version, code, tag, assets(values))
+        fun parse(json: String): PublishedBuild? {
+            val release = try {
+                parseJson(json) as? Map<*, *>
+            } catch (_: IllegalArgumentException) {
+                null
+            }.orEmpty()
+            val title = TITLE.matchEntire((release["name"] as? String).orEmpty().trim())
+            val code = title?.groupValues?.get(2)?.toLongOrNull()
+            val tag = (release["tag_name"] as? String)?.takeIf { SAFE_TAG.matches(it) }
+            if (title == null || code == null || tag == null) return null
+            val label = title.groupValues[1]
+            val files = (release["assets"] as? List<*>).orEmpty().filterIsInstance<Map<*, *>>()
+            val names = files.mapNotNull { it["name"] as? String }
+            return PublishedBuild(label, code, tag, assets(label, files), hasNotes = NOTES_NAME in names)
         }
 
-        private fun keyValues(text: String): Map<String, String> = text.lineSequence()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") }
-            .mapNotNull { line ->
-                val eq = line.indexOf('=')
-                if (eq > 0) line.substring(0, eq).trim() to line.substring(eq + 1).trim() else null
-            }
-            .toMap()
-
-        private fun assets(values: Map<String, String>): Map<String, Asset> = values.keys
-            .filter { !it.endsWith(".sha256") && it !in HEADER_KEYS }
-            .mapNotNull { key ->
-                val name = values.getValue(key).takeIf { SAFE_NAME.matches(it) }
-                val sha = values["$key.sha256"]?.lowercase()?.takeIf { SHA256.matches(it) }
-                if (name != null && sha != null) key to Asset(name, sha) else null
-            }
-            .toMap()
-
-        private val HEADER_KEYS = setOf("version", "code", "tag")
+        private fun assets(label: String, files: List<Map<*, *>>): Map<String, Asset> = files.mapNotNull { file ->
+            val name = file["name"] as? String ?: return@mapNotNull null
+            val key = PLATFORM_FILES[name.removePrefix("aether-$label-")]
+            val sha = (file["digest"] as? String)?.let { SHA256_DIGEST.matchEntire(it) }?.groupValues?.get(1)
+            if (key != null && sha != null) key to Asset(name, sha.lowercase()) else null
+        }.toMap()
     }
 }
 
@@ -105,7 +102,7 @@ sealed interface UpdateState {
     /** The channel has nothing published yet (GitHub answers 404 before the first release or mid-replace). */
     data object NothingPublished : UpdateState
 
-    /** The manifest could not be fetched or read. */
+    /** The release could not be fetched or read. */
     data object Failed : UpdateState
 }
 
@@ -160,7 +157,7 @@ enum class InstallFailure {
     /** The download did not finish. */
     DOWNLOAD,
 
-    /** The file's SHA-256 is not the one the manifest gives. */
+    /** The file's SHA-256 is not the one GitHub recorded for it. */
     CHECKSUM,
 
     /** The file is not an Android package for this app. */
@@ -179,10 +176,7 @@ enum class InstallFailure {
 /** How the platform gets an update in: installs it itself, or only points at the download page. */
 enum class InstallMode { INSTALL, INSTALL_AND_RESTART, OPEN_PAGE }
 
-/**
- * Checks the followed track (the build's own channel until [follow] says otherwise) for a newer build and installs it
- * when asked.
- */
+/** Checks the build's own channel for a newer build and installs it when asked. */
 interface Updater {
     val update: StateFlow<UpdateState>
     val install: StateFlow<InstallState>
@@ -190,10 +184,7 @@ interface Updater {
     /** What [install] does for [latest] on this platform. */
     fun modeFor(latest: PublishedBuild): InstallMode
 
-    /** Follows [track] from now on: forgets the answer for the old one, and the next [check] reads the new one. */
-    fun follow(track: UpdateTrack)
-
-    /** Fetches the manifest and returns the answer, which also lands in [update]; checks never overlap. */
+    /** Fetches the channel's newest release and returns the answer, also landing in [update]; checks never overlap. */
     suspend fun check(): UpdateState
 
     /** Installs [latest], or opens its page where this platform cannot install it. */

@@ -52,7 +52,8 @@ Rules for every string and doc, after standards 11.2 to 11.4:
 - **No dated words.** Not "yet", "today", "coming soon", or "currently". Say what is true.
 - **Errors say what happened and what to do**, in that order: "Couldn't reach meshtastic.local:4403. Retrying."
 - **The name.** "Aether" in every string, title, file, and listing, never "Meshtastic Aether" (see `AGENTS.md`,
-  Branding). Say "Aether", not "the app", where a sentence names it.
+  Branding). Say "Aether", not "the app", where a sentence names it. A snapshot build's launcher and installer say
+  "Aether Snapshot", the one qualifier the name takes, so it reads apart from a release installed beside it.
 
 ## Terminology
 

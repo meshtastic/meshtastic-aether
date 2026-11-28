@@ -153,18 +153,16 @@ jobs:
             git push origin "v$VERSION"
           fi
 
-      - name: Write the update manifest
-        run: scripts/update-manifest.sh "$VERSION" "$CODE" "v$VERSION" artifacts/android/* artifacts/desktop-*/* > update.properties
-
       - name: Write the update notes
         run: scripts/update-notes.sh release "$VERSION" "$CODE" > update-notes.tsv
 
-      # The manifest goes up with the files, and releases/latest only moves once the release is published.
+      # The app's update check reads releases/latest from GitHub's API: the title names the version and build code, and
+      # releases/latest only moves once the release is published with every file.
       - name: Publish the release
         run: |
-          gh release create "v$VERSION" --verify-tag --title "Aether $VERSION" \
+          gh release create "v$VERSION" --verify-tag --title "Aether $VERSION (build $CODE)" \
             --notes-file artifacts/release-notes/release-notes.md \
-            artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv update.properties
+            artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv
 
       # web-stable.yml deploys the release's web zip to aether.meshtastic.org. It runs on main.
       - name: Dispatch web deploy
