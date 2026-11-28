@@ -23,7 +23,7 @@ Fill out each section and delete any that don't apply.
 - [ ] Every commit is signed off (DCO, `git commit -s`).
 - [ ] I have read [`CONTRIBUTING.md`](https://github.com/meshtastic/meshtastic-aether/blob/main/CONTRIBUTING.md).
 - [ ] A listener-visible or operator-visible change adds a fragment to `changelog.d/` (`scripts/changelog.sh check` passes).
-- [ ] `./kotlin check` passes locally, and `./kotlin test -m shared -p wasmJs` passes if shared code changed.
+- [ ] `./kotlin check` passes locally, and `./kotlin test -m engine -m shared -p wasmJs` passes if engine or shared code changed.
 
 ## How was this verified?
 

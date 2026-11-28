@@ -29,7 +29,7 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator
 ./kotlin run -m iosApp                          # Mac only
-./kotlin test -m shared -p jvm                  # shared tests (wasmJs: -p wasmJs)
+./kotlin test -m engine -m shared -p jvm        # engine and shared tests (wasmJs: -p wasmJs)
 ```
 
 The `./kotlin` wrapper downloads the Kotlin Toolchain on first use. [`CONTRIBUTING.md`](../CONTRIBUTING.md) lists the build and test commands, and [Connect to a node](connect.md) covers the connection flags.
