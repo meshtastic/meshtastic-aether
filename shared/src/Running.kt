@@ -40,6 +40,7 @@ import kotlinx.coroutines.delay
 import org.meshtastic.aether.mesh.LinkState
 import org.meshtastic.aether.theme.LocalAmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
+import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.Controls
 import org.meshtastic.aether.ui.Effect
 import org.meshtastic.aether.ui.HostCommands
@@ -79,7 +80,7 @@ internal class RunningExits(val stop: () -> Unit, val openSettings: (() -> Unit)
 internal fun Running(
     running: RunningSession,
     env: AppEnvironment,
-    look: LookState,
+    brightness: BrightnessState,
     host: HostWindow,
     exits: RunningExits,
 ) {
@@ -132,8 +133,7 @@ internal fun Running(
                 status = engine.status,
                 controls = controls,
                 host = HudHost(
-                    look.palette,
-                    look::choose,
+                    brightness,
                     disconnect,
                     host.onToggleFullscreen,
                     appUpdater,

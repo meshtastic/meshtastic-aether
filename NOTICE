@@ -38,7 +38,7 @@ Material Symbols path data (Apache-2.0), in shared/src/ui/LinkIcons.kt, shared/s
 androidApp/res/drawable/ic_brightness.xml and webApp/resources/spatial.js
 
   google/material-design-icons  symbols: wifi, bluetooth, usb, language, play_arrow, volume_up, volume_off,
-                                contrast, videocam, dark_mode, headphones, check, fullscreen,
+                                brightness_medium, brightness_empty, headphones, fullscreen,
                                 settings, arrow_back, view_in_ar,
                                 brightness_6, wifi_off, bluetooth_disabled, usb_off,
                                 stop_circle (Rounded)

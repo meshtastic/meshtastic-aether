@@ -45,6 +45,7 @@ import org.meshtastic.aether.theme.LocalAmbientPalette
 import org.meshtastic.aether.theme.PaletteChoice
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.AppCommands
+import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
 import org.meshtastic.aether.ui.ConnectTarget
@@ -63,7 +64,7 @@ import org.meshtastic.aether.ui.TrackedUpdates
 import org.meshtastic.aether.ui.UpdateChecks
 import org.meshtastic.aether.ui.appUpdater
 import org.meshtastic.aether.ui.autoConnectLink
-import org.meshtastic.aether.ui.resolveLook
+import org.meshtastic.aether.ui.resolveBrightness
 import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.visual.SpatialSource
 
@@ -72,9 +73,9 @@ private const val SECOND_MS = 1_000L
 
 /**
  * How the host launched the app. [link] skips the connect screen; [startupError] is a launch argument the host could
- * not read, shown as a failure on the connect screen. [look] is a launch flag that overrides the saved look; with no
- * flag and nothing saved a [launchedFullscreen] start uses the Projector look. [midi] names a MIDI output the music
- * also plays to.
+ * not read, shown as a failure on the connect screen. [look] is a launch flag that starts the brightness at that look's
+ * place on the slider; with no flag and nothing saved a [launchedFullscreen] start uses the Projector look. [midi]
+ * names a MIDI output the music also plays to.
  */
 @Immutable
 data class LaunchOptions(
@@ -110,18 +111,6 @@ internal class AppEnvironment(val settings: Settings, val platform: Platform, va
     fun midiChoice(): MidiChoice = settings.midi.let { saved -> if (midi != null) saved.copy(output = midi) else saved }
 }
 
-/** The look in force; a pick is saved for the next launch. */
-@Stable
-internal class LookState(initial: PaletteChoice, private val settings: Settings) {
-    var palette by mutableStateOf(initial)
-        private set
-
-    fun choose(choice: PaletteChoice) {
-        palette = choice
-        settings.palette = choice
-    }
-}
-
 /** The app: a tap-to-start screen where the browser needs a gesture, then the connect screen, then the scene. */
 @Composable
 fun App(launch: LaunchOptions = LaunchOptions(), host: HostWindow = HostWindow()) {
@@ -146,10 +135,10 @@ internal fun AppRoot(
     host: HostWindow = HostWindow(),
 ) {
     val settingsState = rememberSettingsState(settings)
-    val look = remember {
-        LookState(resolveLook(launch.look, settings.savedPalette, launch.launchedFullscreen), settings)
+    val brightness = remember {
+        BrightnessState(resolveBrightness(launch.look, settings.savedBrightness, launch.launchedFullscreen), settings)
     }
-    AmbientTheme(look.palette) {
+    AmbientTheme(brightness.palette) {
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
         val env = remember { AppEnvironment(settings, platform, launch.midi) }
@@ -194,7 +183,7 @@ internal fun AppRoot(
                 entry<Screen.Playing> { key ->
                     sessions.running?.takeIf { it.session === key.session }?.let { running ->
                         val exits = RunningExits(app::stop) { backStack.add(Screen.SettingsHome) }
-                        Running(running, env, look, host, exits)
+                        Running(running, env, brightness, host, exits)
                     }
                 }
             }
