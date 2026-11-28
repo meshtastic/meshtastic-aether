@@ -11,17 +11,17 @@ import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.NodeInfo
 import org.meshtastic.proto.Telemetry
-import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeChange
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.RadioClient
+import org.meshtastic.sdk.ConnectionState as RadioState
 
 /** The slice of [RadioClient] the source reads; [RadioClient] is final, so tests feed this instead. */
 internal interface SdkFeed {
     val packets: Flow<MeshPacket>
     val fromRadio: Flow<FromRadio>
     val nodes: Flow<NodeChange>
-    val connection: Flow<ConnectionState>
+    val connection: Flow<RadioState>
     val ownNode: Flow<NodeInfo?>
     fun ownNodeNum(): Long?
     fun telemetry(node: Long): Flow<Telemetry>
@@ -84,7 +84,7 @@ class SdkMeshSource internal constructor(
         }
         feed.connection.collectLatest { state ->
             when (state) {
-                is ConnectionState.Connected -> coroutineScope {
+                is RadioState.Connected -> coroutineScope {
                     warmUntil = nowMillis() + warmUpMillis
                     send(MeshEvent.Connection(ConnectionState.WarmingUp, nowMillis()))
                     launch {
@@ -93,7 +93,7 @@ class SdkMeshSource internal constructor(
                     }
                     launch { observeNodes(this) { send(it) } }
                 }
-                is ConnectionState.Connecting, is ConnectionState.Configuring -> {
+                is RadioState.Connecting, is RadioState.Configuring -> {
                     warmUntil = Long.MAX_VALUE
                     send(MeshEvent.Connection(ConnectionState.Connecting, nowMillis()))
                 }
