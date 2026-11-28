@@ -95,8 +95,12 @@ ligature is the word's historical spelling, and the display face draws it well. 
 
 The glyph is the app icon: a luminous green orb with a tilted orbit ring and bright nodes, carrying the official
 Meshtastic M mark. It is the launcher icon, favicon, TV banner, and the mark in Settings > About. The M mark is the
-official artwork from `meshtastic/design`, only scaled and placed, never redrawn, distorted, or recolored. Sources and
-regeneration are in the README, Branding.
+official artwork from `meshtastic/design` (`logo/svg`), only scaled and placed in its dark-on-green colorway, never
+redrawn, distorted, or recolored. On the Android themed icon, which is one tint, it is cut out of the orb.
+
+The sources are `branding/icon.svg`, `branding/icon-small.svg`, and `branding/icon-foreground.svg`. `scripts/icons.sh`
+regenerates the iOS, desktop, and web raster assets and the Android TV banner from them. The Android icon is
+hand-ported VectorDrawable XML that follows the foreground source.
 
 ## Typography
 
@@ -136,6 +140,8 @@ it. `PaletteSourceTest` holds every scene look to the standards palette (7.1 to 
 - **Green is an event.** `primary` (Meshtastic green) is for the one primary action of a screen, the selected
   transport, and a live state. Not data text, outlines, or glows.
 - **Tertiary is quiet information.** `tertiary` (Blue 300) for links in Settings and the Debug Panel's values.
+- **The toolbar keeps its standard colors.** The vibrant floating-toolbar colors fill a wide slab with saturated green
+  that would burn into an OLED screen or a projector left on for days.
 - **Error** for Disconnect and failures. Aether has no warning state; don't use the semantic warning color.
 - **The supporting spectrum belongs to the scene.** Node colors are computed per node and may use any hue
   (standards 9). They are never a theme role and never a hex in UI code. The interface gets its color by letting the
