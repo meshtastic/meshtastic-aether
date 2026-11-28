@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import org.meshtastic.aether.theme.PaletteChoice
 import org.meshtastic.aether.update.Updater
 
 /** The shortcut line shown where a keyboard is the usual input. */
@@ -48,15 +47,14 @@ internal const val SHORTCUTS =
 internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 
 /**
- * What the HUD needs from the session around it: the look in force and where a new pick goes, the Disconnect action,
+ * What the HUD needs from the session around it: the brightness the slider sets, the Disconnect action,
  * the host's fullscreen switch (null where it has none), the updater (null where the build has none), the way into
  * the host's headset or AR view (null where it has none), the way into Settings over the running scene (null where
  * there is none), and the session's [transport], which picks the Disconnect icon (null for Demo Mode and the replay).
  */
 @Immutable
 internal data class HudHost(
-    val palette: PaletteChoice,
-    val onPalette: (PaletteChoice) -> Unit,
+    val brightness: BrightnessState,
     val onDisconnect: () -> Unit,
     val onToggleFullscreen: (() -> Unit)?,
     val updater: Updater? = null,
@@ -74,7 +72,7 @@ internal data class HudInput(val hasKeyboard: Boolean, val isTelevision: Boolean
 
 /**
  * The hidden HUD, filling its parent and drawing nothing while closed: a floating toolbar at bottom-center (volume,
- * Look menu, headphones, fullscreen, Settings, Disconnect), a small status surface at top-start, and the Disconnect
+ * brightness, headphones, fullscreen, Settings, Disconnect), a small status surface at top-start, and the Disconnect
  * hint. Opens and closes on [Controls.overlayOpen]; not part of the scene.
  */
 @Composable

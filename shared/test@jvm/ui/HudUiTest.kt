@@ -14,14 +14,13 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
-import androidx.compose.ui.test.hasClickAction
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.theme.AmbientTheme
+import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
@@ -42,15 +41,14 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class HudUiTest {
     private val toolbarLabels = listOf(
-        "Volume", "Look", "Headphones", "Fullscreen", "Settings", "Disconnect",
+        "Volume", "Brightness", "Headphones", "Fullscreen", "Settings", "Disconnect",
     )
 
     private fun androidx.compose.ui.test.ComposeUiTest.hud(
         controls: Controls,
-        palette: PaletteChoice = PaletteChoice.Standard,
+        brightness: BrightnessState = BrightnessState(0.65f, Settings(MemoryStore())),
         widthDp: Int = 1000,
         heightDp: Int = 700,
-        onPalette: (PaletteChoice) -> Unit = {},
         onDisconnect: () -> Unit = {},
         onOpenSettings: () -> Unit = {},
         isTelevision: Boolean = false,
@@ -62,8 +60,7 @@ class HudUiTest {
                     status = EngineStatus(nodes = 3, key = "D", mode = "Dorian", section = "1 - opening"),
                     controls = controls,
                     host = HudHost(
-                        palette,
-                        onPalette,
+                        brightness,
                         onDisconnect,
                         onToggleFullscreen = {},
                         updater = updater,
@@ -205,52 +202,82 @@ class HudUiTest {
         assertEquals(0, onAllNodes(hasContentDescription("Update")).fetchSemanticsNodes().size)
     }
 
-    // Regression: three always-visible look buttons took three toolbar slots for one choice; one menu button takes one.
+    private fun androidx.compose.ui.test.ComposeUiTest.brightnessSlider() =
+        onNode(hasContentDescription("Brightness") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+
+    private fun SemanticsNodeInteraction.stateText() =
+        fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+
+    // Regression: a Look menu of three took a slot for one choice and could not dim a look; one slider does both.
     @Test
-    fun `the look button names the current look and its menu marks exactly that one as selected`() = runComposeUiTest {
+    fun `the brightness slider names the look and steps up from Standard into Projector`() = runComposeUiTest {
+        val settings = Settings(MemoryStore())
+        val brightness = BrightnessState(Brightness.preset(PaletteChoice.Standard), settings)
         val controls = Controls().also { it.overlayOpen = true }
-        hud(controls, palette = PaletteChoice.Projector)
+        hud(controls, brightness = brightness, isTelevision = true)
         waitForIdle()
-        val button = onNodeWithContentDescription("Look")
-        assertEquals("Projector", button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
-        assertEquals(androidx.compose.ui.semantics.Role.DropdownList, button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.Role))
-        onNodeWithText("Standard").assertDoesNotExist()
-        button.performClick()
+        assertEquals("Standard, 65 percent", onNodeWithContentDescription("Brightness").stateText())
+        assertEquals(0, onAllNodes(hasContentDescription("Look")).fetchSemanticsNodes().size)
+        onNodeWithContentDescription("Brightness").performClick()
         waitForIdle()
-        for (choice in PaletteChoice.entries) {
-            val node = onNode(hasText(choice.label) and hasClickAction()).fetchSemanticsNode()
-            assertEquals(choice == PaletteChoice.Projector, node.config.getOrNull(SemanticsProperties.Selected), choice.name)
-        }
+        assertTrue(controls.held)
+        brightnessSlider().requestFocus()
+        brightnessSlider().performKeyInput { pressKey(Key.DirectionUp) }
+        waitForIdle()
+        assertEquals(0.7f, brightness.level, 0.001f)
+        assertEquals(PaletteChoice.Projector, Brightness.look(brightness.level))
+        assertEquals(0.7f, settings.brightness, 0.001f)
+        assertEquals("Projector, 70 percent", brightnessSlider().stateText())
+    }
+
+    // On a remote the slider has no click, so Select blacks out; moving the slider brings the scene back.
+    @Test
+    fun `select on the brightness slider blacks out and moving it restores`() = runComposeUiTest {
+        val brightness = BrightnessState(0.5f, Settings(MemoryStore()))
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls, brightness = brightness, isTelevision = true)
+        onNodeWithContentDescription("Brightness").performClick()
+        waitForIdle()
+        brightnessSlider().requestFocus()
+        brightnessSlider().performKeyInput { pressKey(Key.DirectionCenter) }
+        waitForIdle()
+        assertTrue(brightness.blackout)
+        assertEquals(0.0, brightness.palette.dim(12 * 60))
+        assertEquals("Standard, 50 percent, blacked out", brightnessSlider().stateText())
+        brightnessSlider().performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertFalse(brightness.blackout)
+        assertEquals(0.45f, brightness.level, 0.001f)
     }
 
     @Test
-    fun `choosing a look from the menu reports it and closes the menu`() = runComposeUiTest {
+    fun `a screen reader blacks out from the brightness slider with its own action`() = runComposeUiTest {
+        val brightness = BrightnessState(0.5f, Settings(MemoryStore()))
         val controls = Controls().also { it.overlayOpen = true }
-        var chosen: PaletteChoice? = null
-        hud(controls, onPalette = { chosen = it })
+        hud(controls, brightness = brightness)
+        onNodeWithContentDescription("Brightness").performClick()
         waitForIdle()
-        onNodeWithContentDescription("Look").performClick()
+        brightnessSlider().performCustomAccessibilityActionWithLabel("Black out")
         waitForIdle()
-        onNode(hasText("OLED night") and hasClickAction()).performClick()
+        assertTrue(brightness.blackout)
+        brightnessSlider().performCustomAccessibilityActionWithLabel("Restore")
         waitForIdle()
-        assertEquals(PaletteChoice.OledNight, chosen)
-        onNodeWithText("OLED night").assertDoesNotExist()
+        assertFalse(brightness.blackout)
+        assertEquals(0.5f, brightness.level, 0.001f)
     }
 
-    // Regression: an open menu takes focus into its popup, so the HUD's idle timer would close the HUD under it.
     @Test
-    fun `the hud is held while the look menu is open and released when it closes`() = runComposeUiTest {
+    fun `the brightness popout releases the hud when it closes`() = runComposeUiTest {
         val controls = Controls().also { it.overlayOpen = true }
         hud(controls)
+        onNodeWithContentDescription("Brightness").performClick()
         waitForIdle()
-        assertFalse(controls.menuOpen)
-        onNodeWithContentDescription("Look").performClick()
+        assertTrue(controls.popoutOpen)
+        brightnessSlider().requestFocus()
+        brightnessSlider().performKeyInput { pressKey(Key.Escape) }
         waitForIdle()
-        assertTrue(controls.menuOpen)
-        assertTrue(controls.held)
-        onNode(hasText("Standard") and hasClickAction()).performClick()
-        waitForIdle()
-        assertFalse(controls.menuOpen)
+        assertFalse(controls.popoutOpen)
+        assertEquals(0, controls.popouts)
     }
 
     // Regression: the Disconnect button ended the session on one tap.
@@ -316,7 +343,7 @@ class HudUiTest {
         setContent {
             AmbientTheme {
                 Box(Modifier.size(1000.dp, 700.dp)) {
-                    StatusOverlay(EngineStatus(), controls, HudHost(PaletteChoice.Standard, {}, {}, null), HudInput(false))
+                    StatusOverlay(EngineStatus(), controls, HudHost(BrightnessState(0.65f, Settings(MemoryStore())), {}, null), HudInput(false))
                 }
             }
         }

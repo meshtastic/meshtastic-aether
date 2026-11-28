@@ -5,21 +5,21 @@ Click or tap the scene, or press H, to show the HUD. It is hidden while the piec
 The HUD has a status card at the top left (the key and mode, the connection state and node count, any error, and the shortcut line where a keyboard is the usual input) and a floating toolbar at the bottom center. The toolbar holds, in order:
 
 - Volume: a button that shows a speaker, or a crossed speaker while muted, and takes focus when the HUD opens. It opens a vertical slider that grows up from it, in 5% steps on an audio taper, so each step sounds about as loud as the last. The speaker sits inset at the bottom of the track: tapping it mutes and unmutes, and moving the slider unmutes. Muting keeps the level and greys the track. A screen reader gets one slider with a Mute or Unmute action, and on a remote Select mutes and Up and Down adjust. The slider closes on a tap outside it, on Esc or Back, or after 4 s untouched.
-- Look: one button that shows the current look's icon and opens a menu of Standard, Projector and OLED night, each with its icon and a check on the selected one. The HUD stays up while the menu is open.
+- Brightness: a button that shows a sun, or an empty sun while the scene is blacked out. It opens the same kind of slider, in 5% steps through the three looks: OLED night at the bottom, Standard in the middle, Projector at the top, each dimming toward the bottom of its third. The sun inset at the bottom of the track blacks the scene out and back, and moving the slider brings it back. A screen reader gets a Black out or Restore action, and on a remote Select blacks out and Up and Down adjust.
 - Headphones: a toggle that places the dry voices to the side of the head instead of panning them for speakers. It is remembered and eases in over a fraction of a second. Leave it off for speakers, where the delay and shading sound wrong.
 - Fullscreen: on desktop, on web, and on Android phones and tablets, where it shows or hides the system bars. Hidden on a TV.
 - Settings: opens Settings over the scene while the session keeps playing. Back or closing Settings returns to the scene. A dot on the icon means a newer build is ready to install under Settings > About. While a session plays, Settings also lists the Debug Panel: the section, and each parameter with its live value and what moves it.
 - Disconnect: the session's transport icon struck through (Wi-Fi off for Network and WebSocket, Bluetooth disabled, USB off), or a stop icon in Demo Mode, in the error color.
 
-Under 600 dp the toolbar splits into two rows, volume and look above the actions. With a keyboard each button shows a tooltip with its name.
+Under 600 dp the toolbar splits into two rows, volume and brightness above the actions. With a keyboard each button shows a tooltip with its name.
 
 The HUD hides after 15 s without input, and it waits while a control is focused or pressed or a screen reader is on.
 
 Disconnect takes two presses within 3 s, from the toolbar button or the D key. The first press tints the button with the error container, shows `Press Disconnect again to confirm` above the toolbar and, for the key, opens the HUD. The second press ends the session and returns to the connect screen with no countdown. After 3 s the first press lapses.
 
-Haptics fire where the device has them: a confirmed Disconnect plays a confirm tick, and a mute change plays a toggle-on or toggle-off tick, whether it came from the inset speaker, the M key or the slider. The volume slider ticks on each step and at its ends.
+Haptics fire where the device has them: a confirmed Disconnect plays a confirm tick, and a mute change plays a toggle-on or toggle-off tick, whether it came from the inset speaker, the M key or the slider. Both sliders tick on each step and at their ends, and a blackout plays a toggle tick.
 
-Volume, mute and the headphone mode are remembered, and each session ramps the master from silence over 3 s. `--look` picks the palette for that launch (Standard, Projector or OLED night). With `--fullscreen` and no saved choice the look is Projector, otherwise Standard.
+Volume, mute, brightness and the headphone mode are remembered; a blackout is not. Each session ramps the master from silence over 3 s. `--look standard|projector|oled` starts the brightness at that look at full light for that launch. With `--fullscreen` and nothing saved it starts at Projector, otherwise Standard.
 
 A small status line at the top center names a connection that isn't settled: Connecting, Listening (warming up), `The connection dropped. Retrying.`, or the open error. It shows for 10 s after its text changes, then for 10 s at the start of each minute, at one of four heights in turn so it never sits on the same pixels. The HUD names every state: Connecting, Listening, Connected, Demo Mode, Demo Mode (Replay), and Disconnected.
 

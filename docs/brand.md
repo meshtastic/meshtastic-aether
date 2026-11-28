@@ -149,6 +149,20 @@ it. `PaletteSourceTest` holds every scene look to the standards palette (7.1 to 
 Waivers: the app is dark-only, by design, for projectors and night use. The standards' light theme and dynamic color
 on Android 12+ are waived.
 
+### Looks and brightness
+
+The scene has three looks, and one brightness slider runs through them: OLED night on its bottom third, Standard in
+the middle, and Projector on top (`Brightness.kt`). Each look sits at the top of its third at full light and loses 5%
+of its light on each stop down, to 70% at the bottom of the third, so a step across a boundary changes little. The
+slider never mixes colors between looks: every color stays a standards value and only the scene's light scales.
+`--look` and a look saved by an older build start the slider at that look's top stop.
+
+- **OLED night** is Neutral 950 over true black, undithered so an OLED pixel is off, with the deepest night dim.
+- **Standard** is Neutral 900 down to Neutral 950.
+- **Projector** lifts the top to Neutral 800 and keeps a high night dim, for a picture a lit room washes out.
+- **Blackout**, from the sun inset on the track, turns every pixel off and keeps the level. It is not remembered, so
+  a launch never starts black.
+
 ## Shape
 
 The stock M3 `Shapes` scale. Round means touchable; square means place.
@@ -181,6 +195,8 @@ is in `NOTICE`). Transport icons match Meshtastic-Android's transport selector:
 | USB | `usb` |
 | WebSocket | `language` |
 | Demo Mode | `play_arrow` |
+
+Brightness in the HUD is `brightness_medium`, and `brightness_empty` while the scene is blacked out.
 
 Disconnect in the HUD follows the session's transport: `wifi_off` for Network and WebSocket, `bluetooth_disabled`,
 `usb_off`, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect" on every transport.

@@ -1,5 +1,6 @@
 package org.meshtastic.aether.ui
 
+import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 
 /**
@@ -23,9 +24,13 @@ fun parseLook(text: String): PaletteChoice? = when (text.lowercase().filter { it
     else -> null
 }
 
-/** The look in force: the launch flag, else the saved choice, else Projector for a fullscreen launch, else Standard. */
-fun resolveLook(flag: PaletteChoice?, saved: PaletteChoice?, fullscreenLaunch: Boolean): PaletteChoice =
-    flag ?: saved ?: if (fullscreenLaunch) PaletteChoice.Projector else PaletteChoice.Standard
+/**
+ * The brightness to start at: the launch flag's look, else the saved level, else Projector for a fullscreen launch,
+ * else Standard. A look starts at its place on the slider.
+ */
+fun resolveBrightness(flag: PaletteChoice?, saved: Float?, fullscreenLaunch: Boolean): Float =
+    flag?.let(Brightness::preset) ?: saved
+        ?: Brightness.preset(if (fullscreenLaunch) PaletteChoice.Projector else PaletteChoice.Standard)
 
 /**
  * `--demo` starts the demo, `--serial PORT` opens a USB serial radio, `--tcp host[:port]` connects at launch (port
