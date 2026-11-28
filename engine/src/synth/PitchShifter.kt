@@ -8,6 +8,7 @@ internal class PitchShifter(sampleRate: Int) {
     private val windowSize = WINDOW_AT_32K * sampleRate / REF_RATE
     private val lineL = DelayLine(windowSize.toInt() + LINE_GUARD)
     private val lineR = DelayLine(windowSize.toInt() + LINE_GUARD)
+
     /** Sweep position in 0..1; a Double so hours of accumulation keep the pitch exact. */
     internal var phase = 0.0
         private set

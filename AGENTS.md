@@ -85,7 +85,8 @@ Launch flags: `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--ask
 ./kotlin test -m engine -m shared -p jvm   # engine and shared tests; add -p wasmJs when either changed
 ./kotlin test -m tools -p jvm
 ./kotlin test -m build-info             # the BuildInfo generator
-./kotlin check detekt                   # lint; CI fails on any finding
+./kotlin check detekt                   # lint and ktlint formatting; CI fails on any finding
+./kotlin do formatKotlin                # apply ktlint's fixes to the sources detekt reads
 scripts/coverage.sh                     # JVM tests of engine, shared and tools under JaCoCo; CI fails under 85% of lines
 ./kotlin run -m desktopApp
 ./kotlin run -m tools -- sparse 1 /tmp/sparse.wav

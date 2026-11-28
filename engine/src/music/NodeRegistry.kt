@@ -27,14 +27,26 @@ internal class NodeRegistry {
 
     fun place(node: Long, position: GeoPoint?) {
         val info = nodes.getOrPut(node) { NodeInfo(null, Long.MIN_VALUE) }
-        info.position?.let { sumLat -= it.lat; sumLon -= it.lon; positioned-- }
+        info.position?.let {
+            sumLat -= it.lat
+            sumLon -= it.lon
+            positioned--
+        }
         info.position = position
-        position?.let { sumLat += it.lat; sumLon += it.lon; positioned++ }
+        position?.let {
+            sumLat += it.lat
+            sumLon += it.lon
+            positioned++
+        }
     }
 
     fun remove(node: Long) {
         motifs.forget(node)
-        nodes.remove(node)?.position?.let { sumLat -= it.lat; sumLon -= it.lon; positioned-- }
+        nodes.remove(node)?.position?.let {
+            sumLat -= it.lat
+            sumLon -= it.lon
+            positioned--
+        }
     }
 
     fun heard(node: Long, atMillis: Long) {

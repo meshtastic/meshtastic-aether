@@ -25,6 +25,7 @@ class JvmAudioSink : AudioSink {
     }
 
     @Volatile private var line: SourceDataLine? = null
+
     @Volatile private var running = false
     private var thread: Thread? = null
 
@@ -53,7 +54,11 @@ class JvmAudioSink : AudioSink {
                     }
                 }
             }
-        }, "aether-audio").apply { isDaemon = true; priority = Thread.MAX_PRIORITY; start() }
+        }, "aether-audio").apply {
+            isDaemon = true
+            priority = Thread.MAX_PRIORITY
+            start()
+        }
     }
 
     @Synchronized

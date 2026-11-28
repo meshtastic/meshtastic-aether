@@ -66,7 +66,13 @@ data class ParamValues(
     fun describe(turningDirection: Int? = null): List<ParamInfo> {
         fun row(name: String, value: String, unit: String, driver: String?, hold: String, note: String? = null) =
             ParamInfo(
-                name, value, unit, driver, drivers.readings[name], if (driver == null) "holding $hold" else null, note,
+                name,
+                value,
+                unit,
+                driver,
+                drivers.readings[name],
+                if (driver == null) "holding $hold" else null,
+                note,
             )
         val turnTime = formatDecimal(rotationPeriodSeconds, 0)
         val tilt = formatDecimal(tiltDegrees, 1)
@@ -82,12 +88,20 @@ data class ParamValues(
         return listOf(
             row("turn time", turnTime, "s", drivers.rotationSpeed, "$turnTime s - no activity data"),
             row(
-                "rotation direction", directionValue, "", drivers.rotationDirection, "$target - no trend data",
+                "rotation direction",
+                directionValue,
+                "",
+                drivers.rotationDirection,
+                "$target - no trend data",
                 directionNote,
             ),
             row("tilt", tilt, "deg", drivers.tilt, "$tilt deg - no pressure or hop data"),
             row(
-                "wobble", wobble, "deg", drivers.wobble, "$wobble deg - no wind, channel or sender data",
+                "wobble",
+                wobble,
+                "deg",
+                drivers.wobble,
+                "$wobble deg - no wind, channel or sender data",
                 if (drivers.wobble == "senders" || drivers.wobble == "channel use") "no wind reports" else null,
             ),
             row("phrase speed", speed, "x", drivers.phraseSpeed, "$speed x - no activity data"),

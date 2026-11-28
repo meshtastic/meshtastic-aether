@@ -23,13 +23,13 @@ import org.meshtastic.aether.mesh.LinkState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.midi.MidiLiveOutput
+import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.Composer
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.Day
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Texture
-import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.synth.Synth
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.sdk.MeshtasticException

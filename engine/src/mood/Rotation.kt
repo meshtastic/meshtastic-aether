@@ -20,8 +20,12 @@ data class RotationTarget(
 ) {
     companion object {
         val NEUTRAL = RotationTarget(
-            RotationTargets.NEUTRAL_PERIOD_SECONDS, 1, RotationTargets.NEUTRAL_TILT_DEGREES,
-            RotationTargets.NEUTRAL_WOBBLE_DEGREES, 0.0, 0.0,
+            RotationTargets.NEUTRAL_PERIOD_SECONDS,
+            1,
+            RotationTargets.NEUTRAL_TILT_DEGREES,
+            RotationTargets.NEUTRAL_WOBBLE_DEGREES,
+            0.0,
+            0.0,
         )
     }
 }

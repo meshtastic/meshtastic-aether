@@ -27,6 +27,7 @@ private fun checkFailed(previous: UpdateState, e: Exception): UpdateState {
     Log.w(TAG, "check failed: ${e.message}")
     return if (previous is UpdateState.Available) previous else UpdateState.Failed
 }
+
 /**
  * An offered build with what changed since [runningCode], from the notes [fetch] reads beside its files. The notes are
  * optional: a missing or unreadable file gives no changes and never fails the check.
@@ -80,6 +81,7 @@ internal abstract class HttpUpdater(
     override val update: StateFlow<UpdateState> = _update.asStateFlow()
     protected val installState = MutableStateFlow<InstallState>(InstallState.Idle)
     override val install: StateFlow<InstallState> = installState.asStateFlow()
+
     @Volatile private var currentManifest = initialManifest
     private val checkLock = Mutex()
 

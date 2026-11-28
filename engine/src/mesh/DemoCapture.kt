@@ -83,7 +83,9 @@ object DemoCapture {
         return when {
             roll < TEXT_UNTIL -> packet(node, PortNum.TEXT_MESSAGE_APP, DEFAULT_HOP_LIMIT, hopLimit = 2, snr = 4f)
             roll < POSITION_UNTIL -> packet(
-                node, PortNum.POSITION_APP, DEFAULT_HOP_LIMIT,
+                node,
+                PortNum.POSITION_APP,
+                DEFAULT_HOP_LIMIT,
                 hopLimit = DEFAULT_HOP_LIMIT - rng.nextInt(DEFAULT_HOP_LIMIT),
                 snr = -3f + 8f * rng.nextDouble().toFloat(),
             )
