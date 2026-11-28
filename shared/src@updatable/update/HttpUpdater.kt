@@ -31,10 +31,15 @@ private fun checkFailed(previous: UpdateState, e: Exception): UpdateState {
  * An offered build with what changed since [runningCode], from the notes [fetch] reads beside its files. The notes are
  * optional: a missing or unreadable file gives no changes and never fails the check.
  */
-private suspend fun withChanges(state: UpdateState, runningCode: Long, fetch: suspend (String) -> String): UpdateState {
+private suspend fun withChanges(
+    state: UpdateState,
+    runningCode: Long,
+    notesUrl: String,
+    fetch: suspend (String) -> String,
+): UpdateState {
     if (state !is UpdateState.Available) return state
     val notes = try {
-        parseNotes(fetch(state.latest.notesUrl))
+        parseNotes(fetch(notesUrl))
     } catch (e: IOException) {
         Log.i(TAG, "no update notes: ${e.message}")
         emptyList()
@@ -42,7 +47,8 @@ private suspend fun withChanges(state: UpdateState, runningCode: Long, fetch: su
         Log.i(TAG, "no update notes: ${e.message}")
         emptyList()
     }
-    return state.copy(changes = changesSince(notes, runningCode))
+    // A snapshot's notes are replaced before its manifest, so they can already describe a build newer than the one offered.
+    return state.copy(changes = changesSince(notes, runningCode).filter { it.code <= state.latest.code })
 }
 
 private const val CONNECT_TIMEOUT_MS = 15_000
@@ -66,6 +72,8 @@ internal abstract class HttpUpdater(
     private val assetsBesideManifest: Boolean = false,
     /** The manifest a track's builds publish; tests point it at a local server. */
     private val manifestFor: (UpdateTrack) -> String? = { manifestUrl(it.channel) },
+    /** Where an offered build's notes are; tests point it at a local server. */
+    private val notesUrlOf: (PublishedBuild) -> String = { it.notesUrl },
 ) : Updater {
     protected val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val _update = MutableStateFlow<UpdateState>(UpdateState.Idle)
@@ -97,7 +105,7 @@ internal abstract class HttpUpdater(
         val answer = try {
             fetchLatest(manifest, assetsBesideManifest)?.let { latest ->
                 Log.i(TAG, "running $runningCode, published ${latest.version} (${latest.code})")
-                withChanges(compare(runningCode, latest), runningCode, ::fetchText)
+                withChanges(compare(runningCode, latest), runningCode, notesUrlOf(latest), ::fetchText)
             } ?: UpdateState.Failed
         } catch (e: CancellationException) {
             synchronized(stateLock) { if (manifest == currentManifest) _update.value = previous }

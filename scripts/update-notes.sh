@@ -66,8 +66,9 @@ case "$1" in
       code=$(git -C "$root" rev-list --count "$sha")
       bullets "$section" <"$path" | prefix "$code" >>"$out"
     done < <(LC_ALL=C find "$fragdir" -maxdepth 1 -type f -name '*.md' | LC_ALL=C sort)
-    # Newest code first; within a code, the order the fragments sort in.
-    sort -t $'\t' -k1,1nr -s "$out" | head -n "$limit"
+    # Newest code first; within a code, the order the fragments sort in. awk reads to the end, where head would close
+    # the pipe early and fail sort with SIGPIPE under pipefail once there are more bullets than the limit.
+    sort -t $'\t' -k1,1nr -s "$out" | awk -v limit="$limit" 'NR <= limit'
     ;;
   release)
     [ $# -eq 3 ] || usage
