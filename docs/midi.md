@@ -1,0 +1,10 @@
+# MIDI output
+
+The desktop app can play the music to a MIDI output as well, for a software synth or a DAW: pick it under Settings > MIDI output, or name it at launch with `--midi NAME` (the output whose name is or contains NAME; `--midi-list` prints them). Each note keeps its just-intonation pitch: it goes out as the nearest key plus a pitch bend, on an MPE member channel that carries only that offset. The receiver needs MPE on channels 2 to 16 with a bend range of 48 semitones, which Aether sends when it opens the port.
+
+- Play the built-in synth too: off by default, so only the output plays while it is open. An output that fails to open leaves the built-in synth playing.
+- Release: how long a channel rests before Aether retunes it. Match the longest release of the synth's sound.
+- MIDI delay: raise it if the MIDI synth sounds before the built-in one.
+- The viewer's mute ends every MIDI note and sends none until unmuted; the volume scales velocity. Ending the session or quitting ends every note sent.
+
+A software synth needs a virtual port: the IAC Driver in Audio MIDI Setup on macOS, a loopback port such as loopMIDI on Windows, or `snd-virmidi` on Linux (`sudo modprobe snd-virmidi`, then `aconnect` it to the synth). Settings lists the outputs each time it opens. Android, iOS and the web have no MIDI output.

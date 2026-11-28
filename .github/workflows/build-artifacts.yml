@@ -48,6 +48,7 @@ jobs:
   android:
     name: Android APK and AAB
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       VERSION: ${{ inputs.label }}
       CODE: ${{ inputs.code }}
@@ -133,6 +134,7 @@ jobs:
             id: windows-x64
             jar: false
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     # Windows defaults to PowerShell, which the Bash steps below do not run under.
     defaults:
       run:
@@ -181,6 +183,7 @@ jobs:
   web:
     name: Web build
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     env:
       VERSION: ${{ inputs.label }}
       CODE: ${{ inputs.code }}

@@ -19,3 +19,6 @@ settings:
     versionName: 0.1.0
     namespace: org.meshtastic.aether
     minSdk: 26 # meshtastic-sdk's floor
+    # Pinned so a Toolchain update cannot move them: a new targetSdk changes runtime behavior. Bump them on purpose.
+    compileSdk: 37
+    targetSdk: 37
