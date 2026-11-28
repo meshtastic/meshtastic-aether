@@ -16,6 +16,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.mesh.PacketKind
@@ -94,7 +95,10 @@ internal class SceneRenderer {
     private val screen = ScreenProjector()
     private val pa = Projected()
     private val pb = Projected()
-    private val halos = HaloPainter(haloSprite())
+    private val haloImage = haloSprite()
+    private val halos = HaloPainter(haloImage)
+    private val haloQuads = QuadBatch(SPRITE_SIZE.toFloat())
+    private val haloPaint = Paint().apply { shader = ImageShader(haloImage, TileMode.Clamp, TileMode.Clamp) }
     private val colors = SceneColors()
     private val look = OrbLook()
 
@@ -207,12 +211,23 @@ internal class SceneRenderer {
             ceil(size.height * inv).toInt().coerceAtLeast(1),
         )
         layer.record(small) {
+            if (canDrawQuads) haloQuads.begin()
             for (idx in 0 until screen.orbCount) {
                 val o = screen.orbAt(idx) ?: continue
                 look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
-                val c = Offset(o.projX.toFloat() * inv, o.projY.toFloat() * inv)
+                val x = o.projX.toFloat() * inv
+                val y = o.projY.toFloat() * inv
                 val r = radius * look.haloRadius * o.projScale.toFloat() * inv
-                halos.draw(this, c, r, look.haloColor, look.haloAlpha * dim)
+                val alpha = (look.haloAlpha * dim).coerceIn(0f, 1f)
+                when {
+                    alpha <= 0f || r <= 0f -> Unit
+                    canDrawQuads -> haloQuads.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
+                    else -> halos.draw(this, Offset(x, y), r, look.haloColor, alpha)
+                }
+            }
+            if (canDrawQuads) {
+                haloQuads.finish()
+                drawQuads(haloQuads, haloPaint)
             }
         }
         drawLayer(layer)

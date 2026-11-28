@@ -12,6 +12,7 @@ plugins:
 aliases:
   - ble: [jvm, android, iosArm64, iosSimulatorArm64]
   - updatable: [jvm, android]
+  - skiko: [jvm, iosArm64, iosSimulatorArm64, wasmJs]
 
 dependencies:
   - //engine: exported
