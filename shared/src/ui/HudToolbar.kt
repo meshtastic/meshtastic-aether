@@ -68,7 +68,8 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
             HudButton("Spatial view", HudIcons.Spatial, tooltips, host.onEnterSpatial)
         }
         UpdateButton(host.updater, controls) { onClick -> HudButton("Update", HudIcons.Update, tooltips, onClick) }
-        DisconnectButton(controls, host.onDisconnect, tooltips)
+        if (host.onOpenSettings != null) HudButton("Settings", HudIcons.Settings, tooltips, host.onOpenSettings)
+        DisconnectButton(controls, host.onDisconnect, host.transport, tooltips)
     }
     Column(
         Modifier.holdsHud(controls).selectableGroup(),
@@ -204,9 +205,12 @@ private fun HeadphonesButton(controls: Controls, tooltips: Boolean) {
     }
 }
 
-/** The first press arms the confirmation, the second within 3 s disconnects; the key does the same. */
+/**
+ * The first press arms the confirmation, the second within 3 s disconnects; the key does the same. The icon is the
+ * session's transport struck through, and the name is always Disconnect.
+ */
 @Composable
-private fun DisconnectButton(controls: Controls, onDisconnect: () -> Unit, tooltips: Boolean) {
+private fun DisconnectButton(controls: Controls, onDisconnect: () -> Unit, transport: LinkKind?, tooltips: Boolean) {
     val armed = controls.disconnect.armed
     val colors = MaterialTheme.colorScheme
     HudTooltip("Disconnect", tooltips) {
@@ -220,6 +224,6 @@ private fun DisconnectButton(controls: Controls, onDisconnect: () -> Unit, toolt
                 containerColor = if (armed) colors.errorContainer else Color.Unspecified,
                 contentColor = if (armed) colors.onErrorContainer else colors.error,
             ),
-        ) { HudIcon(HudIcons.Disconnect) }
+        ) { HudIcon(HudIcons.disconnect(transport)) }
     }
 }

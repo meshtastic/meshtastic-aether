@@ -55,16 +55,18 @@ internal fun MutableList<Screen>.closeSettings() {
 internal fun List<Screen>.shownTopic(): SettingsTopic? = (lastOrNull() as? Screen.SettingsDetail)?.topic
 
 /**
- * Follows the session: while [session] plays the stack is the scene alone, so Back reaches the scene's own handler,
- * and when it stops the stack returns to the connect screen.
+ * Follows the session: while [session] plays the stack is the scene, with Settings over it only when the HUD opened
+ * it, so Back reaches the scene's own handler; when it stops the stack returns to the connect screen.
  */
 internal fun MutableList<Screen>.follow(session: Session?) {
-    val top = lastOrNull()
+    val playing = session?.let { Screen.Playing(it) }
     when {
-        session != null && top != Screen.Playing(session) -> reset(Screen.Playing(session))
-        session == null && top is Screen.Playing -> reset(Screen.Connect)
+        playing != null && !(firstOrNull() == playing && drop(1).all { it.isSettings() }) -> reset(playing)
+        session == null && any { it is Screen.Playing } -> reset(Screen.Connect)
     }
 }
+
+private fun Screen.isSettings(): Boolean = this == Screen.SettingsHome || this is Screen.SettingsDetail
 
 /** The back stack shown through Navigation 3, laid out by [directive]: a settings topic beside its list when wide. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)

@@ -12,6 +12,7 @@ import org.meshtastic.aether.ui.LOCAL_NETWORK_DENIED
 
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.LinkChoice
+import org.meshtastic.aether.ui.LinkKind
 import org.meshtastic.aether.ui.LiveLink
 import org.meshtastic.aether.ui.LoopingReplaySource
 import org.meshtastic.aether.ui.PendingConnect
@@ -21,7 +22,10 @@ import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.ui.unreachableText
 import org.meshtastic.sdk.MeshtasticException
 
-/** One running session: where events come from, how to open the link, and how to close it. */
+/**
+ * One running session: where events come from, how to open the connection, how to close it, and the [transport] it
+ * runs over (null for Demo Mode and the replay).
+ */
 internal class Session(
     val source: MeshSource,
     val open: suspend () -> Unit = {},
@@ -29,11 +33,18 @@ internal class Session(
     val seed: Long = nowMillis(),
     val demo: Boolean = false,
     val failureText: (Throwable) -> String = { unreachableText(null) },
+    val transport: LinkKind? = null,
 )
 
 /** A session on a live radio link; a failed open names [target]. */
-private fun liveSession(link: LiveLink, target: String): Session =
-    Session(link.source, link::connect, link::disconnect, failureText = { unreachableText(target) })
+private fun liveSession(link: LiveLink, target: String, transport: LinkKind): Session =
+    Session(
+        link.source,
+        link::connect,
+        link::disconnect,
+        failureText = { unreachableText(target) },
+        transport = transport,
+    )
 
 /**
  * The local network permission for one session: the first [check] asks, and after a denial later checks only look,
@@ -57,6 +68,7 @@ private fun networkSession(
     link: LiveLink,
     target: String,
     host: String,
+    transport: LinkKind,
     gate: LocalNetworkGate = LocalNetworkGate(::ensureLocalNetworkPermission),
 ): Session = Session(
     link.source,
@@ -66,6 +78,7 @@ private fun networkSession(
     },
     close = link::disconnect,
     failureText = { if (gate.denied) LOCAL_NETWORK_DENIED else unreachableText(target) },
+    transport = transport,
 )
 
 internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
@@ -80,17 +93,17 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
     is LinkChoice.Tcp -> {
         val link = LiveLink.tcp(choice.host, choice.port) ?: error("TCP is not available on this target")
         Log.i("app", "session tcp ${choice.host}:${choice.port}")
-        networkSession(link, "${choice.host}:${choice.port}", choice.host)
+        networkSession(link, "${choice.host}:${choice.port}", choice.host, LinkKind.Network)
     }
     is LinkChoice.Ble -> {
         val link = LiveLink.ble(choice.radio) ?: error("Bluetooth is not available on this target")
         Log.i("app", "session ble ${choice.radio.name} ${choice.radio.address}")
-        liveSession(link, choice.radio.name ?: choice.radio.address)
+        liveSession(link, choice.radio.name ?: choice.radio.address, LinkKind.Bluetooth)
     }
     is LinkChoice.Serial -> {
         val link = LiveLink.serial(choice.path) ?: error("USB serial is not available on this target")
         Log.i("app", "session serial ${choice.path}")
-        liveSession(link, choice.label)
+        liveSession(link, choice.label, LinkKind.Serial)
     }
     is LinkChoice.WebSocket -> {
         require(choice.url.startsWith("ws://") || choice.url.startsWith("wss://")) {
@@ -98,7 +111,7 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
         }
         val link = LiveLink.webSocket(choice.url)
         Log.i("app", "session websocket ${choice.url}")
-        networkSession(link, choice.url, webSocketHost(choice.url))
+        networkSession(link, choice.url, webSocketHost(choice.url), LinkKind.WebSocket)
     }
 }
 

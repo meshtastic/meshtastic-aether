@@ -69,7 +69,7 @@ internal const val HINT_ALPHA = 0.6f
 
 /**
  * The [running] session's window: the scene, its keys and pointer, and the HUD; [onStop] ends the session and returns
- * to the connect screen.
+ * to the connect screen, and [onOpenSettings] shows Settings over the scene while the session keeps playing.
  */
 @Composable
 internal fun Running(
@@ -78,6 +78,7 @@ internal fun Running(
     look: LookState,
     host: HostWindow,
     onStop: () -> Unit,
+    onOpenSettings: (() -> Unit)? = null,
 ) {
     val sessions = running.sessions
     val platform = env.platform
@@ -133,6 +134,8 @@ internal fun Running(
                     host.onToggleFullscreen,
                     appUpdater,
                     host.onEnterSpatial?.let { enter -> { enter(spatial.open(engine, palette)) } },
+                    onOpenSettings = onOpenSettings,
+                    transport = running.session.transport,
                 ),
                 input = HudInput(platform.hasKeyboard, platform.isTelevision),
                 modifier = Modifier.align(Alignment.TopStart),
@@ -197,12 +200,12 @@ private fun SessionBack(enabled: Boolean, controls: Controls, onStop: () -> Unit
 }
 
 /**
- * The viewer's volume, silent while muted, to the session host, which applies its fade-in and any pause; a mute or
- * unmute ends a pause, so the M key is never dead.
+ * The viewer's volume, silent while muted and on the audio taper, to the session host, which applies its fade-in and
+ * any pause; a mute or unmute ends a pause, so the M key is never dead.
  */
 @Composable
 private fun MasterVolume(sessions: SessionHost, controls: Controls) {
-    LaunchedEffect(controls.effectiveVolume) { sessions.setVolume(controls.effectiveVolume) }
+    LaunchedEffect(controls.effectiveVolume) { sessions.setVolume(audioTaper(controls.effectiveVolume)) }
     var muteSeen by remember(controls) { mutableStateOf(controls.muted) }
     LaunchedEffect(controls.muted) {
         if (controls.muted == muteSeen) return@LaunchedEffect
