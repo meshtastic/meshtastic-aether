@@ -79,4 +79,33 @@ class NodeWindowTest {
         val back = w.admit(heard(1, 130_000), 130_000)
         assertEquals("Hilltop", back.filterIsInstance<MeshEvent.NodeSeen>().single().name)
     }
+
+    // A telemetry packet the rate limit dropped must not slip its sender in through its Health event.
+    @Test
+    fun `telemetry from a node outside the window does not admit it`() {
+        val w = NodeWindow(capacity = 10, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        assertTrue(w.admit(MeshEvent.Health(5, 80, null, null, 0), 0).isEmpty())
+        w.admit(heard(5), 0)
+        assertEquals(1, w.admit(MeshEvent.Health(5, 80, null, null, 0), 0).size, "a member's telemetry passes")
+    }
+
+    @Test
+    fun `a node let in keeps its NodeSeen when the member it replaces goes back to waiting`() {
+        val w = NodeWindow(capacity = 1, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1), 0)
+        w.admit(seen(1, "Old"), 0)
+        // Fill the waiting list so node 2's announcement is the oldest entry in it.
+        w.admit(seen(2, "New"), 0)
+        for (n in 3L until 3L + NodeWindow.WAITING - 1) w.admit(seen(n, "n$n"), 0)
+        val out = w.admit(heard(2, 70_000), 70_000)
+        assertEquals("New", out.filterIsInstance<MeshEvent.NodeSeen>().single().name)
+    }
+
+    // The packet clock is monotonic in the app; a backward step must not starve the bucket.
+    @Test
+    fun `a clock that steps backward does not stop packets`() {
+        val w = NodeWindow(capacity = 10, idleMillis = 60_000, packetsPerSecond = 4.0, burst = 12.0)
+        w.admit(heard(1), 0, 3_600_000)
+        assertEquals(1, w.admit(heard(1), 0, 0).size)
+    }
 }

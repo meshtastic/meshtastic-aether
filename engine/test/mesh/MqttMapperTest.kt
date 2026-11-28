@@ -1,5 +1,6 @@
 package org.meshtastic.aether.mesh
 
+import okio.ByteString
 import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.meshtastic.proto.Config
@@ -198,5 +199,33 @@ class MqttMapperTest {
             mqttSubscriptions(" msh/US/# "),
         )
         assertEquals("msh/EU_868", normalizeRootTopic("msh/EU_868/"))
+    }
+
+    // A root may itself hold /2/e/; the kind is read from the end of the topic.
+    @Test
+    fun `a map report under a root holding 2 e is still a map report`() {
+        val report = MapReport.Builder().long_name("Lakeside").build()
+        val p = decodedPacket(from = 0x31, port = PortNum.MAP_REPORT_APP, payload = MapReport.ADAPTER.encode(report))
+            .newBuilder().id(4).build()
+        val seen = assertIs<MeshEvent.NodeSeen>(MqttMapper().map("lab/2/e/test/2/map/", envelope(p), 0L).single())
+        assertEquals("Lakeside", seen.name)
+        val q = sealed(0x1234, 9, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()))
+        assertEquals(PacketKind.Text, MqttMapper().map("lab/2/map/x/2/e/LongFast/!0000beef", envelope(q), 0L).heard().kind)
+    }
+
+    // One gateway may lack the key while another publishes the same packet decoded.
+    @Test
+    fun `a decoded copy of a packet already heard names the node without sounding again`() {
+        val secret = ByteArray(16) { 7 }
+        val hash = ChannelKeys.hash("Secret", secret)
+        val user = User.Builder().long_name("Hilltop").short_name("HILL").build()
+        val payload = data(PortNum.NODEINFO_APP, User.ADAPTER.encode(user))
+        val sealedCopy = sealed(0x42, 1, payload, key = secret, hash = hash)
+        val mapper = MqttMapper()
+        mapper.map("msh/US/2/e/Secret/!0000beef", envelope(sealedCopy, "Secret"), 0L)
+        val decodedCopy = sealedCopy.newBuilder().encrypted(ByteString.EMPTY).decoded(payload).build()
+        val copy = mapper.map("msh/US/2/e/Secret/!0000cafe", envelope(decodedCopy, "Secret", "!0000cafe"), 1L)
+        assertEquals("Hilltop", copy.filterIsInstance<MeshEvent.NodeSeen>().single().name)
+        assertTrue(copy.none { it is MeshEvent.PacketHeard })
     }
 }

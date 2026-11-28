@@ -27,16 +27,25 @@ internal class NodeWindow(
     private var tokens = burst
     private var refilledAt = Long.MIN_VALUE
 
-    /** The events to pass on for [e]: none, [e] itself, or [e] after the evictions and announcement that admit it. */
-    fun admit(e: MeshEvent, nowMillis: Long): List<MeshEvent> = when (e) {
+    /**
+     * The events to pass on for [e]: none, [e] itself, or [e] after the evictions and announcement that admit it.
+     * [nowMillis] stamps the events this adds; [elapsedMillis], from a monotonic clock, paces the rate limit and
+     * decides who is idle, so a wall-clock step neither stalls packets nor evicts an active member.
+     */
+    fun admit(e: MeshEvent, nowMillis: Long, elapsedMillis: Long = nowMillis): List<MeshEvent> = when (e) {
         is MeshEvent.PacketHeard -> {
             // A member heard is not idle, even when the rate limit drops the packet.
-            if (e.from in members) members[e.from] = nowMillis
-            if (hasRoom(e.from, nowMillis) && takeToken(nowMillis)) gate(e.from, e, nowMillis) else emptyList()
+            if (e.from in members) members[e.from] = elapsedMillis
+            if (hasRoom(e.from, elapsedMillis) && takeToken(elapsedMillis)) {
+                gate(e.from, e, nowMillis, elapsedMillis)
+            } else {
+                emptyList()
+            }
         }
         is MeshEvent.NodeSeen -> seen(e)
-        is MeshEvent.Environment -> gate(e.node, e, nowMillis)
-        is MeshEvent.Health -> gate(e.node, e, nowMillis)
+        // Telemetry rides on a packet, which admits its sender first; a sender whose packet was dropped stays out.
+        is MeshEvent.Environment -> if (e.node in members) listOf(e) else emptyList()
+        is MeshEvent.Health -> if (e.node in members) listOf(e) else emptyList()
         is MeshEvent.Neighbors -> neighbors(e)
         is MeshEvent.Route -> if (e.nodes.all { it in members }) listOf(e) else emptyList()
         else -> listOf(e)
@@ -70,43 +79,43 @@ internal class NodeWindow(
      * [e] from [node], with any eviction and the node's announcement ahead of it; empty while the window is full and
      * no member is idle.
      */
-    private fun gate(node: Long, e: MeshEvent, nowMillis: Long): List<MeshEvent> {
+    private fun gate(node: Long, e: MeshEvent, nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
         val known = node in members
         // The key, not the entry: an entry may not be read once its map has changed.
-        val idle = if (known || members.size < capacity) null else idlest(nowMillis)
+        val idle = if (known || members.size < capacity) null else idlest(elapsedMillis)
         val admitted = known || members.size < capacity || idle != null
+        if (!admitted) return emptyList()
+        // Taken before the idle member goes back to waiting, which could push this announcement out.
+        val announcement = if (known) null else waiting.remove(node)
         val out = ArrayList<MeshEvent>()
         if (idle != null) {
             members.remove(idle)
             announced.remove(idle)?.let(::wait)
             out += MeshEvent.NodeGone(idle, nowMillis)
         }
-        if (admitted) {
-            members[node] = nowMillis
-            if (!known) {
-                waiting.remove(node)?.let {
-                    announced[node] = it
-                    out += it.copy(firstThisSession = true, atMillis = nowMillis)
-                }
-            }
-            out += e
+        members[node] = elapsedMillis
+        announcement?.let {
+            announced[node] = it
+            out += it.copy(firstThisSession = true, atMillis = nowMillis)
         }
+        out += e
         return out
     }
 
     /** The member silent longest, when it has been silent at least [idleMillis]. */
-    private fun idlest(nowMillis: Long): Long? =
-        members.entries.minByOrNull { it.value }?.takeIf { nowMillis - it.value >= idleMillis }?.key
+    private fun idlest(elapsedMillis: Long): Long? =
+        members.entries.minByOrNull { it.value }?.takeIf { elapsedMillis - it.value >= idleMillis }?.key
 
     /** Whether [node] is a member or could become one now. */
-    private fun hasRoom(node: Long, nowMillis: Long): Boolean =
-        node in members || members.size < capacity || idlest(nowMillis) != null
+    private fun hasRoom(node: Long, elapsedMillis: Long): Boolean =
+        node in members || members.size < capacity || idlest(elapsedMillis) != null
 
-    private fun takeToken(nowMillis: Long): Boolean {
+    private fun takeToken(elapsedMillis: Long): Boolean {
         if (refilledAt != Long.MIN_VALUE) {
-            tokens = minOf(burst, tokens + (nowMillis - refilledAt) * packetsPerSecond / MILLIS_PER_SECOND)
+            val since = (elapsedMillis - refilledAt).coerceAtLeast(0)
+            tokens = minOf(burst, tokens + since * packetsPerSecond / MILLIS_PER_SECOND)
         }
-        refilledAt = nowMillis
+        refilledAt = elapsedMillis
         if (tokens < 1.0) return false
         tokens -= 1.0
         return true

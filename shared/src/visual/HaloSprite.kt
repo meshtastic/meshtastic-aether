@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import org.meshtastic.aether.readyToDraw
 import kotlin.math.roundToInt
@@ -72,16 +71,15 @@ internal class HaloPainter(private val sprite: ImageBitmap) {
         if (alpha <= 0f || radius <= 0f) return
         paint.colorFilter = filterFor(color)
         paint.alpha = alpha.coerceIn(0f, 1f)
-        // One scaled draw, not a save, transform and restore around it: hundreds of halos a frame on a TV's CPU.
+        // One scaled draw between two translates, not a save and restore: hundreds of halos a frame on a TV's CPU. The
+        // translate keeps the fractional position, which the quarter-size halo layer would otherwise round to 4 pixels.
         val side = (2 * radius).roundToInt().coerceAtLeast(1)
+        val left = center.x - side / 2f
+        val top = center.y - side / 2f
         scope.drawIntoCanvas { canvas ->
-            canvas.drawImageRect(
-                sprite,
-                srcSize = SPRITE_FULL,
-                dstOffset = IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt()),
-                dstSize = IntSize(side, side),
-                paint = paint,
-            )
+            canvas.translate(left, top)
+            canvas.drawImageRect(sprite, srcSize = SPRITE_FULL, dstSize = IntSize(side, side), paint = paint)
+            canvas.translate(-left, -top)
         }
     }
 }

@@ -14,6 +14,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
@@ -268,7 +269,8 @@ class AmbientEngine(
                 delay(backoff.next())
             }
         }
-        link.collectLatest { state ->
+        // Only Connected and Lost steer the reopen: the Connecting a reopen itself causes must not cancel it.
+        link.filter { it == LinkState.Connected || it == LinkState.Lost }.collectLatest { state ->
             when (state) {
                 LinkState.Connected -> backoff.reset()
                 LinkState.Lost -> while (true) {

@@ -6,12 +6,20 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlin.coroutines.CoroutineContext
+import kotlin.time.TimeSource
 
 /** A message from the broker: the [topic] it was published on and its [payload] bytes. */
 class MqttFrame(val topic: String, val payload: ByteArray)
 
 /** Where the broker connection stands, in the terms [MqttMeshSource] needs. */
-enum class BrokerState { Connecting, Connected, Disconnected }
+enum class BrokerState {
+    Connecting,
+    Connected,
+    Disconnected,
+
+    /** Disconnected after the subscriptions were accepted, whether or not [Connected] was seen in between. */
+    Lost,
+}
 
 /** The slice of an MQTT client the source reads, so tests feed frames without a broker. */
 interface MqttFeed {
@@ -30,6 +38,7 @@ class MqttMeshSource(
     private val keys: List<ByteArray>,
     private val nowMillis: () -> Long,
     private val decodeContext: CoroutineContext = Dispatchers.Default,
+    private val elapsedMillis: () -> Long = monotonicMillis(),
 ) : MeshSource {
     override val events: Flow<MeshEvent> = channelFlow {
         val mapper = MqttMapper(keys)
@@ -37,7 +46,8 @@ class MqttMeshSource(
         launch {
             feed.frames.collect { f ->
                 val now = nowMillis()
-                for (e in mapper.map(f.topic, f.payload, now)) window.admit(e, now).forEach { send(it) }
+                val elapsed = elapsedMillis()
+                for (e in mapper.map(f.topic, f.payload, now)) window.admit(e, now, elapsed).forEach { send(it) }
             }
         }
         var wasConnected = false
@@ -48,8 +58,15 @@ class MqttMeshSource(
                 // The client starts out disconnected, and a first connect that fails throws to the engine, which shows
                 // why and retries; only a drop after a connection is Lost.
                 BrokerState.Disconnected -> if (wasConnected) LinkState.Lost else LinkState.Connecting
+                BrokerState.Lost -> LinkState.Lost.also { wasConnected = true }
             }
             send(MeshEvent.Link(link, nowMillis()))
         }
     }.flowOn(decodeContext)
+}
+
+/** Milliseconds since this was called, from a clock that wall-clock changes do not move. */
+private fun monotonicMillis(): () -> Long {
+    val start = TimeSource.Monotonic.markNow()
+    return { start.elapsedNow().inWholeMilliseconds }
 }

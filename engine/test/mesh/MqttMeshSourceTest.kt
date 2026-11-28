@@ -39,6 +39,18 @@ class MqttMeshSourceTest {
         assertEquals(listOf(LinkState.Connecting, LinkState.Connecting, LinkState.Connected, LinkState.Lost), states)
     }
 
+    // The link reports a drop after the subscribe as Lost, so a Connected the collector missed still leads to a reopen.
+    @Test
+    fun `a drop after a subscribe is Lost even when Connected was not seen`() = runTest {
+        val feed = FakeBroker()
+        val got = mutableListOf<MeshEvent>()
+        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT), { 0L }, EmptyCoroutineContext).events.collect { got += it } }
+        runCurrent()
+        feed.state.value = BrokerState.Lost
+        runCurrent()
+        assertEquals(LinkState.Lost, got.filterIsInstance<MeshEvent.Link>().last().state)
+    }
+
     @Test
     fun `a frame from the broker reaches the engine as a heard packet`() = runTest {
         val feed = FakeBroker()

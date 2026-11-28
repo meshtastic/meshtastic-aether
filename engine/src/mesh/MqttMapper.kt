@@ -28,13 +28,21 @@ internal class MqttMapper(private val keys: List<ByteArray> = listOf(ChannelKeys
         val kind = topicKind(topic)
         val envelope = kind?.let { decodeOrNull(ServiceEnvelope.ADAPTER, payload) }
         val raw = envelope?.packet?.takeIf { it.from != 0 }
-            ?.takeIf { recent.firstSighting(it.from.toNodeNum(), it.id.toNodeNum()) }
-        if (kind == null || envelope == null || raw == null) return emptyList()
-        val packet = decrypt(raw, envelope.channel_id)
-        return when (kind) {
-            TopicKind.Map -> listOfNotNull(mapReport(packet, nowMillis))
-            TopicKind.Encrypted -> packetEvents(packet, nowMillis)
+        return when {
+            kind == null || envelope == null || raw == null -> emptyList()
+            !recent.firstSighting(raw.from.toNodeNum(), raw.id.toNodeNum()) -> copyFacts(kind, raw, nowMillis)
+            kind == TopicKind.Map -> listOfNotNull(mapReport(decrypt(raw, envelope.channel_id), nowMillis))
+            else -> packetEvents(decrypt(raw, envelope.channel_id), nowMillis)
         }
+    }
+
+    /**
+     * A copy another gateway published already decoded can name a node the first, encrypted copy could not: its facts
+     * count, its sound does not. Only decoded copies are read, so the firehose's duplicates cost no decryption.
+     */
+    private fun copyFacts(kind: TopicKind, raw: MeshPacket, nowMillis: Long): List<MeshEvent> {
+        if (raw.decoded == null || kind != TopicKind.Encrypted) return emptyList()
+        return listOfNotNull(nodes.learn(raw.from.toNodeNum(), raw)?.seen(nowMillis))
     }
 
     private fun packetEvents(p: MeshPacket, nowMillis: Long): List<MeshEvent> {
@@ -92,12 +100,25 @@ internal class MqttMapper(private val keys: List<ByteArray> = listOf(ChannelKeys
 
 private enum class TopicKind { Encrypted, Map }
 
-/** `<root>/2/e/<channel>/<gateway>` carries protobuf packets and `<root>/2/map/` map reports; JSON is skipped. */
-private fun topicKind(topic: String): TopicKind? = when {
-    topic.contains("/2/e/") -> TopicKind.Encrypted
-    topic.contains("/2/map/") || topic.endsWith("/2/map") -> TopicKind.Map
-    else -> null
+/**
+ * `<root>/2/e/<channel>/<gateway>` carries protobuf packets and `<root>/2/map/` map reports; JSON is skipped. Read from
+ * the end, so a root that itself holds `/2/e/` or `/2/map/` is not taken for the kind.
+ */
+private fun topicKind(topic: String): TopicKind? {
+    val levels = topic.trimEnd('/').split('/')
+    return when {
+        levels.endsWith(MAP_LEVELS) -> TopicKind.Map
+        levels.dropLast(2).endsWith(ENCRYPTED_LEVELS) -> TopicKind.Encrypted
+        else -> null
+    }
 }
+
+private val MAP_LEVELS = listOf("2", "map")
+
+/** An encrypted packet's topic ends in `2/e/<channel>/<gateway>`. */
+private val ENCRYPTED_LEVELS = listOf("2", "e")
+
+private fun List<String>.endsWith(tail: List<String>) = size >= tail.size && subList(size - tail.size, size) == tail
 
 private fun <T> decodeOrNull(adapter: ProtoAdapter<T>, bytes: ByteArray): T? = try {
     adapter.decode(bytes)

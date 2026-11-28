@@ -1,5 +1,6 @@
 package org.meshtastic.aether.ui
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -103,7 +104,10 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
 
     override val frames: Flow<MqttFrame> = client.messages.map { MqttFrame(it.topic, it.payload.toByteArray()) }
 
-    /** Whether this connection's subscriptions were accepted; the link is Connected only after that. */
+    /**
+     * Whether this connection's subscriptions were accepted; the link is Connected only after that. It stays set
+     * through a drop, until the next [connect], so the drop reads as Lost even when Connected was never collected.
+     */
     private val subscribed = MutableStateFlow(false)
 
     // The client reports Connected before the subscribe; telling the engine then would end its reopen mid-subscribe.
@@ -111,7 +115,7 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
         when (c) {
             ConnectionState.Connecting, is ConnectionState.Reconnecting -> BrokerState.Connecting
             ConnectionState.Connected -> if (sub) BrokerState.Connected else BrokerState.Connecting
-            is ConnectionState.Disconnected -> BrokerState.Disconnected
+            is ConnectionState.Disconnected -> if (sub) BrokerState.Lost else BrokerState.Disconnected
         }
     }
 
@@ -129,12 +133,15 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
             subscribed.value = true
         } catch (e: MqttException) {
             throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
-        } catch (e: RedirectRefused) {
-            throw MeshtasticException.Transport(e.message.orEmpty(), e)
         } catch (e: TimeoutCancellationException) {
             // The client's own deadline, such as a SUBACK that never comes: a failure to retry, not our cancellation.
             if (!currentCoroutineContext().isActive) throw e
             throw MeshtasticException.Transport("The broker did not answer in time", e)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: IllegalStateException) {
+            // A refused redirect, or a drop between CONNACK and the subscribe ("Not connected"): both are retried.
+            throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
         }
     }
 
