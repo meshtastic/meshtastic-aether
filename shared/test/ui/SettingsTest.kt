@@ -2,6 +2,7 @@ package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.midi.MidiChoice
+import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -115,13 +116,22 @@ class SettingsTest {
         }
     }
 
-    // Regression: the Projector default for a fullscreen launch must yield to a look the person saved or flagged.
+    // Regression: the Projector default for a fullscreen launch must yield to a brightness the person saved or flagged.
     @Test
-    fun `the saved look is null until one is chosen`() {
+    fun `the saved brightness is null until one is set`() {
         val store = MemoryStore()
-        assertNull(Settings(store).savedPalette)
-        Settings(store).palette = PaletteChoice.Standard
-        assertEquals(PaletteChoice.Standard, Settings(store).savedPalette)
+        assertNull(Settings(store).savedBrightness)
+        Settings(store).brightness = 0.4f
+        assertEquals(0.4f, Settings(store).savedBrightness)
+    }
+
+    // A look saved before the slider replaced the Look menu must come back as that look, not as the default.
+    @Test
+    fun `a look saved by an older build reads as its place on the slider`() {
+        val store = MemoryStore().also { it.put("palette", "OledNight") }
+        assertEquals(Brightness.preset(PaletteChoice.OledNight), Settings(store).savedBrightness)
+        Settings(store).brightness = 0.9f
+        assertEquals(0.9f, Settings(store).brightness)
     }
 
     // The MIDI choices come back on the next launch; a hand-edited or older value must not open a bad output or set a
@@ -153,13 +163,17 @@ class SettingsTest {
     }
 
     @Test
-    fun `the palette defaults to standard and reads back what was chosen`() {
+    fun `the brightness defaults to standard and junk reads as the default`() {
         val store = MemoryStore()
-        assertEquals(PaletteChoice.Standard, Settings(store).palette)
-        Settings(store).palette = PaletteChoice.OledNight
-        assertEquals(PaletteChoice.OledNight, Settings(store).palette)
+        assertEquals(Brightness.preset(PaletteChoice.Standard), Settings(store).brightness)
         store.put("palette", "Neon")
-        assertEquals(PaletteChoice.Standard, Settings(store).palette)
+        assertEquals(Brightness.preset(PaletteChoice.Standard), Settings(store).brightness)
+        for (junk in listOf("loud", "NaN", "Infinity")) {
+            store.put("brightness", junk)
+            assertEquals(Brightness.preset(PaletteChoice.Standard), Settings(store).brightness, "junk '$junk'")
+        }
+        store.put("brightness", "3")
+        assertEquals(1f, Settings(store).brightness)
     }
 
     // Port rules: the phone API default is 4403 and a TCP port is 1..65535.

@@ -3,15 +3,12 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -27,28 +24,20 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
-import org.meshtastic.aether.theme.PaletteChoice
 
-/** One toolbar on wide windows; on a narrow one the volume and look share a row above the actions. */
+/** One toolbar on wide windows; on a narrow one the volume and brightness share a row above the actions. */
 @Composable
 internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stacked: Boolean) {
     val focusFirst = remember { FocusRequester() }
@@ -57,7 +46,7 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
     val colors = FloatingToolbarDefaults.standardFloatingToolbarColors()
     val volume: @Composable RowScope.() -> Unit = {
         VolumeButton(controls, tooltips, Modifier.focusRequester(focusFirst))
-        LookMenu(controls, host.palette, host.onPalette, tooltips)
+        BrightnessButton(host.brightness, controls, tooltips)
     }
     val actions: @Composable RowScope.() -> Unit = {
         HeadphonesButton(controls, tooltips)
@@ -126,57 +115,6 @@ private fun SettingsButton(updateReady: Boolean, tooltips: Boolean, onClick: () 
         ) {
             BadgedBox(badge = { if (updateReady) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
                 HudIcon(HudIcons.Settings)
-            }
-        }
-    }
-}
-
-/**
- * The look as one toolbar button that shows the current look's icon and opens a menu of the three, each with its icon
- * and a check on the selected one. A screen reader hears "Look" and the current look's name; the HUD does not hide
- * while the menu is open.
- */
-@Composable
-private fun LookMenu(
-    controls: Controls,
-    palette: PaletteChoice,
-    onPalette: (PaletteChoice) -> Unit,
-    tooltips: Boolean,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    LaunchedEffect(expanded) { controls.menuOpen = expanded }
-    DisposableEffect(Unit) { onDispose { controls.menuOpen = false } }
-    Box {
-        HudTooltip("Look", tooltips && !expanded) {
-            IconButton(
-                onClick = { expanded = true },
-                modifier = Modifier.size(MinTouch).semantics {
-                    contentDescription = "Look"
-                    stateDescription = palette.label
-                    role = Role.DropdownList
-                },
-            ) { HudIcon(HudIcons.look(palette)) }
-        }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            for (choice in PaletteChoice.entries) {
-                val selected = choice == palette
-                DropdownMenuItem(
-                    text = { Text(choice.label) },
-                    onClick = {
-                        onPalette(choice)
-                        expanded = false
-                    },
-                    modifier = Modifier.semantics {
-                        this.selected = selected
-                        role = Role.RadioButton
-                    },
-                    leadingIcon = { HudIcon(HudIcons.look(choice)) },
-                    trailingIcon = if (selected) {
-                        { HudIcon(HudIcons.Check) }
-                    } else {
-                        null
-                    },
-                )
             }
         }
     }

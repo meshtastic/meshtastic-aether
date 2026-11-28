@@ -17,12 +17,14 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.theme.AmbientTheme
-import org.meshtastic.aether.theme.PaletteChoice
+import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.Controls
 import org.meshtastic.aether.ui.EngineStatus
 import org.meshtastic.aether.ui.HudHost
 import org.meshtastic.aether.ui.HudInput
 import org.meshtastic.aether.ui.KeyAction
+import org.meshtastic.aether.ui.MemoryStore
+import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.StatusOverlay
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,7 +49,7 @@ class HudKeysUiTest {
                     StatusOverlay(
                         status = EngineStatus(),
                         controls = controls,
-                        host = HudHost(PaletteChoice.Standard, {}, {}, onToggleFullscreen = {}),
+                        host = HudHost(BrightnessState(0.65f, Settings(MemoryStore())), {}, onToggleFullscreen = {}),
                         input = HudInput(hasKeyboard = true, isTelevision = true),
                     )
                 }

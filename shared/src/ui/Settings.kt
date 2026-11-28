@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.meshtastic.aether.midi.MidiChoice
+import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 
 /** A small persistent string store; the platform supplies the real one. Implementations must not throw. */
@@ -31,7 +32,7 @@ internal class MemoryStore : KeyValueStore {
     }
 }
 
-/** What the app remembers between launches: the last link choice, the palette, the volume and the mute. */
+/** What the app remembers between launches: the last link choice, the brightness, the volume and the mute. */
 internal class Settings(private val store: KeyValueStore) {
     /**
      * The link to reconnect to; null when none was saved. A choice that cannot be encoded leaves the saved link as it
@@ -47,18 +48,22 @@ internal class Settings(private val store: KeyValueStore) {
             encodeLink(value)?.let { store.put(KEY_LINK, it) }
         }
 
-    /** The palette the person chose, or null when none was ever saved. */
-    val savedPalette: PaletteChoice?
-        get() = PaletteChoice.entries.firstOrNull { it.name == store.get(KEY_PALETTE) }
+    /**
+     * The brightness the person set, 0..1, or null when none was ever saved. A look saved before the slider replaced
+     * the Look menu reads as that look's place on the slider.
+     */
+    val savedBrightness: Float?
+        get() = store.get(KEY_BRIGHTNESS)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
+            ?: PaletteChoice.entries.firstOrNull { it.name == store.get(KEY_PALETTE) }?.let(Brightness::preset)
 
     /** The link type last chosen on the connect screen, by name; the screen opens on it next time. */
     var linkKind: String?
         get() = store.get(KEY_LINK_KIND)
         set(value) = if (value == null) store.remove(KEY_LINK_KIND) else store.put(KEY_LINK_KIND, value)
 
-    var palette: PaletteChoice
-        get() = savedPalette ?: PaletteChoice.Standard
-        set(value) = store.put(KEY_PALETTE, value.name)
+    var brightness: Float
+        get() = savedBrightness ?: Brightness.preset(PaletteChoice.Standard)
+        set(value) = store.put(KEY_BRIGHTNESS, value.coerceIn(0f, 1f).toString())
 
     /** Master volume 0..1 before muting; full when nothing valid is saved. */
     var volume: Float
@@ -101,6 +106,7 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_LINK = "link"
         const val KEY_LINK_KIND = "link_kind"
         const val KEY_PALETTE = "palette"
+        const val KEY_BRIGHTNESS = "brightness"
         const val KEY_VOLUME = "volume"
         const val KEY_MUTED = "muted"
     }

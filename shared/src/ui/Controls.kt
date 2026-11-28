@@ -2,6 +2,7 @@ package org.meshtastic.aether.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -97,14 +98,13 @@ internal class Controls(volume: Float = 1f, headphones: Boolean = false) {
     /** A pointer is down on a HUD control; the auto-hide timer waits. */
     var pressed by mutableStateOf(false)
 
-    /** A HUD menu is open (it takes focus into its own popup); the auto-hide timer waits. */
-    var menuOpen by mutableStateOf(false)
+    /** How many HUD popouts (the volume and brightness sliders) are open; the auto-hide timer waits while any is. */
+    var popouts by mutableIntStateOf(0)
 
-    /** A HUD popout (the volume slider) is open; the auto-hide timer waits. */
-    var popoutOpen by mutableStateOf(false)
+    val popoutOpen: Boolean get() = popouts > 0
 
     /** Whether the viewer is using a HUD control right now. */
-    val held: Boolean get() = focusWithin || pressed || menuOpen || popoutOpen
+    val held: Boolean get() = focusWithin || pressed || popoutOpen
 
     /** Volume 0..1 before muting. */
     var volume by mutableFloatStateOf(volume.coerceIn(0f, 1f))
