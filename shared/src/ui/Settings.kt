@@ -39,13 +39,13 @@ internal class Settings(private val store: KeyValueStore) {
      * was.
      */
     var link: LinkChoice?
-        get() = store.get(KEY_LINK)?.let(::decodeLink)
+        get() = store.get(KEY_CONNECTION)?.let(::decodeLink)
         set(value) {
             if (value == null) {
-                store.remove(KEY_LINK)
+                store.remove(KEY_CONNECTION)
                 return
             }
-            encodeLink(value)?.let { store.put(KEY_LINK, it) }
+            encodeLink(value)?.let { store.put(KEY_CONNECTION, it) }
         }
 
     /**
@@ -57,9 +57,9 @@ internal class Settings(private val store: KeyValueStore) {
             ?: PaletteChoice.entries.firstOrNull { it.name == store.get(KEY_PALETTE) }?.let(Brightness::preset)
 
     /** The link type last chosen on the connect screen, by name; the screen opens on it next time. */
-    var linkKind: String?
-        get() = store.get(KEY_LINK_KIND)
-        set(value) = if (value == null) store.remove(KEY_LINK_KIND) else store.put(KEY_LINK_KIND, value)
+    var lastTransport: String?
+        get() = store.get(KEY_TRANSPORT)
+        set(value) = if (value == null) store.remove(KEY_TRANSPORT) else store.put(KEY_TRANSPORT, value)
 
     var brightness: Float
         get() = savedBrightness ?: Brightness.preset(PaletteChoice.Standard)
@@ -103,8 +103,10 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_MIDI_RELEASE = "midi_release"
         const val KEY_MIDI_LATENCY = "midi_latency"
         const val KEY_HEADPHONES = "headphones"
-        const val KEY_LINK = "link"
-        const val KEY_LINK_KIND = "link_kind"
+
+        // The stored names predate the Connection and Transport names; changing them would forget saved choices.
+        const val KEY_CONNECTION = "link"
+        const val KEY_TRANSPORT = "link_kind"
         const val KEY_PALETTE = "palette"
         const val KEY_BRIGHTNESS = "brightness"
         const val KEY_VOLUME = "volume"

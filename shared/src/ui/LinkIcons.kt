@@ -107,12 +107,12 @@ internal object LinkIcons {
         )
     }
 
-    fun of(kind: LinkKind): ImageVector = when (kind) {
-        LinkKind.Network -> Wifi
-        LinkKind.Bluetooth -> Bluetooth
-        LinkKind.Serial -> Usb
-        LinkKind.WebSocket -> Language
-        LinkKind.Mqtt -> Cloud
-        LinkKind.Demo -> PlayArrow
+    fun of(kind: Transport): ImageVector = when (kind) {
+        Transport.Network -> Wifi
+        Transport.Bluetooth -> Bluetooth
+        Transport.Serial -> Usb
+        Transport.WebSocket -> Language
+        Transport.Mqtt -> Cloud
+        Transport.Demo -> PlayArrow
     }
 }

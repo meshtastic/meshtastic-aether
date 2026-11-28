@@ -35,8 +35,8 @@ class MqttMeshSourceTest {
         runCurrent()
         feed.state.value = BrokerState.Disconnected
         runCurrent()
-        val states = got.filterIsInstance<MeshEvent.Link>().map { it.state }
-        assertEquals(listOf(LinkState.Connecting, LinkState.Connecting, LinkState.Connected, LinkState.Lost), states)
+        val states = got.filterIsInstance<MeshEvent.Connection>().map { it.state }
+        assertEquals(listOf(ConnectionState.Connecting, ConnectionState.Connecting, ConnectionState.Connected, ConnectionState.Lost), states)
     }
 
     // The link reports a drop after the subscribe as Lost, so a Connected the collector missed still leads to a reopen.
@@ -48,7 +48,7 @@ class MqttMeshSourceTest {
         runCurrent()
         feed.state.value = BrokerState.Lost
         runCurrent()
-        assertEquals(LinkState.Lost, got.filterIsInstance<MeshEvent.Link>().last().state)
+        assertEquals(ConnectionState.Lost, got.filterIsInstance<MeshEvent.Connection>().last().state)
     }
 
     @Test

@@ -54,8 +54,8 @@ class ConnectScreenUiTest {
         height: Int = 600,
         chosen: MutableList<LinkChoice> = mutableListOf(),
         focusChooser: Boolean = false,
-        lastKind: LinkKind? = null,
-        onKind: (LinkKind) -> Unit = {},
+        lastTransport: Transport? = null,
+        onKind: (Transport) -> Unit = {},
         secureWebSocket: Boolean = false,
         serial: Boolean = false,
         fontScale: Float = 1f,
@@ -66,7 +66,7 @@ class ConnectScreenUiTest {
                 Box(Modifier.size(width.dp, height.dp)) {
                     ConnectScreen(
                         chosen::add,
-                        ConnectContext(pending, failure, LinkChoice.Tcp("node.local", 4403), lastKind),
+                        ConnectContext(pending, failure, LinkChoice.Tcp("node.local", 4403), lastTransport),
                         target = ConnectTarget(
                             supportsTcp = true,
                             bluetooth = false,
@@ -100,14 +100,14 @@ class ConnectScreenUiTest {
 
     @Test
     fun `the screen opens on Network and on the last chosen kind once there is one`() = runComposeUiTest {
-        var shown by androidx.compose.runtime.mutableStateOf<LinkKind?>(null)
+        var shown by androidx.compose.runtime.mutableStateOf<Transport?>(null)
         setContent {
             AmbientTheme {
                 Box(Modifier.size(800.dp, 600.dp)) {
                     androidx.compose.runtime.key(shown) {
                         ConnectScreen(
                             {},
-                            ConnectContext(null, null, lastKind = shown),
+                            ConnectContext(null, null, lastTransport = shown),
                             target = ConnectTarget(supportsTcp = true, bluetooth = false),
                         )
                     }
@@ -116,19 +116,19 @@ class ConnectScreenUiTest {
         }
         waitForIdle()
         onNode(hasContentDescription("Network") and hasClickAction()).assertIsSelected()
-        shown = LinkKind.Demo
+        shown = Transport.Demo
         waitForIdle()
         onNode(hasContentDescription("Demo") and hasClickAction()).assertIsSelected()
     }
 
     @Test
     fun `choosing a link kind reports it so it can be remembered`() = runComposeUiTest {
-        val kinds = mutableListOf<LinkKind>()
+        val kinds = mutableListOf<Transport>()
         show(onKind = { kinds += it })
         waitForIdle()
         onNode(hasContentDescription("Demo") and hasClickAction()).performClick()
         waitForIdle()
-        assertEquals(listOf(LinkKind.Demo), kinds)
+        assertEquals(listOf(Transport.Demo), kinds)
     }
 
     // An HTTPS page can only open wss://, and the native apps would refuse a stock node's self-signed certificate.
@@ -141,7 +141,7 @@ class ConnectScreenUiTest {
                     androidx.compose.runtime.key(secure) {
                         ConnectScreen(
                             {},
-                            ConnectContext(null, null, lastKind = LinkKind.WebSocket),
+                            ConnectContext(null, null, lastTransport = Transport.WebSocket),
                             target = ConnectTarget(supportsTcp = true, bluetooth = false, secureWebSocket = secure),
                         )
                     }

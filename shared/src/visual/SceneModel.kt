@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.LinkState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mood.ParamValues
@@ -380,7 +380,7 @@ class SceneModel(internal val sampleRate: Int) {
     /** Queues [e]; for a packet, [dueFrame] is when its note sounds. Packets during warm-up are state, not sound. */
     fun onEvent(e: MeshEvent, dueFrame: Long) {
         when (e) {
-            is MeshEvent.Link -> warming = e.state == LinkState.WarmingUp
+            is MeshEvent.Connection -> warming = e.state == ConnectionState.WarmingUp
             is MeshEvent.NodeSeen -> roster.seen(e, lastFrame)
             is MeshEvent.Health -> roster.health(e, lastFrame)
             is MeshEvent.NodeGone -> roster.remove(e.node)

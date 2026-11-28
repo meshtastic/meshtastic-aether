@@ -242,11 +242,11 @@ internal object HudIcons {
      * Disconnect for the session's [transport], as the transport's own symbol struck through; a session with no
      * transport (Demo Mode, the replay) stops instead.
      */
-    fun disconnect(transport: LinkKind?): ImageVector = when (transport) {
-        LinkKind.Network, LinkKind.WebSocket -> WifiOff
-        LinkKind.Bluetooth -> BluetoothDisabled
-        LinkKind.Serial -> UsbOff
-        LinkKind.Mqtt -> CloudOff
-        LinkKind.Demo, null -> StopCircle
+    fun disconnect(transport: Transport?): ImageVector = when (transport) {
+        Transport.Network, Transport.WebSocket -> WifiOff
+        Transport.Bluetooth -> BluetoothDisabled
+        Transport.Serial -> UsbOff
+        Transport.Mqtt -> CloudOff
+        Transport.Demo, null -> StopCircle
     }
 }

@@ -1,7 +1,7 @@
 package org.meshtastic.aether.music
 
 import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.abs
@@ -35,7 +35,7 @@ class ExpressionTest {
     private fun Composer.know(node: Long, at: GeoPoint? = null, first: Boolean = false, atMs: Long = t0) =
         onEvent(MeshEvent.NodeSeen(node, null, at, first, atMs))
 
-    private fun Composer.connected() = onEvent(MeshEvent.Link(LinkState.Connected, t0))
+    private fun Composer.connected() = onEvent(MeshEvent.Connection(ConnectionState.Connected, t0))
 
     private fun Composer.drive(fromFrame: Long, seconds: Int, minute: Int = 600, epochOffsetMs: Long = 0L): List<NoteEvent> {
         val out = ArrayList<NoteEvent>()
@@ -363,7 +363,7 @@ class ExpressionTest {
         c.advance(0, lookahead, moment(0))
         for (n in 100L..104L) c.know(n, first = true)
         c.know(200L, first = false)
-        c.onEvent(MeshEvent.Link(LinkState.WarmingUp, t0))
+        c.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, t0))
         c.know(201L, first = true)
         val notes = c.drive(step, 100).filter { it.voice == Voice.Pad && it.node != null }
         val voices = notes.map { it.node }.toSet()

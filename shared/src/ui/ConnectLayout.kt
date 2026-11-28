@@ -186,16 +186,16 @@ private fun Brand() {
 }
 
 /** The pane's title, naming the chosen link so it reads even when the chooser shows only icons. */
-internal fun paneHeading(kind: LinkKind): String = when (kind) {
-    LinkKind.Network -> "Connect over Network"
-    LinkKind.Bluetooth -> "Connect over Bluetooth"
-    LinkKind.Serial -> "Connect over USB"
-    LinkKind.WebSocket -> "Connect over WebSocket"
-    LinkKind.Mqtt -> "Connect over MQTT"
-    LinkKind.Demo -> "Demo Mode"
+internal fun paneHeading(kind: Transport): String = when (kind) {
+    Transport.Network -> "Connect over Network"
+    Transport.Bluetooth -> "Connect over Bluetooth"
+    Transport.Serial -> "Connect over USB"
+    Transport.WebSocket -> "Connect over WebSocket"
+    Transport.Mqtt -> "Connect over MQTT"
+    Transport.Demo -> "Demo Mode"
 }
 
 @Composable
-internal fun PaneHeading(kind: LinkKind) {
+internal fun PaneHeading(kind: Transport) {
     Text(paneHeading(kind), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
 }

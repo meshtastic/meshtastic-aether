@@ -3,7 +3,7 @@ package org.meshtastic.aether.mood
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.test.Test
@@ -408,7 +408,7 @@ class MeshMoodTest {
     @Test
     fun `a connect burst during warm up feeds no signal`() {
         val m = MeshMood()
-        m.onEvent(MeshEvent.Link(LinkState.WarmingUp, 0))
+        m.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, 0))
         for (i in 0 until 60) m.onEvent(packet(1L + i % 20, 100L + i * 10))
         val warming = m.advance(2000)
         assertTrue(m.warmingUp)
@@ -419,7 +419,7 @@ class MeshMoodTest {
         assertEquals(0.0, m.fastRate)
         assertEquals(0, m.activeNodes(HOUR))
         assertTrue(!warming.quiet, "warming up is never quiet")
-        m.onEvent(MeshEvent.Link(LinkState.Connected, 3000))
+        m.onEvent(MeshEvent.Connection(ConnectionState.Connected, 3000))
         m.onEvent(packet(1, 3100))
         assertEquals(0.1, m.advance(3100).activityConfidence, 1e-9)
         assertEquals(1, m.activeNodes(HOUR))

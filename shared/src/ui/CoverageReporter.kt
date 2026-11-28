@@ -17,7 +17,7 @@ internal class CoverageReporter(
 
     fun onEvent(e: MeshEvent, nowMillis: Long) {
         coverage.add(e)
-        val firstLinkUp = e is MeshEvent.Link && isLinked(e.state) && nextMillis == Long.MIN_VALUE
+        val firstLinkUp = e is MeshEvent.Connection && isLinked(e.state) && nextMillis == Long.MIN_VALUE
         if (firstLinkUp) nextMillis = nowMillis + FIRST_MILLIS
     }
 

@@ -71,7 +71,7 @@ class Composer(seed: Long, sampleRate: Int, pinFormFull: Boolean = false) {
     fun onEvent(e: MeshEvent) {
         mood.onEvent(e)
         when (e) {
-            is MeshEvent.Link -> Unit
+            is MeshEvent.Connection -> Unit
             is MeshEvent.NodeSeen -> onNodeSeen(e)
             is MeshEvent.NodeGone -> onNodeGone(e.node)
             is MeshEvent.Environment -> weather.onEnvironment(e)

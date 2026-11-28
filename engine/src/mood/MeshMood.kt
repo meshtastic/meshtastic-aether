@@ -1,6 +1,6 @@
 package org.meshtastic.aether.mood
 
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import kotlin.math.exp
 import kotlin.math.ln
@@ -140,9 +140,9 @@ class MeshMood {
                 sync(e.atMillis)
                 onVitals(e)
             }
-            is MeshEvent.Link -> {
+            is MeshEvent.Connection -> {
                 sync(e.atMillis)
-                warming = e.state == LinkState.WarmingUp
+                warming = e.state == ConnectionState.WarmingUp
             }
             else -> Unit
         }

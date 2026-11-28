@@ -54,7 +54,6 @@ import org.meshtastic.aether.ui.Countdown
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
 import org.meshtastic.aether.ui.LinkChoice
-import org.meshtastic.aether.ui.LinkKind
 import org.meshtastic.aether.ui.MidiSettingsState
 import org.meshtastic.aether.ui.MinTouch
 import org.meshtastic.aether.ui.PaneInput
@@ -62,6 +61,7 @@ import org.meshtastic.aether.ui.PendingConnect
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.SettingsContent
 import org.meshtastic.aether.ui.TrackedUpdates
+import org.meshtastic.aether.ui.Transport
 import org.meshtastic.aether.ui.UpdateChecks
 import org.meshtastic.aether.ui.appUpdater
 import org.meshtastic.aether.ui.autoConnectLink
@@ -338,11 +338,11 @@ private fun ConnectPane(app: AppSession, settings: Settings, platform: Platform,
                 failure = app.failure,
                 lastTcp = settings.link as? LinkChoice.Tcp,
                 lastMqtt = settings.link as? LinkChoice.Mqtt,
-                lastKind = LinkKind.entries.firstOrNull { it.name == settings.linkKind },
+                lastTransport = Transport.entries.firstOrNull { it.name == settings.lastTransport },
             ),
             modifier = Modifier.weight(1f).fillMaxWidth(),
             target = remember { ConnectTarget(focusChooser = platform.isTelevision || platform.hasKeyboard) },
-            onKind = { settings.linkKind = it.name },
+            onKind = { settings.lastTransport = it.name },
         )
     }
 }

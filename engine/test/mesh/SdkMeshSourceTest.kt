@@ -22,25 +22,25 @@ import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Position
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.User
-import org.meshtastic.sdk.ConnectionState
 import org.meshtastic.sdk.NodeChange
 import org.meshtastic.sdk.NodeId
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import org.meshtastic.sdk.ConnectionState as RadioState
 
 private class FakeFeed : SdkFeed {
     val packetFlow = MutableSharedFlow<MeshPacket>(extraBufferCapacity = 64)
     val rawFlow = MutableSharedFlow<FromRadio>(extraBufferCapacity = 64)
     val nodeFlow = MutableSharedFlow<NodeChange>(extraBufferCapacity = 64)
-    val state = MutableStateFlow<ConnectionState>(ConnectionState.Disconnected)
+    val state = MutableStateFlow<RadioState>(RadioState.Disconnected)
     val telemetryFlows = HashMap<Long, MutableSharedFlow<Telemetry>>()
     var own: Long? = null
 
     override val packets: Flow<MeshPacket> get() = packetFlow
     override val fromRadio: Flow<FromRadio> get() = rawFlow
     override val nodes: Flow<NodeChange> get() = nodeFlow
-    override val connection: Flow<ConnectionState> get() = state
+    override val connection: Flow<RadioState> get() = state
     val ownFlow = MutableStateFlow<NodeInfo?>(null)
     override val ownNode: Flow<NodeInfo?> get() = ownFlow
     override fun ownNodeNum(): Long? = own
@@ -60,7 +60,7 @@ class SdkMeshSourceTest {
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
 
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         feed.packetFlow.emit(text(1))
         feed.rawFlow.emit(frame(encryptedPacket(2)))
@@ -94,19 +94,19 @@ class SdkMeshSourceTest {
     fun `link events follow the connection and warm-up ends in Connected`() = runTest {
         val feed = FakeFeed()
         val source = SdkMeshSource(feed, 5_000L) { currentTime }
-        val got = ArrayList<MeshEvent.Link>()
-        backgroundScope.launch { source.events.collect { if (it is MeshEvent.Link) got += it } }
+        val got = ArrayList<MeshEvent.Connection>()
+        backgroundScope.launch { source.events.collect { if (it is MeshEvent.Connection) got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connecting(1)
+        feed.state.value = RadioState.Connecting(1)
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         advanceTimeBy(5_000)
         runCurrent()
-        feed.state.value = ConnectionState.Disconnected
+        feed.state.value = RadioState.Disconnected
         runCurrent()
         assertEquals(
-            listOf(LinkState.Lost, LinkState.Connecting, LinkState.WarmingUp, LinkState.Connected, LinkState.Lost),
+            listOf(ConnectionState.Lost, ConnectionState.Connecting, ConnectionState.WarmingUp, ConnectionState.Connected, ConnectionState.Lost),
             got.map { it.state },
         )
         assertEquals(5_000L, got[3].atMillis - got[2].atMillis)
@@ -119,12 +119,12 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         advanceTimeBy(6_000)
-        feed.state.value = ConnectionState.Disconnected
+        feed.state.value = RadioState.Disconnected
         runCurrent()
         advanceTimeBy(10_000)
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         feed.packetFlow.emit(text(7))
         runCurrent()
@@ -143,7 +143,7 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
 
         val info = NodeInfo.Builder().also { n ->
@@ -177,7 +177,7 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         feed.nodeFlow.emit(NodeChange.Added(NodeInfo.Builder().also { it.num = 9 }.build()))
         runCurrent()
@@ -192,7 +192,7 @@ class SdkMeshSourceTest {
         val source = SdkMeshSource(feed, 0L) { currentTime }
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
     }
 
@@ -257,7 +257,7 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         feed.ownFlow.value = own(0x42, "Home")
         runCurrent()
@@ -281,7 +281,7 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         val nb = NeighborInfo.Builder().also { b ->
             b.node_id = 7
@@ -308,7 +308,7 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         feed.packetFlow.emit(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x42))
         feed.packetFlow.emit(decodedPacket(2, PortNum.TEXT_MESSAGE_APP, to = -1))
@@ -340,7 +340,7 @@ class SdkMeshSourceTest {
         val got = ArrayList<MeshEvent>()
         backgroundScope.launch { source.events.collect { got += it } }
         runCurrent()
-        feed.state.value = ConnectionState.Connected
+        feed.state.value = RadioState.Connected
         runCurrent()
         feed.nodeFlow.emit(NodeChange.Snapshot(mapOf(NodeId(0x42) to nodeInfo(0x42), NodeId(0x43) to nodeInfo(0x43))))
         runCurrent()

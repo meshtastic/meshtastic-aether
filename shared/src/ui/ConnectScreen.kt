@@ -112,17 +112,17 @@ internal fun webSocketError(url: String): String? {
  * The link the visible fields describe for [kind], or null while they are invalid or the kind needs a pick (Bluetooth).
  */
 internal fun currentLink(
-    kind: LinkKind,
+    kind: Transport,
     host: String,
     port: String,
     ws: String,
     mqtt: MqttEntry = MqttEntry(),
 ): LinkChoice? = when (kind) {
-    LinkKind.Demo -> LinkChoice.Demo
-    LinkKind.Network -> (tcpEntry(host, port) as? TcpEntry.Valid)?.link
-    LinkKind.WebSocket -> if (webSocketError(ws) == null) LinkChoice.WebSocket(ws.trim()) else null
-    LinkKind.Mqtt -> mqtt.link()
-    LinkKind.Bluetooth, LinkKind.Serial -> null
+    Transport.Demo -> LinkChoice.Demo
+    Transport.Network -> (tcpEntry(host, port) as? TcpEntry.Valid)?.link
+    Transport.WebSocket -> if (webSocketError(ws) == null) LinkChoice.WebSocket(ws.trim()) else null
+    Transport.Mqtt -> mqtt.link()
+    Transport.Bluetooth, Transport.Serial -> null
 }
 
 /** The MQTT pane's fields as typed; [browser] accepts only WebSocket brokers. */
@@ -157,14 +157,14 @@ internal data class MqttEntry(
 
 /**
  * What the connect screen opens with: [pending] is a saved link about to reconnect, [failure] is why the last attempt
- * did not start, [lastTcp] and [lastMqtt] prefill the TCP and MQTT fields, and [lastKind] picks the pane.
+ * did not start, [lastTcp] and [lastMqtt] prefill the TCP and MQTT fields, and [lastTransport] picks the pane.
  */
 @Stable
 internal data class ConnectContext(
     val pending: PendingConnect?,
     val failure: String?,
     val lastTcp: LinkChoice.Tcp? = null,
-    val lastKind: LinkKind? = null,
+    val lastTransport: Transport? = null,
     val lastMqtt: LinkChoice.Mqtt? = null,
 )
 
@@ -183,7 +183,7 @@ internal data class ConnectTarget(
 
 /** The connect screen's edits: the TCP, WebSocket and MQTT fields, the pane shown, and the pane of the last attempt. */
 @Stable
-internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKind, mqtt: MqttEntry = MqttEntry()) {
+internal class ConnectForm(host: String, port: String, ws: String, kind: Transport, mqtt: MqttEntry = MqttEntry()) {
     var host by mutableStateOf(host)
     var port by mutableStateOf(port)
     var ws by mutableStateOf(ws)
@@ -191,10 +191,10 @@ internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKin
     var mqtt by mutableStateOf(mqtt)
 
     /** The pane that started the last attempt; its failure shows only there. */
-    var chosen by mutableStateOf<LinkKind?>(null)
+    var chosen by mutableStateOf<Transport?>(null)
 
     /** Whether the last failure belongs on [pane]. */
-    fun failureShowsOn(pane: LinkKind): Boolean = chosen == null || chosen == pane
+    fun failureShowsOn(pane: Transport): Boolean = chosen == null || chosen == pane
 
     companion object {
         /** Keeps the typed fields and the pane across a visit to the settings screen. */
@@ -207,7 +207,7 @@ internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKin
             restore = {
                 val m = it.drop(FORM_FIELDS).iterator()
                 val mqtt = MqttEntry(m.next(), m.next(), m.next(), m.next(), m.next(), m.next().toBoolean())
-                ConnectForm(it[0], it[1], it[2], LinkKind.valueOf(it[FORM_FIELDS - 1]), mqtt)
+                ConnectForm(it[0], it[1], it[2], Transport.valueOf(it[FORM_FIELDS - 1]), mqtt)
             },
         )
     }
@@ -216,7 +216,7 @@ internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKin
 /** The saved fields ahead of the MQTT ones: host, port, WebSocket address and pane. */
 private const val FORM_FIELDS = 4
 
-private fun connectForm(context: ConnectContext, kinds: List<LinkKind>, secureWebSocket: Boolean): ConnectForm {
+private fun connectForm(context: ConnectContext, kinds: List<Transport>, secureWebSocket: Boolean): ConnectForm {
     val pendingLink = context.pending?.link
     // A deep link's question fills the fields with its address; a countdown keeps the last typed one.
     val asked = context.pending?.takeIf { it.confirm }?.link as? LinkChoice.Tcp
@@ -225,7 +225,7 @@ private fun connectForm(context: ConnectContext, kinds: List<LinkKind>, secureWe
         host = tcp?.host ?: DEFAULT_HOST,
         port = (tcp?.port ?: LinkChoice.DEFAULT_TCP_PORT).toString(),
         ws = (pendingLink as? LinkChoice.WebSocket)?.url ?: defaultWebSocketUrl(secureWebSocket),
-        kind = initialKind(kinds, pendingLink?.kind(), context.lastKind),
+        kind = initialTransport(kinds, pendingLink?.transport(), context.lastTransport),
         mqtt = mqttEntry(context.lastMqtt, browser = secureWebSocket),
     )
 }
@@ -251,11 +251,11 @@ internal fun ConnectScreen(
     context: ConnectContext,
     modifier: Modifier = Modifier,
     target: ConnectTarget = remember { ConnectTarget() },
-    onKind: (LinkKind) -> Unit = {},
+    onKind: (Transport) -> Unit = {},
 ) {
     // Once per visit: a layout change recomposes the chooser and must not pull focus out of a field being typed in.
     var focusChooser by remember { mutableStateOf(target.focusChooser) }
-    val kinds = availableKinds(target.supportsTcp, target.bluetooth, target.serial)
+    val kinds = availableTransports(target.supportsTcp, target.bluetooth, target.serial)
     val form = rememberSaveable(saver = ConnectForm.Saver) { connectForm(context, kinds, target.secureWebSocket) }
     val selected = if (form.kind in kinds) form.kind else kinds.first()
     val pending = context.pending
@@ -264,7 +264,7 @@ internal fun ConnectScreen(
         pending?.countdown?.cancel()
     }
 
-    fun choose(from: LinkKind, link: LinkChoice) {
+    fun choose(from: Transport, link: LinkChoice) {
         form.chosen = from
         onChoose(link)
     }

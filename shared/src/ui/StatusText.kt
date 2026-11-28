@@ -1,24 +1,24 @@
 package org.meshtastic.aether.ui
 
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 
 /** The one name for each connection state, shared by the status line and the overlay. */
-internal fun linkStatusText(s: LinkState): String = when (s) {
-    LinkState.Connecting -> "Connecting"
-    LinkState.WarmingUp -> "Listening"
-    LinkState.Connected -> "Connected"
-    LinkState.Simulated -> "Demo Mode"
-    LinkState.Replaying -> "Demo Mode (Replay)"
-    LinkState.Lost -> "Disconnected"
+internal fun linkStatusText(s: ConnectionState): String = when (s) {
+    ConnectionState.Connecting -> "Connecting"
+    ConnectionState.WarmingUp -> "Listening"
+    ConnectionState.Connected -> "Connected"
+    ConnectionState.Simulated -> "Demo Mode"
+    ConnectionState.Replaying -> "Demo Mode (Replay)"
+    ConnectionState.Lost -> "Disconnected"
 }
 
 /**
  * The top-of-screen line: the open error when there is one, else the link state while it is not settled; null hides it.
  */
-internal fun statusLineText(link: LinkState, error: String?): String? = when {
+internal fun statusLineText(link: ConnectionState, error: String?): String? = when {
     error != null -> error
-    link == LinkState.Connecting || link == LinkState.WarmingUp -> linkStatusText(link)
-    link == LinkState.Lost -> "The connection dropped. Retrying."
+    link == ConnectionState.Connecting || link == ConnectionState.WarmingUp -> linkStatusText(link)
+    link == ConnectionState.Lost -> "The connection dropped. Retrying."
     else -> null
 }
 

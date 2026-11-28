@@ -139,7 +139,7 @@ internal fun HeadphonesButton(controls: Controls, tooltips: Boolean) {
  * session's transport struck through, and the name is always Disconnect.
  */
 @Composable
-private fun DisconnectButton(controls: Controls, onDisconnect: () -> Unit, transport: LinkKind?, tooltips: Boolean) {
+private fun DisconnectButton(controls: Controls, onDisconnect: () -> Unit, transport: Transport?, tooltips: Boolean) {
     val armed = controls.disconnect.armed
     val colors = MaterialTheme.colorScheme
     HudTooltip("Disconnect", tooltips) {

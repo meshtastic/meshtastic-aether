@@ -365,7 +365,7 @@ class SimulatedMeshSource(
 
     override val events: Flow<MeshEvent> = flow {
         val rnd = Rng(seed xor TRAFFIC_SALT)
-        emit(MeshEvent.Link(LinkState.Simulated, nowMillis()))
+        emit(MeshEvent.Connection(ConnectionState.Simulated, nowMillis()))
         emit(MeshEvent.Self(self.num, self.name, self.position, nowMillis()))
         for (n in nodes) {
             emit(

@@ -59,7 +59,7 @@ class NodeWindowTest {
         w.admit(heard(2), 0)
         assertEquals(MeshEvent.Neighbors(1, listOf(2), 0), w.admit(MeshEvent.Neighbors(1, listOf(2, 9), 0), 0).single())
         assertTrue(w.admit(MeshEvent.Route(listOf(1, 9), 0), 0).isEmpty())
-        assertEquals(1, w.admit(MeshEvent.Link(LinkState.Connected, 0), 0).size)
+        assertEquals(1, w.admit(MeshEvent.Connection(ConnectionState.Connected, 0), 0).size)
     }
 
     @Test

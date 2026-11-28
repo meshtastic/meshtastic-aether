@@ -188,7 +188,7 @@ class DemoMeshSourceTest {
         assertTrue(played.size > 5)
         assertEquals(later.take(played.size), played, "the second pass has no history")
         val next = got[first.size]
-        assertTrue(next.second is MeshEvent.Link)
+        assertTrue(next.second is MeshEvent.Connection)
         assertEquals(DemoScript.LOOP_MS, next.first)
         assertEquals(DemoScript.LOOP_MS, next.second.atMillis)
     }

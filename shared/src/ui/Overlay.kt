@@ -60,7 +60,7 @@ internal data class HudHost(
     val updater: Updater? = null,
     val onEnterSpatial: (() -> Unit)? = null,
     val onOpenSettings: (() -> Unit)? = null,
-    val transport: LinkKind? = null,
+    val transport: Transport? = null,
 )
 
 /**

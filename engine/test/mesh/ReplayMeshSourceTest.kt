@@ -29,7 +29,7 @@ class ReplayMeshSourceTest {
     )
 
     private val expected = listOf(
-        MeshEvent.Link(LinkState.Replaying, 1_000),
+        MeshEvent.Connection(ConnectionState.Replaying, 1_000),
         MeshEvent.PacketHeard(0x11, PacketKind.Encrypted, 5.5f, -90, 0, false, 1_000, payloadBytes = 4),
         MeshEvent.PacketHeard(0x22, PacketKind.Text, -2f, -110, 2, false, 3_000, payloadBytes = 0, textLength = 0, channel = 0),
         MeshEvent.PacketHeard(
