@@ -21,10 +21,10 @@ class ConnectLinkTest {
     @Test
     fun `USB sits between Bluetooth and WebSocket where the platform has serial`() {
         assertEquals(
-            listOf(LinkKind.Network, LinkKind.Bluetooth, LinkKind.Serial, LinkKind.WebSocket, LinkKind.Demo),
+            listOf(LinkKind.Network, LinkKind.Bluetooth, LinkKind.Serial, LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo),
             availableKinds(supportsTcp = true, bluetooth = true, serial = true),
         )
-        assertEquals(listOf(LinkKind.WebSocket, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = false, serial = false))
+        assertEquals(listOf(LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = false, serial = false))
     }
 
     @Test
@@ -52,12 +52,12 @@ class ConnectLinkTest {
 
     @Test
     fun `the chooser offers only the kinds the platform can run with real links first and the demo last`() {
-        assertEquals(listOf(LinkKind.WebSocket, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = false))
+        assertEquals(listOf(LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = false))
         assertEquals(
-            listOf(LinkKind.Network, LinkKind.Bluetooth, LinkKind.WebSocket, LinkKind.Demo),
+            listOf(LinkKind.Network, LinkKind.Bluetooth, LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo),
             availableKinds(supportsTcp = true, bluetooth = true),
         )
-        assertEquals(listOf(LinkKind.Bluetooth, LinkKind.WebSocket, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = true))
+        assertEquals(listOf(LinkKind.Bluetooth, LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = true))
     }
 
     // Regression: a signal word flipped at the wrong dBm; the edges belong to the stronger word.

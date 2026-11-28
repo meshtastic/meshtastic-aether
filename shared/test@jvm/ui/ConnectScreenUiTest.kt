@@ -32,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runComposeUiTest
@@ -229,6 +230,30 @@ class ConnectScreenUiTest {
         assertEquals(listOf<LinkChoice>(LinkChoice.Tcp("node.local", 4403)), chosen)
     }
 
+    // The public broker's login is the firmware default, so its fields would only crowd the pane; another broker needs them.
+    @Test
+    fun `the MQTT pane asks for a login only for a broker other than the public one`() = runComposeUiTest {
+        val chosen = mutableListOf<LinkChoice>()
+        show(chosen = chosen)
+        onNodeWithContentDescription("MQTT").performClick()
+        onNode(hasSetTextAction() and hasText("Username")).assertDoesNotExist()
+        onNode(hasSetTextAction() and hasText("Broker")).performTextReplacement("broker.example")
+        onNode(hasSetTextAction() and hasText("Username")).assertExists()
+        onNode(hasSetTextAction() and hasText("Password")).performClick()
+        onNode(hasSetTextAction() and hasText("Password")).performKeyInput { pressKey(Key.Enter) }
+        waitForIdle()
+        assertEquals(listOf<LinkChoice>(LinkChoice.Mqtt("broker.example", "msh/US", "meshdev", "large4cats")), chosen)
+    }
+
+    @Test
+    fun `Connect on the MQTT pane joins the public broker with its shared login`() = runComposeUiTest {
+        val chosen = mutableListOf<LinkChoice>()
+        show(chosen = chosen)
+        onNodeWithContentDescription("MQTT").performClick()
+        onNodeWithText("Connect").performClick()
+        assertEquals(listOf<LinkChoice>(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats")), chosen)
+    }
+
     // Regression: Connect now used the saved link instead of the fields on screen.
     @Test
     fun `Connect now connects to what is on screen`() = runComposeUiTest {
@@ -280,7 +305,7 @@ class ConnectScreenUiTest {
     @Test
     fun `no pane needs vertical scrolling at 800 by 600`() = runComposeUiTest {
         show(PendingConnect(LinkChoice.Demo, Countdown(5)), failure = "Could not reach the node")
-        for (label in listOf("Demo", "Network", "WebSocket")) {
+        for (label in listOf("Demo", "Network", "WebSocket", "MQTT")) {
             onNodeWithContentDescription(label).performClick()
             waitForIdle()
             onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes().forEach {
@@ -293,7 +318,7 @@ class ConnectScreenUiTest {
     @Test
     fun `at phone width every link type is an icon named by its label`() = runComposeUiTest {
         show(width = 360, height = 720, serial = true)
-        for (label in listOf("Network", "USB", "WebSocket", "Demo")) {
+        for (label in listOf("Network", "USB", "WebSocket", "MQTT", "Demo")) {
             onNodeWithText(label).assertDoesNotExist()
             onNode(hasContentDescription(label) and hasClickAction()).assertWidthIsAtLeast(44.dp)
         }
@@ -304,8 +329,8 @@ class ConnectScreenUiTest {
     @Test
     fun `a wide chooser shows each label and names each button once`() = runComposeUiTest {
         show(width = 800, height = 600)
-        onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(3)
-        for (label in listOf("Network", "WebSocket", "Demo")) {
+        onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(4)
+        for (label in listOf("Network", "WebSocket", "MQTT", "Demo")) {
             val node = onNode(hasContentDescription(label) and hasClickAction()).fetchSemanticsNode()
             assertEquals(listOf(label), node.config[SemanticsProperties.ContentDescription], "$label is named once")
             assertFalse(node.config.contains(SemanticsProperties.Text), "$label is read twice")

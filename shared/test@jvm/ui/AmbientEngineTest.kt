@@ -353,6 +353,36 @@ class AmbientEngineTest {
         job.cancel()
     }
 
+    // Regression: the Connecting a reopen reports cancelled that reopen mid-connect, and the link sat on Connecting.
+    @Test
+    fun `a reopen that reports Connecting runs to its end and retries if it fails`() = runTest {
+        val link = MutableSharedFlow<MeshEvent>()
+        var opens = 0
+        var finished = 0
+        val e = engine(FakeSink(), link)
+        val job = launch {
+            e.run {
+                opens++
+                if (opens > 1) {
+                    link.emit(MeshEvent.Link(LinkState.Connecting, base + opens))
+                    delay(1_000)
+                    finished++
+                    throw MeshtasticException.Transport("refused")
+                }
+            }
+        }
+        runCurrent()
+        link.emit(MeshEvent.Link(LinkState.Connected, base))
+        runCurrent()
+        link.emit(MeshEvent.Link(LinkState.Lost, base + 1))
+        runCurrent()
+        advanceTimeBy(2_100 + 1_000)
+        assertEquals(1, finished, "the reopen was not cancelled by its own Connecting")
+        advanceTimeBy(4_100 + 1_000)
+        assertEquals(2, finished, "a failed reopen is retried")
+        job.cancel()
+    }
+
     // Regression: the engine computed the composer's params but never gave them to the scene or the overlay.
     @Test
     fun `the engine hands the mood's parameters to the scene and the overlay`() = runTest {

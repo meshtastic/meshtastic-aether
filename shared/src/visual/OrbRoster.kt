@@ -23,8 +23,10 @@ internal class OrbRoster {
 
     fun seen(e: MeshEvent.NodeSeen, frame: Long) {
         if (e.node == selfNode) return
-        map.getOrPut(e.node) { newOrb(e.node, frame) }.see(e)
-        dirty = true
+        val known = map[e.node]
+        // The layout reads only who is here and where: a NodeSeen that renames a known node leaves it as it is.
+        if (known == null || known.position != e.position) dirty = true
+        (known ?: newOrb(e.node, frame).also { map[e.node] = it }).see(e)
     }
 
     fun health(e: MeshEvent.Health, frame: Long) {

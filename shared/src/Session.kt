@@ -8,6 +8,7 @@ import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.mesh.DemoCapture
 import org.meshtastic.aether.mesh.DemoMeshSource
 import org.meshtastic.aether.mesh.MeshSource
+import org.meshtastic.aether.mesh.normalizeRootTopic
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.DeepLink
 import org.meshtastic.aether.ui.LOCAL_NETWORK_DENIED
@@ -15,8 +16,12 @@ import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.ui.LinkKind
 import org.meshtastic.aether.ui.LiveLink
 import org.meshtastic.aether.ui.LoopingReplaySource
+import org.meshtastic.aether.ui.MqttLink
 import org.meshtastic.aether.ui.PendingConnect
+import org.meshtastic.aether.ui.SessionLink
 import org.meshtastic.aether.ui.Settings
+import org.meshtastic.aether.ui.mqttChoiceError
+import org.meshtastic.aether.ui.mqttHost
 import org.meshtastic.aether.ui.nowMillis
 import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.ui.unreachableText
@@ -67,7 +72,7 @@ internal class LocalNetworkGate(private val permit: suspend (ask: Boolean) -> Bo
  * tries, since the permission does not cover the internet.
  */
 private fun networkSession(
-    link: LiveLink,
+    link: SessionLink,
     target: String,
     host: String,
     transport: LinkKind,
@@ -114,6 +119,12 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
         val link = LiveLink.webSocket(choice.url)
         Log.i("app", "session websocket ${choice.url}")
         networkSession(link, choice.url, webSocketHost(choice.url), LinkKind.WebSocket)
+    }
+    is LinkChoice.Mqtt -> {
+        mqttChoiceError(choice)?.let { throw IllegalArgumentException(it) }
+        val link = MqttLink(choice)
+        Log.i("app", "session mqtt ${choice.broker} ${normalizeRootTopic(choice.rootTopic)}")
+        networkSession(link, choice.broker, mqttHost(choice.broker), LinkKind.Mqtt)
     }
 }
 

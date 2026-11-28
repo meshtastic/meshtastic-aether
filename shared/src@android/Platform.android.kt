@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.aether.ui.MemoryStore
 import org.meshtastic.sdk.RadioTransport
@@ -68,3 +71,9 @@ private class SharedPreferencesStore(context: Context) : KeyValueStore {
 
 internal actual fun createKeyValueStore(): KeyValueStore =
     AndroidAppContext.context?.let { SharedPreferencesStore(it) } ?: MemoryStore()
+
+// A mutable bitmap goes to the GPU again on every frame it is drawn; an immutable copy is uploaded once.
+internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap =
+    bitmap.asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+        .also { it.prepareToDraw() }
+        .asImageBitmap()

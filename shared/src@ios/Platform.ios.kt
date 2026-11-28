@@ -1,11 +1,12 @@
 package org.meshtastic.aether
 
+import androidx.compose.ui.graphics.ImageBitmap
+import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.transport.tcp.TcpTransport
-import org.meshtastic.aether.ui.KeyValueStore
 import platform.Foundation.NSDate
-import platform.Foundation.NSUserDefaults
 import platform.Foundation.NSTimeZone
+import platform.Foundation.NSUserDefaults
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.localTimeZone
 import platform.UIKit.UIDevice
@@ -42,3 +43,5 @@ private class UserDefaultsStore : KeyValueStore {
 }
 
 internal actual fun createKeyValueStore(): KeyValueStore = UserDefaultsStore()
+
+internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap = bitmap
