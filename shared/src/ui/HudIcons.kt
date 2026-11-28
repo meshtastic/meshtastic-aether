@@ -156,6 +156,22 @@ internal object HudIcons {
         )
     }
 
+    /** MQTT disconnect. */
+    val CloudOff: ImageVector by lazy {
+        symbol(
+            "CloudOff",
+            "M260,800Q168,800 104,736Q40,672 40,580Q40,503 87.5,443Q135,383 210,366Q213,358 216,350.5" +
+                "Q219,343 222,334L84,196Q73,185 73,168Q73,151 84,140Q95,129 112,129Q129,129 140,140L820,820" +
+                "Q831,831 831.5,847.5Q832,864 820,876Q809,887 792.5,887.5Q776,888 764,877L686,800L260,800Z" +
+                "M260,720L606,720L284,398Q282,409 281,419Q280,429 280,440L260,440Q202,440 161,481" +
+                "Q120,522 120,580Q120,638 161,679Q202,720 260,720ZM864,750L806,694Q823,680 831.5,661.5" +
+                "Q840,643 840,620Q840,578 811,549Q782,520 740,520L680,520L680,440Q680,357 621.5,298.5" +
+                "Q563,240 480,240Q453,240 428,246.5Q403,253 380,267L322,209Q357,185 396.5,172.5" +
+                "Q436,160 480,160Q597,160 678.5,241.5Q760,323 760,440L760,440L760,440Q829,448 874.5,499.5" +
+                "Q920,551 920,620Q920,659 905,692.5Q890,726 864,750Z",
+        )
+    }
+
     /** USB disconnect. */
     val UsbOff: ImageVector by lazy {
         symbol(
@@ -230,6 +246,7 @@ internal object HudIcons {
         LinkKind.Network, LinkKind.WebSocket -> WifiOff
         LinkKind.Bluetooth -> BluetoothDisabled
         LinkKind.Serial -> UsbOff
+        LinkKind.Mqtt -> CloudOff
         LinkKind.Demo, null -> StopCircle
     }
 }
