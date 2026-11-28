@@ -60,13 +60,14 @@ internal fun List<Screen>.shownTopic(): SettingsTopic? = (lastOrNull() as? Scree
  */
 internal fun MutableList<Screen>.follow(session: Session?) {
     val playing = session?.let { Screen.Playing(it) }
+    val settingsOver = {
+        firstOrNull() == playing && drop(1).all { it == Screen.SettingsHome || it is Screen.SettingsDetail }
+    }
     when {
-        playing != null && !(firstOrNull() == playing && drop(1).all { it.isSettings() }) -> reset(playing)
+        playing != null && !settingsOver() -> reset(playing)
         session == null && any { it is Screen.Playing } -> reset(Screen.Connect)
     }
 }
-
-private fun Screen.isSettings(): Boolean = this == Screen.SettingsHome || this is Screen.SettingsDetail
 
 /** The back stack shown through Navigation 3, laid out by [directive]: a settings topic beside its list when wide. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)

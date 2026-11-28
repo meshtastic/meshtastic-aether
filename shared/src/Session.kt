@@ -24,17 +24,19 @@ import org.meshtastic.sdk.MeshtasticException
 
 /**
  * One running session: where events come from, how to open the connection, how to close it, and the [transport] it
- * runs over (null for Demo Mode and the replay).
+ * runs over ([LinkKind.Demo] for Demo Mode, null for the replay).
  */
 internal class Session(
     val source: MeshSource,
     val open: suspend () -> Unit = {},
     val close: suspend () -> Unit = {},
     val seed: Long = nowMillis(),
-    val demo: Boolean = false,
     val failureText: (Throwable) -> String = { unreachableText(null) },
     val transport: LinkKind? = null,
-)
+) {
+    /** Demo Mode, which holds the long form at its full level. */
+    val demo: Boolean get() = transport == LinkKind.Demo
+}
 
 /** A session on a live radio link; a failed open names [target]. */
 private fun liveSession(link: LiveLink, target: String, transport: LinkKind): Session =
@@ -84,7 +86,7 @@ private fun networkSession(
 internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
     LinkChoice.Demo -> {
         Log.i("app", "session demo")
-        Session(DemoMeshSource(::nowMillis), demo = true)
+        Session(DemoMeshSource(::nowMillis), transport = LinkKind.Demo)
     }
     LinkChoice.Replay -> {
         Log.i("app", "session replay")
