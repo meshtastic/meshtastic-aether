@@ -15,8 +15,8 @@ internal enum class Transport(val label: String) {
 }
 
 /**
- * The transports this target can offer, real ones first and the demo last: WebSocket, MQTT and the demo everywhere, TCP,
- * Bluetooth and USB serial only where the platform has them.
+ * The transports this target can offer, real ones first and the demo last: WebSocket, MQTT and the demo everywhere,
+ * TCP, Bluetooth and USB serial only where the platform has them.
  */
 internal fun availableTransports(supportsTcp: Boolean, bluetooth: Boolean, serial: Boolean = false): List<Transport> =
     listOfNotNull(
