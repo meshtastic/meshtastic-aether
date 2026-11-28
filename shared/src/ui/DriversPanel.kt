@@ -37,7 +37,8 @@ internal fun DriversPanel(rows: List<ParamInfo>, modifier: Modifier = Modifier) 
                 Text(
                     paramDriverText(p),
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (p.driver == null) colors.onSurfaceVariant else colors.primary,
+                    // The mesh's pull is the supporting tertiary blue; green stays the live signal (`docs/brand.md`).
+                    color = if (p.driver == null) colors.onSurfaceVariant else colors.tertiary,
                 )
             }
         }
