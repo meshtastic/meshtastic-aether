@@ -2,6 +2,8 @@
 
 package org.meshtastic.aether.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.HorizontalFloatingToolbar
@@ -11,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.visual.SpatialSource
@@ -58,6 +61,11 @@ internal fun viewLightStateText(light: ViewLight): String {
 @Composable
 fun SpatialHud(source: SpatialSource, light: ViewLight, onExit: () -> Unit, modifier: Modifier = Modifier) =
     SpatialBar(source.controls, light, onExit, modifier)
+
+/** [SpatialHud] at the foot of a panel of its own, as a headset shows it, leaving room above for a popout's slider. */
+@Composable
+fun SpatialHudPanel(source: SpatialSource, light: ViewLight, onExit: () -> Unit) =
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { SpatialHud(source, light, onExit) }
 
 /** [SpatialHud] on [controls] directly, so a test can drive it without an engine. */
 @Composable
