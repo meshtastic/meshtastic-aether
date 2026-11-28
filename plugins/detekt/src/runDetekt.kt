@@ -28,6 +28,20 @@ fun runDetectForOutput(
     generateBaseline = false,
 )
 
+/** Rewrites the sources with the formatting rules' fixes (`./kotlin do formatKotlin`); what it cannot fix it prints. */
+@TaskAction
+fun runDetectForFormat(
+    @Input commonParameters: CommonRunDetectSettings,
+    @Input(inferTaskDependency = false) baselineFile: Path,
+    @Output outputXmlReport: Path,
+) = runDetekt(
+    commonParameters = commonParameters,
+    baselineFile = baselineFile,
+    outputXmlReport = outputXmlReport,
+    generateBaseline = false,
+    autoCorrect = true,
+)
+
 @TaskAction
 fun runDetectForBaseline(
     @Input commonParameters: CommonRunDetectSettings,
@@ -44,6 +58,7 @@ private fun runDetekt(
     baselineFile: Path,
     outputXmlReport: Path?,
     generateBaseline: Boolean,
+    autoCorrect: Boolean = false,
 ) {
     val reportDiagnostics = !generateBaseline
 
@@ -92,6 +107,10 @@ private fun runDetekt(
             add(baselineFile.pathString)
         }
 
+        if (autoCorrect) {
+            add("--auto-correct")
+        }
+
         if (outputXmlReport != null) {
             add("--report")
             add("xml:${outputXmlReport}")
@@ -128,7 +147,7 @@ private fun runDetekt(
     // Exit code 2 means findings, already printed; anything else nonzero is detekt failing to run.
     if (exitCode != 0 && exitCode != 2) System.err.write(stderr.toByteArray())
 
-    if (reportDiagnostics) {
+    if (reportDiagnostics && !autoCorrect) {
         process.inputStream.copyTo(System.err)
 
         check(exitCode == 0) {

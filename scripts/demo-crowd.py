@@ -1,8 +1,8 @@
-"""Regenerates shared/src/mesh/DemoCrowdData.kt from the meshtastic-mcp `defcon` sim preset.
+"""Regenerates engine/src/mesh/DemoCrowdData.kt from the meshtastic-mcp `defcon` sim preset.
 
 Run from a meshtastic-mcp checkout, which provides the generator:
 
-    uv run --project <meshtastic-mcp> python scripts/demo-crowd.py > shared/src/mesh/DemoCrowdData.kt
+    uv run --project <meshtastic-mcp> python scripts/demo-crowd.py > engine/src/mesh/DemoCrowdData.kt
 
 Faker is turned off, so every name comes from the generator's word lists. One hour of the con day is squeezed into
 the demo's traffic window, thinned by the demo's pace curve so the crowd swells and settles with the script, and the

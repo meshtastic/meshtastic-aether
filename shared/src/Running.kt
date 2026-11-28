@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalFocusManager
@@ -65,6 +64,7 @@ private const val SAVE_DEBOUNCE_MS = 500L
 private const val HINT_SHOW_MS = 8_000L
 private const val STATUS_TICK_MS = 1_000L
 private val StatusShift = 12.dp
+
 /** The status line's and the hint's alpha over the scene; text at either must still reach 4.5:1 on every palette. */
 internal const val STATUS_ALPHA = 0.6f
 internal const val HINT_ALPHA = 0.6f

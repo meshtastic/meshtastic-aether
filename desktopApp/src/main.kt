@@ -30,6 +30,7 @@ import java.awt.Toolkit
 import java.awt.image.BufferedImage
 import java.io.IOException
 import javax.imageio.ImageIO
+import kotlin.system.exitProcess
 
 private const val ICON_RESOURCE = "icon.png"
 private const val ICON_TAG = "icon"
@@ -80,14 +81,30 @@ private fun setDockIcon(icon: BufferedImage) {
 
 private const val APP_NAME = "Aether"
 
+/**
+ * The launches that open no window: `--midi-list` prints the outputs, and `--headless` plays until the process is
+ * stopped. True when one of them ran; a refused headless run exits with its status.
+ */
+private fun runWithoutWindow(args: Array<String>): Boolean {
+    when {
+        "--midi-list" in args -> midiOutputNames().forEach(::println)
+        "--headless" in args -> {
+            // No window, tray or dock: nothing may start AWT's display connection on a machine that has none.
+            System.setProperty("java.awt.headless", "true")
+            // It returns only once a shutdown hook has ended the session, so only a refusal exits here.
+            val status = runHeadless(args)
+            if (status != 0) exitProcess(status)
+        }
+        else -> return false
+    }
+    return true
+}
+
 fun main(args: Array<String>) {
     // macOS names the menu bar's app menu and the Dock entry from this, read once when AWT starts; without it they
     // show the JVM class.
     System.setProperty("apple.awt.application.name", APP_NAME)
-    if ("--midi-list" in args) {
-        midiOutputNames().forEach(::println)
-        return
-    }
+    if (runWithoutWindow(args)) return
     val appArgs = DesktopLaunch.afterUpdate(args)
     DesktopLaunch.args = appArgs
     val launch = parseLaunchArgs(appArgs.toTypedArray())

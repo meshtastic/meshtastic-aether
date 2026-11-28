@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the JVM tests of shared and tools under the JaCoCo agent and report line coverage per package.
+# Run the JVM tests of engine, shared and tools under the JaCoCo agent and report line coverage per package.
 #
 #   scripts/coverage.sh
 #
@@ -33,13 +33,13 @@ exec_file="$out/jacoco.exec"
 rm -rf "$exec_file" "$out/html"
 
 cd "$root"
-./kotlin test -m shared -m tools -p jvm \
+./kotlin test -m engine -m shared -m tools -p jvm \
   --jvm-args="-javaagent:$agent=destfile=$exec_file,append=true,includes=org.meshtastic.aether.*,excludes=org.meshtastic.aether.resources.*"
 
 # The Toolchain's compiled-class layout is internal, so fail loudly if it moves. The report reads a copy without the
 # generated Compose resource accessors: the agent skips them, but the report would still count their lines as missed.
 classes=()
-for module in shared tools; do
+for module in engine shared tools; do
   dir="build/artifacts/CompiledJvmArtifact/${module}jvm/kotlin-output"
   [ -d "$dir" ] || { echo "coverage.sh: no compiled classes at $dir" >&2; exit 1; }
   rm -rf "$out/classes/$module" && mkdir -p "$out/classes" && cp -R "$dir" "$out/classes/$module"
@@ -47,7 +47,7 @@ for module in shared tools; do
   classes+=(--classfiles "$out/classes/$module")
 done
 sources=()
-for dir in shared/src shared/src@jvm shared/src@ble shared/src@updatable tools/src; do
+for dir in engine/src engine/src@jvm shared/src shared/src@jvm shared/src@ble shared/src@updatable tools/src; do
   [ -d "$dir" ] && sources+=(--sourcefiles "$dir")
 done
 

@@ -26,10 +26,11 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
 ./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --ask, --look standard|projector|oled, --midi NAME, --midi-list
+./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator
 ./kotlin run -m iosApp                          # Mac only
-./kotlin test -m shared -p jvm                  # shared tests (wasmJs: -p wasmJs)
+./kotlin test -m engine -m shared -p jvm        # engine and shared tests (wasmJs: -p wasmJs)
 ```
 
 The `./kotlin` wrapper downloads the Kotlin Toolchain on first use. [`CONTRIBUTING.md`](../CONTRIBUTING.md) lists the build and test commands, and [Connect to a node](connect.md) covers the connection flags.

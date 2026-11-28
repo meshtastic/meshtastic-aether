@@ -1,0 +1,186 @@
+package org.meshtastic.aether
+
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.aether.audio.AudioSink
+import org.meshtastic.aether.audio.AudioStreamServer
+import org.meshtastic.aether.audio.ClockSink
+import org.meshtastic.aether.audio.createAudioSink
+import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.midi.MidiChoice
+import org.meshtastic.aether.midi.MidiLiveOutput
+import org.meshtastic.aether.midi.midiOutputNames
+import org.meshtastic.aether.midi.openLiveOutput
+import org.meshtastic.aether.ui.AmbientEngine
+import org.meshtastic.aether.ui.EngineOptions
+import org.meshtastic.aether.ui.EngineTiming
+import org.meshtastic.aether.ui.LaunchArgs
+import org.meshtastic.aether.ui.LinkChoice
+import org.meshtastic.aether.ui.Settings
+import org.meshtastic.aether.ui.parseLaunchArgs
+import java.io.IOException
+import java.net.InetAddress
+import java.net.UnknownHostException
+
+private const val TAG = "headless"
+private const val EXIT_USAGE = 2
+private const val STOP_WAIT_MILLIS = 3_000L
+private const val STREAM_RATE = 48_000
+private const val MAX_PORT = 65_535
+private const val BAD_PORT = -1
+
+/** The port `--stream` serves on when no port follows it. */
+internal const val DEFAULT_STREAM_PORT = 8000
+
+/**
+ * What a headless run plays: the connection, the MIDI choices with the output to play to (null for none), and the port
+ * the built-in synth is streamed on (null for the speakers).
+ */
+internal class HeadlessPlan(val link: LinkChoice, val midi: MidiChoice, val streamPort: Int? = null) {
+    /** No sound card and no stream: MIDI plays on its own, so a clock keeps time and the built-in synth is left out. */
+    val midiOnly: Boolean get() = streamPort == null && midi.output != null && !midi.playAlongside
+}
+
+/** A plan, or the line that says why there is none. */
+internal sealed interface HeadlessResolution {
+    class Ready(val plan: HeadlessPlan) : HeadlessResolution
+
+    class Refused(val message: String) : HeadlessResolution
+}
+
+/** Why a headless run stops before it plays; the message is shown as it is. */
+private class Refusal(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** `--stream [PORT]`: the port, [DEFAULT_STREAM_PORT] when none follows, null without the flag, [BAD_PORT] if bad. */
+private fun streamPort(args: Array<String>): Int? = args.indexOf("--stream").takeIf { it >= 0 }?.let { at ->
+    when (val value = args.getOrNull(at + 1)?.takeUnless { it.startsWith("--") }) {
+        null -> DEFAULT_STREAM_PORT
+        else -> value.toIntOrNull()?.takeIf { it in 1..MAX_PORT } ?: BAD_PORT
+    }
+}
+
+/** What in the flags themselves stops a headless run, before any connection or output is looked at. */
+private fun flagRefusal(launch: LaunchArgs, stream: Int?): String? = when {
+    launch.error != null -> launch.error
+    stream == BAD_PORT -> "Cannot use --stream: expected a port from 1 to 65535, or none for $DEFAULT_STREAM_PORT."
+    launch.ask -> "Cannot use --ask with --headless: there is no screen to ask on."
+    else -> null
+}
+
+/** What in the connection and the MIDI output stops a headless run. */
+private fun targetRefusal(link: LinkChoice?, output: String?, outputs: List<String>): String? = when {
+    link == null -> "No connection to open: add --demo, --replay, --tcp host[:port] or --serial PORT."
+    link is LinkChoice.Ble -> "Bluetooth needs the connect screen: use --tcp or --serial with --headless."
+    output != null && outputs.none { it == output || it.contains(output, ignoreCase = true) } ->
+        "No MIDI output matches \"$output\". Outputs: ${outputs.joinToString().ifEmpty { "none" }}."
+    else -> null
+}
+
+/**
+ * The headless plan for [args]: the launch flag's connection, else [savedLink]; the `--midi` output, else the saved
+ * one, which must be among [outputs] (exactly, or the first that contains it ignoring case, as the output opens).
+ * Bluetooth needs the connect screen's scan, and `--ask` has no screen to ask on.
+ */
+internal fun headlessPlan(
+    args: Array<String>,
+    savedLink: LinkChoice?,
+    savedMidi: MidiChoice,
+    outputs: List<String>,
+): HeadlessResolution {
+    val launch = parseLaunchArgs(args)
+    val midi = launch.midi?.let { savedMidi.copy(output = it) } ?: savedMidi
+    val link = launch.link ?: savedLink
+    val stream = streamPort(args)
+    val refusal = flagRefusal(launch, stream) ?: targetRefusal(link, midi.output, outputs)
+    return when {
+        refusal != null -> HeadlessResolution.Refused(refusal)
+        link == null -> HeadlessResolution.Refused("No connection to open.")
+        else -> HeadlessResolution.Ready(HeadlessPlan(link, midi, stream))
+    }
+}
+
+/**
+ * Plays with no window: the connection the flags or the saved settings name, to the MIDI output they name, and the
+ * built-in synth to the `--stream` port or the speakers. MIDI alone needs no sound card and skips the built-in synth,
+ * unless the saved settings play it alongside. It runs until the process is stopped; Ctrl-C or SIGTERM ends the
+ * session, which closes the connection and ends every MIDI note. Returns the exit status for a refused plan.
+ */
+fun runHeadless(args: Array<String>): Int {
+    val settings = Settings(createKeyValueStore())
+    return try {
+        when (val r = headlessPlan(args, settings.link, settings.midi, midiOutputNames())) {
+            is HeadlessResolution.Refused -> throw Refusal(r.message)
+            is HeadlessResolution.Ready -> play(r.plan)
+        }
+        0
+    } catch (e: Refusal) {
+        System.err.println(e.message)
+        EXIT_USAGE
+    }
+}
+
+private fun play(plan: HeadlessPlan) {
+    val stream = plan.streamPort?.let(::openStream)
+    val sink: AudioSink = when {
+        stream != null -> ClockSink(STREAM_RATE, tap = stream::offer)
+        plan.midiOnly -> ClockSink()
+        else -> createAudioSink()
+    }
+    val midi = plan.midi
+    // Opened here rather than by the engine, so an output that won't open stops the run instead of playing nothing.
+    val output = midi.output?.let { name ->
+        openLiveOutput(name, sink.sampleRate, midi) ?: throw Refusal("Couldn't open the MIDI output \"$name\".")
+    }
+    val session = sessionFor(plan.link)
+    val engine = AmbientEngine(
+        session.source,
+        sink,
+        session.seed,
+        EngineTiming(getPlatform().lookaheadMillis),
+        EngineOptions(
+            pinFormFull = session.demo,
+            failureText = session.failureText,
+            midi = output?.let { o -> { _ -> o } },
+            midiMutesBuiltIn = stream == null && !midi.playAlongside,
+            builtInSynth = !plan.midiOnly,
+        ),
+    )
+    logTargets(output, stream, plan.midiOnly)
+    // One thread runs the engine, as the window's main thread does: the scene is touched by one coroutine at a time.
+    runBlocking {
+        val host = SessionHost(this)
+        host.start(session, engine)
+        host.setVolume(1f)
+        val job = host.running?.job
+        Runtime.getRuntime().addShutdownHook(
+            Thread({
+                host.stop()
+                runBlocking { withTimeoutOrNull(STOP_WAIT_MILLIS) { job?.join() } }
+                stream?.close()
+            }, "aether-headless-exit"),
+        )
+    }
+}
+
+private fun openStream(port: Int): AudioStreamServer = try {
+    AudioStreamServer(port, STREAM_RATE)
+} catch (e: IOException) {
+    Log.e(TAG, "could not serve on port $port", e)
+    throw Refusal("Couldn't serve the stream on port $port: ${e.message}. Pick another port with --stream PORT.", e)
+}
+
+private fun logTargets(output: MidiLiveOutput?, stream: AudioStreamServer?, midiOnly: Boolean) {
+    output?.let { Log.i(TAG, "playing to MIDI ${it.name}") }
+    when {
+        stream != null -> Log.i(TAG, "streaming at http://${hostName()}:${stream.port}/")
+        !midiOnly -> Log.i(TAG, "playing to the speakers")
+    }
+}
+
+/** This machine's name for the stream's address, or `localhost` where it has none to give. */
+private fun hostName(): String = try {
+    InetAddress.getLocalHost().hostName
+} catch (e: UnknownHostException) {
+    Log.d(TAG, "no host name: ${e.message}")
+    "localhost"
+}

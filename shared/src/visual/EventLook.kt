@@ -99,8 +99,10 @@ object EventLook {
     /** Halo size multiplier 0.9..1.1: log of uptime from one hour (small) to thirty days (large); 1.0 when unknown. */
     fun haloScale(uptimeSeconds: Long?): Double {
         if (uptimeSeconds == null) return 1.0
-        val x = ((log10(uptimeSeconds.coerceAtLeast(1L).toDouble()) - log10(UPTIME_LOW_S)) /
-            (log10(UPTIME_HIGH_S) - log10(UPTIME_LOW_S))).coerceIn(0.0, 1.0)
+        val x = (
+            (log10(uptimeSeconds.coerceAtLeast(1L).toDouble()) - log10(UPTIME_LOW_S)) /
+                (log10(UPTIME_HIGH_S) - log10(UPTIME_LOW_S))
+            ).coerceIn(0.0, 1.0)
         return HALO_SCALE_MIN + HALO_SCALE_RANGE * x
     }
 }

@@ -1,21 +1,13 @@
 package org.meshtastic.aether
 
-import androidx.compose.runtime.mutableStateListOf
-import org.meshtastic.aether.ui.AmbientEngine
-import org.meshtastic.aether.ui.BrightnessState
-import org.meshtastic.aether.ui.PaneInput
-import org.meshtastic.aether.ui.SettingsContent
-import org.meshtastic.aether.midi.MidiChoice
-import org.meshtastic.aether.midi.midiOutputNames
-import org.meshtastic.aether.midi.midiSupported
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,6 +24,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -44,23 +37,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.meshtastic.aether.midi.MidiChoice
+import org.meshtastic.aether.midi.midiOutputNames
+import org.meshtastic.aether.midi.midiSupported
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.LocalAmbientPalette
 import org.meshtastic.aether.theme.PaletteChoice
-import org.meshtastic.aether.visual.SpatialSource
+import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.AppCommands
+import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
 import org.meshtastic.aether.ui.ConnectTarget
 import org.meshtastic.aether.ui.Countdown
-import org.meshtastic.aether.ui.MidiSettingsState
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
 import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.ui.LinkKind
+import org.meshtastic.aether.ui.MidiSettingsState
 import org.meshtastic.aether.ui.MinTouch
+import org.meshtastic.aether.ui.PaneInput
 import org.meshtastic.aether.ui.PendingConnect
 import org.meshtastic.aether.ui.Settings
+import org.meshtastic.aether.ui.SettingsContent
 import org.meshtastic.aether.ui.TrackedUpdates
 import org.meshtastic.aether.ui.UpdateChecks
 import org.meshtastic.aether.ui.appUpdater
@@ -69,6 +68,7 @@ import org.meshtastic.aether.ui.resolveBrightness
 import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.update.BuildInfo
 import org.meshtastic.aether.update.UpdateTrack
+import org.meshtastic.aether.visual.SpatialSource
 
 private const val AUTO_CONNECT_SECONDS = 5
 private const val SECOND_MS = 1_000L
@@ -244,7 +244,6 @@ private fun rememberSettingsContent(
         debug = engine?.let { running -> { running.status } },
     )
 }
-
 
 /** The app's session state and the saved link it counts down to, or null when none. */
 private class Opening(val app: AppSession, val saved: LinkChoice?, val launched: Session?)

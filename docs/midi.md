@@ -8,3 +8,5 @@ The desktop app can play the music to a MIDI output as well, for a software synt
 - The viewer's mute ends every MIDI note and sends none until unmuted; the volume scales velocity. Ending the session or quitting ends every note sent.
 
 A software synth needs a virtual port: the IAC Driver in Audio MIDI Setup on macOS, a loopback port such as loopMIDI on Windows, or `snd-virmidi` on Linux (`sudo modprobe snd-virmidi`, then `aconnect` it to the synth). Settings lists the outputs each time it opens. Android, iOS and the web have no MIDI output.
+
+To play to MIDI with no window, for example on a Raspberry Pi beside a node, see [Headless](headless.md).

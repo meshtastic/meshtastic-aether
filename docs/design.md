@@ -176,7 +176,8 @@ The scene is full screen, dark and on the shared clock.
 
 A standalone repository with these modules:
 
-- `shared`: a KMP library with Compose for all targets: sources, composer, synth, sinks, visual and UI.
+- `engine`: a KMP library without Compose for all targets: sources, mood, composer, synth, the audio and MIDI sinks and the log.
+- `shared`: a KMP library with Compose for all targets that exports `engine`: visual, UI, the app shell, the link pickers and updates.
 - `desktopApp`, `androidApp`, `iosApp`, `webApp`: thin entry points.
 - `tools`: offline render and analyze commands.
 - `blescan`: a Bluetooth scan check.
