@@ -31,7 +31,7 @@ opaque "$tmp/d.png" "$root/desktopApp/resources/icon.png"
 mkdir -p "$root/desktopApp/packaging"
 magick "$root/desktopApp/resources/icon.png" -define icon:auto-resize=256,128,64,48,32,16 "$root/desktopApp/packaging/icon.ico"
 # An .icns is a big-endian length-prefixed container; one ic09 chunk holds the 512 px PNG.
-be32() { printf "$(printf '\\%03o\\%03o\\%03o\\%03o' $(($1 >> 24 & 255)) $(($1 >> 16 & 255)) $(($1 >> 8 & 255)) $(($1 & 255)))"; }
+be32() { printf '%b' "$(printf '\\0%03o\\0%03o\\0%03o\\0%03o' $(($1 >> 24 & 255)) $(($1 >> 16 & 255)) $(($1 >> 8 & 255)) $(($1 & 255)))"; }
 png=$root/desktopApp/resources/icon.png
 size=$(wc -c <"$png" | tr -d ' ')
 { printf 'icns'; be32 $((16 + size)); printf 'ic09'; be32 $((8 + size)); cat "$png"; } >"$root/desktopApp/packaging/icon.icns"
