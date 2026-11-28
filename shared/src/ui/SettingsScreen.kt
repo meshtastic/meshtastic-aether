@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -19,8 +18,8 @@ import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -55,15 +54,10 @@ import org.meshtastic.aether.update.Updater
 
 private val SettingsWidth = 640.dp
 
-/** What each track follows, in the words the settings list shows. */
-internal fun trackLabel(track: UpdateTrack): String = when (track) {
-    UpdateTrack.Release -> "Release"
-    UpdateTrack.Snapshot -> "Snapshot"
-}
-
+/** What the snapshot switch says while [track] is followed. */
 internal fun trackDetail(track: UpdateTrack): String = when (track) {
-    UpdateTrack.Release -> "Tagged versions, tested before they go out"
-    UpdateTrack.Snapshot -> "Every build of main that passes its checks, newest first"
+    UpdateTrack.Release -> "Tagged releases only; switching back never downgrades this build"
+    UpdateTrack.Snapshot -> "Every build of main that passes its checks"
 }
 
 /** What the check row says about [state] for the build that is running as [runningCode]. */
@@ -78,7 +72,7 @@ internal fun checkStatus(state: UpdateState, runningCode: Long = BuildInfo.CODE)
     }
     is UpdateState.Available -> "Aether ${state.latest.version} is ready"
     UpdateState.NothingPublished -> "Nothing is published on this track yet"
-    UpdateState.Failed -> "Could not reach the update server"
+    UpdateState.Failed -> "Couldn't check for updates. Check the network connection and try again."
 }
 
 /** What the update controls edit: the [updater], the [track] it follows, and [onTrack] to follow another. */
@@ -93,15 +87,14 @@ internal class TrackedUpdates(
 
 /** The settings list's topics, in order; MIDI output only where Aether can play to MIDI. */
 internal enum class SettingsTopic(val title: String) {
-    Updates("Updates"),
     Midi("MIDI output"),
     About("About"),
 }
 
 /**
  * What the settings panes show. [updates] is null where updates come another way (an app store, iOS, the web) or on a
- * local build, and the Updates pane then says so instead of offering a choice. [midi] is null where Aether cannot
- * play to MIDI, and the list leaves that topic out.
+ * local build, and About then shows the version alone. [midi] is null where Aether cannot play to MIDI, and the list
+ * leaves that topic out.
  */
 @Stable
 internal class SettingsContent(val updates: TrackedUpdates?, val midi: MidiSettingsState?) {
@@ -110,9 +103,8 @@ internal class SettingsContent(val updates: TrackedUpdates?, val midi: MidiSetti
 
 /** The one-line summary under a topic in the list. */
 internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): String = when (topic) {
-    SettingsTopic.Updates -> content.updates?.let { trackLabel(it.track) } ?: "Updated another way"
     SettingsTopic.Midi -> content.midi?.choice?.output ?: "Off"
-    SettingsTopic.About -> "Licenses, privacy and links"
+    SettingsTopic.About -> "Version, updates, licenses and links"
 }
 
 /** How Settings is driven: [focusBack] puts focus on Back for a remote or keyboard, [tooltips] for a pointer. */
@@ -177,13 +169,8 @@ internal fun SettingsTopicPane(
 ) {
     SettingsScaffold(topic.title, chrome, modifier) {
         when (topic) {
-            SettingsTopic.Updates -> content.updates?.let { UpdateSettings(it) } ?: Text(
-                "This copy of Aether gets its updates another way.",
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
-            SettingsTopic.About -> AboutSection()
+            SettingsTopic.About -> AboutSection(content.updates)
         }
     }
 }
@@ -222,45 +209,46 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
     }
 }
 
+/**
+ * The running version. With an updater, tapping it checks for a newer build, a switch follows snapshots, and an
+ * offered build this platform can install gets its install button; without one it opens the releases page.
+ */
 @Composable
-private fun UpdateSettings(updates: TrackedUpdates) {
+private fun VersionSection(updates: TrackedUpdates?) {
+    if (updates == null) {
+        val uriHandler = LocalUriHandler.current
+        SegmentedListItem(
+            onClick = { uriHandler.openUri("$SOURCE_URL/releases") },
+            shapes = ListItemDefaults.segmentedShapes(0, 1),
+            supportingContent = { Text("Aether ${BuildInfo.VERSION}") },
+            content = { Text("Version") },
+        )
+        return
+    }
     val updater = updates.updater
-    val track = updates.track
-    val onTrack = updates.onTrack
     val state by updater.update.collectAsState()
     val scope = rememberCoroutineScope()
-    val tracks = UpdateTrack.entries
-    Column(
-        Modifier.fillMaxWidth().selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-    ) {
-        tracks.forEachIndexed { index, choice ->
-            val selected = choice == track
-            SegmentedListItem(
-                selected = selected,
-                onClick = { onTrack(choice) },
-                shapes = ListItemDefaults.segmentedShapes(index, tracks.size),
-                leadingContent = { RadioButton(selected = selected, onClick = null) },
-                supportingContent = { Text(trackDetail(choice)) },
-                content = { Text(trackLabel(choice)) },
-            )
-        }
+    val snapshot = updates.track == UpdateTrack.Snapshot
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
+        SegmentedListItem(
+            onClick = { scope.launch { updater.check() } },
+            shapes = ListItemDefaults.segmentedShapes(0, 2),
+            enabled = state != UpdateState.Checking,
+            trailingContent = { if (state == UpdateState.Checking) LoadingIndicator(Modifier.padding(4.dp)) },
+            supportingContent = { Text(checkStatus(state), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
+            content = { Text("Aether ${BuildInfo.VERSION}") },
+        )
+        SegmentedListItem(
+            checked = snapshot,
+            onCheckedChange = { updates.onTrack(if (it) UpdateTrack.Snapshot else UpdateTrack.Release) },
+            modifier = Modifier.semantics { role = Role.Switch },
+            shapes = ListItemDefaults.segmentedShapes(1, 2),
+            trailingContent = { Switch(checked = snapshot, onCheckedChange = null) },
+            supportingContent = { Text(trackDetail(updates.track)) },
+            content = { Text("Snapshot builds") },
+        )
     }
-    SegmentedListItem(
-        onClick = { scope.launch { updater.check() } },
-        shapes = ListItemDefaults.segmentedShapes(0, 1),
-        enabled = state != UpdateState.Checking,
-        trailingContent = { if (state == UpdateState.Checking) LoadingIndicator(Modifier.padding(4.dp)) },
-        supportingContent = { Text(checkStatus(state), Modifier.semantics { liveRegion = LiveRegionMode.Polite }) },
-        content = { Text("Check for updates") },
-    )
     offered(state)?.let { UpdateActions(updater, it, updates.canBrowse) }
-    Text(
-        "Switching from Snapshot to Release never downgrades: " +
-            "the next release that is newer than this build is offered.",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 private const val SOURCE_URL = "https://github.com/meshtastic/meshtastic-aether"
@@ -276,12 +264,12 @@ internal const val COPYRIGHT_NOTICE = "Meshtastic® Copyright Meshtastic LLC. " 
 internal const val LICENSE_NOTICE = "Free software under the GNU General Public License v3 or later, " +
     "with no warranty. You may redistribute it under the same license."
 
-/** The project's links, then who owns the name and under what license the app is shared. */
+/** The version and its updates, the project's links, then who owns the name and under what license it is shared. */
 @Composable
-private fun AboutSection() {
+private fun AboutSection(updates: TrackedUpdates?) {
+    VersionSection(updates)
     val uriHandler = LocalUriHandler.current
     val links = listOf(
-        "Version" to ("Aether ${BuildInfo.VERSION}" to "$SOURCE_URL/releases"),
         "Source code" to ("github.com/meshtastic/meshtastic-aether" to SOURCE_URL),
         "Meshtastic website" to ("meshtastic.org" to WEBSITE_URL),
         "License" to ("GNU General Public License v3" to LICENSE_URL),

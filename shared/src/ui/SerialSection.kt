@@ -33,7 +33,7 @@ import org.meshtastic.aether.serial.listSerialPorts
 internal fun orderedPorts(ports: List<SerialRadio>): List<SerialRadio> =
     ports.sortedWith(compareByDescending<SerialRadio> { it.likelyMeshtastic }.thenBy { it.label.lowercase() })
 
-internal const val NO_SERIAL_PORTS = "No USB serial devices found. Plug in a radio and look again."
+internal const val NO_SERIAL_PORTS = "No USB devices detected. Connect a node with a USB data cable."
 
 /**
  * Find the radios on USB serial ports and pick one. Looking asks for USB permission where the platform needs it
@@ -64,7 +64,7 @@ internal fun SerialSection(
             throw e
         } catch (e: Exception) {
             Log.e("serial", "listing ports failed", e)
-            error = "Could not list the USB serial ports"
+            error = "Couldn't list USB devices. Unplug the node, plug it back in, and scan again."
         } finally {
             looking = false
         }
@@ -79,12 +79,12 @@ internal fun SerialSection(
             ButtonDefaults.shapes(),
             Modifier.fillMaxWidth().heightIn(min = MinTouch),
             enabled = !looking,
-        ) { Text(if (ports == null) "Find USB radios" else "Look again") }
+        ) { Text(if (ports == null) "Scan for USB devices" else "Scan again") }
         error?.let { ErrorSurface(it) }
         if (looking) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LoadingIndicator(Modifier.size(LoadingSize))
-                Text("Looking for radios...", style = MaterialTheme.typography.bodyLarge)
+                Text("Scanning…", style = MaterialTheme.typography.bodyLarge)
             }
         }
         val found = ports

@@ -4,7 +4,7 @@ This project uses the [Kotlin Toolchain](https://kotlin-toolchain.org/) (a dedic
 
 ## Global constraints
 
-- No dependency beyond the meshtastic-sdk, kotlinx-coroutines and JetBrains Compose (with its Navigation 3 UI and Material 3 adaptive libraries), plus `androidx.activity` and Jetpack XR (`androidx.xr` scenecore, runtime, arcore) with the ARCore SDK (`com.google.ar:core`, which Jetpack XR's arcore already ships) in the Android entry point; anything else is written here on platform APIs, so every audio sink is `expect`/`actual` on platform APIs with no third-party audio library.
+- No dependency beyond the meshtastic-sdk, kotlinx-coroutines and JetBrains Compose (with its Navigation 3 UI, Material 3 adaptive, and components resources libraries; resources carry the bundled fonts), plus `androidx.activity` and Jetpack XR (`androidx.xr` scenecore, runtime, arcore) with the ARCore SDK (`com.google.ar:core`, which Jetpack XR's arcore already ships) in the Android entry point; anything else is written here on platform APIs, so every audio sink is `expect`/`actual` on platform APIs with no third-party audio library.
 - Ported code is MIT, BSD, Apache-2.0 or public domain, with its notice in `NOTICE`. Never port Shadertoy code (non-commercial license), Faust `vital_rev` or `kb_rom_rev1` (GPL-3.0-only).
 - `shared/src` (commonMain) is pure Kotlin and compiles for jvm, android, iosArm64, iosSimulatorArm64 and wasmJs.
 - Time is the audio sample counter (`Long` frames); phases and clocks are `Double` or `Long`, never `Float`.
@@ -20,12 +20,15 @@ This project uses the [Kotlin Toolchain](https://kotlin-toolchain.org/) (a dedic
 
 ## Branding rules
 
+- [`docs/brand.md`](docs/brand.md) is the brand spec: voice, terminology, wordmark, type, color, shape, motion, and icons. A change to any of them updates it in the same PR.
 - Colors come from the brand palette in the design standards (`design/standards`, section 7), and `shared/test/theme/PaletteSourceTest.kt` enforces it.
 - UI icons are Material Symbols Rounded path data (weight 400, unfilled), embedded through `symbol()` in `LinkIcons.kt` and `HudIcons.kt` and listed in `NOTICE`; never hand-draw one, and take the path from the symbol's Android XML (its 0..960 box).
 - The icon is its own glyph with the Meshtastic M mark on its orb. The mark is the official artwork (`meshtastic/design` `logo/svg`, kept as `M_MARK_PATH` in `AetherGlyph.kt` and as paths in `branding/*.svg` and the Android vectors): scale and place it only, in the dark-on-green colorway; never redraw, distort or recolor it.
 - `branding/*.svg` are the sources, and `scripts/icons.sh` regenerates every raster asset; the Android icon is hand-ported XML.
 - The theme is dark-only, a documented waiver of the light theme and dynamic color.
-- The app is called `Aether` in every string, title, manifest and doc, never `Meshtastic Aether`. `Meshtastic` names the network, the project and the mark, with the trademark line in the README. Identifiers keep the long form: `org.meshtastic.aether`, the `meshtastic-aether` repository and artifact names, and the `MeshtasticAether` log folder and Android log tag.
+- Type is Instrument Serif (display and headline) and Instrument Sans (title, body, label), bundled in `shared/composeResources/font` under the OFL and built into the scale in `AetherType.kt`. Screens take styles from `MaterialTheme.typography`, never a font or a `fontStyle` of their own, and shapes are the stock M3 scale.
+- Strings use Meshtastic's terms (`docs/brand.md`, Terminology): node or device, never radio; connection and transport, never link; Network, Bluetooth, USB, and Demo Mode. Public copy says the piece is shaped by the packets heard on the air and never lists which packet fields move what.
+- The app is called `Aether` in every string, title, manifest and doc, never `Meshtastic Aether`. The wordmark artwork may set the name as æther (`WORDMARK`, the one place the ligature appears); it is exposed as Aether, and every other string stays Aether. `Meshtastic` names the network, the project and the mark, with the trademark line in the README. Identifiers keep the long form: `org.meshtastic.aether`, the `meshtastic-aether` repository and artifact names, and the `MeshtasticAether` log folder and Android log tag.
 
 ## Behavior that holds
 
@@ -80,6 +83,7 @@ Launch flags: `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--ask
 ./kotlin test -m tools -p jvm
 ./kotlin test -m build-info             # the BuildInfo generator
 ./kotlin check detekt                   # lint; CI fails on any finding
+scripts/coverage.sh                     # JVM tests of shared and tools under JaCoCo; CI fails under 85% of lines
 ./kotlin run -m desktopApp
 ./kotlin run -m tools -- sparse 1 /tmp/sparse.wav
 ./kotlin run -m tools -- video 90 /tmp/demo.mp4      # needs ffmpeg

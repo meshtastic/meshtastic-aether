@@ -1,5 +1,6 @@
 package org.meshtastic.aether.ui
 
+import androidx.compose.material3.Text
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,12 +27,15 @@ private val LATEST = PublishedBuild(
     assets = mapOf("android" to Asset("aether-android.apk", "0".repeat(64))),
 )
 
-private class FakeUpdater(installState: InstallState = InstallState.Idle) : Updater {
+private class FakeUpdater(
+    installState: InstallState = InstallState.Idle,
+    private val mode: InstallMode = InstallMode.INSTALL,
+) : Updater {
     override val update: StateFlow<UpdateState> = MutableStateFlow(UpdateState.Available(LATEST))
     override val install: StateFlow<InstallState> = MutableStateFlow(installState)
     val installed = mutableListOf<PublishedBuild>()
 
-    override fun modeFor(latest: PublishedBuild) = InstallMode.INSTALL
+    override fun modeFor(latest: PublishedBuild) = mode
 
     override fun follow(track: UpdateTrack) = Unit
 
@@ -46,10 +50,14 @@ private class FakeUpdater(installState: InstallState = InstallState.Idle) : Upda
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsUpdateUiTest {
-    private fun androidx.compose.ui.test.ComposeUiTest.settings(updater: Updater, canBrowse: Boolean) = setContent {
+    private fun androidx.compose.ui.test.ComposeUiTest.settings(
+        updater: Updater,
+        canBrowse: Boolean,
+        onTrack: (UpdateTrack) -> Unit = {},
+    ) = setContent {
         AmbientTheme {
-            val updates = TrackedUpdates(updater, UpdateTrack.Snapshot, {}, canBrowse)
-            SettingsTopicPane(SettingsTopic.Updates, SettingsContent(updates, midi = null), PaneChrome(onBack = {}))
+            val updates = TrackedUpdates(updater, UpdateTrack.Snapshot, onTrack, canBrowse)
+            SettingsTopicPane(SettingsTopic.About, SettingsContent(updates, midi = null), PaneChrome(onBack = {}))
         }
     }
 
@@ -72,5 +80,30 @@ class SettingsUpdateUiTest {
     fun `elsewhere a failed install offers the download page`() = runComposeUiTest {
         settings(FakeUpdater(InstallState.Failed(InstallFailure.DOWNLOAD)), canBrowse = true)
         onNodeWithText("Open download page").performScrollTo()
+    }
+
+    @Test
+    fun `a build this platform cannot install offers no button in Settings`() = runComposeUiTest {
+        settings(FakeUpdater(mode = InstallMode.OPEN_PAGE), canBrowse = true)
+        onNodeWithText("Aether ${LATEST.version} is ready").performScrollTo()
+        onNodeWithText("Open download page").assertDoesNotExist()
+    }
+
+    @Test
+    fun `turning Snapshot builds off in About follows releases`() = runComposeUiTest {
+        val picked = mutableListOf<UpdateTrack>()
+        settings(FakeUpdater(), canBrowse = true, onTrack = { picked += it })
+        onNodeWithText("Snapshot builds").performScrollTo().performClick()
+        assertEquals(listOf(UpdateTrack.Release), picked)
+    }
+
+    @Test
+    fun `the toolbar offers no update this platform cannot install`() = runComposeUiTest {
+        setContent {
+            UpdateButton(FakeUpdater(mode = InstallMode.OPEN_PAGE), Controls()) { Text("Update") }
+            UpdateButton(FakeUpdater(), Controls()) { Text("Installable") }
+        }
+        onNodeWithText("Installable").assertExists()
+        onNodeWithText("Update").assertDoesNotExist()
     }
 }

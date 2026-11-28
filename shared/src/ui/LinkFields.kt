@@ -41,7 +41,7 @@ internal fun LinkFields(
     val submit = { link?.let { choose(selected, it) } ?: Unit }
     when (selected) {
         LinkKind.Demo -> Text(
-            "Plays the scripted demo mesh. No radio needed.",
+            "Plays a scripted mesh. No node needed.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -73,7 +73,7 @@ private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> 
                 form.host = it
             },
             m.errorSemantics(hostError),
-            label = { Text("Node host") },
+            label = { Text("Address") },
             singleLine = true,
             isError = hostError != null,
             supportingText = hostError?.let { { Text(it) } },
@@ -143,9 +143,8 @@ internal fun PrimaryButton(selected: LinkKind, link: LinkChoice?, onConnect: (Li
     ) {
         Text(
             when (selected) {
-                LinkKind.Demo -> "Start the demo"
-                LinkKind.Network -> "Connect over TCP"
-                else -> "Connect over WebSocket"
+                LinkKind.Demo -> "Start"
+                else -> "Connect"
             },
         )
     }

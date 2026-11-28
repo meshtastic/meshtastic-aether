@@ -2,14 +2,14 @@ package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.mesh.LinkState
 
-/** The one name for each link state, shared by the status line and the overlay. */
+/** The one name for each connection state, shared by the status line and the overlay. */
 internal fun linkStatusText(s: LinkState): String = when (s) {
     LinkState.Connecting -> "Connecting"
     LinkState.WarmingUp -> "Listening"
     LinkState.Connected -> "Connected"
-    LinkState.Simulated -> "Demo mesh"
-    LinkState.Replaying -> "Replaying a capture"
-    LinkState.Lost -> "Link lost"
+    LinkState.Simulated -> "Demo Mode"
+    LinkState.Replaying -> "Demo Mode (Replay)"
+    LinkState.Lost -> "Disconnected"
 }
 
 /**
@@ -18,16 +18,16 @@ internal fun linkStatusText(s: LinkState): String = when (s) {
 internal fun statusLineText(link: LinkState, error: String?): String? = when {
     error != null -> error
     link == LinkState.Connecting || link == LinkState.WarmingUp -> linkStatusText(link)
-    link == LinkState.Lost -> "${linkStatusText(link)} - retrying"
+    link == LinkState.Lost -> "The connection dropped. Retrying."
     else -> null
 }
 
 /** What the engine shows while the local network permission is denied. */
-internal const val LOCAL_NETWORK_DENIED = "Local network access is off - allow Nearby devices for Aether in Settings"
+internal const val LOCAL_NETWORK_DENIED = "Local network access is off. Allow Nearby devices for Aether in Settings."
 
-/** What the engine shows while a link keeps failing to open; the raw exception goes to the log only. */
+/** What the engine shows while a connection keeps failing to open; the raw exception goes to the log only. */
 internal fun unreachableText(target: String?): String =
-    if (target == null) "Can't open the link - retrying" else "Can't reach $target - retrying"
+    if (target == null) "Couldn't connect. Retrying." else "Couldn't reach $target. Retrying."
 
 /** Why a session did not start, for the connect screen: our own checks say so, anything else gets a plain line. */
 internal fun startFailureText(e: Throwable): String {
@@ -35,7 +35,7 @@ internal fun startFailureText(e: Throwable): String {
     return if (ownCheck) e.message ?: GENERIC_START_FAILURE else GENERIC_START_FAILURE
 }
 
-private const val GENERIC_START_FAILURE = "Could not start this link"
+private const val GENERIC_START_FAILURE = "Couldn't connect. Check the node and try again."
 
 /** The first-seconds hint: a pointer, with the key where a keyboard is the usual input, else a tap. */
 internal fun controlsHint(hasKeyboard: Boolean, isTelevision: Boolean = false): String = when {

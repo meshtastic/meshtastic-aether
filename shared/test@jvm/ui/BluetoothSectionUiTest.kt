@@ -31,31 +31,31 @@ class BluetoothSectionUiTest {
     fun `the radio picked in the chooser is the one handed on`() = runComposeUiTest {
         val radio = BleRadio("Bluetooth radio", null, "id-1", Unit)
         show { radio }
-        onNodeWithText("Choose a Bluetooth radio").performClick()
+        onNodeWithText("Choose a Bluetooth device").performClick()
         waitForIdle()
         assertEquals(listOf(radio), picked)
-        onNodeWithText("Scan for Bluetooth radios").assertDoesNotExist()
+        onNodeWithText("Scan for Bluetooth devices").assertDoesNotExist()
     }
 
     // Regression: closing the browser's chooser without a pick read as a failure.
     @Test
     fun `a dismissed chooser picks nothing and shows no error`() = runComposeUiTest {
         show { null }
-        onNodeWithText("Choose a Bluetooth radio").performClick()
+        onNodeWithText("Choose a Bluetooth device").performClick()
         waitForIdle()
         assertEquals(emptyList(), picked)
         errors().assertCountEquals(0)
-        onNodeWithText("Choose a Bluetooth radio").assertIsEnabled()
+        onNodeWithText("Choose a Bluetooth device").assertIsEnabled()
     }
 
     // Regression: a chooser that throws, as on a page without Bluetooth access, left the pane silent and its button dead.
     @Test
     fun `a chooser that fails says why and can be opened again`() = runComposeUiTest {
         show { throw BleChooserException("Bluetooth adapter not available", IllegalStateException()) }
-        onNodeWithText("Choose a Bluetooth radio").performClick()
+        onNodeWithText("Choose a Bluetooth device").performClick()
         waitForIdle()
         assertEquals(emptyList(), picked)
         onNodeWithText("Bluetooth adapter not available").assertExists()
-        onNodeWithText("Choose a Bluetooth radio").assertIsEnabled()
+        onNodeWithText("Choose a Bluetooth device").assertIsEnabled()
     }
 }

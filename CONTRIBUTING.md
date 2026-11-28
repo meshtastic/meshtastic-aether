@@ -68,6 +68,7 @@ cd meshtastic-aether
 | Shared tests on Wasm, when shared code changed (check the output for `ERROR` lines) | `./kotlin test -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |
 | `BuildInfo` generator tests | `./kotlin test -m build-info` |
+| JVM line coverage of shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
 | Build the iOS app (macOS) | `./kotlin build -m iosApp` |
 | Run the desktop app | `./kotlin run -m desktopApp` |
 | Run the web app | `./kotlin run -m webApp` |
@@ -76,7 +77,7 @@ cd meshtastic-aether
 | Export the simulated mesh as a MIDI file | `./kotlin run -m tools -- midi 3600 /tmp/mesh.mid` |
 | List the modules | `./kotlin show modules` |
 
-[`README.md`](README.md) lists the launch flags and the other run targets.
+[`docs/install.md`](docs/install.md) lists the other run targets, and [`docs/connect.md`](docs/connect.md) the connection flags.
 
 ## CI and dependency updates
 
@@ -126,7 +127,7 @@ Aether is GPL-3.0-or-later, so ported code must be MIT, BSD, Apache-2.0, public 
 
 ## Reporting bugs and security issues
 
-Open an issue from the bug template. It asks for the app version, the platform (desktop, Android, iOS or web), the link type (TCP, Bluetooth, USB, WebSocket or demo) and the node's firmware version. Attach the relevant lines of the log; [`README.md`](README.md#logs) says where it is.
+Open an issue from the bug template. It asks for the app version, the platform (desktop, Android, iOS or web), the transport (Network, Bluetooth, USB, WebSocket or Demo Mode) and the node's firmware version. Attach the relevant lines of the log; [`docs/troubleshooting.md`](docs/troubleshooting.md#logs) says where it is.
 
 Don't open a public issue for a security problem. File a private GitHub Security Advisory as [`SECURITY.md`](SECURITY.md) describes.
 

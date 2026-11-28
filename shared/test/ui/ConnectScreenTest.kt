@@ -29,7 +29,7 @@ class ConnectScreenTest {
     // Regression: the countdown said "Connecting to the demo in 5 s".
     @Test
     fun `the countdown starts the demo and connects to a node`() {
-        assertEquals("Starting the demo in 5 s", PendingConnect(LinkChoice.Demo, Countdown(5)).text(5))
+        assertEquals("Starting Demo Mode in 5 s", PendingConnect(LinkChoice.Demo, Countdown(5)).text(5))
         assertEquals("Connecting to node.local:4403 in 3 s", PendingConnect(LinkChoice.Tcp("node.local", 4403), Countdown(5)).text(3))
         assertEquals("Connecting to ws://a/ws in 1 s", PendingConnect(LinkChoice.WebSocket("ws://a/ws"), Countdown(5)).text(1))
     }

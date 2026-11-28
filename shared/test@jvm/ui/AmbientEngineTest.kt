@@ -255,7 +255,7 @@ class AmbientEngineTest {
         }
         runCurrent()
         assertEquals(1, attempts)
-        assertEquals("Can't open the link - retrying", e.status.error)
+        assertEquals("Couldn't connect. Retrying.", e.status.error)
         advanceTimeBy(1_999)
         assertEquals(1, attempts)
         advanceTimeBy(2)
@@ -279,7 +279,7 @@ class AmbientEngineTest {
         val refused = java.net.ConnectException("Connection refused: no route")
         val job = launch { e.run { throw MeshtasticException.Transport("TCP connect failed: ${refused.message}", refused) } }
         runCurrent()
-        assertEquals("Can't reach node.local:4403 - retrying", e.status.error)
+        assertEquals("Couldn't reach node.local:4403. Retrying.", e.status.error)
         job.cancel()
     }
 
