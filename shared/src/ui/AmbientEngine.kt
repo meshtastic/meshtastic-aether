@@ -373,7 +373,7 @@ class AmbientEngine(
         const val MILLIS_PER_SECOND = 1000
         const val SUMMARY_MILLIS = 60_000L
         const val TAG = "engine"
-        const val SOURCE_FAILED = "The mesh source stopped"
+        const val SOURCE_FAILED = "The connection stopped. Disconnect and connect again."
         val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     }
 }

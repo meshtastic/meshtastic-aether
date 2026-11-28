@@ -1,7 +1,7 @@
 {
   "name": "Aether",
   "short_name": "Aether",
-  "description": "A calm generative ambient piece driven by a live Meshtastic mesh.",
+  "description": "Ambient music shaped by the packets your Meshtastic node hears.",
   "start_url": ".",
   "display": "standalone",
   "theme_color": "#0F1017",

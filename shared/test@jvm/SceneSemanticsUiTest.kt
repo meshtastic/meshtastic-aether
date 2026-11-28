@@ -39,16 +39,16 @@ class SceneSemanticsUiTest {
         assertFalse(controls.overlayOpen)
     }
 
-    // Regression: "Link lost - retrying" and open errors only faded in and out as plain text on the scene, so a screen
+    // Regression: "The connection dropped. Retrying." and open errors only faded in and out as plain text on the scene, so a screen
     // reader never heard that the link had dropped.
     @Test
     fun `the scene announces the link status politely as its state`() = runComposeUiTest {
         var status by mutableStateOf<String?>(null)
         setContent { Box(Modifier.size(200.dp).sceneSemantics(Controls(), status)) }
 
-        status = "Link lost - retrying"
+        status = "The connection dropped. Retrying."
         val scene = onNodeWithContentDescription(SCENE_LABEL)
-        scene.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Link lost - retrying"))
+        scene.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "The connection dropped. Retrying."))
         scene.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }
 }
