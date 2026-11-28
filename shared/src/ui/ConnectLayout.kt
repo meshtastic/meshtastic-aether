@@ -43,7 +43,10 @@ import androidx.compose.ui.unit.dp
 /** The app's name, as every string, file and identifier spells it. */
 internal const val APP_NAME = "Aether"
 
-/** The wordmark artwork: the name set with the lowercase ae ligature. The only place the ligature appears (`docs/brand.md`). */
+/**
+ * The wordmark artwork: the name in lowercase with the ae ligature. The only place the ligature appears
+ * (`docs/brand.md`, Wordmark).
+ */
 internal const val WORDMARK = "\u00E6ther"
 
 /** The brand line (`docs/brand.md`, Voice), after Brian Eno's *Music for Airports*. */
