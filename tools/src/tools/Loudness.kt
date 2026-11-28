@@ -65,8 +65,11 @@ private fun shelf(sampleRate: Int): Biquad {
     val vb = vh.pow(SHELF_VB_EXPONENT)
     val a0 = 1 + k / SHELF_Q + k * k
     return Biquad(
-        (vh + vb * k / SHELF_Q + k * k) / a0, 2 * (k * k - vh) / a0, (vh - vb * k / SHELF_Q + k * k) / a0,
-        2 * (k * k - 1) / a0, (1 - k / SHELF_Q + k * k) / a0,
+        (vh + vb * k / SHELF_Q + k * k) / a0,
+        2 * (k * k - vh) / a0,
+        (vh - vb * k / SHELF_Q + k * k) / a0,
+        2 * (k * k - 1) / a0,
+        (1 - k / SHELF_Q + k * k) / a0,
     )
 }
 

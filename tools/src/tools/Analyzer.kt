@@ -184,9 +184,18 @@ class WindowAnalyzer(private val sampleRate: Int, private val windowFrames: Long
         kWeighting.reset()
         envelope.reset()
         winStart = frameIndex
-        peak = 0.0; sumSq = 0.0; sum = 0.0; samples = 0; nan = 0; clipped = 0
-        power.fill(0.0); spectra = 0; monoFill = -1
-        onsets = 0; longestQuietHops = 0; quietHops = 0
+        peak = 0.0
+        sumSq = 0.0
+        sum = 0.0
+        samples = 0
+        nan = 0
+        clipped = 0
+        power.fill(0.0)
+        spectra = 0
+        monoFill = -1
+        onsets = 0
+        longestQuietHops = 0
+        quietHops = 0
     }
 }
 
@@ -201,8 +210,12 @@ internal fun fft(re: DoubleArray, im: DoubleArray) {
         }
         j = j xor bit
         if (i < j) {
-            val tr = re[i]; re[i] = re[j]; re[j] = tr
-            val ti = im[i]; im[i] = im[j]; im[j] = ti
+            val tr = re[i]
+            re[i] = re[j]
+            re[j] = tr
+            val ti = im[i]
+            im[i] = im[j]
+            im[j] = ti
         }
     }
     var len = 2

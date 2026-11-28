@@ -37,7 +37,9 @@ class Composer(seed: Long, sampleRate: Int, pinFormFull: Boolean = false) {
     private val sessionVoices = SessionVoices(score, mood, nodes)
     private val bed = Bed(score, rng, sessionVoices, TextureMixer(score, weather))
     private val packets = PacketPhrases(
-        score, rng, nodes,
+        score,
+        rng,
+        nodes,
         PacketVoicing(score, traits, nodes) { node, role, hardware -> voicePicker(node, role, hardware) },
     )
     private val meshPhrases = MeshPhrases(score, mood, nodes)

@@ -35,9 +35,18 @@ internal class Crossing {
     fun update(x: Float): Int {
         val side = warm
         return when {
-            side == null -> { warm = x >= MID; 0 }
-            !side && x > HIGH -> { warm = true; 1 }
-            side && x < LOW -> { warm = false; -1 }
+            side == null -> {
+                warm = x >= MID
+                0
+            }
+            !side && x > HIGH -> {
+                warm = true
+                1
+            }
+            side && x < LOW -> {
+                warm = false
+                -1
+            }
             else -> 0
         }
     }

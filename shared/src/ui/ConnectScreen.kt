@@ -18,7 +18,6 @@ import org.meshtastic.aether.ble.bleSupported
 import org.meshtastic.aether.getPlatform
 import org.meshtastic.aether.serial.serialSupported
 
-
 /**
  * The prefilled address of the firmware's WebSocket phone API (ESP32 and meshtasticd both serve `/api/v1/ws`).
  * The browser gets `wss://`, because an HTTPS page may only open that; the native apps get `ws://`, because a stock

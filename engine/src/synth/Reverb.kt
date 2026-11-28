@@ -1,6 +1,5 @@
 package org.meshtastic.aether.synth
 
-import kotlin.math.PI
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
