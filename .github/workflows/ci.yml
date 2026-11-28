@@ -75,7 +75,7 @@ jobs:
         run: ./kotlin check detekt
 
   ios:
-    name: iOS simulator tests and app build
+    name: iOS simulator tests
     if: ${{ !github.event.repository.private }}
     runs-on: macos-latest
     timeout-minutes: 60
