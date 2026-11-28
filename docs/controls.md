@@ -15,6 +15,8 @@ Under 600 dp the toolbar splits into two rows, volume and brightness above the a
 
 The HUD hides after 15 s without input, and it waits while a control is focused or pressed or a screen reader is on.
 
+The spatial view on a phone (AR) shows the same kind of bar at the bottom, shown and hidden by a tap like the HUD: volume and headphones on the session's own controls, so they match the flat HUD, a brightness slider for the camera image (remembered, with the sun inset blacking the camera out), and Leave spatial view. The cloud follows the HUD's brightness and blackout while the view is open.
+
 Disconnect takes two presses within 3 s, from the toolbar button or the D key. The first press tints the button with the error container, shows `Press Disconnect again to confirm` above the toolbar and, for the key, opens the HUD. The second press ends the session and returns to the connect screen with no countdown. After 3 s the first press lapses.
 
 Haptics fire where the device has them: a confirmed Disconnect plays a confirm tick, and a mute change plays a toggle-on or toggle-off tick, whether it came from the inset speaker, the M key or the slider. Both sliders tick on each step and at their ends, and a blackout plays a toggle tick.
