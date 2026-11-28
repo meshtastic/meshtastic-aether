@@ -50,4 +50,12 @@ class MqttEntryTest {
         val saved = LinkChoice.Mqtt("wss://b.example/mqtt", "msh/EU_868", "u", "p", "AQ==")
         assertEquals(saved, mqttEntry(saved, browser = true).link())
     }
+
+    // A # inside the root makes an invalid filter, which the broker would refuse only after connecting.
+    @Test
+    fun `a root topic with a wildcard inside is refused but a trailing one is dropped`() {
+        assertEquals(MQTT_WILDCARD_ERROR, MqttEntry(rootTopic = "msh/US/#/x").rootError)
+        assertEquals(MQTT_WILDCARD_ERROR, MqttEntry(rootTopic = "msh/+/CA").rootError)
+        assertNull(MqttEntry(rootTopic = "msh/US/#").rootError)
+    }
 }

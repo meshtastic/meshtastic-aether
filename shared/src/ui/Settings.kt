@@ -124,11 +124,14 @@ internal fun encodeLink(choice: LinkChoice): String? = when (choice) {
     LinkChoice.Replay, is LinkChoice.Ble -> null
 }
 
-/** `mqtt|broker|root|username|psk|password`; null when a field before the password holds the separator. */
-private fun encodeMqtt(c: LinkChoice.Mqtt): String? {
-    val fields = listOf(c.broker, c.rootTopic, c.username, c.psk)
-    return if (fields.any { SEP in it }) null else (listOf("mqtt") + fields + c.password).joinToString(SEP.toString())
-}
+/** `mqtt|broker|root|username|psk|password`, the fields before the password escaped so any of them may hold `|`. */
+private fun encodeMqtt(c: LinkChoice.Mqtt): String =
+    (listOf("mqtt") + listOf(c.broker, c.rootTopic, c.username, c.psk).map(::escapeField) + c.password)
+        .joinToString(SEP.toString())
+
+private fun escapeField(f: String) = f.replace("%", "%25").replace(SEP.toString(), "%7C")
+
+private fun unescapeField(f: String) = f.replace("%7C", SEP.toString()).replace("%25", "%")
 
 /** Inverse of [encodeLink]; null for anything unreadable, so a corrupt store means no saved link. */
 internal fun decodeLink(text: String): LinkChoice? {
@@ -156,10 +159,10 @@ private fun decodeTcp(parts: List<String>): LinkChoice.Tcp? {
  */
 private fun decodeMqtt(parts: List<String>): LinkChoice.Mqtt? {
     val f = (parts.drop(1) + List(MQTT_PARTS) { "" }).iterator()
-    val broker = f.next()
-    val root = f.next().ifBlank { LinkChoice.DEFAULT_ROOT_TOPIC }
-    val username = f.next()
-    val psk = f.next()
+    val broker = unescapeField(f.next())
+    val root = unescapeField(f.next()).ifBlank { LinkChoice.DEFAULT_ROOT_TOPIC }
+    val username = unescapeField(f.next())
+    val psk = unescapeField(f.next())
     val password = f.next()
     return if (broker.isBlank()) null else LinkChoice.Mqtt(broker, root, username, password, psk)
 }

@@ -21,13 +21,19 @@ internal class NodeWindow(
     /** The latest NodeSeen of nodes waiting outside, at most [WAITING]; the oldest is forgotten. */
     private val waiting = LinkedHashMap<Long, MeshEvent.NodeSeen>()
 
+    /** The latest NodeSeen of each member, kept so a member let go goes back to [waiting] with its name and place. */
+    private val announced = HashMap<Long, MeshEvent.NodeSeen>()
+
     private var tokens = burst
     private var refilledAt = Long.MIN_VALUE
 
     /** The events to pass on for [e]: none, [e] itself, or [e] after the evictions and announcement that admit it. */
     fun admit(e: MeshEvent, nowMillis: Long): List<MeshEvent> = when (e) {
-        is MeshEvent.PacketHeard ->
+        is MeshEvent.PacketHeard -> {
+            // A member heard is not idle, even when the rate limit drops the packet.
+            if (e.from in members) members[e.from] = nowMillis
             if (hasRoom(e.from, nowMillis) && takeToken(nowMillis)) gate(e.from, e, nowMillis) else emptyList()
+        }
         is MeshEvent.NodeSeen -> seen(e)
         is MeshEvent.Environment -> gate(e.node, e, nowMillis)
         is MeshEvent.Health -> gate(e.node, e, nowMillis)
@@ -36,12 +42,23 @@ internal class NodeWindow(
         else -> listOf(e)
     }
 
+    /**
+     * A member's NodeSeen passes; anyone else's waits until the node is heard. That holds for map reports too: a node
+     * that only reports itself makes no sound, and a region's map reports alone would fill the window with silent orbs.
+     */
     private fun seen(e: MeshEvent.NodeSeen): List<MeshEvent> {
-        if (e.node in members) return listOf(e)
+        if (e.node in members) {
+            announced[e.node] = e
+            return listOf(e)
+        }
+        wait(e)
+        return emptyList()
+    }
+
+    private fun wait(e: MeshEvent.NodeSeen) {
         waiting.remove(e.node)
         waiting[e.node] = e
         if (waiting.size > WAITING) waiting.remove(waiting.keys.first())
-        return emptyList()
     }
 
     private fun neighbors(e: MeshEvent.Neighbors): List<MeshEvent> {
@@ -61,11 +78,17 @@ internal class NodeWindow(
         val out = ArrayList<MeshEvent>()
         if (idle != null) {
             members.remove(idle)
+            announced.remove(idle)?.let(::wait)
             out += MeshEvent.NodeGone(idle, nowMillis)
         }
         if (admitted) {
             members[node] = nowMillis
-            if (!known) waiting.remove(node)?.let { out += it.copy(firstThisSession = true, atMillis = nowMillis) }
+            if (!known) {
+                waiting.remove(node)?.let {
+                    announced[node] = it
+                    out += it.copy(firstThisSession = true, atMillis = nowMillis)
+                }
+            }
             out += e
         }
         return out

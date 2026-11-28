@@ -126,7 +126,7 @@ internal data class MqttEntry(
     val browser: Boolean = false,
 ) {
     val brokerError: String? get() = mqttBrokerError(broker, browser)
-    val rootError: String? get() = if (normalizeRootTopic(rootTopic).isEmpty()) MQTT_ROOT_ERROR else null
+    val rootError: String? get() = mqttRootError(rootTopic)
     val pskError: String? get() = if (ChannelKeys.isValid(psk)) null else MQTT_PSK_ERROR
 
     /** Whether [broker] is the public broker, whose shared login needs no fields and is always the one sent. */

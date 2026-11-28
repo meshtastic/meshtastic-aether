@@ -61,4 +61,22 @@ class NodeWindowTest {
         assertTrue(w.admit(MeshEvent.Route(listOf(1, 9), 0), 0).isEmpty())
         assertEquals(1, w.admit(MeshEvent.Link(LinkState.Connected, 0), 0).size)
     }
+
+    @Test
+    fun `a member whose packet the rate limit drops is still heard and keeps its place`() {
+        val w = NodeWindow(capacity = 1, idleMillis = 60_000, packetsPerSecond = 0.001, burst = 1.0)
+        w.admit(heard(1, 0), 0)
+        assertTrue(w.admit(heard(1, 59_000), 59_000).isEmpty(), "no token left")
+        assertTrue(w.admit(heard(2, 60_000), 60_000).isEmpty(), "member 1 was heard a second ago")
+    }
+
+    @Test
+    fun `a member let go comes back with its name`() {
+        val w = NodeWindow(capacity = 1, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1, 0), 0)
+        w.admit(seen(1, "Hilltop"), 1)
+        w.admit(heard(2, 60_000), 60_000)
+        val back = w.admit(heard(1, 130_000), 130_000)
+        assertEquals("Hilltop", back.filterIsInstance<MeshEvent.NodeSeen>().single().name)
+    }
 }

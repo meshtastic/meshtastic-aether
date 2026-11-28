@@ -39,6 +39,15 @@ class SettingsTest {
         assertNull(decodeLink("mqtt||msh/US"))
     }
 
+    // Regression: a username holding the separator skipped the save, so the next launch reopened the old broker.
+    @Test
+    fun `every MQTT field survives a round trip whatever it holds`() {
+        val store = MemoryStore()
+        val mqtt = LinkChoice.Mqtt("ws://h/p%7C|q", "msh/a|b%", "me|you", "AQ==", "pa|ss")
+        Settings(store).link = mqtt
+        assertEquals(mqtt, Settings(store).link)
+    }
+
     @Test
     fun `the MQTT password stays out of the log line a link prints`() {
         assertFalse("large4cats" in LinkChoice.Mqtt("h", password = "large4cats").toString())
