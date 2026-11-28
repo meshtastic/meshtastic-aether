@@ -103,6 +103,7 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_MIDI_RELEASE = "midi_release"
         const val KEY_MIDI_LATENCY = "midi_latency"
         const val KEY_HEADPHONES = "headphones"
+
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"
         const val KEY_TRANSPORT = "link_kind"
