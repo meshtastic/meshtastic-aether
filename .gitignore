@@ -17,3 +17,4 @@ xcuserdata/
 DerivedData/
 .envrc
 .direnv/
+__pycache__/
