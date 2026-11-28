@@ -1,0 +1,1 @@
+- The scene draws faster on TVs and other weak GPUs, with the background still free of banding.
