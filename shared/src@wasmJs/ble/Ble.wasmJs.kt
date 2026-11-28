@@ -33,4 +33,4 @@ internal actual fun createBleTransport(radio: BleRadio): RadioTransport? = radio
 internal actual suspend fun ensureBlePermissions(): Boolean = true
 
 /** The chooser grants a device without handing back its advertised name. */
-private const val CHOSEN_NAME = "Bluetooth radio"
+private const val CHOSEN_NAME = "Bluetooth device"
