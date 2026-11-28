@@ -7,9 +7,20 @@ tasks:
         moduleClasspath: ${module.compileClasspath}
         detektClasspath:
           - io.gitlab.arturbosch.detekt:detekt-cli:1.23.8
+          - io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8
       baselineFile: ${module.rootDir}/detekt/baseline.xml
+      outputXmlReport: ${taskOutputDir}/report.xml
+
+  format:
+    action: !org.jetbrains.amper.plugins.detekt.runDetectForFormat
+      commonParameters: ${analyze.action.commonParameters}
+      baselineFile: ${analyze.action.baselineFile}
       outputXmlReport: ${taskOutputDir}/report.xml
 
 checks:
   - performedBy: analyze
     name: detekt
+
+commands:
+  - name: formatKotlin
+    performedBy: format
