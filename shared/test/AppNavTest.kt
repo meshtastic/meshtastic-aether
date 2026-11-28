@@ -60,4 +60,19 @@ class AppNavTest {
         stack.removeAt(stack.lastIndex)
         assertEquals(listOf<Screen>(Screen.Connect, Screen.SettingsHome), stack)
     }
+
+    // Settings opened from the HUD must stay over the running scene, and closing it must return to the scene, not to
+    // the connect screen.
+    @Test
+    fun `settings opened over a running session stays until closed and the session ending returns to connect`() {
+        val s = session()
+        val stack = mutableListOf<Screen>(Screen.Playing(s), Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi))
+        stack.follow(s)
+        assertEquals(listOf(Screen.Playing(s), Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi)), stack)
+        stack.closeSettings()
+        assertEquals(listOf<Screen>(Screen.Playing(s)), stack)
+        stack.add(Screen.SettingsHome)
+        stack.follow(null)
+        assertEquals(listOf<Screen>(Screen.Connect), stack)
+    }
 }

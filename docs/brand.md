@@ -182,6 +182,9 @@ is in `NOTICE`). Transport icons match Meshtastic-Android's transport selector:
 | WebSocket | `language` |
 | Demo Mode | `play_arrow` |
 
+Disconnect in the HUD follows the session's transport: `wifi_off` for Network and WebSocket, `bluetooth_disabled`,
+`usb_off`, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect" on every transport.
+
 ## Changing the brand
 
 A change to anything above changes this file in the same PR, and a visible change adds a `changelog.d` fragment that

@@ -2,16 +2,17 @@
 
 Click or tap the scene, or press H, to show the HUD. It is hidden while the piece plays and draws nothing until opened. The pointer hides after 3 s without movement, and for the first 8 s a faint line reads `Click or press H for controls` (`Tap for controls` without a keyboard, `Press Select for controls` on a TV).
 
-The HUD has a status card at the top left (connection state, node count, key and mode, section, any error, and the shortcut line where a keyboard is the usual input) and a floating toolbar at the bottom center. The toolbar holds, in order:
+The HUD has a status card at the top left (the key and mode, the connection state and node count, section, any error, and the shortcut line where a keyboard is the usual input) and a floating toolbar at the bottom center. The toolbar holds, in order:
 
 - Mute: a toggle that shows a speaker, or a crossed speaker while muted. It takes focus when the HUD opens.
-- Volume: a slider. Moving it unmutes.
+- Volume: a slider on an audio taper, so each step sounds about as loud as the last. Moving it unmutes.
 - Look: one button that shows the current look's icon and opens a menu of Standard, Projector and OLED night, each with its icon and a check on the selected one. The HUD stays up while the menu is open.
 - Headphones: a toggle that places the dry voices to the side of the head instead of panning them for speakers. It is remembered and eases in over a fraction of a second. Leave it off for speakers, where the delay and shading sound wrong.
 - Drivers: a toggle that opens a debug panel listing each parameter with its live value and what moves it. The panel sits at the right on windows 840 dp and wider, and above the toolbar (up to half the window height) on narrower ones.
 - Fullscreen: on desktop, on web, and on Android phones and tablets, where it shows or hides the system bars. Hidden on a TV.
 - Update: shown only when a newer build is out that this copy can install itself. It opens a panel with Install on Android or Install and restart on the desktop jar; an installed desktop app names the newer version under Settings > About instead.
-- Disconnect: the power glyph, in the error color.
+- Settings: opens Settings over the scene while the session keeps playing. Back or closing Settings returns to the scene.
+- Disconnect: the session's transport icon struck through (Wi-Fi off for Network and WebSocket, Bluetooth disabled, USB off), or a stop icon in Demo Mode, in the error color.
 
 Under 600 dp the toolbar splits into two rows, volume and look above the actions. With a keyboard each button shows a tooltip with its name.
 

@@ -81,8 +81,19 @@ class DesktopUpdateTest {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", sha)
     }
 
-    private class TestUpdater(url: String, code: Long, manifestFor: (UpdateTrack) -> String? = { null }) :
-        HttpUpdater(url, code, manifestFor = manifestFor) {
+    private class TestUpdater(
+        url: String,
+        code: Long,
+        besideManifest: Boolean = false,
+        manifestFor: (UpdateTrack) -> String? = { null },
+    ) : HttpUpdater(
+        url,
+        code,
+        assetsBesideManifest = besideManifest,
+        manifestFor = manifestFor,
+        // Notes come from the local server, never GitHub: the test server answers 404 for any it does not serve.
+        notesUrlOf = { "${url.substringBeforeLast('/')}/$NOTES_NAME" },
+    ) {
         override fun modeFor(latest: PublishedBuild) = InstallMode.OPEN_PAGE
         override fun assetFor(latest: PublishedBuild): Asset? = null
         override fun downloadTarget(asset: Asset) = error("unused")
@@ -104,6 +115,21 @@ class DesktopUpdateTest {
         val available = assertIs<UpdateState.Available>(answer(TestUpdater("$base/manifest", 57)))
         assertEquals(60L, available.latest.code)
         assertIs<UpdateState.UpToDate>(answer(TestUpdater("$base/manifest", 60)))
+    }
+
+    // Regression: notes for the running build's own changes or for a build newer than the offered one, or a notes failure
+    // that failed the check, all mislead.
+    @Test
+    fun `an offered build carries the changes after the running one and missing notes cost only the list`() {
+        serve("/with/update.properties", 200, manifestBody("0.2.0", 60, "v0.2.0"))
+        serve("/with/update-notes.tsv", 200, "61\tadded\tNot in the offered build.\n60\tadded\tNew.\n58\tfixed\tInstalled already.\n".encodeToByteArray())
+        serve("/without/update.properties", 200, manifestBody("0.2.0", 60, "v0.2.0"))
+        serve("/without/update-notes.tsv", 404, ByteArray(0))
+        server.start()
+        val with = assertIs<UpdateState.Available>(answer(TestUpdater("$base/with/update.properties", 58, besideManifest = true)))
+        assertEquals(listOf(Change(60, ChangeSection.ADDED, "New.")), with.changes)
+        val without = assertIs<UpdateState.Available>(answer(TestUpdater("$base/without/update.properties", 58, besideManifest = true)))
+        assertEquals(emptyList(), without.changes)
     }
 
     private fun manifestBody(version: String, code: Int, tag: String) = "version=$version\ncode=$code\ntag=$tag\n".encodeToByteArray()
