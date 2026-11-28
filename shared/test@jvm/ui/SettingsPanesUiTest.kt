@@ -11,6 +11,9 @@ import org.meshtastic.aether.LaunchOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+// Shown only in the settings list, under the About row.
+private const val ABOUT_SUMMARY = "Version, updates, licenses and links"
+
 @OptIn(ExperimentalTestApi::class)
 class SettingsPanesUiTest {
     // On a wide window a topic sits beside the list: a second Back in the topic would only pop the topic, and an empty
@@ -22,10 +25,10 @@ class SettingsPanesUiTest {
         onNodeWithText("Choose a topic").assertExists()
         onNodeWithText("About").performClick()
         onNodeWithText("Choose a topic").assertDoesNotExist()
-        onNodeWithText("Updates").assertExists()
+        onNodeWithText(ABOUT_SUMMARY).assertExists()
         assertEquals(1, onAllNodesWithContentDescription("Back").fetchSemanticsNodes().size)
         onNodeWithContentDescription("Back").performClick()
-        onNodeWithText("Updates").assertDoesNotExist()
+        onNodeWithText(ABOUT_SUMMARY).assertDoesNotExist()
         onNodeWithContentDescription("Settings").assertExists()
     }
 
@@ -36,8 +39,8 @@ class SettingsPanesUiTest {
         onNodeWithContentDescription("Settings").performClick()
         onNodeWithText("Choose a topic").assertDoesNotExist()
         onNodeWithText("About").performClick()
-        onNodeWithText("Updates").assertDoesNotExist()
+        onNodeWithText(ABOUT_SUMMARY).assertDoesNotExist()
         onNodeWithContentDescription("Back").performClick()
-        onNodeWithText("Updates").assertExists()
+        onNodeWithText(ABOUT_SUMMARY).assertExists()
     }
 }

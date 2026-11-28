@@ -92,12 +92,12 @@ internal fun installText(state: InstallState, mode: InstallMode): String? = when
 internal fun installAnnouncement(state: InstallState, mode: InstallMode): String? =
     if (state is InstallState.Downloading) "Downloading" else installText(state, mode)
 
-/** The toolbar's update button: shown only while a newer build is published. */
+/** The toolbar's update button: shown only while a newer build is published that this platform can install itself. */
 @Composable
 internal fun UpdateButton(updater: Updater?, controls: Controls, label: @Composable (onClick: () -> Unit) -> Unit) {
     val state by (updater ?: return).update.collectAsState()
-    if (offered(state) == null) return
-    label { controls.updateOpen = !controls.updateOpen }
+    val installable = offered(state)?.let { updater.modeFor(it) != InstallMode.OPEN_PAGE } == true
+    if (installable) label { controls.updateOpen = !controls.updateOpen }
 }
 
 /** The newer build, the platform's way to get it in, and the install's progress or failure. */
@@ -118,14 +118,14 @@ internal fun UpdatePanel(updater: Updater, canBrowse: Boolean, modifier: Modifie
 }
 
 /**
- * The install button for [latest], then its progress or failure. Without [canBrowse] (a TV has no browser) the download
- * page is never offered, so a build this platform cannot install offers nothing.
+ * The install button for [latest], then its progress or failure; nothing for a build this platform cannot install
+ * itself. After a failed install the download page is offered too, unless [canBrowse] is false (a TV has no browser).
  */
 @Composable
 internal fun UpdateActions(updater: Updater, latest: PublishedBuild, canBrowse: Boolean) {
     val install by updater.install.collectAsState()
     val mode = updater.modeFor(latest)
-    if (mode == InstallMode.OPEN_PAGE && !canBrowse) return
+    if (mode == InstallMode.OPEN_PAGE) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         installText(install, mode)?.let {
             val spoken = installAnnouncement(install, mode) ?: it
@@ -149,7 +149,7 @@ internal fun UpdateActions(updater: Updater, latest: PublishedBuild, canBrowse: 
         }
         val busy = install is InstallState.Downloading || install == InstallState.Installing
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (install is InstallState.Failed && mode != InstallMode.OPEN_PAGE) {
+            if (install is InstallState.Failed) {
                 Button(onClick = { updater.install(latest) }) { Text("Try again") }
                 if (canBrowse) {
                     TextButton(onClick = { updater.openPage(latest) }) { Text(actionLabel(InstallMode.OPEN_PAGE)) }
