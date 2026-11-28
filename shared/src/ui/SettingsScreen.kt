@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.meshtastic.aether.debug.LogExport
 import org.meshtastic.aether.update.BuildInfo
 import org.meshtastic.aether.update.UpdateState
 import org.meshtastic.aether.update.Updater
@@ -95,6 +96,8 @@ internal class SettingsContent(
     val updates: TrackedUpdates?,
     val midi: MidiSettingsState?,
     val debug: (() -> EngineStatus)? = null,
+    /** A snapshot or local build's way to get the log out, shown in About; null in a release or where there is none. */
+    val logExport: LogExport? = null,
 ) {
     val topics: List<SettingsTopic>
         get() = SettingsTopic.entries.filter {
@@ -177,7 +180,7 @@ internal fun SettingsTopicPane(
         when (topic) {
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
             SettingsTopic.Debug -> content.debug?.let { DebugPanel(it()) }
-            SettingsTopic.About -> AboutSection(content.updates)
+            SettingsTopic.About -> AboutSection(content.updates, content.logExport)
         }
     }
 }
@@ -265,8 +268,16 @@ internal const val LICENSE_NOTICE = "Free software under the GNU General Public 
 
 /** The version and its updates, the project's links, then who owns the name and under what license it is shared. */
 @Composable
-private fun AboutSection(updates: TrackedUpdates?) {
+private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
     VersionSection(updates)
+    logExport?.let { export ->
+        SegmentedListItem(
+            onClick = export.run,
+            shapes = ListItemDefaults.segmentedShapes(0, 1),
+            supportingContent = { Text("The recent log, for a bug report") },
+            content = { Text(export.label) },
+        )
+    }
     val uriHandler = LocalUriHandler.current
     val links = listOf(
         "Source code" to ("github.com/meshtastic/meshtastic-aether" to SOURCE_URL),

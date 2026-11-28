@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.midiSupported
@@ -239,6 +240,7 @@ private fun rememberSettingsContent(
         updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
         debug = engine?.let { running -> { running.status } },
+        logExport = Diagnostics.logExport,
     )
 }
 

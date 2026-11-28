@@ -12,6 +12,6 @@ The connect screen opens on a connected group of toggle buttons that picks one t
 
 Desktop, Android, and iOS remember the last Demo Mode, Network, USB, or WebSocket connection. On the next launch a banner reads `Connecting to host:port in N s` (or `Starting Demo Mode in N s`) over a wavy progress bar that fills across 5 s, with Connect now and Cancel. Connect now starts whatever the screen shows, and it is absent while the fields are invalid or Bluetooth or USB is selected. Cancel stops the countdown, and so does any edit to a field or any change of transport. A Bluetooth pick and `--replay` aren't saved and leave the saved connection as it was.
 
-`--ask` shows the connect screen with no countdown: it ignores the saved connection and any `--demo`, `--replay`, `--tcp` or `--serial` on the same command line. A bad `--tcp`, `--serial` or `--look` value shows its error and doesn't connect.
+`--ask` shows the connect screen with no countdown: it ignores the saved connection and any `--demo`, `--replay`, `--tcp` or `--serial` on the same command line. A bad `--tcp`, `--serial`, `--look` or `--log-level` value shows its error and doesn't connect.
 
 The layout follows the window width. Under 600 dp it is one column with the connect button pinned to the bottom. From 600 to 839 dp the column is capped at 560 dp and the host and port fields sit side by side. At 840 dp and wider, or in a window shorter than 480 dp, it splits into two panes: the glyph, name, tagline and countdown banner on one side, and a card with the transports and fields on the other.

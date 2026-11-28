@@ -17,9 +17,11 @@ import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.ui.AppCommands
+import org.meshtastic.aether.ui.launchLogLevel
 import org.meshtastic.aether.ui.parseLaunchArgs
 import org.meshtastic.aether.update.DesktopLaunch
 import java.awt.Cursor
@@ -104,6 +106,7 @@ fun main(args: Array<String>) {
     // macOS names the menu bar's app menu and the Dock entry from this, read once when AWT starts; without it they
     // show the JVM class.
     System.setProperty("apple.awt.application.name", APP_NAME)
+    Diagnostics.install(launchLogLevel(args))
     if (runWithoutWindow(args)) return
     val appArgs = DesktopLaunch.afterUpdate(args)
     DesktopLaunch.args = appArgs

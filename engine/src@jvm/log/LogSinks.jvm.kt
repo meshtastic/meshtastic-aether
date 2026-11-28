@@ -8,7 +8,7 @@ actual fun platformLogSinks(): List<LogSink> = listOf(
 )
 
 /** `~/Library/Logs/MeshtasticAether` on macOS, `$XDG_STATE_HOME` or `~/.local/state` elsewhere. */
-private fun defaultLogFile(): File {
+fun defaultLogFile(): File {
     val home = System.getProperty("user.home")
     val mac = System.getProperty("os.name").orEmpty().startsWith("Mac")
     val dir = if (mac) {

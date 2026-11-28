@@ -12,3 +12,20 @@
 Desktop writes `aether.log` (and stdout) to `$XDG_STATE_HOME/meshtastic-aether/` or `~/.local/state/meshtastic-aether/` on Linux and `~/Library/Logs/MeshtasticAether/` on macOS, and keeps one older generation as `aether.log.1`. Android logs to logcat under `MeshtasticAether`, and web logs to the browser console.
 
 The log records the session's connection, connection state changes, Bluetooth scan results, failures, and key and mode changes. A `coverage` line follows ten minutes after the connection comes up and then hourly: the distinct nodes reporting each telemetry field, the role and hardware mix, and whether the connected node reports LocalStats. One line a minute records packets heard by kind, notes scheduled, connection state, key, mode, section and volume.
+
+## Snapshot diagnostics
+
+Snapshot builds (Aether Snapshot) and local builds log at debug level: on top of the lines above, one line per packet heard (kind, the sender's `!xxxxxxxx` id, hops, SNR, RSSI and MQTT) and per node seen (role, hardware, and whether it has a name and a position, never the name or position themselves), plus the update check's URL and files. A release logs at info level and has none of the below. `--log-level debug|info|warn|error` sets the level on any build, on desktop and in a headless run, and Android takes it as an intent extra (`--es log_level debug`).
+
+Settings > About in a snapshot has **Share log** on Android, which sends the newest 2,000 lines to any app that takes text, and **Open log folder** on desktop.
+
+On Android, adb reaches a snapshot through broadcasts that only the shell can send. Name the snapshot's package:
+
+```sh
+adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.DUMP          # build, update check, session, link, music and every parameter
+adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.CHECK_UPDATE  # check for an update now
+adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.LOG_LEVEL --es level info
+adb logcat -s MeshtasticAether
+```
+
+A transport is picked the same way as at launch, with `am start -n org.meshtastic.aether.snapshot/org.meshtastic.aether.MainActivity --es tcp host:port` (or `--ez demo true`). A snapshot stays an optimized, non-debuggable build, since a debuggable one runs several times slower on a TV.
