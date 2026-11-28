@@ -87,6 +87,7 @@ internal class SceneRenderer {
     private val pb = Projected()
     private val halos = HaloPainter(haloSprite())
     private val colors = SceneColors()
+    private val look = OrbLook()
 
     // This frame's light: the palette's dim for the hour, the core's gentler share of it and the saturation.
     private var dim = 1f
@@ -175,29 +176,15 @@ internal class SceneRenderer {
 
     private fun DrawScope.drawOrbs(scene: SceneModel) {
         val radius = screen.radius
+        val minCore = 1.5.dp.toPx()
         for (idx in 0 until screen.orbCount) {
             val o = screen.orbAt(idx) ?: continue
-            val g = scene.glow(o)
-            val breath = scene.breath(o.node).toFloat()
-            val lift = (o.brightness * o.flicker).toFloat()
+            look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
             val s = o.projScale.toFloat()
-            val depthT = CloudMotion.depthT(o.projDepth)
             val c = Offset(o.projX.toFloat(), o.projY.toFloat())
-            val coolMix = CloudMotion.coolMix(depthT)
-            val color = cool(desaturate(colors.node(o.node), sat), coolMix)
-            val haloColor = if (o.haloHueDegrees == 0) {
-                color
-            } else {
-                cool(desaturate(colors.shifted(o.node, o.haloHueDegrees), sat), coolMix)
-            }
-            val haloR = radius * HALO_RADIUS * (1f + g.toFloat()) * breath * s * o.haloScale.toFloat()
-            val haloAlpha = (orbHaloAlpha(g) * CloudMotion.brightness(depthT) * lift).coerceAtMost(ORB_ALPHA_CAP / 2)
-            halos.draw(this, c, haloR * HALO_SPRITE_SPREAD, haloColor, haloAlpha * dim)
-            val glowR = radius * CORE_RADIUS * (CORE_REST + g.toFloat() * CORE_GLOW_GROWTH)
-            val coreR = maxOf(1.5.dp.toPx(), glowR) * breath * s * o.coreSize.toFloat()
-            val coreA = (CloudMotion.shadeAlpha(orbCoreAlpha(g), depthT) * o.coreAlpha.toFloat() * lift)
-                .coerceAtMost(ORB_ALPHA_CAP)
-            drawCircle(color.copy(alpha = coreA * coreDim), radius = coreR, center = c)
+            halos.draw(this, c, radius * look.haloRadius * s, look.haloColor, look.haloAlpha * dim)
+            val coreR = maxOf(minCore, radius * look.coreGlowRadius) * look.coreScale * s
+            drawCircle(look.color.copy(alpha = look.coreAlpha * coreDim), radius = coreR, center = c)
         }
     }
 

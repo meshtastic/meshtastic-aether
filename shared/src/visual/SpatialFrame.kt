@@ -141,6 +141,7 @@ class SpatialFrame internal constructor() {
     val background = FloatArray(RGB)
 
     private val colors = SceneColors()
+    private val look = OrbLook()
     private val a = FloatArray(XYZ)
     private val b = FloatArray(XYZ)
     private var dim = 1f
@@ -228,24 +229,9 @@ class SpatialFrame internal constructor() {
     private fun addOrbs(scene: SceneModel) {
         for (o in scene.orbs) {
             val r = SpatialLayout.placeOrb(scene, o, a)
-            val g = scene.glow(o)
-            val breath = scene.breath(o.node).toFloat()
-            val lift = (o.brightness * o.flicker).toFloat()
-            val depthT = 2 * r - 1
-            val coolMix = CloudMotion.coolMix(depthT)
-            val color = cool(desaturate(colors.node(o.node), sat), coolMix)
-            val haloColor = if (o.haloHueDegrees == 0) {
-                color
-            } else {
-                cool(desaturate(colors.shifted(o.node, o.haloHueDegrees), sat), coolMix)
-            }
-            val haloR = HALO_RADIUS * (1f + g.toFloat()) * breath * o.haloScale.toFloat() * HALO_SPRITE_SPREAD
-            val haloAlpha = (orbHaloAlpha(g) * CloudMotion.brightness(depthT) * lift).coerceAtMost(ORB_ALPHA_CAP / 2)
-            sprite(a, haloR * SIZE, haloColor, haloAlpha * dim, crisp = false)
-            val coreR = CORE_RADIUS * (CORE_REST + g.toFloat() * CORE_GLOW_GROWTH) * breath * o.coreSize.toFloat()
-            val coreAlpha = (CloudMotion.shadeAlpha(orbCoreAlpha(g), depthT) * o.coreAlpha.toFloat() * lift)
-                .coerceAtMost(ORB_ALPHA_CAP)
-            sprite(a, coreR * SIZE, color, coreAlpha * coreDim, crisp = true)
+            look.fill(scene, o, 2 * r - 1, colors, sat)
+            sprite(a, look.haloRadius * SIZE, look.haloColor, look.haloAlpha * dim, crisp = false)
+            sprite(a, look.coreGlowRadius * look.coreScale * SIZE, look.color, look.coreAlpha * coreDim, crisp = true)
         }
     }
 
