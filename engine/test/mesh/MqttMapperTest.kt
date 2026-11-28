@@ -103,9 +103,11 @@ class MqttMapperTest {
 
     @Test
     fun `a direct message encrypted to a public key stays Encrypted`() {
-        val p = sealed(0x66, 9, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray())).newBuilder()
-            .pki_encrypted(true).channel(0).build()
-        assertEquals(PacketKind.Encrypted, MqttMapper().map(TOPIC, envelope(p), 0L).heard().kind)
+        // The channel hash still matches the default key, so only the flag keeps it from being decrypted.
+        val plain = sealed(0x66, 9, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()))
+        val pki = plain.newBuilder().pki_encrypted(true).build()
+        assertEquals(PacketKind.Encrypted, MqttMapper().map(TOPIC, envelope(pki), 0L).heard().kind)
+        assertEquals(PacketKind.Text, MqttMapper().map(TOPIC, envelope(plain), 0L).heard().kind)
     }
 
     // A gateway with encryption off publishes packets already decoded.

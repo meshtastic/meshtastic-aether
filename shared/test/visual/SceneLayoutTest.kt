@@ -35,7 +35,9 @@ class SceneLayoutTest {
         val layout = SceneLayout()
         layout.layout(orbs, null, 1.78)
         val took = measureTime { layout.layout(orbs, null, 1.78) }
-        assertTrue(took.inWholeMilliseconds < 2_000, "3000 orbs took $took")
+        // Generous for unoptimized Kotlin/Native test builds on CI: about 3 s on the iOS simulator, under 0.2 s on the
+        // JVM. Checking every pair takes several times longer, and the stall this guards against longer still.
+        assertTrue(took.inWholeMilliseconds < 10_000, "3000 orbs took $took")
         println("SceneLayout 3000 orbs: $took")
     }
 }
