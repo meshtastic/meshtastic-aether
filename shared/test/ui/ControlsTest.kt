@@ -198,7 +198,7 @@ class ControlsTest {
 
     // The slider's steps must sound even: a linear gain put every audible change into the bottom fifth of the travel.
     @Test
-    fun `the audio taper is silent at zero, full at one, and quieter than linear between`() {
+    fun `the audio taper is silent at zero and full at one and quieter than linear between`() {
         assertEquals(0f, audioTaper(0f))
         assertEquals(1f, audioTaper(1f))
         assertEquals(0.125f, audioTaper(0.5f), 1e-6f)
