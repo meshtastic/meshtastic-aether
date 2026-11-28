@@ -10,7 +10,8 @@ import kotlin.math.sqrt
  * (Android XR's SceneCore). A sprite is a fan: a crisp disc is opaque to its rim, a halo fades linearly from its centre
  * to nothing at the rim, which is [haloFalloff]. A line is a ribbon [LINE_WIDTH_METERS] wide. Colors are premultiplied
  * by their alpha, which SceneCore's blend expects: a straight color at alpha 0 still draws at full strength there.
- * A ring is an annulus its stroke width wide, [RING_SEGMENTS] quads round, of which a dashed ring keeps every other one.
+ * A ring is an annulus its stroke width wide and [RING_SEGMENTS] quads round, of which a dashed ring keeps every
+ * other one.
  * Unused capacity is left as zero-area triangles, so a fixed-size buffer can be uploaded whole.
  */
 class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0) {
@@ -143,8 +144,11 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
             val angle = 2 * PI * k / RING_SEGMENTS
             val c = cos(angle).toFloat()
             val n = sin(angle).toFloat()
-            rimVertex(r, at, c, n, inner, color)
-            rimVertex(r, at, c, n, outer, color)
+            val dx = right[0] * c + up[0] * n
+            val dy = right[1] * c + up[1] * n
+            val dz = right[2] * c + up[2] * n
+            vertex(r[at] + dx * inner, r[at + 1] + dy * inner, r[at + 2] + dz * inner, color)
+            vertex(r[at] + dx * outer, r[at + 1] + dy * outer, r[at + 2] + dz * outer, color)
         }
         for (k in 0 until RING_SEGMENTS) {
             if (dashed && k % 2 == 1) continue
@@ -160,14 +164,6 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
             indices[indexCount++] = i1
         }
     }
-
-    /** A point [rim] metres from the ring's centre along the facing plane's direction ([c], [n]). */
-    private fun rimVertex(r: FloatArray, at: Int, c: Float, n: Float, rim: Float, color: Int) = vertex(
-        r[at] + (right[0] * c + up[0] * n) * rim,
-        r[at + 1] + (right[1] * c + up[1] * n) * rim,
-        r[at + 2] + (right[2] * c + up[2] * n) * rim,
-        color,
-    )
 
     private fun ribbon(l: FloatArray, at: Int, eyeX: Float, eyeY: Float, eyeZ: Float) {
         val b = at + SpatialFrame.LINE_STRIDE

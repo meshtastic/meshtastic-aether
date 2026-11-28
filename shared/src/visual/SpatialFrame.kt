@@ -85,6 +85,22 @@ object SpatialLayout {
         out[2] = (south * d).toFloat()
         return r.coerceIn(0.0, 1.0)
     }
+
+    /** Fills [out] with where [node] is (null or our own node is the anchor, on the floor); false when unknown. */
+    internal fun resolve(scene: SceneModel, node: Long?, out: FloatArray): Boolean {
+        val o = if (node == null || node == scene.anchor?.node) null else scene.orb(node) ?: return false
+        if (o == null) out.fill(0f) else placeOrb(scene, o, out)
+        return true
+    }
+
+    /** Writes where [o] stands this frame into [out]; returns its layout radius. */
+    internal fun placeOrb(scene: SceneModel, o: Orb, out: FloatArray): Double = place(
+        o.shownX + o.phOx + scene.driftX(o.node),
+        o.shownY + o.phOy + scene.driftY(o.node),
+        o.shownZ + o.zOffset + scene.driftZ(o.node),
+        scene.cloudBreath,
+        out,
+    )
 }
 
 private const val EDGE_ALPHA = 0.12
@@ -169,7 +185,7 @@ class SpatialFrame internal constructor() {
     private fun addRipples(scene: SceneModel, palette: AmbientPalette) {
         for (rp in scene.ripples) {
             val o = scene.orb(rp.node) ?: continue
-            placeOrb(scene, o, a)
+            SpatialLayout.placeOrb(scene, o, a)
             val p = scene.progress(rp).toFloat()
             val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
             val maxR = (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * SIZE
@@ -179,29 +195,14 @@ class SpatialFrame internal constructor() {
                 .toFloat()
             val dashes = if (rp.style == RingStyle.Dashed) DASH_COUNT else 0
             for (ri in 0 until rp.ringCount) {
-                ring(a, maxR * p * (1f - RING_INSET * ri), width, color, fade * (1f - RING_FADE * ri), dashes)
+                ring(maxR * p * (1f - RING_INSET * ri), width, color, fade * (1f - RING_FADE * ri), dashes)
             }
         }
     }
 
-    /** Fills [out] with where [node] is (null or our own node is the anchor, on the floor); false when unknown. */
-    private fun resolve(scene: SceneModel, node: Long?, out: FloatArray): Boolean {
-        val o = if (node == null || node == scene.anchor?.node) null else scene.orb(node) ?: return false
-        if (o == null) out.fill(0f) else placeOrb(scene, o, out)
-        return true
-    }
-
-    private fun placeOrb(scene: SceneModel, o: Orb, out: FloatArray): Double = SpatialLayout.place(
-        o.shownX + o.phOx + scene.driftX(o.node),
-        o.shownY + o.phOy + scene.driftY(o.node),
-        o.shownZ + o.zOffset + scene.driftZ(o.node),
-        scene.cloudBreath,
-        out,
-    )
-
     private fun addEdges(scene: SceneModel, palette: AmbientPalette) {
         for (e in scene.edges) {
-            if (!resolve(scene, e.a, a) || !resolve(scene, e.b, b)) continue
+            if (!SpatialLayout.resolve(scene, e.a, a) || !SpatialLayout.resolve(scene, e.b, b)) continue
             val alpha = (EDGE_ALPHA * scene.edgeFade(e) * dim).toFloat()
             line(a, b, palette.edge, alpha)
         }
@@ -226,7 +227,7 @@ class SpatialFrame internal constructor() {
 
     private fun addOrbs(scene: SceneModel) {
         for (o in scene.orbs) {
-            val r = placeOrb(scene, o, a)
+            val r = SpatialLayout.placeOrb(scene, o, a)
             val g = scene.glow(o)
             val breath = scene.breath(o.node).toFloat()
             val lift = (o.brightness * o.flicker).toFloat()
@@ -250,7 +251,7 @@ class SpatialFrame internal constructor() {
 
     private fun addPulses(scene: SceneModel) {
         for (pu in scene.pulses) {
-            if (!resolve(scene, pu.fromNode, a) || !resolve(scene, pu.toNode, b)) continue
+            if (!SpatialLayout.resolve(scene, pu.fromNode, a) || !SpatialLayout.resolve(scene, pu.toNode, b)) continue
             val p = scene.progress(pu).toFloat()
             val tp = (p - PULSE_TAIL).coerceAtLeast(0f)
             val color = desaturate(colors.node(pu.colorNode), sat)
@@ -285,13 +286,14 @@ class SpatialFrame internal constructor() {
         spriteCount++
     }
 
-    private fun ring(at: FloatArray, radius: Float, width: Float, color: Color, alpha: Float, dashes: Int) {
+    /** A ring around the point in [a]; [alpha] stays a float apart from [color], whose alpha is only eight bits. */
+    private fun ring(radius: Float, width: Float, color: Color, alpha: Float, dashes: Int) {
         var i = ringCount * RING_STRIDE
         if (i + RING_STRIDE > rings.size) rings = rings.copyOf(rings.size * 2)
         val r = rings
-        r[i++] = at[0]
-        r[i++] = at[1]
-        r[i++] = at[2]
+        r[i++] = a[0]
+        r[i++] = a[1]
+        r[i++] = a[2]
         r[i++] = radius
         r[i++] = width
         r[i++] = color.red
@@ -304,21 +306,19 @@ class SpatialFrame internal constructor() {
 
     private fun line(from: FloatArray, to: FloatArray, color: Color, alpha: Float) {
         if (lineVertexCount * LINE_STRIDE + 2 * LINE_STRIDE > lines.size) lines = lines.copyOf(lines.size * 2)
-        vertex(from, color, alpha)
-        vertex(to, color, alpha)
-    }
-
-    private fun vertex(at: FloatArray, color: Color, alpha: Float) {
-        var i = lineVertexCount * LINE_STRIDE
         val l = lines
-        l[i++] = at[0]
-        l[i++] = at[1]
-        l[i++] = at[2]
-        l[i++] = color.red
-        l[i++] = color.green
-        l[i++] = color.blue
-        l[i] = alpha
-        lineVertexCount++
+        var i = lineVertexCount * LINE_STRIDE
+        for (end in 0 until 2) {
+            val at = if (end == 0) from else to
+            l[i++] = at[0]
+            l[i++] = at[1]
+            l[i++] = at[2]
+            l[i++] = color.red
+            l[i++] = color.green
+            l[i++] = color.blue
+            l[i++] = alpha
+        }
+        lineVertexCount += 2
     }
 
     companion object {
