@@ -96,7 +96,7 @@ internal fun HudTooltip(label: String, enabled: Boolean, content: @Composable ()
 internal fun HudIcon(vector: ImageVector) = Icon(vector, contentDescription = null, modifier = Modifier.size(24.dp))
 
 @Composable
-private fun HudButton(label: String, icon: ImageVector, tooltips: Boolean, onClick: () -> Unit) {
+internal fun HudButton(label: String, icon: ImageVector, tooltips: Boolean, onClick: () -> Unit) {
     HudTooltip(label, tooltips) {
         IconButton(onClick, Modifier.size(MinTouch).semantics { contentDescription = label }) { HudIcon(icon) }
     }
@@ -121,7 +121,7 @@ private fun SettingsButton(updateReady: Boolean, tooltips: Boolean, onClick: () 
 }
 
 @Composable
-private fun HeadphonesButton(controls: Controls, tooltips: Boolean) {
+internal fun HeadphonesButton(controls: Controls, tooltips: Boolean) {
     HudTooltip("Headphones", tooltips) {
         IconToggleButton(
             checked = controls.headphones,
