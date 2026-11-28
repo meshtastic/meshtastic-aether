@@ -46,7 +46,11 @@ class ClockSink(
                 fill()
                 LockSupport.parkNanos(blockNanos / 2)
             }
-        }, "aether-clock").apply { isDaemon = true; priority = Thread.MAX_PRIORITY; start() }
+        }, "aether-clock").apply {
+            isDaemon = true
+            priority = Thread.MAX_PRIORITY
+            start()
+        }
     }
 
     /** Renders whole blocks until the renderer is [aheadFrames] past the playback frame; the clock thread calls it. */
