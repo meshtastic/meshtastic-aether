@@ -86,20 +86,20 @@ class SdkMeshSource internal constructor(
             when (state) {
                 is ConnectionState.Connected -> coroutineScope {
                     warmUntil = nowMillis() + warmUpMillis
-                    send(MeshEvent.Link(LinkState.WarmingUp, nowMillis()))
+                    send(MeshEvent.Connection(ConnectionState.WarmingUp, nowMillis()))
                     launch {
                         delay(warmUpMillis)
-                        send(MeshEvent.Link(LinkState.Connected, nowMillis()))
+                        send(MeshEvent.Connection(ConnectionState.Connected, nowMillis()))
                     }
                     launch { observeNodes(this) { send(it) } }
                 }
                 is ConnectionState.Connecting, is ConnectionState.Configuring -> {
                     warmUntil = Long.MAX_VALUE
-                    send(MeshEvent.Link(LinkState.Connecting, nowMillis()))
+                    send(MeshEvent.Connection(ConnectionState.Connecting, nowMillis()))
                 }
                 else -> {
                     warmUntil = Long.MAX_VALUE
-                    send(MeshEvent.Link(LinkState.Lost, nowMillis()))
+                    send(MeshEvent.Connection(ConnectionState.Lost, nowMillis()))
                 }
             }
         }

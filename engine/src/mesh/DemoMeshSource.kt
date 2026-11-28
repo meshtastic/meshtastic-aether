@@ -286,7 +286,7 @@ internal object DemoScript {
 
         /** The link, our own node, then each node arriving with its NodeInfo, first reading and health. */
         fun arrivals() {
-            out += MeshEvent.Link(LinkState.Simulated, base)
+            out += MeshEvent.Connection(ConnectionState.Simulated, base)
             out += MeshEvent.Self(SELF, "Demo Home", GeoPoint(ORIGIN_LAT, ORIGIN_LON), base)
             for (i in 0 until NODE_COUNT) {
                 val arrival = arrivalMs(i)

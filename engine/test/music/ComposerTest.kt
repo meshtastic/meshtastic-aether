@@ -1,7 +1,7 @@
 package org.meshtastic.aether.music
 
 import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.pow
@@ -321,11 +321,11 @@ class ComposerTest {
     fun `packets during warm-up make no ornaments and after it they do`() {
         val c = malletComposer(12L, sr)
         c.advance(0, lookahead, moment(0))
-        c.onEvent(MeshEvent.Link(LinkState.WarmingUp, t0))
+        c.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, t0))
         for (i in 0 until 20) c.onEvent(heard(i + 1L, atMs = t0 + i * 50L))
         val warm = c.drive(sr / 4L, 5)
         assertTrue(warm.notes.none { it.voice in ornamentVoices })
-        c.onEvent(MeshEvent.Link(LinkState.Connected, t0 + 5_000))
+        c.onEvent(MeshEvent.Connection(ConnectionState.Connected, t0 + 5_000))
         for (i in 0 until 20) c.onEvent(heard(i + 1L, atMs = t0 + 5_000 + i * 50L))
         val live = c.drive(5L * sr, 5)
         assertTrue(live.notes.any { it.voice == Voice.Mallet })

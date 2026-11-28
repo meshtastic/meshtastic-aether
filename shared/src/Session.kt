@@ -12,13 +12,13 @@ import org.meshtastic.aether.mesh.normalizeRootTopic
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.LOCAL_NETWORK_DENIED
 import org.meshtastic.aether.ui.LinkChoice
-import org.meshtastic.aether.ui.LinkKind
 import org.meshtastic.aether.ui.LiveLink
 import org.meshtastic.aether.ui.LoopingReplaySource
 import org.meshtastic.aether.ui.MqttLink
 import org.meshtastic.aether.ui.PendingConnect
 import org.meshtastic.aether.ui.SessionLink
 import org.meshtastic.aether.ui.Settings
+import org.meshtastic.aether.ui.Transport
 import org.meshtastic.aether.ui.mqttChoiceError
 import org.meshtastic.aether.ui.mqttHost
 import org.meshtastic.aether.ui.nowMillis
@@ -28,7 +28,7 @@ import org.meshtastic.sdk.MeshtasticException
 
 /**
  * One running session: where events come from, how to open the connection, how to close it, and the [transport] it
- * runs over ([LinkKind.Demo] for Demo Mode, null for the replay).
+ * runs over ([Transport.Demo] for Demo Mode, null for the replay).
  */
 internal class Session(
     val source: MeshSource,
@@ -36,14 +36,14 @@ internal class Session(
     val close: suspend () -> Unit = {},
     val seed: Long = nowMillis(),
     val failureText: (Throwable) -> String = { unreachableText(null) },
-    val transport: LinkKind? = null,
+    val transport: Transport? = null,
 ) {
     /** Demo Mode, which holds the long form at its full level. */
-    val demo: Boolean get() = transport == LinkKind.Demo
+    val demo: Boolean get() = transport == Transport.Demo
 }
 
 /** A session on a live radio link; a failed open names [target]. */
-private fun liveSession(link: LiveLink, target: String, transport: LinkKind): Session =
+private fun liveSession(link: LiveLink, target: String, transport: Transport): Session =
     Session(
         link.source,
         link::connect,
@@ -74,7 +74,7 @@ private fun networkSession(
     link: SessionLink,
     target: String,
     host: String,
-    transport: LinkKind,
+    transport: Transport,
     gate: LocalNetworkGate = LocalNetworkGate(::ensureLocalNetworkPermission),
 ): Session = Session(
     link.source,
@@ -90,7 +90,7 @@ private fun networkSession(
 internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
     LinkChoice.Demo -> {
         Log.i("app", "session demo")
-        Session(DemoMeshSource(::nowMillis), transport = LinkKind.Demo)
+        Session(DemoMeshSource(::nowMillis), transport = Transport.Demo)
     }
     LinkChoice.Replay -> {
         Log.i("app", "session replay")
@@ -99,17 +99,17 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
     is LinkChoice.Tcp -> {
         val link = LiveLink.tcp(choice.host, choice.port) ?: error("TCP is not available on this target")
         Log.i("app", "session tcp ${choice.host}:${choice.port}")
-        networkSession(link, "${choice.host}:${choice.port}", choice.host, LinkKind.Network)
+        networkSession(link, "${choice.host}:${choice.port}", choice.host, Transport.Network)
     }
     is LinkChoice.Ble -> {
         val link = LiveLink.ble(choice.radio) ?: error("Bluetooth is not available on this target")
         Log.i("app", "session ble ${choice.radio.name} ${choice.radio.address}")
-        liveSession(link, choice.radio.name ?: choice.radio.address, LinkKind.Bluetooth)
+        liveSession(link, choice.radio.name ?: choice.radio.address, Transport.Bluetooth)
     }
     is LinkChoice.Serial -> {
         val link = LiveLink.serial(choice.path) ?: error("USB serial is not available on this target")
         Log.i("app", "session serial ${choice.path}")
-        liveSession(link, choice.label, LinkKind.Serial)
+        liveSession(link, choice.label, Transport.Serial)
     }
     is LinkChoice.WebSocket -> {
         require(choice.url.startsWith("ws://") || choice.url.startsWith("wss://")) {
@@ -117,13 +117,13 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
         }
         val link = LiveLink.webSocket(choice.url)
         Log.i("app", "session websocket ${choice.url}")
-        networkSession(link, choice.url, webSocketHost(choice.url), LinkKind.WebSocket)
+        networkSession(link, choice.url, webSocketHost(choice.url), Transport.WebSocket)
     }
     is LinkChoice.Mqtt -> {
         mqttChoiceError(choice)?.let { throw IllegalArgumentException(it) }
         val link = MqttLink(choice)
         Log.i("app", "session mqtt ${choice.broker} ${normalizeRootTopic(choice.rootTopic)}")
-        networkSession(link, choice.broker, mqttHost(choice.broker), LinkKind.Mqtt)
+        networkSession(link, choice.broker, mqttHost(choice.broker), Transport.Mqtt)
     }
 }
 

@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.PI
@@ -107,11 +107,11 @@ class SceneModelTest {
     @Test
     fun `packets heard while warming up make no ripple and later ones do`() {
         val s = scene()
-        s.onEvent(MeshEvent.Link(LinkState.WarmingUp, 0), 0)
+        s.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, 0), 0)
         s.onEvent(heard(3), 100)
         s.update(200)
         assertTrue(s.ripples.isEmpty())
-        s.onEvent(MeshEvent.Link(LinkState.Connected, 0), 0)
+        s.onEvent(MeshEvent.Connection(ConnectionState.Connected, 0), 0)
         s.onEvent(heard(3), 300)
         s.update(400)
         assertEquals(1, s.ripples.size)

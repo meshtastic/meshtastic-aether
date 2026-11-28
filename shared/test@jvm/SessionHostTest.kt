@@ -13,7 +13,7 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.FrameTime
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.ui.AmbientEngine
@@ -55,7 +55,7 @@ class SessionHostTest {
 
     private fun TestScope.played(): Played {
         val sink = FakeSink()
-        val source = FlowSource(flow { emit(MeshEvent.Link(LinkState.Simulated, base)); awaitCancellation() })
+        val source = FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() })
         val engine = AmbientEngine(
             source, sink, seed = 11L,
             timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),

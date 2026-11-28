@@ -45,7 +45,7 @@ class SimulatedMeshSourceTest {
     fun `the simulation announces itself and every node before any packet`() = runTest {
         val src = SimulatedMeshSource(7L, nodeCount = 12) { currentTime }
         val ev = run(src, HOUR)
-        assertEquals(LinkState.Simulated, (ev.first() as MeshEvent.Link).state)
+        assertEquals(ConnectionState.Simulated, (ev.first() as MeshEvent.Connection).state)
         val seen = ev.filterIsInstance<MeshEvent.NodeSeen>()
         assertEquals(12, seen.size)
         assertTrue(seen.all { it.firstThisSession })
@@ -267,7 +267,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.NodeGone -> copy(atMillis = atMillis + by)
         is MeshEvent.Environment -> copy(atMillis = atMillis + by)
         is MeshEvent.Vitals -> copy(atMillis = atMillis + by)
-        is MeshEvent.Link -> copy(atMillis = atMillis + by)
+        is MeshEvent.Connection -> copy(atMillis = atMillis + by)
         is MeshEvent.Self -> copy(atMillis = atMillis + by)
         is MeshEvent.Neighbors -> copy(atMillis = atMillis + by)
         is MeshEvent.Route -> copy(atMillis = atMillis + by)
@@ -280,7 +280,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.NodeSeen -> "N$node"
         is MeshEvent.Environment -> "E$node"
         is MeshEvent.Vitals -> "V"
-        is MeshEvent.Link -> "L$state"
+        is MeshEvent.Connection -> "L$state"
         is MeshEvent.NodeGone -> "G$node"
         is MeshEvent.Self -> "S$node"
         is MeshEvent.Neighbors -> "B$node"

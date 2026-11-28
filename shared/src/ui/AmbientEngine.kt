@@ -21,7 +21,7 @@ import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.log.Tally
 import org.meshtastic.aether.log.describeEvent
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.midi.MidiLiveOutput
@@ -44,7 +44,7 @@ import kotlin.math.roundToInt
 
 /** What the hidden overlay shows. */
 data class EngineStatus(
-    val link: LinkState = LinkState.Connecting,
+    val link: ConnectionState = ConnectionState.Connecting,
     /** Orbs on screen: the nodes heard so far this session. */
     val nodes: Int = 0,
     /** Root of the sounding key, for example `D`. */
@@ -65,7 +65,9 @@ data class EngineStatus(
 )
 
 /** Whether the radio link is up: everything but `Connecting` and `Lost` shows the field in full color. */
-internal fun isLinked(state: LinkState): Boolean = state != LinkState.Connecting && state != LinkState.Lost
+internal fun isLinked(
+    state: ConnectionState
+): Boolean = state != ConnectionState.Connecting && state != ConnectionState.Lost
 
 /** The musical position in words: the key's root, its mode and the form section. */
 private class MusicLabels(val key: String, val mode: String, val section: String)
@@ -153,7 +155,7 @@ class AmbientEngine(
     private var smoothedGain = 0f
     private val inbound = Channel<MeshEvent>(Channel.UNLIMITED)
     private val outbound = Channel<TickResult>(Channel.UNLIMITED)
-    private val link = MutableStateFlow(LinkState.Connecting)
+    private val link = MutableStateFlow(ConnectionState.Connecting)
     private val tally = Tally()
     private var batteryMoved = 0
     private val coverage = CoverageReporter(write = { Log.i(TAG, it) }, extra = { " batt_moved=$batteryMoved" })
@@ -271,10 +273,10 @@ class AmbientEngine(
             }
         }
         // Only Connected and Lost steer the reopen: the Connecting a reopen itself causes must not cancel it.
-        link.filter { it == LinkState.Connected || it == LinkState.Lost }.collectLatest { state ->
+        link.filter { it == ConnectionState.Connected || it == ConnectionState.Lost }.collectLatest { state ->
             when (state) {
-                LinkState.Connected -> backoff.reset()
-                LinkState.Lost -> while (true) {
+                ConnectionState.Connected -> backoff.reset()
+                ConnectionState.Lost -> while (true) {
                     delay(backoff.next())
                     Log.i(TAG, "link lost, reopening")
                     try {
@@ -290,10 +292,10 @@ class AmbientEngine(
 
     /** Main thread: the scene sees the event now, the composer on its next tick. */
     private fun onEvent(e: MeshEvent) {
-        if (e !is MeshEvent.Link) Log.d(MESH_TAG) { describeEvent(e) }
+        if (e !is MeshEvent.Connection) Log.d(MESH_TAG) { describeEvent(e) }
         scene.onEvent(e, if (e is MeshEvent.PacketHeard) dueFrame(rendered.load(), tickFrames, sampleRate) else 0L)
         inbound.trySend(e)
-        if (e is MeshEvent.Link) {
+        if (e is MeshEvent.Connection) {
             if (e.state != status.link) Log.i(TAG, "link ${status.link} -> ${e.state}")
             status = status.copy(link = e.state)
             scene.linked = isLinked(e.state)

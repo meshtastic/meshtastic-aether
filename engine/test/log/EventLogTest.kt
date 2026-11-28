@@ -1,7 +1,7 @@
 package org.meshtastic.aether.log
 
 import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.test.AfterTest
@@ -45,7 +45,7 @@ class EventLogTest {
     fun `a packet line names kind sender and signal and marks unknowns`() {
         val line = describeEvent(MeshEvent.PacketHeard(0xABCL, PacketKind.Text, null, -90, null, true, 0L))
         assertEquals("heard Text from !00000abc hops=? snr=? rssi=-90 mqtt", line)
-        assertEquals("link Lost", describeEvent(MeshEvent.Link(LinkState.Lost, 0L)))
+        assertEquals("link Lost", describeEvent(MeshEvent.Connection(ConnectionState.Lost, 0L)))
     }
 
     // Regression: building a debug line for every packet at the default level allocates on each one for nothing.

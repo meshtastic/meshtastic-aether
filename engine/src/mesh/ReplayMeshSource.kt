@@ -29,7 +29,7 @@ class ReplayMeshSource(
         var previous: Long? = null
         for (line in lines) {
             val (at, frame) = parseLine(line) ?: continue
-            if (previous == null) emit(MeshEvent.Link(LinkState.Replaying, at))
+            if (previous == null) emit(MeshEvent.Connection(ConnectionState.Replaying, at))
             val gap = previous?.let { at - it } ?: 0L
             previous = at
             if (gap > 0) delay((gap / speed).toLong())

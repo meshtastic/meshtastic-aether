@@ -22,7 +22,7 @@ import org.meshtastic.aether.midi.FakeMidiOutput
 import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mood.ParamValues
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.mesh.PacketKind
@@ -89,7 +89,7 @@ class AmbientEngineTest {
         val sink = FakeSink()
         val port = FakeMidiOutput()
         val e = AmbientEngine(
-            FlowSource(flow { emit(MeshEvent.Link(LinkState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
+            FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
             timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
             EngineOptions(midi = { MidiLiveOutput(port, it) }),
         )
@@ -135,7 +135,7 @@ class AmbientEngineTest {
     private fun TestScope.peakWith(opener: ((Int) -> MidiLiveOutput?)?): Float {
         val sink = FakeSink()
         val e = AmbientEngine(
-            FlowSource(flow { emit(MeshEvent.Link(LinkState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
+            FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
             timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
             EngineOptions(midi = opener),
         )
@@ -170,7 +170,7 @@ class AmbientEngineTest {
         val sink = FakeSink()
         val port = FakeMidiOutput()
         val e = AmbientEngine(
-            FlowSource(flow { emit(MeshEvent.Link(LinkState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
+            FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
             timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
             EngineOptions(midi = { MidiLiveOutput(port, it) }, builtInSynth = builtInSynth),
         )
@@ -214,15 +214,15 @@ class AmbientEngineTest {
         assertFalse(e.scene.linked, "starts unlinked: connecting")
         val job = launch { e.run() }
         runCurrent()
-        link.emit(MeshEvent.Link(LinkState.Connected, base))
+        link.emit(MeshEvent.Connection(ConnectionState.Connected, base))
         runCurrent()
         assertTrue(e.scene.linked)
-        assertEquals(LinkState.Connected, e.status.link)
-        link.emit(MeshEvent.Link(LinkState.Lost, base + 1))
+        assertEquals(ConnectionState.Connected, e.status.link)
+        link.emit(MeshEvent.Connection(ConnectionState.Lost, base + 1))
         runCurrent()
         assertFalse(e.scene.linked)
-        assertEquals(LinkState.Lost, e.status.link)
-        link.emit(MeshEvent.Link(LinkState.Simulated, base + 2))
+        assertEquals(ConnectionState.Lost, e.status.link)
+        link.emit(MeshEvent.Connection(ConnectionState.Simulated, base + 2))
         runCurrent()
         assertTrue(e.scene.linked, "the demo link is a link")
         job.cancel()
@@ -233,7 +233,7 @@ class AmbientEngineTest {
     fun `notes the composer schedules for a node pulse that node's orb`() = runTest {
         val nodes = listOf(0x0A000101L, 0x0A000202L, 0x0A000303L)
         val source = flow {
-            emit(MeshEvent.Link(LinkState.Connected, base))
+            emit(MeshEvent.Connection(ConnectionState.Connected, base))
             emit(MeshEvent.Self(0x0A0000FFL, "Home", GeoPoint(45.0, -93.0), base))
             nodes.forEachIndexed { i, n ->
                 emit(MeshEvent.NodeSeen(n, "N$i", GeoPoint(45.0 + 0.002 * i, -93.0 + 0.003 * i), true, base))
@@ -337,16 +337,16 @@ class AmbientEngineTest {
         val e = engine(FakeSink(), link)
         val job = launch { e.run { opens++ } }
         runCurrent()
-        link.emit(MeshEvent.Link(LinkState.Connected, base))
+        link.emit(MeshEvent.Connection(ConnectionState.Connected, base))
         runCurrent()
-        link.emit(MeshEvent.Link(LinkState.Lost, base + 1))
+        link.emit(MeshEvent.Connection(ConnectionState.Lost, base + 1))
         runCurrent()
         assertEquals(1, opens)
         advanceTimeBy(2_100)
         assertEquals(2, opens)
         advanceTimeBy(4_100)
         assertEquals(3, opens)
-        link.emit(MeshEvent.Link(LinkState.Connected, base + 2))
+        link.emit(MeshEvent.Connection(ConnectionState.Connected, base + 2))
         runCurrent()
         advanceTimeBy(120_000)
         assertEquals(3, opens, "no reopen once connected")
@@ -364,7 +364,7 @@ class AmbientEngineTest {
             e.run {
                 opens++
                 if (opens > 1) {
-                    link.emit(MeshEvent.Link(LinkState.Connecting, base + opens))
+                    link.emit(MeshEvent.Connection(ConnectionState.Connecting, base + opens))
                     delay(1_000)
                     finished++
                     throw MeshtasticException.Transport("refused")
@@ -372,9 +372,9 @@ class AmbientEngineTest {
             }
         }
         runCurrent()
-        link.emit(MeshEvent.Link(LinkState.Connected, base))
+        link.emit(MeshEvent.Connection(ConnectionState.Connected, base))
         runCurrent()
-        link.emit(MeshEvent.Link(LinkState.Lost, base + 1))
+        link.emit(MeshEvent.Connection(ConnectionState.Lost, base + 1))
         runCurrent()
         advanceTimeBy(2_100 + 1_000)
         assertEquals(1, finished, "the reopen was not cancelled by its own Connecting")
@@ -387,7 +387,7 @@ class AmbientEngineTest {
     @Test
     fun `the engine hands the mood's parameters to the scene and the overlay`() = runTest {
         val source = flow {
-            emit(MeshEvent.Link(LinkState.Connected, base))
+            emit(MeshEvent.Connection(ConnectionState.Connected, base))
             emit(MeshEvent.Self(0x0A0000FFL, "Home", GeoPoint(45.0, -93.0), base))
             while (true) {
                 delay(2_000)

@@ -1,6 +1,6 @@
 package org.meshtastic.aether.ui
 
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mood.ParamInfo
 import kotlin.test.Test
@@ -13,7 +13,7 @@ class DriversWiringTest {
     fun `the coverage line ends with the count the engine supplies`() {
         val lines = mutableListOf<String>()
         val reporter = CoverageReporter(write = { lines += it }, extra = { " batt_moved=4" })
-        reporter.onEvent(MeshEvent.Link(LinkState.Connected, 0L), 0L)
+        reporter.onEvent(MeshEvent.Connection(ConnectionState.Connected, 0L), 0L)
         reporter.tick(CoverageReporter.FIRST_MILLIS)
         assertEquals(1, lines.size)
         assertTrue(lines.single().endsWith(" batt_moved=4"), lines.single())

@@ -94,8 +94,8 @@ class SdkMeshSourceTest {
     fun `link events follow the connection and warm-up ends in Connected`() = runTest {
         val feed = FakeFeed()
         val source = SdkMeshSource(feed, 5_000L) { currentTime }
-        val got = ArrayList<MeshEvent.Link>()
-        backgroundScope.launch { source.events.collect { if (it is MeshEvent.Link) got += it } }
+        val got = ArrayList<MeshEvent.Connection>()
+        backgroundScope.launch { source.events.collect { if (it is MeshEvent.Connection) got += it } }
         runCurrent()
         feed.state.value = ConnectionState.Connecting(1)
         runCurrent()
@@ -106,7 +106,7 @@ class SdkMeshSourceTest {
         feed.state.value = ConnectionState.Disconnected
         runCurrent()
         assertEquals(
-            listOf(LinkState.Lost, LinkState.Connecting, LinkState.WarmingUp, LinkState.Connected, LinkState.Lost),
+            listOf(ConnectionState.Lost, ConnectionState.Connecting, ConnectionState.WarmingUp, ConnectionState.Connected, ConnectionState.Lost),
             got.map { it.state },
         )
         assertEquals(5_000L, got[3].atMillis - got[2].atMillis)

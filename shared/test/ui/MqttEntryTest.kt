@@ -40,7 +40,7 @@ class MqttEntryTest {
         assertEquals("msh/US", MqttEntry(rootTopic = " msh/US/# ").link()?.rootTopic)
         assertNull(MqttEntry(rootTopic = "/").link())
         assertNull(MqttEntry(psk = "%%").link())
-        assertEquals(LinkKind.Mqtt, MqttEntry().link()?.kind())
+        assertEquals(Transport.Mqtt, MqttEntry().link()?.transport())
     }
 
     @Test

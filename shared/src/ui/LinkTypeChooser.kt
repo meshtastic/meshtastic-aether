@@ -78,9 +78,9 @@ private fun labeledContentWidth(labels: List<String>): Dp {
  */
 @Composable
 internal fun LinkTypeChooser(
-    kinds: List<LinkKind>,
-    selected: LinkKind,
-    onSelect: (LinkKind) -> Unit,
+    kinds: List<Transport>,
+    selected: Transport,
+    onSelect: (Transport) -> Unit,
     modifier: Modifier = Modifier,
     onStartFocus: (() -> Unit)? = null,
 ) {

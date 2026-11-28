@@ -3,7 +3,7 @@ package org.meshtastic.aether.visual
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mesh.ReplayMeshSource
@@ -50,7 +50,7 @@ class SessionSupportTest {
             MeshEvent.NodeGone(1, 100),
             MeshEvent.Environment(1, 1f, 2f, 3f, 4f, 5f, 100),
             MeshEvent.Vitals(1f, 2f, 100),
-            MeshEvent.Link(LinkState.Replaying, 100),
+            MeshEvent.Connection(ConnectionState.Replaying, 100),
         )
         for (e in events) {
             val moved = e.shifted(1_000)
@@ -64,7 +64,7 @@ class SessionSupportTest {
     fun `a looping replay lands its first event at now and keeps the capture gaps`() = runTest {
         val now = 5_000_000_000L
         val got = LoopingReplaySource(DemoCapture::lines, speed = 1.0, nowMillis = { now }).events.take(14).toList()
-        assertTrue(got.first() is MeshEvent.Link)
+        assertTrue(got.first() is MeshEvent.Connection)
         assertEquals(now, got.first().atMillis)
         val raw = ReplayMeshSource(DemoCapture.lines()).events.take(14).toList()
         assertEquals(raw.map { it.atMillis - raw.first().atMillis }, got.map { it.atMillis - now })

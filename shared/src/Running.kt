@@ -37,7 +37,7 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.delay
-import org.meshtastic.aether.mesh.LinkState
+import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.theme.LocalAmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.BrightnessState
@@ -236,7 +236,7 @@ private fun MuteHaptics(controls: Controls) {
  * scene.
  */
 @Composable
-private fun StatusLine(link: LinkState, error: String?, modifier: Modifier = Modifier) {
+private fun StatusLine(link: ConnectionState, error: String?, modifier: Modifier = Modifier) {
     val text = statusLineText(link, error)
     var changedAt by remember(text) { mutableLongStateOf(nowMillis()) }
     var now by remember(text) { mutableLongStateOf(changedAt) }

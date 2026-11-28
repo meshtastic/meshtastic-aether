@@ -9,29 +9,29 @@ class ConnectLinkTest {
     // Regression: the browser has no raw sockets and offering Network there leads to a dead pane.
     @Test
     fun `the screen opens on the pending kind then the last chosen then the first real link`() {
-        val all = availableKinds(supportsTcp = true, bluetooth = true)
-        val web = availableKinds(supportsTcp = false, bluetooth = false)
-        assertEquals(LinkKind.WebSocket, initialKind(all, LinkKind.WebSocket, LinkKind.Demo))
-        assertEquals(LinkKind.Demo, initialKind(all, null, LinkKind.Demo))
-        assertEquals(LinkKind.Network, initialKind(all, null, null))
-        assertEquals(LinkKind.WebSocket, initialKind(web, null, null))
-        assertEquals(LinkKind.WebSocket, initialKind(web, LinkKind.Network, LinkKind.Bluetooth), "kinds the platform lacks are skipped")
+        val all = availableTransports(supportsTcp = true, bluetooth = true)
+        val web = availableTransports(supportsTcp = false, bluetooth = false)
+        assertEquals(Transport.WebSocket, initialTransport(all, Transport.WebSocket, Transport.Demo))
+        assertEquals(Transport.Demo, initialTransport(all, null, Transport.Demo))
+        assertEquals(Transport.Network, initialTransport(all, null, null))
+        assertEquals(Transport.WebSocket, initialTransport(web, null, null))
+        assertEquals(Transport.WebSocket, initialTransport(web, Transport.Network, Transport.Bluetooth), "kinds the platform lacks are skipped")
     }
 
     @Test
     fun `USB sits between Bluetooth and WebSocket where the platform has serial`() {
         assertEquals(
-            listOf(LinkKind.Network, LinkKind.Bluetooth, LinkKind.Serial, LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo),
-            availableKinds(supportsTcp = true, bluetooth = true, serial = true),
+            listOf(Transport.Network, Transport.Bluetooth, Transport.Serial, Transport.WebSocket, Transport.Mqtt, Transport.Demo),
+            availableTransports(supportsTcp = true, bluetooth = true, serial = true),
         )
-        assertEquals(listOf(LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = false, serial = false))
+        assertEquals(listOf(Transport.WebSocket, Transport.Mqtt, Transport.Demo), availableTransports(supportsTcp = false, bluetooth = false, serial = false))
     }
 
     @Test
     fun `a serial link needs a pick and names itself by its label`() {
-        assertNull(currentLink(LinkKind.Serial, "h", "1", "ws://x"))
+        assertNull(currentLink(Transport.Serial, "h", "1", "ws://x"))
         assertEquals("RAK4631", LinkChoice.Serial("/dev/ttyACM0", "RAK4631").label())
-        assertEquals(LinkKind.Serial, LinkChoice.Serial("/dev/ttyACM0", "RAK4631").kind())
+        assertEquals(Transport.Serial, LinkChoice.Serial("/dev/ttyACM0", "RAK4631").transport())
     }
 
     @Test
@@ -52,12 +52,12 @@ class ConnectLinkTest {
 
     @Test
     fun `the chooser offers only the kinds the platform can run with real links first and the demo last`() {
-        assertEquals(listOf(LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = false))
+        assertEquals(listOf(Transport.WebSocket, Transport.Mqtt, Transport.Demo), availableTransports(supportsTcp = false, bluetooth = false))
         assertEquals(
-            listOf(LinkKind.Network, LinkKind.Bluetooth, LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo),
-            availableKinds(supportsTcp = true, bluetooth = true),
+            listOf(Transport.Network, Transport.Bluetooth, Transport.WebSocket, Transport.Mqtt, Transport.Demo),
+            availableTransports(supportsTcp = true, bluetooth = true),
         )
-        assertEquals(listOf(LinkKind.Bluetooth, LinkKind.WebSocket, LinkKind.Mqtt, LinkKind.Demo), availableKinds(supportsTcp = false, bluetooth = true))
+        assertEquals(listOf(Transport.Bluetooth, Transport.WebSocket, Transport.Mqtt, Transport.Demo), availableTransports(supportsTcp = false, bluetooth = true))
     }
 
     // Regression: a signal word flipped at the wrong dBm; the edges belong to the stronger word.
@@ -90,20 +90,20 @@ class ConnectLinkTest {
     // Regression: Connect now used the saved link and not the fields on screen.
     @Test
     fun `the current link follows the visible fields`() {
-        assertEquals(LinkChoice.Demo, currentLink(LinkKind.Demo, "", "", ""))
-        assertEquals(LinkChoice.Tcp("h", 99), currentLink(LinkKind.Network, "h", "99", "ws://x"))
-        assertNull(currentLink(LinkKind.Network, "", "99", ""))
-        assertEquals(LinkChoice.WebSocket("ws://x/ws"), currentLink(LinkKind.WebSocket, "h", "1", " ws://x/ws "))
-        assertNull(currentLink(LinkKind.WebSocket, "h", "1", "x"))
-        assertNull(currentLink(LinkKind.Bluetooth, "h", "1", "ws://x"))
+        assertEquals(LinkChoice.Demo, currentLink(Transport.Demo, "", "", ""))
+        assertEquals(LinkChoice.Tcp("h", 99), currentLink(Transport.Network, "h", "99", "ws://x"))
+        assertNull(currentLink(Transport.Network, "", "99", ""))
+        assertEquals(LinkChoice.WebSocket("ws://x/ws"), currentLink(Transport.WebSocket, "h", "1", " ws://x/ws "))
+        assertNull(currentLink(Transport.WebSocket, "h", "1", "x"))
+        assertNull(currentLink(Transport.Bluetooth, "h", "1", "ws://x"))
     }
 
     @Test
     fun `a saved link maps to the pane that edits it`() {
-        assertEquals(LinkKind.Network, LinkChoice.Tcp("h", 1).kind())
-        assertEquals(LinkKind.WebSocket, LinkChoice.WebSocket("ws://a").kind())
-        assertNull(LinkChoice.Replay.kind())
-        assertNotNull(LinkChoice.Demo.kind())
+        assertEquals(Transport.Network, LinkChoice.Tcp("h", 1).transport())
+        assertEquals(Transport.WebSocket, LinkChoice.WebSocket("ws://a").transport())
+        assertNull(LinkChoice.Replay.transport())
+        assertNotNull(LinkChoice.Demo.transport())
     }
 
     @Test

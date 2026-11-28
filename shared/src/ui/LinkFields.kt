@@ -34,33 +34,36 @@ private val PortFieldWidth = 120.dp
  */
 @Composable
 internal fun LinkFields(
-    selected: LinkKind,
+    selected: Transport,
     form: ConnectForm,
     sideBySide: Boolean,
     onEdit: () -> Unit,
-    choose: (LinkKind, LinkChoice) -> Unit,
+    choose: (Transport, LinkChoice) -> Unit,
 ) {
     val link = currentLink(selected, form.host, form.port, form.ws, form.mqtt)
     val submit = { link?.let { choose(selected, it) } ?: Unit }
     when (selected) {
-        LinkKind.Demo -> Text(
+        Transport.Demo -> Text(
             "Plays a scripted mesh. No node needed.",
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
 
-        LinkKind.Network -> NetworkFields(form, sideBySide, onEdit, submit)
+        Transport.Network -> NetworkFields(form, sideBySide, onEdit, submit)
 
-        LinkKind.Bluetooth -> BluetoothSection({ choose(LinkKind.Bluetooth, LinkChoice.Ble(it)) }, onInteract = onEdit)
+        Transport.Bluetooth -> BluetoothSection(
+            { choose(Transport.Bluetooth, LinkChoice.Ble(it)) },
+            onInteract = onEdit
+        )
 
-        LinkKind.Serial -> SerialSection(
-            { choose(LinkKind.Serial, LinkChoice.Serial(it.path, it.label)) },
+        Transport.Serial -> SerialSection(
+            { choose(Transport.Serial, LinkChoice.Serial(it.path, it.label)) },
             onInteract = onEdit,
         )
 
-        LinkKind.WebSocket -> WebSocketField(form, onEdit, submit)
+        Transport.WebSocket -> WebSocketField(form, onEdit, submit)
 
-        LinkKind.Mqtt -> MqttFields(form, sideBySide, onEdit, submit)
+        Transport.Mqtt -> MqttFields(form, sideBySide, onEdit, submit)
     }
 }
 
@@ -244,7 +247,7 @@ private fun Modifier.errorSemantics(message: String?): Modifier =
 
 /** Connect over the pane's link, enabled once the fields describe one. */
 @Composable
-internal fun PrimaryButton(selected: LinkKind, link: LinkChoice?, onConnect: (LinkChoice) -> Unit) {
+internal fun PrimaryButton(selected: Transport, link: LinkChoice?, onConnect: (LinkChoice) -> Unit) {
     Button(
         { link?.let(onConnect) },
         ButtonDefaults.shapes(),
@@ -253,7 +256,7 @@ internal fun PrimaryButton(selected: LinkKind, link: LinkChoice?, onConnect: (Li
     ) {
         Text(
             when (selected) {
-                LinkKind.Demo -> "Start"
+                Transport.Demo -> "Start"
                 else -> "Connect"
             },
         )

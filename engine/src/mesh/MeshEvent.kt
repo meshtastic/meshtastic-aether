@@ -9,7 +9,7 @@ data class GeoPoint(val lat: Double, val lon: Double, val altitudeM: Int? = null
 enum class PacketKind { Text, Position, Telemetry, NodeInfo, Routing, Traceroute, NeighborInfo, Other, Encrypted }
 
 /** Where the radio link stands; [Simulated] and [Replaying] stand in for a link when no radio is used. */
-enum class LinkState { Connecting, WarmingUp, Connected, Simulated, Replaying, Lost }
+enum class ConnectionState { Connecting, WarmingUp, Connected, Simulated, Replaying, Lost }
 
 /** App-level mesh events; nothing downstream of a [MeshSource] sees a protobuf. Times are epoch millis. */
 sealed interface MeshEvent {
@@ -80,7 +80,7 @@ sealed interface MeshEvent {
     data class Vitals(val channelUtilPct: Float?, val airUtilTxPct: Float?, override val atMillis: Long) : MeshEvent
 
     /** The link changed to [state]. */
-    data class Link(val state: LinkState, override val atMillis: Long) : MeshEvent
+    data class Connection(val state: ConnectionState, override val atMillis: Long) : MeshEvent
 
     /** A node's DeviceMetrics: battery 0..100 (101 means externally powered), voltage in volts, uptime in seconds. */
     data class Health(

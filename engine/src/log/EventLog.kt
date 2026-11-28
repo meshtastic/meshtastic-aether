@@ -17,7 +17,7 @@ fun describeEvent(event: MeshEvent): String = when (event) {
         "role=${event.role ?: "?"} hardware=${event.hardware ?: "?"} named=${event.name != null} " +
         "placed=${event.position != null}"
     is MeshEvent.NodeGone -> "node ${nodeId(event.node)} gone"
-    is MeshEvent.Link -> "link ${event.state}"
+    is MeshEvent.Connection -> "link ${event.state}"
     else -> event::class.simpleName ?: "event"
 }
 
