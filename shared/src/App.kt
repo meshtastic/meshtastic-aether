@@ -65,8 +65,6 @@ import org.meshtastic.aether.ui.appUpdater
 import org.meshtastic.aether.ui.autoConnectLink
 import org.meshtastic.aether.ui.resolveLook
 import org.meshtastic.aether.ui.startFailureText
-import org.meshtastic.aether.update.BuildInfo
-import org.meshtastic.aether.update.UpdateTrack
 import org.meshtastic.aether.visual.SpatialSource
 
 private const val AUTO_CONNECT_SECONDS = 5
@@ -204,11 +202,9 @@ internal fun AppRoot(
     }
 }
 
-/** What the settings panes edit: the update track and the MIDI choices, each saved as it changes. */
+/** What the settings panes edit: the MIDI choices, saved as they change. */
 @Stable
 private class SettingsState(private val settings: Settings) {
-    var track by mutableStateOf(settings.updateTrack ?: UpdateTrack.of(BuildInfo.CHANNEL))
-        private set
     var midi by mutableStateOf(settings.midi)
         private set
 
@@ -216,18 +212,13 @@ private class SettingsState(private val settings: Settings) {
         midi = next
         settings.midi = next
     }
-
-    fun choose(next: UpdateTrack) {
-        track = next
-        settings.updateTrack = next
-    }
 }
 
-/** The settings state, with the update checks on its track. */
+/** The settings state, with the update checks on the build's own channel. */
 @Composable
 private fun rememberSettingsState(settings: Settings): SettingsState {
     val state = remember { SettingsState(settings) }
-    UpdateChecks(appUpdater, state.track)
+    UpdateChecks(appUpdater)
     return state
 }
 
@@ -243,14 +234,9 @@ private fun rememberSettingsContent(
     engine: AmbientEngine?,
 ): SettingsContent {
     val updater = appUpdater
-    val track = state.track
     val outputs = remember(open) { if (open && midiSupported()) midiOutputNames() else emptyList() }
     return SettingsContent(
-        updates = if (updater != null && track != null) {
-            TrackedUpdates(updater, track, state::choose, canBrowse = !platform.isTelevision)
-        } else {
-            null
-        },
+        updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
         debug = engine?.let { running -> { running.status } },
     )

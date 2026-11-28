@@ -22,7 +22,7 @@ private const val TAG = "update"
 const val AFTER_UPDATE_FLAG = "--after-update"
 private const val AFTER_UPDATE_WAIT_SECONDS = 15L
 
-/** The platform key of this OS's desktop jar in the manifest, or null where no jar is published for it. */
+/** The platform key of this OS's desktop jar in a release, or null where no jar is published for it. */
 internal fun desktopAssetKey(osName: String, osArch: String): String? {
     val os = osName.lowercase()
     val arch = osArch.lowercase()
@@ -81,7 +81,7 @@ private val lock = Any()
 private var shared: Updater? = null
 
 internal actual fun createUpdater(): Updater? {
-    val url = manifestOverride() ?: manifestUrl(BuildInfo.CHANNEL) ?: return null
+    val url = releaseOverride() ?: releaseUrl(BuildInfo.CHANNEL) ?: return null
     return synchronized(lock) { shared ?: DesktopUpdater(url).also { shared = it } }
 }
 
@@ -91,8 +91,8 @@ internal actual fun createUpdater(): Updater? {
  * readable on Linux and macOS; past the rename only JDK classes run, and halt skips shutdown hooks that could load
  * app classes from a file that is no longer the one this process opened.
  */
-private class DesktopUpdater(manifestUrl: String) :
-    HttpUpdater(manifestUrl, BuildInfo.CODE, assetsBesideManifest = manifestOverride() != null) {
+private class DesktopUpdater(release: String) :
+    HttpUpdater(release, BuildInfo.CODE, assetsBesideRelease = releaseOverride() != null) {
     private val assetKey =
         desktopAssetKey(System.getProperty("os.name").orEmpty(), System.getProperty("os.arch").orEmpty())
     private val jar: File? = replaceableJar(

@@ -2,6 +2,8 @@ package org.meshtastic.aether
 
 import androidx.compose.ui.graphics.ImageBitmap
 import org.meshtastic.aether.ui.KeyValueStore
+import org.meshtastic.aether.update.BuildInfo
+import org.meshtastic.aether.update.Channel
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.transport.tcp.TcpTransport
 
@@ -28,9 +30,16 @@ internal actual fun createTcpTransport(host: String, port: Int): RadioTransport?
 
 internal actual suspend fun ensureLocalNetworkPermission(ask: Boolean): Boolean = true
 
+/**
+ * The Preferences node a build's settings live under: a snapshot keeps its own, as on Android, where it is a separate
+ * app, so a snapshot's settings never leak into a release beside it.
+ */
+internal fun preferencesNode(channel: Channel): String =
+    if (channel == Channel.SNAPSHOT) "org/meshtastic/aether-snapshot" else "org/meshtastic/aether"
+
 /** Java Preferences under one node; a failing backing store (read-only home, sandbox) degrades to forgetting. */
 private class PreferencesStore : KeyValueStore {
-    private val prefs = java.util.prefs.Preferences.userRoot().node("org/meshtastic/aether")
+    private val prefs = java.util.prefs.Preferences.userRoot().node(preferencesNode(BuildInfo.CHANNEL))
 
     override fun get(key: String): String? = try {
         prefs.get(key, null)
