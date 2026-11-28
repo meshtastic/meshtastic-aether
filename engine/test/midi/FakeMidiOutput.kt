@@ -3,6 +3,8 @@ package org.meshtastic.aether.midi
 /**
  * A port whose sending thread runs only when told: [deliver] sends what is due by [now] to a receiver that tracks the
  * sounding keys, the way `JvmMidiOutput` does, and [close] sends what is due and drops the rest.
+ *
+ * `shared/test@jvm/midi/FakeMidiOutput.kt` is a copy for `AmbientEngineTest`. Change both together.
  */
 internal class FakeMidiOutput : MidiOutput {
     override val name = "fake"

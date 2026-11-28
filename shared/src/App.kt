@@ -1,6 +1,7 @@
 package org.meshtastic.aether
 
 import androidx.compose.runtime.mutableStateListOf
+import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.PaneInput
 import org.meshtastic.aether.ui.SettingsContent
 import org.meshtastic.aether.midi.MidiChoice
@@ -168,7 +169,8 @@ internal fun AppRoot(
         }
         LaunchedEffect(app.session, started) { if (started) backStack.follow(app.session) }
         AutoConnect(app, started, saved)
-        val content = rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack)
+        val engine = sessions.running?.engine
+        val content = rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine)
         val directive = paneDirective()
         val input = paneInput(platform)
         val safeArea = SafeArea
@@ -220,14 +222,23 @@ private fun rememberSettingsState(settings: Settings): SettingsState {
     return state
 }
 
-/** What the settings panes show now; the MIDI outputs are listed each time settings opens. */
+/**
+ * What the settings panes show now; the MIDI outputs are listed each time settings opens, and the running [engine]'s
+ * status feeds the Debug Panel.
+ */
 @Composable
-private fun rememberSettingsContent(state: SettingsState, platform: Platform, open: Boolean): SettingsContent {
+private fun rememberSettingsContent(
+    state: SettingsState,
+    platform: Platform,
+    open: Boolean,
+    engine: AmbientEngine?,
+): SettingsContent {
     val updater = appUpdater
     val outputs = remember(open) { if (open && midiSupported()) midiOutputNames() else emptyList() }
     return SettingsContent(
         updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
+        debug = engine?.let { running -> { running.status } },
     )
 }
 
