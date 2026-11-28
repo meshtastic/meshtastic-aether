@@ -6,6 +6,7 @@ internal enum class LinkKind(val label: String) {
     Bluetooth("Bluetooth"),
     Serial("USB"),
     WebSocket("WebSocket"),
+    Mqtt("MQTT"),
     Demo("Demo"),
     ;
 
@@ -14,7 +15,7 @@ internal enum class LinkKind(val label: String) {
 }
 
 /**
- * The kinds this target can offer, real links first and the demo last: WebSocket and the demo everywhere, TCP,
+ * The kinds this target can offer, real links first and the demo last: WebSocket, MQTT and the demo everywhere, TCP,
  * Bluetooth and USB serial only where the platform has them.
  */
 internal fun availableKinds(supportsTcp: Boolean, bluetooth: Boolean, serial: Boolean = false): List<LinkKind> =
@@ -23,6 +24,7 @@ internal fun availableKinds(supportsTcp: Boolean, bluetooth: Boolean, serial: Bo
         LinkKind.Bluetooth.takeIf { bluetooth },
         LinkKind.Serial.takeIf { serial },
         LinkKind.WebSocket,
+        LinkKind.Mqtt,
         LinkKind.Demo,
     )
 
@@ -38,6 +40,7 @@ internal fun LinkChoice.kind(): LinkKind? = when (this) {
     LinkChoice.Demo -> LinkKind.Demo
     is LinkChoice.Tcp -> LinkKind.Network
     is LinkChoice.WebSocket -> LinkKind.WebSocket
+    is LinkChoice.Mqtt -> LinkKind.Mqtt
     is LinkChoice.Ble -> LinkKind.Bluetooth
     is LinkChoice.Serial -> LinkKind.Serial
     LinkChoice.Replay -> null

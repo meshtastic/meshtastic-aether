@@ -94,9 +94,11 @@ internal abstract class HttpUpdater(
         val previous = _update.value
         // An offered update stays offered while the next check runs, so the Update button does not blink.
         if (previous !is UpdateState.Available) _update.value = UpdateState.Checking
+        Log.d(TAG) { "checking $release" }
         val answer = try {
             fetchLatest(release, assetsBesideRelease)?.let { latest ->
                 Log.i(TAG, "running $runningCode, published ${latest.version} (${latest.code})")
+                Log.d(TAG) { "files ${latest.assets.keys.sorted()} notes=${latest.hasNotes} at ${latest.downloadBase}" }
                 withChanges(compare(runningCode, latest), runningCode, latest, notesUrlOf(latest), ::fetchText)
             } ?: UpdateState.Failed
         } catch (e: CancellationException) {

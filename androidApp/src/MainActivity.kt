@@ -22,7 +22,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.ble.AndroidBlePermissions
+import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.ui.launchLogLevel
 import org.meshtastic.aether.ui.parseLaunchArgs
 
 class MainActivity : ComponentActivity() {
@@ -61,7 +63,9 @@ class MainActivity : ComponentActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
-        val launch = parseLaunchArgs(launchArgsFrom(intent))
+        val launchArgs = launchArgsFrom(intent)
+        val launch = parseLaunchArgs(launchArgs)
+        Diagnostics.install(launchLogLevel(launchArgs))
         val isTelevision = (getSystemService(UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         val spatial = xrSpatialHost(this)?.let { it::enter } ?: phoneArSpatialHost(this, isTelevision)?.let { it::enter }
         setContent {
@@ -103,12 +107,13 @@ class MainActivity : ComponentActivity() {
 /**
  * The desktop flags, from intent extras, so a TV with no keyboard can be started from adb:
  * `am start -n org.meshtastic.aether/.MainActivity --es tcp host:port` (also `--es serial <port>`, `--ez demo true`, `--ez replay true`,
- * `--es look oled`, `--ez ask true`).
+ * `--es look oled`, `--ez ask true`, `--es log_level debug`).
  */
 internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = buildList {
     intent?.getStringExtra("tcp")?.let { add("--tcp"); add(it) }
     intent?.getStringExtra("serial")?.let { add("--serial"); add(it) }
     intent?.getStringExtra("look")?.let { add("--look"); add(it) }
+    intent?.getStringExtra("log_level")?.let { add("--log-level"); add(it) }
     if (intent?.getBooleanExtra("demo", false) == true) add("--demo")
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")

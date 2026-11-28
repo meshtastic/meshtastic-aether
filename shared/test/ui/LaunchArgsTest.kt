@@ -1,5 +1,6 @@
 package org.meshtastic.aether.ui
 
+import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.test.Test
@@ -108,5 +109,16 @@ class LaunchArgsTest {
         assertNull(missing.link)
         assertNotNull(missing.error)
         assertNotNull(parseLaunchArgs(arrayOf("--serial", "--fullscreen")).error)
+    }
+
+    // Regression: a typo in --log-level silently ran at the default level, hiding the lines the person asked for.
+    @Test
+    fun `a log level flag reads its level and a bad one is an error`() {
+        assertEquals(Level.Debug, launchLogLevel(arrayOf("--demo", "--log-level", "debug")))
+        assertEquals(null, launchLogLevel(arrayOf("--demo")))
+        assertEquals(null, parseLaunchArgs(arrayOf("--log-level", "warn")).error)
+        val bad = parseLaunchArgs(arrayOf("--log-level", "loud", "--demo"))
+        assertEquals("Cannot use --log-level \"loud\": expected debug, info, warn or error.", bad.error)
+        assertEquals(null, bad.link)
     }
 }

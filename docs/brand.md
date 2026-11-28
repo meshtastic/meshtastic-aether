@@ -73,6 +73,7 @@ Meshtastic concept.
 | Unknown Device | Unnamed radio | Android `unknown_device` |
 | No USB devices detected | No USB serial devices found | Android `no_usb_devices_seen` |
 | Address | Host, node host | Android connections docs |
+| MQTT, broker, root topic, PSK | MQTT server, topic prefix, channel password | firmware MQTT module config, Android `mqtt` |
 | Debug Panel | Drivers (as a user-facing name) | Android `debug_panel` |
 
 "Link" stays correct where it means a neighbor link in the scene or link quality in the parameter reference.
@@ -195,12 +196,14 @@ is in `NOTICE`). Transport icons match Meshtastic-Android's transport selector:
 | Bluetooth | `bluetooth` |
 | USB | `usb` |
 | WebSocket | `language` |
+| MQTT | `cloud` (Android's MQTT settings and status icon) |
 | Demo Mode | `play_arrow` |
 
 Brightness in the HUD is `brightness_medium`, and `brightness_empty` while the scene is blacked out.
 
 Disconnect in the HUD follows the session's transport: `wifi_off` for Network and WebSocket, `bluetooth_disabled`,
-`usb_off`, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect" on every transport.
+`usb_off`, `cloud_off` for MQTT, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect"
+on every transport.
 
 ## Changing the brand
 

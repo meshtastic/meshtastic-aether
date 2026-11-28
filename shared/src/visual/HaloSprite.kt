@@ -10,8 +10,12 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.unit.IntSize
+import org.meshtastic.aether.readyToDraw
+import kotlin.math.roundToInt
 
 private const val SPRITE_SIZE = 64
+private val SPRITE_FULL = IntSize(SPRITE_SIZE, SPRITE_SIZE)
 
 /** A pixel is sampled at its centre. */
 private const val PIXEL_CENTER = 0.5f
@@ -37,7 +41,7 @@ internal fun haloSprite(): ImageBitmap {
             canvas.drawRect(Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f), paint)
         }
     }
-    return bmp
+    return readyToDraw(bmp)
 }
 
 // Tint filters are cached by the color at 5 bits a channel, so a steady frame allocates none.
@@ -67,13 +71,15 @@ internal class HaloPainter(private val sprite: ImageBitmap) {
         if (alpha <= 0f || radius <= 0f) return
         paint.colorFilter = filterFor(color)
         paint.alpha = alpha.coerceIn(0f, 1f)
-        val scale = radius / (SPRITE_SIZE / 2f)
+        // One scaled draw between two translates, not a save and restore: hundreds of halos a frame on a TV's CPU. The
+        // translate keeps the fractional position, which the quarter-size halo layer would otherwise round to 4 pixels.
+        val side = (2 * radius).roundToInt().coerceAtLeast(1)
+        val left = center.x - side / 2f
+        val top = center.y - side / 2f
         scope.drawIntoCanvas { canvas ->
-            canvas.save()
-            canvas.translate(center.x, center.y)
-            canvas.scale(scale, scale)
-            canvas.drawImage(sprite, Offset(-SPRITE_SIZE / 2f, -SPRITE_SIZE / 2f), paint)
-            canvas.restore()
+            canvas.translate(left, top)
+            canvas.drawImageRect(sprite, srcSize = SPRITE_FULL, dstSize = IntSize(side, side), paint = paint)
+            canvas.translate(-left, -top)
         }
     }
 }

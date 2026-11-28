@@ -28,6 +28,31 @@ class SettingsTest {
         assertEquals(LinkChoice.WebSocket("ws://10.0.0.5:80/ws?a=b|c"), Settings(store).link)
     }
 
+    // Regression: a relaunch reconnects to the saved broker; losing the root topic or key would change what plays.
+    @Test
+    fun `an MQTT broker survives a round trip with a password holding the separator`() {
+        val store = MemoryStore()
+        val mqtt = LinkChoice.Mqtt("tls://broker.example:8883", "msh/EU_868", "me", "p|a|ss", "AQ==")
+        Settings(store).link = mqtt
+        assertEquals(mqtt, Settings(store).link)
+        assertEquals(LinkChoice.Mqtt("mqtt.meshtastic.org"), decodeLink("mqtt|mqtt.meshtastic.org"))
+        assertNull(decodeLink("mqtt||msh/US"))
+    }
+
+    // Regression: a username holding the separator skipped the save, so the next launch reopened the old broker.
+    @Test
+    fun `every MQTT field survives a round trip whatever it holds`() {
+        val store = MemoryStore()
+        val mqtt = LinkChoice.Mqtt("ws://h/p%7C|q", "msh/a|b%", "me|you", "AQ==", "pa|ss")
+        Settings(store).link = mqtt
+        assertEquals(mqtt, Settings(store).link)
+    }
+
+    @Test
+    fun `the MQTT password stays out of the log line a link prints`() {
+        assertFalse("large4cats" in LinkChoice.Mqtt("h", password = "large4cats").toString())
+    }
+
     // A serial radio is saved, unlike a Bluetooth pick, so the countdown can reopen it on the next launch.
     @Test
     fun `a serial port survives a round trip and a missing label falls back to the path`() {

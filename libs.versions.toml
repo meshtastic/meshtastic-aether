@@ -6,6 +6,8 @@ compose-navigationevent = "1.1.0"
 navigation3-ui = "1.2.0"
 compose-adaptive = "1.3.0"
 meshtastic-sdk = "0.3.1"
+# MQTTastic, the Meshtastic project's MQTT client: the MQTT transport's broker connection.
+mqtt-client = "0.9.1"
 androidx-activity-compose = "1.13.0"
 kotlinx-coroutines = "1.11.0"
 # MeshBuffer.createDynamic, which redraws the cloud every frame in one mesh, first ships in scenecore 1.1.0-alpha02.
@@ -28,6 +30,9 @@ meshtastic-sdk-transport-websocket = { module = "org.meshtastic:sdk-transport-we
 meshtastic-sdk-transport-tcp = { module = "org.meshtastic:sdk-transport-tcp", version.ref = "meshtastic-sdk" }
 meshtastic-sdk-transport-serial = { module = "org.meshtastic:sdk-transport-serial", version.ref = "meshtastic-sdk" }
 meshtastic-sdk-transport-ble = { module = "org.meshtastic:sdk-transport-ble", version.ref = "meshtastic-sdk" }
+mqtt-client-core = { module = "org.meshtastic:mqtt-client-core", version.ref = "mqtt-client" }
+mqtt-client-transport-tcp = { module = "org.meshtastic:mqtt-client-transport-tcp", version.ref = "mqtt-client" }
+mqtt-client-transport-ws = { module = "org.meshtastic:mqtt-client-transport-ws", version.ref = "mqtt-client" }
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 compose-material3 = { module = "org.jetbrains.compose.material3:material3", version.ref = "compose-material3" }

@@ -1,5 +1,7 @@
 package org.meshtastic.aether.ui
 
+import org.meshtastic.aether.log.Level
+import org.meshtastic.aether.log.parseLevel
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 
@@ -15,6 +17,9 @@ class LaunchArgs(
     val ask: Boolean = false,
     val midi: String? = null,
 )
+
+/** The `--log-level` asked for, or null for the build's default or a bad value, which [parseLaunchArgs] reports. */
+fun launchLogLevel(args: Array<String>): Level? = valueAfter(args, "--log-level")?.let(::parseLevel)
 
 /** `standard`, `projector` or `oled` (also `oled-night`), any case; null for anything else. */
 fun parseLook(text: String): PaletteChoice? = when (text.lowercase().filter { it.isLetterOrDigit() }) {
@@ -36,18 +41,23 @@ fun resolveBrightness(flag: PaletteChoice?, saved: Float?, fullscreenLaunch: Boo
  * `--demo` starts the demo, `--serial PORT` opens a USB serial radio, `--tcp host[:port]` connects at launch (port
  * defaults to the phone API's 4403), `--replay` loops the bundled capture, `--fullscreen` opens fullscreen,
  * `--look standard|projector|oled` picks the look, `--ask` ignores the saved link and any `--demo`, `--replay` or
- * `--tcp` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name is or contains NAME.
- * A bad `--tcp` or `--look` value is an error to show, not a choice.
+ * `--tcp` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name is or contains NAME,
+ * `--log-level debug|info|warn|error` overrides the build's log level. A bad `--tcp`, `--look` or `--log-level` value
+ * is an error to show, not a choice.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val fullscreen = "--fullscreen" in args
     val ask = "--ask" in args
     val lookValue = valueAfter(args, "--look")
     val look = lookValue?.let(::parseLook)
-    val launch = if (lookValue != null && look == null) {
-        LaunchLink(null, "Cannot use --look \"$lookValue\": expected standard, projector or oled.")
-    } else {
-        launchLink(args)
+    val levelValue = valueAfter(args, "--log-level")
+    val logLevel = launchLogLevel(args)
+    val launch = when {
+        lookValue != null && look == null ->
+            LaunchLink(null, "Cannot use --look \"$lookValue\": expected standard, projector or oled.")
+        levelValue != null && logLevel == null ->
+            LaunchLink(null, "Cannot use --log-level \"$levelValue\": expected debug, info, warn or error.")
+        else -> launchLink(args)
     }
     val midi = valueAfter(args, "--midi")?.trim()?.takeIf { it.isNotEmpty() }
     return LaunchArgs(launch.link, launch.error, fullscreen, look, ask, midi)

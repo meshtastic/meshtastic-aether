@@ -2,7 +2,9 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -24,6 +26,7 @@ private const val CENTERED_EPSILON = 1e-9
  */
 internal class SceneLayout {
     private val placement = ArrayList<Orb>()
+    private val grid = SeparationGrid()
     private var aspect = 1.0
 
     fun layout(orbs: Collection<Orb>, origin: GeoPoint?, aspect: Double) {
@@ -74,9 +77,11 @@ internal class SceneLayout {
         list.clear()
         list.addAll(orbs)
         list.sortBy { it.node }
+        grid.reset(list.size, aspect)
         for (i in list.indices) {
             val o = list[i]
-            if (!isFree(list, i, o.x, o.y)) moveToFreePlace(list, i, o)
+            if (!isFree(list, o.x, o.y)) moveToFreePlace(list, o)
+            grid.add(i, o.x, o.y)
         }
         for (o in list) {
             o.z = SceneModel.depthFor(o.node, o.x * o.x + o.y * o.y)
@@ -89,13 +94,13 @@ internal class SceneLayout {
         }
     }
 
-    private fun moveToFreePlace(list: List<Orb>, i: Int, o: Orb) {
+    private fun moveToFreePlace(list: List<Orb>, o: Orb) {
         for (k in 1..SPIRAL_STEPS) {
             val r = SceneModel.MIN_SEPARATION * sqrt(k.toDouble()) * SPIRAL_STEP_FRACTION
             val a = k * GOLDEN_ANGLE
             val nx = o.x + r * cos(a) / aspect
             val ny = o.y + r * sin(a)
-            if (nx * nx + ny * ny <= 1.0 && isFree(list, i, nx, ny)) {
+            if (nx * nx + ny * ny <= 1.0 && isFree(list, nx, ny)) {
                 o.x = nx
                 o.y = ny
                 return
@@ -103,13 +108,11 @@ internal class SceneLayout {
         }
     }
 
-    private fun isFree(list: List<Orb>, upTo: Int, x: Double, y: Double): Boolean {
-        for (j in 0 until upTo) {
-            val dx = (list[j].x - x) * aspect
-            val dy = list[j].y - y
-            if (dx * dx + dy * dy < SceneModel.MIN_SEPARATION * SceneModel.MIN_SEPARATION) return false
-        }
-        return true
+    /** Whether no orb already placed lies within [SceneModel.MIN_SEPARATION] of ([x], [y]) in screen terms. */
+    private fun isFree(list: List<Orb>, x: Double, y: Double): Boolean = grid.none(x, y) { j ->
+        val dx = (list[j].x - x) * aspect
+        val dy = list[j].y - y
+        dx * dx + dy * dy < SceneModel.MIN_SEPARATION * SceneModel.MIN_SEPARATION
     }
 
     private fun centroid(orbs: Collection<Orb>): GeoPoint? {
@@ -128,4 +131,59 @@ internal class SceneLayout {
     private companion object {
         val GOLDEN_ANGLE = PI * (3.0 - sqrt(5.0))
     }
+}
+
+/**
+ * The orbs placed so far, bucketed in screen-space cells [SceneModel.MIN_SEPARATION] wide, so a separation check reads
+ * the nine cells around a point instead of every orb: a layout of n orbs costs about n spiral walks, not n². A point
+ * off the grid falls in its edge cell; clamping never moves two points further apart, so neighbors stay neighbors.
+ */
+private class SeparationGrid {
+    private var aspect = 1.0
+    private var cols = 0
+    private var rows = 0
+
+    /** The first orb index in each cell, then [next] links the rest; -1 ends a chain. */
+    private var head = IntArray(0)
+    private var next = IntArray(0)
+
+    fun reset(orbs: Int, aspect: Double) {
+        this.aspect = aspect
+        cols = ceil(2 * aspect / SceneModel.MIN_SEPARATION).toInt() + 1
+        rows = ceil(2 / SceneModel.MIN_SEPARATION).toInt() + 1
+        if (head.size < cols * rows) head = IntArray(cols * rows)
+        head.fill(-1, 0, cols * rows)
+        if (next.size < orbs) next = IntArray(orbs)
+    }
+
+    fun add(index: Int, x: Double, y: Double) {
+        val cell = row(y) * cols + col(x)
+        next[index] = head[cell]
+        head[cell] = index
+    }
+
+    /** True when [near] holds for no orb in the cells around ([x], [y]). */
+    inline fun none(x: Double, y: Double, near: (Int) -> Boolean): Boolean {
+        val c = col(x)
+        val r = row(y)
+        for (rr in maxOf(0, r - 1)..minOf(rows - 1, r + 1)) {
+            for (cc in maxOf(0, c - 1)..minOf(cols - 1, c + 1)) {
+                if (!noneIn(rr * cols + cc, near)) return false
+            }
+        }
+        return true
+    }
+
+    private inline fun noneIn(cell: Int, near: (Int) -> Boolean): Boolean {
+        var j = head[cell]
+        while (j >= 0) {
+            if (near(j)) return false
+            j = next[j]
+        }
+        return true
+    }
+
+    private fun col(x: Double) = floor((x * aspect + aspect) / SceneModel.MIN_SEPARATION).toInt().coerceIn(0, cols - 1)
+
+    private fun row(y: Double) = floor((y + 1) / SceneModel.MIN_SEPARATION).toInt().coerceIn(0, rows - 1)
 }

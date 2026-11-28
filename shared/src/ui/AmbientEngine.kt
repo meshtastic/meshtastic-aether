@@ -14,11 +14,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.log.Tally
+import org.meshtastic.aether.log.describeEvent
 import org.meshtastic.aether.mesh.LinkState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
@@ -268,7 +270,8 @@ class AmbientEngine(
                 delay(backoff.next())
             }
         }
-        link.collectLatest { state ->
+        // Only Connected and Lost steer the reopen: the Connecting a reopen itself causes must not cancel it.
+        link.filter { it == LinkState.Connected || it == LinkState.Lost }.collectLatest { state ->
             when (state) {
                 LinkState.Connected -> backoff.reset()
                 LinkState.Lost -> while (true) {
@@ -287,6 +290,7 @@ class AmbientEngine(
 
     /** Main thread: the scene sees the event now, the composer on its next tick. */
     private fun onEvent(e: MeshEvent) {
+        if (e !is MeshEvent.Link) Log.d(MESH_TAG) { describeEvent(e) }
         scene.onEvent(e, if (e is MeshEvent.PacketHeard) dueFrame(rendered.load(), tickFrames, sampleRate) else 0L)
         inbound.trySend(e)
         if (e is MeshEvent.Link) {
@@ -381,6 +385,7 @@ class AmbientEngine(
         const val MILLIS_PER_SECOND = 1000
         const val SUMMARY_MILLIS = 60_000L
         const val TAG = "engine"
+        const val MESH_TAG = "mesh"
         const val SOURCE_FAILED = "The connection stopped. Disconnect and connect again."
         val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     }
