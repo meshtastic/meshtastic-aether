@@ -85,25 +85,41 @@ internal class TrackedUpdates(
     val canBrowse: Boolean = true,
 )
 
-/** The settings list's topics, in order; MIDI output only where Aether can play to MIDI. */
+/**
+ * The settings list's topics, in order; MIDI output only where Aether can play to MIDI, and the Debug Panel only while
+ * a session plays.
+ */
 internal enum class SettingsTopic(val title: String) {
     Midi("MIDI output"),
+    Debug("Debug Panel"),
     About("About"),
 }
 
 /**
  * What the settings panes show. [updates] is null where updates come another way (an app store, iOS, the web) or on a
- * local build, and About then shows the version alone. [midi] is null where Aether cannot play to MIDI, and the list
- * leaves that topic out.
+ * local build, and About then shows the version alone. [midi] is null where Aether cannot play to MIDI, and [debug],
+ * which reads the running session's status, is null while none plays; the list leaves out a topic it has nothing for.
  */
 @Stable
-internal class SettingsContent(val updates: TrackedUpdates?, val midi: MidiSettingsState?) {
-    val topics: List<SettingsTopic> get() = SettingsTopic.entries.filter { it != SettingsTopic.Midi || midi != null }
+internal class SettingsContent(
+    val updates: TrackedUpdates?,
+    val midi: MidiSettingsState?,
+    val debug: (() -> EngineStatus)? = null,
+) {
+    val topics: List<SettingsTopic>
+        get() = SettingsTopic.entries.filter {
+            when (it) {
+                SettingsTopic.Midi -> midi != null
+                SettingsTopic.Debug -> debug != null
+                SettingsTopic.About -> true
+            }
+        }
 }
 
 /** The one-line summary under a topic in the list. */
 internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): String = when (topic) {
     SettingsTopic.Midi -> content.midi?.choice?.output ?: "Off"
+    SettingsTopic.Debug -> "Each parameter's live value"
     SettingsTopic.About -> "Version, updates, licenses and links"
 }
 
@@ -170,6 +186,7 @@ internal fun SettingsTopicPane(
     SettingsScaffold(topic.title, chrome, modifier) {
         when (topic) {
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
+            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it()) }
             SettingsTopic.About -> AboutSection(content.updates)
         }
     }

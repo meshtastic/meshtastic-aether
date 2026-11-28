@@ -33,7 +33,7 @@ The 90 second demo above has sound; it was rendered offline from the in-repo sim
 
 The HUD over the same mesh:
 
-![The HUD with the status card, toolbar, and Drivers panel](docs/screenshots/hud.jpg)
+![The HUD with the status card and toolbar](docs/screenshots/hud.jpg)
 
 The connect screen, with the settings cog at the top right, and Settings on a wide window, its topics beside the one open:
 

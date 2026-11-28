@@ -100,14 +100,11 @@ internal class Controls(volume: Float = 1f, headphones: Boolean = false) {
     /** A HUD menu is open (it takes focus into its own popup); the auto-hide timer waits. */
     var menuOpen by mutableStateOf(false)
 
+    /** A HUD popout (the volume slider) is open; the auto-hide timer waits. */
+    var popoutOpen by mutableStateOf(false)
+
     /** Whether the viewer is using a HUD control right now. */
-    val held: Boolean get() = focusWithin || pressed || menuOpen
-
-    /** Whether the overlay lists the mesh-driven parameters; shown only while the overlay is. */
-    var driversOpen by mutableStateOf(false)
-
-    /** Whether the overlay shows the update panel; shown only while the overlay is. */
-    var updateOpen by mutableStateOf(false)
+    val held: Boolean get() = focusWithin || pressed || menuOpen || popoutOpen
 
     /** Volume 0..1 before muting. */
     var volume by mutableFloatStateOf(volume.coerceIn(0f, 1f))
@@ -196,14 +193,10 @@ internal fun fadeIn(elapsedMillis: Long, rampMillis: Long = FADE_IN_MILLIS): Flo
     (elapsedMillis.toDouble() / rampMillis).coerceIn(0.0, 1.0).toFloat()
 
 private const val OVERLAY_IDLE_MILLIS = 15_000L
-private const val DRIVERS_IDLE_MILLIS = 60_000L
 
-/**
- * Whether the overlay should close: no input for 15 s, or for 60 s while the Drivers panel is open for reading; never
- * while a control is [held] (focused or pressed).
- */
-internal fun overlayExpired(idleMillis: Long, driversOpen: Boolean, held: Boolean = false): Boolean =
-    !held && idleMillis >= if (driversOpen) DRIVERS_IDLE_MILLIS else OVERLAY_IDLE_MILLIS
+/** Whether the overlay should close: no input for 15 s, and never while a control is [held] (focused or pressed). */
+internal fun overlayExpired(idleMillis: Long, held: Boolean = false): Boolean =
+    !held && idleMillis >= OVERLAY_IDLE_MILLIS
 
 /**
  * The gain for a slider [position] from 0 to 1: a cubic audio taper, so equal steps of the slider sound like equal

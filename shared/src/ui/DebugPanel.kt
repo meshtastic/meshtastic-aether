@@ -18,17 +18,19 @@ internal fun paramValueText(p: ParamInfo): String = if (p.unit.isEmpty()) p.valu
 internal fun paramDriverText(p: ParamInfo): String = p.driverText
 
 /**
- * One row per mesh-driven parameter: name, live value and unit, and the signal driving it. The surface around it
- * scrolls; every row is body text of 16 sp.
+ * The Debug Panel, a settings topic while a session plays: the section, then one row per mesh-driven parameter with its
+ * name, live value and unit, and the signal driving it. The settings pane around it scrolls; every row is body text of
+ * 16 sp.
  */
 @Composable
-internal fun DriversPanel(rows: List<ParamInfo>, modifier: Modifier = Modifier) {
+internal fun DebugPanel(status: EngineStatus, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        for (p in rows) {
+        Text("Section: ${status.section}", style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+        for (p in status.params.describe(status.turningDirection)) {
             Column {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(p.name, style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)

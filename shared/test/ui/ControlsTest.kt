@@ -164,23 +164,19 @@ class ControlsTest {
         assertEquals(0f, fadeIn(-100))
     }
 
-    // 15 s idle closes the overlay, 60 s while Drivers is open; input restarts the idle clock.
+    // 15 s idle closes the overlay; input restarts the idle clock.
     @Test
-    fun `the overlay closes after fifteen idle seconds and sixty with drivers open`() {
-        assertFalse(overlayExpired(14_999, driversOpen = false))
-        assertTrue(overlayExpired(15_000, driversOpen = false))
-        assertFalse(overlayExpired(15_000, driversOpen = true))
-        assertFalse(overlayExpired(59_999, driversOpen = true))
-        assertTrue(overlayExpired(60_000, driversOpen = true))
-        assertFalse(overlayExpired(0, driversOpen = false))
+    fun `the overlay closes after fifteen idle seconds`() {
+        assertFalse(overlayExpired(14_999))
+        assertTrue(overlayExpired(15_000))
+        assertFalse(overlayExpired(0))
     }
 
     // The HUD must not close under a hand on a control, however long the viewer rests there.
     @Test
     fun `a held control keeps the overlay open at any idle time`() {
-        assertFalse(overlayExpired(10 * 60_000L, driversOpen = false, held = true))
-        assertFalse(overlayExpired(10 * 60_000L, driversOpen = true, held = true))
-        assertTrue(overlayExpired(15_000, driversOpen = false, held = false))
+        assertFalse(overlayExpired(10 * 60_000L, held = true))
+        assertTrue(overlayExpired(15_000, held = false))
     }
 
     @Test
@@ -194,6 +190,23 @@ class ControlsTest {
         assertTrue(c.held)
         c.pressed = false
         assertFalse(c.held)
+        c.popoutOpen = true
+        assertTrue(c.held)
+    }
+
+    @Test
+    fun `the volume reads as a percent and names a mute`() {
+        assertEquals("60 percent", volumeStateText(0.6f, muted = false))
+        assertEquals("60 percent, muted", volumeStateText(0.6f, muted = true))
+    }
+
+    @Test
+    fun `the volume sits on one of twenty one five percent stops`() {
+        assertEquals(0, volumeStop(0f))
+        assertEquals(12, volumeStop(0.6f))
+        assertEquals(12, volumeStop(0.61f))
+        assertEquals(20, volumeStop(1f))
+        assertEquals(20, volumeStop(2f))
     }
 
     // The slider's steps must sound even: a linear gain put every audible change into the bottom fifth of the travel.
