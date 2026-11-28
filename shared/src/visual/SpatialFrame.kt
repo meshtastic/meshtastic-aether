@@ -1,6 +1,7 @@
 package org.meshtastic.aether.visual
 
 import androidx.compose.ui.graphics.Color
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.AmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
 import kotlin.math.PI
@@ -39,6 +40,20 @@ object SpatialLayout {
 
     /** The ring is drawn as this many straight segments. */
     const val RING_SEGMENTS = 48
+
+    /**
+     * The flat scene's radius on a typical window, in dp; it turns the flat scene's dp stroke widths into metres at the
+     * same share of the cloud, [SIZE_METERS] for one scene radius.
+     */
+    private const val FLAT_RADIUS_DP = 360.0
+
+    const val METERS_PER_DP = SIZE_METERS / FLAT_RADIUS_DP
+
+    /**
+     * The haze is a band of this many halos at eye height around the viewer, [FAR_METERS] out behind the cloud, close
+     * enough that neighbours overlap and the band reads as one glow.
+     */
+    const val HAZE_SPRITES = 8
 
     /** A layout point this close to the centre has no bearing and is placed due north. */
     private const val NO_BEARING = 1e-9
@@ -97,6 +112,15 @@ class SpatialFrame internal constructor() {
     var lineVertexCount = 0
         private set
 
+    /**
+     * [ringCount] rings that face the viewer, [RING_STRIDE] floats each: x, y, z of the centre, radius and stroke width
+     * in metres, r, g, b, a, then 0 for a solid ring or the number of dashes, each half its arc with a gap after it.
+     */
+    var rings = FloatArray(RING_STRIDE * INITIAL_RINGS)
+        private set
+    var ringCount = 0
+        private set
+
     /** The field's color behind the cloud as r, g, b, for a view with no camera image. */
     val background = FloatArray(RGB)
 
@@ -114,15 +138,50 @@ class SpatialFrame internal constructor() {
         sat = scene.saturation
         spriteCount = 0
         lineVertexCount = 0
+        ringCount = 0
         val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
         val field = shiftColor(palette.backgroundTop, hueDeg, sat, dim * scene.fieldBreath(tSeconds))
         background[0] = field.red
         background[1] = field.green
         background[2] = field.blue
+        // The haze leads the sprites so a renderer that draws in order keeps it behind the orbs.
+        addHaze(scene, palette)
         addEdges(scene, palette)
         addAnchor(scene, palette)
         addOrbs(scene)
         addPulses(scene)
+        addRipples(scene, palette)
+    }
+
+    private fun addHaze(scene: SceneModel, palette: AmbientPalette) {
+        if (scene.haze <= MIN_HAZE) return
+        val color = desaturate(palette.haze, sat)
+        val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat()
+        val step = 2 * PI / SpatialLayout.HAZE_SPRITES
+        a[1] = SpatialLayout.EYE_METERS.toFloat()
+        for (i in 0 until SpatialLayout.HAZE_SPRITES) {
+            a[0] = (SpatialLayout.FAR_METERS * cos(i * step)).toFloat()
+            a[2] = (SpatialLayout.FAR_METERS * sin(i * step)).toFloat()
+            sprite(a, HAZE_SPREAD * SIZE, color, alpha, crisp = false)
+        }
+    }
+
+    private fun addRipples(scene: SceneModel, palette: AmbientPalette) {
+        for (rp in scene.ripples) {
+            val o = scene.orb(rp.node) ?: continue
+            placeOrb(scene, o, a)
+            val p = scene.progress(rp).toFloat()
+            val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
+            val maxR = (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * SIZE
+            val base = if (rp.kind == PacketKind.Other) palette.text else colors.shifted(rp.node, rp.hueDegrees)
+            val color = cool(desaturate(base, sat), rp.coolMix)
+            val width = (RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()) * SpatialLayout.METERS_PER_DP)
+                .toFloat()
+            val dashes = if (rp.style == RingStyle.Dashed) DASH_COUNT else 0
+            for (ri in 0 until rp.ringCount) {
+                ring(a, maxR * p * (1f - RING_INSET * ri), width, color, fade * (1f - RING_FADE * ri), dashes)
+            }
+        }
     }
 
     /** Fills [out] with where [node] is (null or our own node is the anchor, on the floor); false when unknown. */
@@ -226,6 +285,23 @@ class SpatialFrame internal constructor() {
         spriteCount++
     }
 
+    private fun ring(at: FloatArray, radius: Float, width: Float, color: Color, alpha: Float, dashes: Int) {
+        var i = ringCount * RING_STRIDE
+        if (i + RING_STRIDE > rings.size) rings = rings.copyOf(rings.size * 2)
+        val r = rings
+        r[i++] = at[0]
+        r[i++] = at[1]
+        r[i++] = at[2]
+        r[i++] = radius
+        r[i++] = width
+        r[i++] = color.red
+        r[i++] = color.green
+        r[i++] = color.blue
+        r[i++] = alpha
+        r[i] = dashes.toFloat()
+        ringCount++
+    }
+
     private fun line(from: FloatArray, to: FloatArray, color: Color, alpha: Float) {
         if (lineVertexCount * LINE_STRIDE + 2 * LINE_STRIDE > lines.size) lines = lines.copyOf(lines.size * 2)
         vertex(from, color, alpha)
@@ -262,6 +338,18 @@ class SpatialFrame internal constructor() {
         const val LINE_GREEN = 4
         const val LINE_BLUE = 5
         const val LINE_ALPHA = 6
+
+        const val RING_STRIDE = 10
+
+        // Offsets into a ring after its centre's x, y, z.
+        const val RING_RADIUS = 3
+        const val RING_WIDTH = 4
+        const val RING_RED = 5
+        const val RING_GREEN = 6
+        const val RING_BLUE = 7
+        const val RING_ALPHA = 8
+        const val RING_DASHES = 9
+        private const val INITIAL_RINGS = 64
         private const val INITIAL_SPRITES = 256
         private const val INITIAL_LINE_VERTICES = 512
         private const val XYZ = 3

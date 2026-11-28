@@ -18,14 +18,20 @@ private external fun start(mode: Int, onFrame: () -> Boolean, onEnd: () -> Unit)
 @JsFun("() => window.aetherSpatial.stop()")
 private external fun stop()
 
-@JsFun("(sprites, lines) => window.aetherSpatial.reserve(sprites, lines)")
-private external fun reserve(spriteFloats: Int, lineFloats: Int)
+@JsFun("(sprites, lines, rings) => window.aetherSpatial.reserve(sprites, lines, rings)")
+private external fun reserve(spriteFloats: Int, lineFloats: Int, ringFloats: Int)
 
-@JsFun("(lineArray, index, value) => window.aetherSpatial.put(lineArray, index, value)")
-private external fun put(lineArray: Boolean, index: Int, value: Float)
+@JsFun("(array, index, value) => window.aetherSpatial.put(array, index, value)")
+private external fun put(array: Int, index: Int, value: Float)
 
-@JsFun("(sprites, lineVertices, r, g, b) => window.aetherSpatial.commit(sprites, lineVertices, r, g, b)")
-private external fun commit(sprites: Int, lineVertices: Int, r: Float, g: Float, b: Float)
+@JsFun(
+    "(sprites, lineVertices, rings, r, g, b) => window.aetherSpatial.commit(sprites, lineVertices, rings, r, g, b)",
+)
+private external fun commit(sprites: Int, lineVertices: Int, rings: Int, r: Float, g: Float, b: Float)
+
+private const val SPRITES = 0
+private const val LINES = 1
+private const val RINGS = 2
 
 /** Reports what `spatial.js` can open in this browser: [SPATIAL_NONE], or the mode to hand [enterSpatial]. */
 internal fun probeSpatial(found: (Int) -> Unit) = probe(found)
@@ -45,11 +51,15 @@ internal fun enterSpatial(mode: Int, source: SpatialSource) {
 private fun push(frame: SpatialFrame): Boolean {
     val spriteFloats = frame.spriteCount * SpatialFrame.SPRITE_STRIDE
     val lineFloats = frame.lineVertexCount * SpatialFrame.LINE_STRIDE
-    reserve(frame.sprites.size, frame.lines.size)
+    val ringFloats = frame.ringCount * SpatialFrame.RING_STRIDE
+    reserve(frame.sprites.size, frame.lines.size, frame.rings.size)
     val sprites = frame.sprites
-    for (i in 0 until spriteFloats) put(false, i, sprites[i])
+    for (i in 0 until spriteFloats) put(SPRITES, i, sprites[i])
     val lines = frame.lines
-    for (i in 0 until lineFloats) put(true, i, lines[i])
-    commit(frame.spriteCount, frame.lineVertexCount, frame.background[0], frame.background[1], frame.background[2])
+    for (i in 0 until lineFloats) put(LINES, i, lines[i])
+    val rings = frame.rings
+    for (i in 0 until ringFloats) put(RINGS, i, rings[i])
+    val bg = frame.background
+    commit(frame.spriteCount, frame.lineVertexCount, frame.ringCount, bg[0], bg[1], bg[2])
     return true
 }

@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -134,5 +135,55 @@ class SpatialMeshTest {
         val m = SpatialMesh(8, 128)
         m.build(f, 0f, 1.4f, 0f)
         for (k in 1..SpatialMesh.FAN_SEGMENTS) assertEquals(0, m.colors[k], "halo rim $k")
+    }
+
+    /** One orb due north that sent a [kind] packet, seen halfway through the ripple's life. */
+    private fun frameWithRipple(kind: PacketKind): SpatialFrame {
+        val s = SceneModel(sr)
+        s.onEvent(MeshEvent.Self(1, null, origin, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(2, null, GeoPoint(origin.lat + 0.01, origin.lon), true, 0), 0)
+        s.onEvent(MeshEvent.PacketHeard(2, kind, 5f, -80, 0, false, 0), 0)
+        val half = (SceneModel.RIPPLE_LIFE_SECONDS / 2 * sr).toLong()
+        s.update(0)
+        s.update(half)
+        return SpatialFrame().also { it.fill(s, PaletteChoice.Standard.palette, half.toDouble() / sr) }
+    }
+
+    @Test
+    fun `a ring is an annulus its stroke wide across the line of sight facing the eye`() {
+        val f = frameWithRipple(PacketKind.Text)
+        val m = SpatialMesh(0, 0, 1)
+        m.build(f, 0f, 1.4f, 0f)
+        val r = f.rings
+        val cx = r[0]
+        val cy = r[1]
+        val cz = r[2]
+        val radius = r[SpatialFrame.RING_RADIUS]
+        val half = r[SpatialFrame.RING_WIDTH] / 2
+        val dx = cx
+        val dy = cy - 1.4f
+        val dz = cz
+        val d = sqrt(dx * dx + dy * dy + dz * dz)
+        assertEquals(SpatialMesh.RING_VERTICES, m.vertexCount)
+        assertEquals(SpatialMesh.RING_INDICES, m.indexCount)
+        for (v in 0 until m.vertexCount) {
+            val (x, y, z) = pos(m, v)
+            val ox = x - cx
+            val oy = y - cy
+            val oz = z - cz
+            val expected = if (v % 2 == 0) radius - half else radius + half
+            assertEquals(expected, sqrt(ox * ox + oy * oy + oz * oz), 1e-5f, "vertex $v")
+            assertTrue(abs((ox * dx + oy * dy + oz * dz) / d) < 1e-4f, "vertex $v leans along the view")
+        }
+        assertTrue(facesEye(m, 0, 0f, 1.4f, 0f) > 0f, "ring faces away")
+        assertTrue(facesEye(m, 3, 0f, 1.4f, 0f) > 0f, "ring faces away")
+    }
+
+    @Test
+    fun `a dashed ring keeps every other quad of its annulus`() {
+        val f = frameWithRipple(PacketKind.Routing)
+        val m = SpatialMesh(0, 0, 1)
+        m.build(f, 0f, 1.4f, 0f)
+        assertEquals(SpatialMesh.RING_INDICES / 2, m.indexCount)
     }
 }
