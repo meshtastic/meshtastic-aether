@@ -62,17 +62,29 @@ jobs:
       - name: Build every module
         run: ./kotlin build
 
-      - name: Shared tests (JVM and Wasm)
-        run: ./kotlin test -m shared
+      # The JVM tests of shared and tools run once, under the coverage agent; the job summary carries the table.
+      - name: JVM tests with coverage
+        run: scripts/coverage.sh
 
-      - name: Tools tests
-        run: ./kotlin test -m tools
+      - name: Shared tests (Android and Wasm)
+        run: ./kotlin test -m shared -p android -p wasmJs
 
       - name: Build info plugin tests
         run: ./kotlin test -m build-info
 
       - name: detekt
         run: ./kotlin check detekt
+
+      - name: Upload the coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: |
+            build/coverage/html
+            build/coverage/report.xml
+          if-no-files-found: ignore
+          retention-days: 14
 
   ios:
     name: iOS simulator tests
