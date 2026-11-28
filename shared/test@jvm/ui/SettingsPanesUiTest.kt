@@ -11,6 +11,8 @@ import org.meshtastic.aether.LaunchOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
+private const val GUTTER = 24
+
 @OptIn(ExperimentalTestApi::class)
 class SettingsPanesUiTest {
     // On a wide window a topic sits beside the list: a second Back in the topic would only pop the topic, and an empty
@@ -27,6 +29,23 @@ class SettingsPanesUiTest {
         onNodeWithContentDescription("Back").performClick()
         onNodeWithText("Updates").assertDoesNotExist()
         onNodeWithContentDescription("Settings").assertExists()
+    }
+
+    // Material 3 gives the list pane 360 dp up to Expanded and 412 dp from Large (1200 dp), with a 24 dp gutter, and
+    // the empty detail pane takes the rest of the width. A V1 window size would keep 360 dp on a large window, and an
+    // extra pane beside the topic would narrow the detail pane, so both move the placeholder off the centre computed
+    // here.
+    @Test
+    fun `the detail pane fills the width beside a list sized for the window class`() {
+        for ((width, list) in listOf(1000 to 360, 1400 to 412, 1800 to 412)) {
+            runDesktopComposeUiTest(width, 800) {
+                setContent { AppRoot(Settings(MemoryStore()), FakePlatform(), LaunchOptions(ask = true)) }
+                onNodeWithContentDescription("Settings").performClick()
+                val placeholder = onNodeWithText("Choose a topic").fetchSemanticsNode().boundsInRoot
+                val expected = (list + GUTTER + width) / 2f
+                assertEquals(expected, placeholder.center.x, 1f, "placeholder centre at $width dp")
+            }
+        }
     }
 
     // On a narrow window the topic covers the list and needs its own Back to return to it.
