@@ -115,9 +115,11 @@ internal class PopoutSlider(
 internal fun PopoutButton(slider: PopoutSlider, controls: Controls, tooltips: Boolean, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     var closedAt by remember { mutableLongStateOf(0L) }
-    DisposableEffect(open) {
-        if (open) controls.popouts++
-        onDispose { if (open) controls.popouts-- }
+    // The value this effect ran with: reading the state in onDispose would see the next value instead.
+    val counted = open
+    DisposableEffect(counted) {
+        if (counted) controls.popouts++
+        onDispose { if (counted) controls.popouts-- }
     }
     Box {
         HudTooltip(slider.label, tooltips && !open) {
