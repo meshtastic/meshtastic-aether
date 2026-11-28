@@ -47,6 +47,9 @@ data class PublishedBuild(
 
     fun downloadUrl(asset: Asset): String = "$downloadBase/${asset.name}"
 
+    /** Where the build's [NOTES_NAME] is: beside its files, so a release's notes never come from a newer release. */
+    val notesUrl: String get() = "$downloadBase/$NOTES_NAME"
+
     companion object {
         private val SHA256 = Regex("[0-9a-f]{64}")
         private val SAFE_NAME = Regex("[A-Za-z0-9._+-]+")
@@ -96,7 +99,8 @@ sealed interface UpdateState {
 
     data class UpToDate(val latest: PublishedBuild) : UpdateState
 
-    data class Available(val latest: PublishedBuild) : UpdateState
+    /** [changes] are what shipped after the running build, from [latest]'s notes; empty when it has none to read. */
+    data class Available(val latest: PublishedBuild, val changes: List<Change> = emptyList()) : UpdateState
 
     /** The channel has nothing published yet (GitHub answers 404 before the first release or mid-replace). */
     data object NothingPublished : UpdateState
