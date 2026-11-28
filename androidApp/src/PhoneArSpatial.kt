@@ -16,14 +16,13 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.ComposeView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,9 +46,10 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.roundToInt
 import kotlin.math.sin
 import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.ui.SpatialHud
+import org.meshtastic.aether.ui.ViewLight
 import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialLayout
 import org.meshtastic.aether.visual.SpatialSource
@@ -72,9 +72,8 @@ private const val FLOOR_SEARCH_FRAMES = 900
 /** A camera forward with less horizontal reach than this (looking at the floor or the sky) has no usable heading. */
 private const val MIN_HEADING_REACH = 0.2f
 
-/** The camera image starts dimmed so additive glows still read over a bright room; the slider sets it from 0 to 1. */
+/** The camera image starts dimmed so additive glows still read over a bright room; the bar sets it from 0 to 1. */
 private const val DEFAULT_CAMERA_BRIGHTNESS = 0.55f
-private const val BRIGHTNESS_STEPS = 100
 private const val PREFS = "phone_ar"
 private const val PREF_BRIGHTNESS = "camera_brightness"
 private const val NEAR_CLIP = 0.05f
@@ -211,12 +210,19 @@ internal class PhoneArView(
     private var controls: List<View> = emptyList()
     private var controlsShown = false
 
-    private val hideControls = Runnable {
-        handler.removeCallbacksAndMessages(null)
-        controlsShown = false
-        for (view in controls) {
-            view.animate().cancel()
-            view.animate().alpha(0f).setDuration(CONTROLS_FADE_OUT_MS).withEndAction { view.visibility = View.INVISIBLE }.start()
+    private val hideControls = object : Runnable {
+        override fun run() {
+            handler.removeCallbacksAndMessages(null)
+            // An open popout on the bar holds it up, like the flat HUD.
+            if (source.barHeld) {
+                handler.postDelayed(this, CONTROLS_IDLE_MS)
+                return
+            }
+            controlsShown = false
+            for (view in controls) {
+                view.animate().cancel()
+                view.animate().alpha(0f).setDuration(CONTROLS_FADE_OUT_MS).withEndAction { view.visibility = View.INVISIBLE }.start()
+            }
         }
     }
 
@@ -273,41 +279,21 @@ internal class PhoneArView(
             text.setPadding(pad, pad, pad, pad)
         }
         val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        renderer.cameraBrightness = prefs.getFloat(PREF_BRIGHTNESS, DEFAULT_CAMERA_BRIGHTNESS)
-        val brightness = SeekBar(activity).apply {
-            max = BRIGHTNESS_STEPS
-            progress = (renderer.cameraBrightness * BRIGHTNESS_STEPS).roundToInt()
-            contentDescription = activity.getString(R.string.ar_camera_brightness)
-            setPadding(pad * 2, pad, pad * 2, 0)
-            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(bar: SeekBar, value: Int, fromUser: Boolean) {
-                    renderer.cameraBrightness = value.toFloat() / BRIGHTNESS_STEPS
-                }
-
-                override fun onStartTrackingTouch(bar: SeekBar) = handler.removeCallbacks(hideControls)
-
-                override fun onStopTrackingTouch(bar: SeekBar) {
-                    prefs.edit().putFloat(PREF_BRIGHTNESS, renderer.cameraBrightness).apply()
-                    showControls()
-                }
-            })
+        // The shared spatial bar: the HUD's volume and headphones, and a brightness slider for the camera image.
+        val light = ViewLight(
+            prefs.getFloat(PREF_BRIGHTNESS, DEFAULT_CAMERA_BRIGHTNESS),
+            apply = { renderer.cameraBrightness = it },
+            save = { prefs.edit().putFloat(PREF_BRIGHTNESS, it).apply() },
+        )
+        renderer.cameraBrightness = light.level
+        val bar = ComposeView(activity).apply {
+            setContent { SpatialHud(source, light, onExit = source::close) }
         }
-        val icon = ImageView(activity).apply {
-            setImageResource(R.drawable.ic_brightness)
-            alpha = HINT_ALPHA
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        }
-        val slider = LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(pad * 2, pad, pad, 0)
-            addView(icon, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(brightness, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        }
-        brightness.setPadding(pad, pad, pad, pad)
         val bottom = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
-            addView(slider, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(0, pad, 0, 0)
+            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             addView(disclosure, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
         controls = listOf(hint, bottom)

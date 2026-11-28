@@ -89,7 +89,6 @@ internal fun Running(
     val platform = env.platform
     val haptics = LocalHapticFeedback.current
     val engine = running.engine
-    val palette = LocalAmbientPalette.current
     // A spatial view shows this session only: leaving it (Disconnect, Back) closes the view.
     val spatial = remember(engine) { SpatialViews() }
     DisposableEffect(spatial) { onDispose { spatial.closeAll() } }
@@ -129,6 +128,7 @@ internal fun Running(
         StatusLine(engine.status.link, engine.status.error, Modifier.align(Alignment.TopCenter))
         ControlsHint(platform.hasKeyboard, platform.isTelevision, Modifier.align(Alignment.BottomCenter))
         if (controls.overlayOpen) {
+            val openSpatial = { spatial.open(engine, brightness::palette, controls) }
             StatusOverlay(
                 status = engine.status,
                 controls = controls,
@@ -137,7 +137,7 @@ internal fun Running(
                     disconnect,
                     host.onToggleFullscreen,
                     appUpdater,
-                    host.onEnterSpatial?.let { enter -> { enter(spatial.open(engine, palette)) } },
+                    host.onEnterSpatial?.let { enter -> { enter(openSpatial()) } },
                     onOpenSettings = exits.openSettings,
                     transport = running.session.transport,
                 ),

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.AmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
+import org.meshtastic.aether.ui.Controls
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -361,13 +362,21 @@ class SpatialFrame internal constructor() {
 /**
  * One session's cloud for a headset or AR view. [frame] advances the scene to the audio clock and returns it placed
  * around the viewer; call it once per displayed frame, on the thread that runs the app's UI. A renderer that sees
- * [closed] tears its view down: the session it showed has ended.
+ * [closed] tears its view down: the session it showed has ended. The cloud follows the HUD's brightness live, and
+ * [controls] are the session's own, so the view's bar and the flat HUD set the same volume.
  */
-class SpatialSource internal constructor(private val engine: AmbientEngine, private val palette: AmbientPalette) {
+class SpatialSource internal constructor(
+    private val engine: AmbientEngine,
+    private val palette: () -> AmbientPalette,
+    internal val controls: Controls = Controls(),
+) {
     private val out = SpatialFrame()
 
     var closed = false
         private set
+
+    /** A popout on the view's bar is open, so a host's auto-hide waits. */
+    val barHeld: Boolean get() = controls.popoutOpen
 
     private var onClose: (() -> Unit)? = null
 
@@ -387,7 +396,7 @@ class SpatialSource internal constructor(private val engine: AmbientEngine, priv
     /** Advances the scene and returns this frame of it. */
     fun frame(): SpatialFrame {
         engine.scene.update(engine.playbackFrame())
-        out.fill(engine.scene, palette, engine.playbackSeconds())
+        out.fill(engine.scene, palette(), engine.playbackSeconds())
         return out
     }
 }
@@ -396,9 +405,9 @@ class SpatialSource internal constructor(private val engine: AmbientEngine, priv
 internal class SpatialViews {
     private val open = ArrayList<SpatialSource>()
 
-    fun open(engine: AmbientEngine, palette: AmbientPalette): SpatialSource {
+    fun open(engine: AmbientEngine, palette: () -> AmbientPalette, controls: Controls): SpatialSource {
         open.removeAll { it.closed }
-        return SpatialSource(engine, palette).also { open += it }
+        return SpatialSource(engine, palette, controls).also { open += it }
     }
 
     fun closeAll() {
