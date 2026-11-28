@@ -99,7 +99,7 @@ internal fun volumeStop(volume: Float): Int = (volume.coerceIn(0f, 1f) * (VOLUME
 @Composable
 internal fun VolumeButton(controls: Controls, tooltips: Boolean, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
-    var closedAt by remember { mutableLongStateOf(Long.MIN_VALUE) }
+    var closedAt by remember { mutableLongStateOf(0L) }
     LaunchedEffect(open) { controls.popoutOpen = open }
     DisposableEffect(Unit) { onDispose { controls.popoutOpen = false } }
     Box {
