@@ -76,6 +76,7 @@ nav:
   - Guides:
       - Controls: docs/controls.md
       - MIDI output: docs/midi.md
+      - Headless: docs/headless.md
       - Troubleshooting: docs/troubleshooting.md
   - Reference:
       - Brand: docs/brand.md

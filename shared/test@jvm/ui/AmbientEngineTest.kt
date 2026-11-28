@@ -165,6 +165,47 @@ class AmbientEngineTest {
         assertTrue(peakWith { null } > 0.01f, "the built-in synth was silent with no output open")
     }
 
+    /** What 90 s at full volume sends to a MIDI port, as (nanos, bytes), and the loudest sample the sink got. */
+    private fun TestScope.midiRun(builtInSynth: Boolean): Pair<List<Pair<Long, List<Byte>>>, Float> {
+        val sink = FakeSink()
+        val port = FakeMidiOutput()
+        val e = AmbientEngine(
+            FlowSource(flow { emit(MeshEvent.Link(LinkState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
+            timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
+            EngineOptions(midi = { MidiLiveOutput(port, it) }, builtInSynth = builtInSynth),
+        )
+        e.volume = 1f
+        val job = launch { e.run() }
+        val block = FloatArray(2 * 4_800)
+        var peak = 0f
+        val driver = launch {
+            while (true) {
+                delay(100)
+                block.fill(0.5f)
+                sink.renderer?.render(block, 4_800)
+                sink.frame += 4_800
+                for (x in block) peak = maxOf(peak, kotlin.math.abs(x))
+                port.now = sink.frame * 1_000_000_000L / sink.sampleRate
+                port.deliver()
+            }
+        }
+        advanceTimeBy(90_000)
+        driver.cancel()
+        job.cancel()
+        return port.sent.map { (at, d) -> at to d.toList() } to peak
+    }
+
+    // A headless MIDI run has no sound card: leaving the synth out must render silence and still advance the clock
+    // the composer and the MIDI output run on, so the port gets exactly what it gets with the synth playing.
+    @Test
+    fun `an engine without its built-in synth renders silence and sends the same midi`() = runTest {
+        val (withSynth, _) = midiRun(builtInSynth = true)
+        val (without, peak) = midiRun(builtInSynth = false)
+        assertEquals(0f, peak, "the sink got sound with the synth left out")
+        assertTrue(withSynth.size > 20, "too little MIDI to compare: ${withSynth.size}")
+        assertEquals(withSynth, without)
+    }
+
     // Regression: the engine used to leave the scene always "linked", so a lost link never desaturated the field.
     @Test
     fun `the scene is unlinked while connecting and lost and linked while connected`() = runTest {
