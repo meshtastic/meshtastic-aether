@@ -29,6 +29,7 @@ jobs:
     name: Build, JVM and Wasm tests
     if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -61,11 +62,12 @@ jobs:
       - name: Build every module
         run: ./kotlin build
 
-      - name: Shared tests (JVM and Wasm)
-        run: ./kotlin test -m shared
+      # The JVM tests of shared and tools run once, under the coverage agent; the job summary carries the table.
+      - name: JVM tests with coverage
+        run: scripts/coverage.sh
 
-      - name: Tools tests
-        run: ./kotlin test -m tools
+      - name: Shared tests (Android and Wasm)
+        run: ./kotlin test -m shared -p android -p wasmJs
 
       - name: Build info plugin tests
         run: ./kotlin test -m build-info
@@ -73,10 +75,22 @@ jobs:
       - name: detekt
         run: ./kotlin check detekt
 
+      - name: Upload the coverage report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-report
+          path: |
+            build/coverage/html
+            build/coverage/report.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
   ios:
     name: iOS simulator tests
     if: ${{ !github.event.repository.private }}
     runs-on: macos-latest
+    timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -96,3 +110,29 @@ jobs:
 
       - name: Shared tests on the iOS simulator
         run: ./kotlin test -m shared -p iosSimulatorArm64
+
+      # Links the KotlinModules framework and builds the Xcode project, which no other job compiles.
+      - name: Build the iOS app
+        run: ./kotlin build -m iosApp
+
+  lint:
+    name: Workflow and script lint
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Both from PyPI at pinned versions, each wheel carrying the upstream binary. actionlint also runs shellcheck over
+      # every run: block it finds.
+      - name: Install actionlint and shellcheck
+        run: |
+          pipx install actionlint-py==1.7.12.25
+          pipx install shellcheck-py==0.11.0.1
+
+      - name: actionlint
+        run: actionlint
+
+      - name: shellcheck
+        run: shellcheck scripts/*.sh

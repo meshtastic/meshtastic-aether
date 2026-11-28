@@ -53,6 +53,7 @@ dependencies@wasmJs:
 settings:
   android:
     minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it
   compose:
     enabled: true
     resources:

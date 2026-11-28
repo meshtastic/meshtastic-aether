@@ -21,6 +21,8 @@ label=$1 code=$2
 sed -i.bak -e "s/^    versionName: .*/    versionName: $label/" -e "s/^    versionCode: .*/    versionCode: $code/" "$android"
 rm -f "$android.bak"
 
-grep -q "versionCode: $code\$" "$android" && grep -q "versionName: $label\$" "$android" \
-  || { echo "stamping did not take; check the patterns against $android" >&2; exit 1; }
+if ! grep -q "versionCode: $code\$" "$android" || ! grep -q "versionName: $label\$" "$android"; then
+  echo "stamping did not take; check the patterns against $android" >&2
+  exit 1
+fi
 echo "stamped $label (code $code)"

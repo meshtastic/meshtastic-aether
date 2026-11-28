@@ -28,7 +28,12 @@ import org.meshtastic.aether.ui.SettingsTopicPane
 /** The pane layout the window allows; the scene strategy and the settings panes read the same one. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun paneDirective(): PaneScaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfo())
+internal fun paneDirective(): PaneScaffoldDirective = calculatePaneScaffoldDirective(
+    // The V2 info reports L and XL widths, and past Expanded (1200 dp and up: a desktop window, a TV, a projector)
+    // the directive offers three partitions where it offers two today. Moving is a layout decision, not a cleanup.
+    @Suppress("DEPRECATION")
+    currentWindowAdaptiveInfo(),
+)
 
 /** Whether [directive] shows a settings topic beside its list. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)

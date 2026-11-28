@@ -81,7 +81,7 @@ body:
     attributes:
       label: Logs
       description: |
-        Paste the relevant lines of the log (see the Logs section of the README for its location).
+        Paste the relevant lines of the log (docs/troubleshooting.md, Logs, says where it is).
         Redact node names and positions you don't want public.
       render: shell
 
