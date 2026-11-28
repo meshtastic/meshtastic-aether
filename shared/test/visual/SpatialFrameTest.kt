@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.math.PI
 import kotlin.math.abs
@@ -105,5 +106,73 @@ class SpatialFrameTest {
         assertEquals(0f, f.sprites[head])
         assertEquals(0f, f.sprites[head + 1])
         assertEquals(0f, f.sprites[head + 2])
+    }
+
+    private fun heard(node: Long, kind: PacketKind) = MeshEvent.PacketHeard(node, kind, 5f, -80, 0, false, 0)
+
+    /** A scene with one orb due north that sent a [kind] packet at frame 0, seen halfway through the ripple's life. */
+    private fun rippling(kind: PacketKind, textLength: Int? = null): Pair<SceneModel, SpatialFrame> {
+        val s = scene().also { it.onEvent(seen(2, at(1000.0, 0.0)), 0) }
+        s.onEvent(heard(2, kind).copy(textLength = textLength), 0)
+        s.update(0)
+        return s to frame(s, (SceneModel.RIPPLE_LIFE_SECONDS / 2 * sr).toLong())
+    }
+
+    @Test
+    fun `a text ripple is a solid ring on its orb at the flat scenes reach and stroke`() {
+        val (s, f) = rippling(PacketKind.Text)
+        val rp = s.ripples.single()
+        assertEquals(1, f.ringCount)
+        assertEquals(2 * SpatialLayout.RING_SEGMENTS, f.lineVertexCount, "a ripple draws no lines")
+        val r = f.rings
+        // The orb's halo is the first sprite.
+        for (i in 0 until 3) assertEquals(f.sprites[i], r[i], "centre axis $i")
+        // Halfway: the flat scene's reach of 0.12 plus 0.25 per strength scene radii, at half of it.
+        val reach = (0.12f + 0.25f * rp.strength) * SpatialLayout.SIZE_METERS.toFloat() * 0.5f
+        assertEquals(reach, r[SpatialFrame.RING_RADIUS], 1e-5f)
+        // A text stroke is 2.5 dp plus 2 dp thinning to nothing over its life: 3.5 dp halfway.
+        assertEquals((3.5 * SpatialLayout.METERS_PER_DP).toFloat(), r[SpatialFrame.RING_WIDTH], 1e-6f)
+        val dim = PaletteChoice.Standard.palette.dim(s.minuteOfDay).toFloat()
+        assertEquals(0.25f * 0.8f * dim, r[SpatialFrame.RING_ALPHA], 1e-5f)
+        assertEquals(0f, r[SpatialFrame.RING_DASHES])
+    }
+
+    @Test
+    fun `a routing ripple is a thinner ring of sixteen dashes`() {
+        val (_, f) = rippling(PacketKind.Routing)
+        assertEquals(1, f.ringCount)
+        assertEquals(16f, f.rings[SpatialFrame.RING_DASHES])
+        // 1.5 dp plus half of the 2 dp thinning.
+        assertEquals((2.5 * SpatialLayout.METERS_PER_DP).toFloat(), f.rings[SpatialFrame.RING_WIDTH], 1e-6f)
+    }
+
+    @Test
+    fun `a text over a hundred characters draws three rings each smaller and fainter than the one outside it`() {
+        val (_, f) = rippling(PacketKind.Text, textLength = 150)
+        assertEquals(3, f.ringCount)
+        val r = f.rings
+        val stride = SpatialFrame.RING_STRIDE
+        for (ri in 1 until 3) {
+            assertEquals(1f - 0.22f * ri, r[ri * stride + SpatialFrame.RING_RADIUS] / r[SpatialFrame.RING_RADIUS], 1e-5f)
+            assertEquals(1f - 0.3f * ri, r[ri * stride + SpatialFrame.RING_ALPHA] / r[SpatialFrame.RING_ALPHA], 1e-5f)
+        }
+    }
+
+    @Test
+    fun `encrypted traffic lays a haze band behind the cloud ahead of every other sprite`() {
+        val s = scene().also { it.onEvent(seen(2, at(1000.0, 0.0)), 0) }
+        s.onEvent(heard(5, PacketKind.Encrypted), 0)
+        val f = frame(s)
+        assertEquals(SpatialLayout.HAZE_SPRITES + 2, f.spriteCount)
+        assertEquals(2 * SpatialLayout.RING_SEGMENTS, f.lineVertexCount, "encrypted traffic draws no ripple")
+        val dim = PaletteChoice.Standard.palette.dim(s.minuteOfDay)
+        for (i in 0 until SpatialLayout.HAZE_SPRITES) {
+            val at = i * stride
+            assertEquals(SpatialLayout.EYE_METERS.toFloat(), f.sprites[at + 1], "haze $i height")
+            assertEquals(SpatialLayout.FAR_METERS.toFloat(), hypot(f.sprites[at], f.sprites[at + 2]), 1e-4f)
+            assertEquals(1.4f * SpatialLayout.SIZE_METERS.toFloat(), f.sprites[at + SpatialFrame.SPRITE_RADIUS])
+            assertEquals((s.haze * 0.12 * dim).toFloat(), f.sprites[at + SpatialFrame.SPRITE_ALPHA], 1e-6f)
+            assertEquals(0f, f.sprites[at + SpatialFrame.SPRITE_CRISP], "haze $i is a soft halo")
+        }
     }
 }

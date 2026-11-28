@@ -3,6 +3,7 @@
 window.aetherSpatial = (() => {
   const SPRITE_STRIDE = 9;
   const LINE_STRIDE = 7;
+  const RING_STRIDE = 10;
   // Where a 'local' reference space puts its origin: at the viewer's eyes, not the floor (SpatialLayout.EYE_METERS).
   const EYE_METERS = 1.4;
 
@@ -57,11 +58,66 @@ void main() {
   color = vec4(vColor.rgb * vColor.a, vColor.a);
 }`;
 
+  // A ring faces the viewer like a sprite; the fragment keeps the band its stroke width wide, box-filtered over a pixel so
+  // a stroke thinner than one fades instead of breaking up, and drops every other arc for a dashed ring.
+  const RING_VS = `#version 300 es
+uniform mat4 uProj;
+uniform mat4 uView;
+uniform float uDrop;
+in vec2 aCorner;
+in vec4 aPlace;
+in float aWidth;
+in vec4 aColor;
+in float aDashes;
+out vec2 vMeters;
+out float vRadius;
+out float vWidth;
+out vec4 vColor;
+out float vDashes;
+void main() {
+  float extent = aPlace.w + aWidth;
+  vec4 eye = uView * vec4(aPlace.x, aPlace.y - uDrop, aPlace.z, 1.0);
+  eye.xy += aCorner * extent;
+  gl_Position = uProj * eye;
+  vMeters = aCorner * extent;
+  vRadius = aPlace.w;
+  vWidth = aWidth;
+  vColor = aColor;
+  vDashes = aDashes;
+}`;
+  const RING_FS = `#version 300 es
+precision highp float;
+in vec2 vMeters;
+in float vRadius;
+in float vWidth;
+in vec4 vColor;
+in float vDashes;
+out vec4 color;
+void main() {
+  float d = length(vMeters);
+  float pixel = max(fwidth(d), 1e-6);
+  float x = d - vRadius;
+  float band = 0.5 * vWidth;
+  float cover = clamp((min(x + 0.5 * pixel, band) - max(x - 0.5 * pixel, -band)) / pixel, 0.0, 1.0);
+  if (vDashes > 0.5 && fract((atan(vMeters.y, vMeters.x) / 6.2831853 + 0.5) * vDashes) > 0.5) cover = 0.0;
+  float a = vColor.a * cover;
+  color = vec4(vColor.rgb * a, a);
+}`;
+
   let sprites = new Float32Array(SPRITE_STRIDE * 256);
   let lines = new Float32Array(LINE_STRIDE * 512);
+  let rings = new Float32Array(RING_STRIDE * 64);
   let spriteCount = 0;
   let lineVertexCount = 0;
+  let ringCount = 0;
   const background = [0, 0, 0];
+  // Phone AR's controls, as the Android app's AR view has them: the camera starts dimmed so additive glows still read over
+  // a bright room, and a slider sets how much of it shows, kept between sessions.
+  const DEFAULT_CAMERA_BRIGHTNESS = 0.55;
+  const BRIGHTNESS_KEY = 'aether.arCameraBrightness';
+  const CONTROLS_IDLE_MS = 15000;
+  // Material Symbols Rounded brightness_6 (Apache-2.0, see NOTICE), in its 0 -960 960 960 box.
+  const BRIGHTNESS_ICON = 'M346-160H240q-33 0-56.5-23.5T160-240v-106l-77-78q-11-12-17-26.5T60-480q0-15 6-29.5T83-536l77-78v-106q0-33 23.5-56.5T240-800h106l78-77q12-11 26.5-17t29.5-6q15 0 29.5 6t26.5 17l78 77h106q33 0 56.5 23.5T800-720v106l77 78q11 12 17 26.5t6 29.5q0 15-6 29.5T877-424l-77 78v106q0 33-23.5 56.5T720-160H614l-78 77q-12 11-26.5 17T480-60q-15 0-29.5-6T424-83l-78-77Zm34-80 100 100 100-100h140v-140l100-100-100-100v-140H580L480-820 380-720H240v140L140-480l100 100v140h140Zm100-40q83 0 141.5-58.5T680-480q0-83-58.5-141.5T480-680v400Z';
   let session = null;
   let starting = false;
   let stopAsked = false;
@@ -101,6 +157,19 @@ void main() {
     attribute(gl, spriteProg, 'aColor', 4, SPRITE_STRIDE, 4, 1);
     attribute(gl, spriteProg, 'aCrisp', 1, SPRITE_STRIDE, 8, 1);
 
+    const ringProg = program(gl, RING_VS, RING_FS);
+    const ringVao = gl.createVertexArray();
+    gl.bindVertexArray(ringVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    attribute(gl, ringProg, 'aCorner', 2, 2, 0, 0);
+    const ringBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, ringBuf);
+    attribute(gl, ringProg, 'aPlace', 4, RING_STRIDE, 0, 1);
+    attribute(gl, ringProg, 'aWidth', 1, RING_STRIDE, 4, 1);
+    attribute(gl, ringProg, 'aColor', 4, RING_STRIDE, 5, 1);
+    attribute(gl, ringProg, 'aDashes', 1, RING_STRIDE, 9, 1);
+
     const lineProg = program(gl, LINE_VS, LINE_FS);
     const lineVao = gl.createVertexArray();
     gl.bindVertexArray(lineVao);
@@ -117,6 +186,7 @@ void main() {
     });
     const spriteU = uniforms(spriteProg);
     const lineU = uniforms(lineProg);
+    const ringU = uniforms(ringProg);
 
     return {
       upload() {
@@ -124,6 +194,8 @@ void main() {
         gl.bufferData(gl.ARRAY_BUFFER, sprites.subarray(0, spriteCount * SPRITE_STRIDE), gl.DYNAMIC_DRAW);
         gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf);
         gl.bufferData(gl.ARRAY_BUFFER, lines.subarray(0, lineVertexCount * LINE_STRIDE), gl.DYNAMIC_DRAW);
+        gl.bindBuffer(gl.ARRAY_BUFFER, ringBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, rings.subarray(0, ringCount * RING_STRIDE), gl.DYNAMIC_DRAW);
       },
       draw(proj, view, drop) {
         gl.disable(gl.DEPTH_TEST);
@@ -135,6 +207,12 @@ void main() {
         gl.uniform1f(lineU.drop, drop);
         gl.bindVertexArray(lineVao);
         gl.drawArrays(gl.LINES, 0, lineVertexCount);
+        gl.useProgram(ringProg);
+        gl.uniformMatrix4fv(ringU.proj, false, proj);
+        gl.uniformMatrix4fv(ringU.view, false, view);
+        gl.uniform1f(ringU.drop, drop);
+        gl.bindVertexArray(ringVao);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, ringCount);
         gl.useProgram(spriteProg);
         gl.uniformMatrix4fv(spriteU.proj, false, proj);
         gl.uniformMatrix4fv(spriteU.view, false, view);
@@ -146,13 +224,121 @@ void main() {
     };
   }
 
+  function savedBrightness() {
+    try {
+      const v = parseFloat(localStorage.getItem(BRIGHTNESS_KEY));
+      return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_CAMERA_BRIGHTNESS;
+    } catch (e) {
+      return DEFAULT_CAMERA_BRIGHTNESS;
+    }
+  }
+
+  // The DOM overlay a phone shows over its AR session: the hint at the top and the camera brightness slider at the
+  // bottom. Like the HUD, a tap shows or hides them, and they hide themselves after a while untouched.
+  function controls() {
+    const root = document.createElement('div');
+    root.style.cssText = 'position:fixed;inset:0;font:14px system-ui,sans-serif;color:#fff;' +
+      'text-shadow:0 0 4px #000;user-select:none;-webkit-user-select:none;touch-action:none';
+    const shown = [];
+    const panel = (css) => {
+      const el = document.createElement('div');
+      el.style.cssText = 'position:absolute;left:0;right:0;opacity:0.8;transition:opacity 200ms;' + css;
+      root.appendChild(el);
+      shown.push(el);
+      return el;
+    };
+    const hint = panel('top:0;text-align:center;' +
+      'padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 16px calc(16px + env(safe-area-inset-left))');
+    hint.textContent = 'Move the phone slowly to look around · Back to close';
+    const bottom = panel('bottom:0;display:flex;align-items:center;gap:16px;' +
+      'padding:16px calc(32px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(32px + env(safe-area-inset-left))');
+    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    icon.setAttribute('viewBox', '0 -960 960 960');
+    icon.setAttribute('width', '24');
+    icon.setAttribute('height', '24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.style.flex = 'none';
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', BRIGHTNESS_ICON);
+    path.setAttribute('fill', '#fff');
+    icon.appendChild(path);
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = '0';
+    slider.max = '100';
+    slider.setAttribute('aria-label', 'Camera brightness');
+    slider.style.cssText = 'flex:1;min-width:0;height:48px;accent-color:#fff';
+    bottom.append(icon, slider);
+
+    const hud = { root, brightness: savedBrightness(), open: false };
+    slider.value = String(Math.round(hud.brightness * 100));
+    let timer = 0;
+    const hide = () => {
+      clearTimeout(timer);
+      hud.open = false;
+      for (const el of shown) {
+        el.style.transition = 'opacity 500ms';
+        el.style.opacity = '0';
+        el.style.pointerEvents = 'none';
+      }
+    };
+    hud.show = () => {
+      clearTimeout(timer);
+      hud.open = true;
+      for (const el of shown) {
+        el.style.transition = 'opacity 200ms';
+        el.style.opacity = '0.8';
+        el.style.pointerEvents = '';
+      }
+      timer = setTimeout(hide, CONTROLS_IDLE_MS);
+    };
+    hud.close = () => {
+      clearTimeout(timer);
+      root.remove();
+    };
+    // Touches on the overlay are for the controls, not the XR session's select.
+    root.addEventListener('beforexrselect', (e) => e.preventDefault());
+    root.addEventListener('click', (e) => {
+      if (bottom.contains(e.target)) return;
+      if (hud.open) hide(); else hud.show();
+    });
+    slider.addEventListener('pointerdown', () => clearTimeout(timer));
+    slider.addEventListener('input', () => { hud.brightness = slider.value / 100; });
+    slider.addEventListener('change', () => {
+      try { localStorage.setItem(BRIGHTNESS_KEY, String(hud.brightness)); } catch (e) { /* private mode */ }
+      hud.show();
+    });
+    return hud;
+  }
+
   async function begin(mode, onFrame, onEnd) {
-    const xr = await navigator.xr.requestSession(mode, { optionalFeatures: ['local-floor'] });
+    let hud = mode === 'immersive-ar' ? controls() : null;
+    const init = { optionalFeatures: ['local-floor'] };
+    if (hud) {
+      document.body.appendChild(hud.root);
+      init.optionalFeatures.push('dom-overlay');
+      init.domOverlay = { root: hud.root };
+    }
+    let xr;
+    try {
+      xr = await navigator.xr.requestSession(mode, init);
+    } catch (e) {
+      if (hud) hud.close();
+      throw e;
+    }
     session = xr;
     xr.addEventListener('end', () => {
       session = null;
+      if (hud) hud.close();
       onEnd();
     });
+    // Only a phone-like view gets the controls: one that shows the page over the camera image and blends with alpha,
+    // so clearing to translucent black dims the camera. A headset's passthrough keeps it at full brightness.
+    if (hud && !(xr.domOverlayState && xr.environmentBlendMode === 'alpha-blend')) {
+      hud.close();
+      hud = null;
+    }
+    if (hud) hud.show();
     if (stopAsked) {
       xr.end();
       return;
@@ -171,6 +357,7 @@ void main() {
     // under the viewer at floor height, with -z (north) where they face.
     let space = null;
     const passthrough = mode === 'immersive-ar';
+    let tracked = false;
     const frame = (_time, xrFrame) => {
       if (!onFrame()) {
         xr.end();
@@ -191,10 +378,13 @@ void main() {
         ));
       }
       const pose = xrFrame.getViewerPose(space);
+      // Losing the cloud brings the hint back, since it says how to find it again.
+      if (hud && tracked && !pose) hud.show();
+      tracked = !!pose;
       if (!pose) return;
       const layer = xr.renderState.baseLayer;
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
-      if (passthrough) gl.clearColor(0, 0, 0, 0); else gl.clearColor(background[0], background[1], background[2], 1);
+      if (passthrough) gl.clearColor(0, 0, 0, hud ? 1 - hud.brightness : 0); else gl.clearColor(background[0], background[1], background[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       scene.upload();
       for (const view of pose.views) {
@@ -240,16 +430,19 @@ void main() {
     stop() {
       if (session) session.end(); else if (starting) stopAsked = true;
     },
-    reserve(spriteFloats, lineFloats) {
+    reserve(spriteFloats, lineFloats, ringFloats) {
       if (spriteFloats > sprites.length) sprites = new Float32Array(spriteFloats);
       if (lineFloats > lines.length) lines = new Float32Array(lineFloats);
+      if (ringFloats > rings.length) rings = new Float32Array(ringFloats);
     },
-    put(lineArray, index, value) {
-      (lineArray ? lines : sprites)[index] = value;
+    // array: 0 sprites, 1 lines, 2 rings.
+    put(array, index, value) {
+      (array === 1 ? lines : array === 2 ? rings : sprites)[index] = value;
     },
-    commit(spriteTotal, lineVertexTotal, r, g, b) {
+    commit(spriteTotal, lineVertexTotal, ringTotal, r, g, b) {
       spriteCount = spriteTotal;
       lineVertexCount = lineVertexTotal;
+      ringCount = ringTotal;
       background[0] = r;
       background[1] = g;
       background[2] = b;

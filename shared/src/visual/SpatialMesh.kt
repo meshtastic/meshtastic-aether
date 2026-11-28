@@ -10,11 +10,13 @@ import kotlin.math.sqrt
  * (Android XR's SceneCore). A sprite is a fan: a crisp disc is opaque to its rim, a halo fades linearly from its centre
  * to nothing at the rim, which is [haloFalloff]. A line is a ribbon [LINE_WIDTH_METERS] wide. Colors are premultiplied
  * by their alpha, which SceneCore's blend expects: a straight color at alpha 0 still draws at full strength there.
+ * A ring is an annulus its stroke width wide and [RING_SEGMENTS] quads round, of which a dashed ring keeps every
+ * other one.
  * Unused capacity is left as zero-area triangles, so a fixed-size buffer can be uploaded whole.
  */
-class SpatialMesh(spriteCapacity: Int, lineCapacity: Int) {
-    val maxVertices = spriteCapacity * SPRITE_VERTICES + lineCapacity * LINE_VERTICES
-    val maxIndices = spriteCapacity * SPRITE_INDICES + lineCapacity * LINE_INDICES
+class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0) {
+    val maxVertices = spriteCapacity * SPRITE_VERTICES + lineCapacity * LINE_VERTICES + ringCapacity * RING_VERTICES
+    val maxIndices = spriteCapacity * SPRITE_INDICES + lineCapacity * LINE_INDICES + ringCapacity * RING_INDICES
 
     /** x, y, z per vertex, in the frame's metres. */
     val positions = FloatArray(maxVertices * XYZ)
@@ -33,12 +35,13 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int) {
 
     private val spriteCapacity = spriteCapacity
     private val lineCapacity = lineCapacity
+    private val ringCapacity = ringCapacity
     private val right = FloatArray(XYZ)
     private val up = FloatArray(XYZ)
 
     /**
      * Fills the buffers from [frame] as seen by a viewer whose eyes are at [eyeX], [eyeY], [eyeZ] in the frame's
-     * coordinates. Sprites and lines past the capacity are dropped, the frame's last ones first.
+     * coordinates. Sprites, lines and rings past the capacity are dropped, the frame's last ones first.
      */
     fun build(frame: SpatialFrame, eyeX: Float, eyeY: Float, eyeZ: Float) {
         vertexCount = 0
@@ -52,6 +55,12 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int) {
         val l = frame.lines
         for (i in 0 until minOf(frame.lineVertexCount / 2, lineCapacity)) {
             ribbon(l, 2 * i * SpatialFrame.LINE_STRIDE, eyeX, eyeY, eyeZ)
+        }
+        val r = frame.rings
+        for (i in 0 until minOf(frame.ringCount, ringCapacity)) {
+            val at = i * SpatialFrame.RING_STRIDE
+            facing(r[at] - eyeX, r[at + 1] - eyeY, r[at + 2] - eyeZ)
+            annulus(r, at)
         }
         indices.fill(0, indexCount)
     }
@@ -115,6 +124,44 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int) {
             indices[indexCount++] = centre
             indices[indexCount++] = centre + 1 + k
             indices[indexCount++] = centre + 1 + (k + 1) % FAN_SEGMENTS
+        }
+    }
+
+    private fun annulus(r: FloatArray, at: Int) {
+        val radius = r[at + SpatialFrame.RING_RADIUS]
+        val half = r[at + SpatialFrame.RING_WIDTH] / 2
+        val inner = (radius - half).coerceAtLeast(0f)
+        val outer = radius + half
+        val color = rgba(
+            r[at + SpatialFrame.RING_RED],
+            r[at + SpatialFrame.RING_GREEN],
+            r[at + SpatialFrame.RING_BLUE],
+            r[at + SpatialFrame.RING_ALPHA],
+        )
+        val dashed = r[at + SpatialFrame.RING_DASHES] >= HALF
+        val first = vertexCount
+        for (k in 0 until RING_SEGMENTS) {
+            val angle = 2 * PI * k / RING_SEGMENTS
+            val c = cos(angle).toFloat()
+            val n = sin(angle).toFloat()
+            val dx = right[0] * c + up[0] * n
+            val dy = right[1] * c + up[1] * n
+            val dz = right[2] * c + up[2] * n
+            vertex(r[at] + dx * inner, r[at + 1] + dy * inner, r[at + 2] + dz * inner, color)
+            vertex(r[at] + dx * outer, r[at + 1] + dy * outer, r[at + 2] + dz * outer, color)
+        }
+        for (k in 0 until RING_SEGMENTS) {
+            if (dashed && k % 2 == 1) continue
+            val i0 = first + 2 * k
+            val o0 = i0 + 1
+            val i1 = first + 2 * ((k + 1) % RING_SEGMENTS)
+            val o1 = i1 + 1
+            indices[indexCount++] = i0
+            indices[indexCount++] = o0
+            indices[indexCount++] = o1
+            indices[indexCount++] = i0
+            indices[indexCount++] = o1
+            indices[indexCount++] = i1
         }
     }
 
@@ -189,6 +236,11 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int) {
         const val SPRITE_INDICES = FAN_SEGMENTS * 3
         const val LINE_VERTICES = 4
         const val LINE_INDICES = 6
+
+        /** A ring is this many quads round: twice the dash count, so a dashed ring keeps every other one. */
+        const val RING_SEGMENTS = 2 * DASH_COUNT
+        const val RING_VERTICES = 2 * RING_SEGMENTS
+        const val RING_INDICES = 6 * RING_SEGMENTS
 
         /** A line is drawn this wide, about a pixel at the cloud's far edge on a headset. */
         const val LINE_WIDTH_METERS = 0.006f
