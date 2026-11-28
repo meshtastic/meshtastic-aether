@@ -102,13 +102,15 @@ class SettingsUpdateUiTest {
     }
 
     @Test
-    fun `the toolbar offers no update this platform cannot install`() = runComposeUiTest {
+    fun `the hud marks settings only for an update this platform can install`() = runComposeUiTest {
         setContent {
-            UpdateButton(FakeUpdater(mode = InstallMode.OPEN_PAGE), Controls()) { Text("Update") }
-            UpdateButton(FakeUpdater(), Controls()) { Text("Installable") }
+            if (updateInstallable(FakeUpdater(mode = InstallMode.OPEN_PAGE))) Text("Page")
+            if (updateInstallable(FakeUpdater())) Text("Installable")
+            if (updateInstallable(null)) Text("None")
         }
         onNodeWithText("Installable").assertExists()
-        onNodeWithText("Update").assertDoesNotExist()
+        onNodeWithText("Page").assertDoesNotExist()
+        onNodeWithText("None").assertDoesNotExist()
     }
 
     @Test

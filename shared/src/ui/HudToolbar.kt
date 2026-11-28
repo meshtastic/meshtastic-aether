@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -54,21 +56,20 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
     val tooltips = input.hasKeyboard
     val colors = FloatingToolbarDefaults.standardFloatingToolbarColors()
     val volume: @Composable RowScope.() -> Unit = {
-        MuteButton(controls, tooltips, Modifier.focusRequester(focusFirst))
-        VolumeSlider(controls, input.isTelevision)
+        VolumeButton(controls, tooltips, Modifier.focusRequester(focusFirst))
         LookMenu(controls, host.palette, host.onPalette, tooltips)
     }
     val actions: @Composable RowScope.() -> Unit = {
         HeadphonesButton(controls, tooltips)
-        DriversButton(controls, tooltips)
         if (host.onToggleFullscreen != null) {
             HudButton("Fullscreen", HudIcons.Fullscreen, tooltips, host.onToggleFullscreen)
         }
         if (host.onEnterSpatial != null) {
             HudButton("Spatial view", HudIcons.Spatial, tooltips, host.onEnterSpatial)
         }
-        UpdateButton(host.updater, controls) { onClick -> HudButton("Update", HudIcons.Update, tooltips, onClick) }
-        if (host.onOpenSettings != null) HudButton("Settings", HudIcons.Settings, tooltips, host.onOpenSettings)
+        if (host.onOpenSettings != null) {
+            SettingsButton(updateInstallable(host.updater), tooltips, host.onOpenSettings)
+        }
         DisconnectButton(controls, host.onDisconnect, host.transport, tooltips)
     }
     Column(
@@ -112,17 +113,21 @@ private fun HudButton(label: String, icon: ImageVector, tooltips: Boolean, onCli
     }
 }
 
+/** Settings, with a dot on its icon while a newer build is ready to install from Settings > About. */
 @Composable
-private fun MuteButton(controls: Controls, tooltips: Boolean, modifier: Modifier) {
-    HudTooltip("Mute", tooltips) {
-        IconToggleButton(
-            checked = controls.muted,
-            onCheckedChange = { controls.muted = it },
-            modifier = modifier.size(MinTouch).semantics {
-                contentDescription = "Mute"
-                stateDescription = if (controls.muted) "Muted" else "Sound on"
+private fun SettingsButton(updateReady: Boolean, tooltips: Boolean, onClick: () -> Unit) {
+    HudTooltip("Settings", tooltips) {
+        IconButton(
+            onClick,
+            Modifier.size(MinTouch).semantics {
+                contentDescription = "Settings"
+                if (updateReady) stateDescription = "Update available"
             },
-        ) { HudIcon(if (controls.muted) HudIcons.VolumeOff else HudIcons.VolumeOn) }
+        ) {
+            BadgedBox(badge = { if (updateReady) Badge(containerColor = MaterialTheme.colorScheme.primary) }) {
+                HudIcon(HudIcons.Settings)
+            }
+        }
     }
 }
 
@@ -174,20 +179,6 @@ private fun LookMenu(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun DriversButton(controls: Controls, tooltips: Boolean) {
-    HudTooltip("Drivers", tooltips) {
-        IconToggleButton(
-            checked = controls.driversOpen,
-            onCheckedChange = { controls.driversOpen = it },
-            modifier = Modifier.size(MinTouch).semantics {
-                contentDescription = "Drivers"
-                stateDescription = if (controls.driversOpen) "shown" else "hidden"
-            },
-        ) { HudIcon(HudIcons.Drivers) }
     }
 }
 

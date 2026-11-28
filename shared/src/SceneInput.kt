@@ -63,7 +63,7 @@ internal fun HudAutoHide(controls: Controls, input: SceneInput, screenReaderActi
         while (true) {
             val held = hudHeld(controls.held, screenReader)
             if (held) input.lastInput = nowMillis()
-            if (overlayExpired(nowMillis() - input.lastInput, controls.driversOpen, held)) break
+            if (overlayExpired(nowMillis() - input.lastInput, held)) break
             delay(IDLE_CHECK_MS)
         }
         controls.overlayOpen = false

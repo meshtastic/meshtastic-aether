@@ -3,12 +3,9 @@ package org.meshtastic.aether.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,7 +31,6 @@ import org.meshtastic.aether.update.createUpdater
 import org.meshtastic.aether.update.nextCheckDelayMillis
 
 private const val FIRST_CHECK_DELAY_MS = 10_000L
-private val PANEL_WIDTH = 360.dp
 
 /** The process's updater: null on iOS, the web, an app-store install and a local build. */
 internal val appUpdater: Updater? by lazy { createUpdater() }
@@ -92,29 +88,12 @@ internal fun installText(state: InstallState, mode: InstallMode): String? = when
 internal fun installAnnouncement(state: InstallState, mode: InstallMode): String? =
     if (state is InstallState.Downloading) "Downloading" else installText(state, mode)
 
-/** The toolbar's update button: shown only while a newer build is published that this platform can install itself. */
+/** Whether a newer build is published that this platform can install itself; the HUD then marks Settings. */
 @Composable
-internal fun UpdateButton(updater: Updater?, controls: Controls, label: @Composable (onClick: () -> Unit) -> Unit) {
-    val state by (updater ?: return).update.collectAsState()
-    val installable = offered(state)?.let { updater.modeFor(it) != InstallMode.OPEN_PAGE } == true
-    if (installable) label { controls.updateOpen = !controls.updateOpen }
-}
-
-/** The newer build, the platform's way to get it in, and the install's progress or failure. */
-@Composable
-internal fun UpdatePanel(updater: Updater, canBrowse: Boolean, modifier: Modifier = Modifier) {
+internal fun updateInstallable(updater: Updater?): Boolean {
+    if (updater == null) return false
     val state by updater.update.collectAsState()
-    val latest = offered(state) ?: return
-    Surface(
-        modifier.widthIn(max = PANEL_WIDTH),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = MaterialTheme.shapes.large,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Aether ${latest.version} is ready", style = MaterialTheme.typography.titleMedium)
-            UpdateActions(updater, latest, canBrowse)
-        }
-    }
+    return offered(state)?.let { updater.modeFor(it) != InstallMode.OPEN_PAGE } == true
 }
 
 /**

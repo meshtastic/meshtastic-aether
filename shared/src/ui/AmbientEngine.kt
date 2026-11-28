@@ -53,10 +53,10 @@ data class EngineStatus(
     val section: String = "",
     /** The last link or source failure, until it is dismissed or a retry succeeds. */
     val error: String? = null,
-    /** The mesh-driven parameters in force; the overlay's Drivers panel lists them. */
+    /** The mesh-driven parameters in force; the Debug Panel in Settings lists them. */
     val params: ParamValues = ParamValues.NEUTRAL,
     /**
-     * The way the cloud is actually turning: -1, 0 or +1; null before the first frame. The Drivers panel shows it next
+     * The way the cloud is actually turning: -1, 0 or +1; null before the first frame. The Debug Panel shows it next
      * to the target.
      */
     val turningDirection: Int? = null,

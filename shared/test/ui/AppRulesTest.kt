@@ -15,12 +15,10 @@ class AppRulesTest {
     }
 
     @Test
-    fun `a held hud never expires and a released one expires at 15 s and 60 s with drivers`() {
+    fun `a held hud never expires and a released one expires at 15 s`() {
         val held = hudHeld(true, false)
-        assertFalse(overlayExpired(10 * 60_000L, driversOpen = true, held = held))
-        assertFalse(overlayExpired(14_999, driversOpen = false, held = false))
-        assertTrue(overlayExpired(15_000, driversOpen = false, held = false))
-        assertFalse(overlayExpired(59_999, driversOpen = true, held = false))
-        assertTrue(overlayExpired(60_000, driversOpen = true, held = false))
+        assertFalse(overlayExpired(10 * 60_000L, held = held))
+        assertFalse(overlayExpired(14_999, held = false))
+        assertTrue(overlayExpired(15_000, held = false))
     }
 }
