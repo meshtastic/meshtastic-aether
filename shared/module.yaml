@@ -21,6 +21,7 @@ dependencies:
   - $libs.navigation3.ui
   - $libs.compose.adaptive.navigation3
   - $compose.ui
+  - $compose.components.resources
   - $libs.kotlinx.coroutines.core
   - $libs.meshtastic.sdk.core
   - $libs.meshtastic.sdk.transport.websocket
@@ -52,5 +53,9 @@ dependencies@wasmJs:
 settings:
   android:
     minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it
   compose:
     enabled: true
+    resources:
+      # The bundled fonts (composeResources/font); see docs/brand.md.
+      packageName: org.meshtastic.aether.resources

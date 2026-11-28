@@ -43,7 +43,7 @@ internal class PendingConnect(val link: LinkChoice, val countdown: Countdown) {
     fun spoken(seconds: Int): String = line(if (seconds == 1) "1 second" else "$seconds seconds")
 
     private fun line(time: String): String =
-        if (link == LinkChoice.Demo) "Starting the demo in $time" else "Connecting to $label in $time"
+        if (link == LinkChoice.Demo) "Starting Demo Mode in $time" else "Connecting to $label in $time"
 }
 
 /** A short name for a link, for the countdown banner. */
@@ -67,7 +67,7 @@ internal sealed interface TcpEntry {
 }
 
 internal const val PORT_ERROR = "Port must be a number from 1 to 65535"
-internal const val HOST_ERROR = "Enter the node's host"
+internal const val HOST_ERROR = "Enter the node's address"
 internal const val WS_BLANK_ERROR = "Enter the WebSocket URL"
 internal const val WS_SCHEME_ERROR = "The URL must start with ws:// or wss:// and name a host"
 

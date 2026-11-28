@@ -1,0 +1,23 @@
+{#- The home page: the README under a hero with the wordmark, the tagline and the way in. hooks.py picks this
+    template for README.md. The wordmark is artwork (docs/brand.md, Wordmark), so it is exposed as "Aether". -#}
+{% extends "main.html" %}
+
+{% block tabs %}
+  {{ super() }}
+  <section class="aether-hero" aria-labelledby="aether-wordmark">
+    <div class="aether-hero__inner md-grid">
+      <img class="aether-hero__glyph" src="{{ 'assets/glyph.svg' | url }}" alt="" width="128" height="128">
+      <p class="aether-hero__wordmark" id="aether-wordmark" role="heading" aria-level="1" aria-label="Aether">æther</p>
+      <p class="aether-hero__tagline">Music for the mesh.</p>
+      <p class="aether-hero__lede">Shaped by the packets heard on the air. It only listens.</p>
+      <div class="aether-hero__actions">
+        <a class="md-button md-button--primary" href="https://aether-snapshot.meshtastic.org">Listen in your browser</a>
+        <a class="md-button" href="{{ 'docs/install.html' | url }}">Install Aether</a>
+      </div>
+    </div>
+  </section>
+{% endblock %}
+
+{% block content %}
+  <div class="aether-home">{{ super() }}</div>
+{% endblock %}

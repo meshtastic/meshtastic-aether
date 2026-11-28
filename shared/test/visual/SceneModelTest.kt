@@ -510,7 +510,7 @@ class SceneModelTest {
             220.0, 0.5f, 0.5f, 0.5f, rough, 0.2f, rough, mapOf(org.meshtastic.aether.music.Voice.Pad to 0.5f),
         )
         s.onTexture(tex(0.1f))
-        val second = sr.toLong()
+        val second = sr
         for (t in 1..6 * 3600) s.update(t * second)
         val before = s.sway
         s.onTexture(tex(0.9f))

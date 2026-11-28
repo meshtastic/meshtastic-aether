@@ -162,14 +162,18 @@ private val OLED_NIGHT = AmbientPalette(
 val LocalAmbientPalette = staticCompositionLocalOf { PaletteChoice.Standard.palette }
 
 /**
- * Expressive Material theme with the standards' dark scheme and the calm standard motion scheme, and the chosen
- * [AmbientPalette] for the scene.
+ * Expressive Material theme with the standards' dark scheme, the brand type scale, the stock shape scale, the calm
+ * standard motion scheme, and the chosen [AmbientPalette] for the scene. `docs/brand.md` is the spec each slot follows.
  */
 @Composable
 fun AmbientTheme(choice: PaletteChoice = PaletteChoice.Standard, content: @Composable () -> Unit) {
     val scheme = ambientColorScheme()
     CompositionLocalProvider(LocalAmbientPalette provides choice.palette) {
-        MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.standard()) {
+        MaterialExpressiveTheme(
+            colorScheme = scheme,
+            motionScheme = MotionScheme.standard(),
+            typography = rememberAetherTypography(),
+        ) {
             // Plain Text outside a Surface would take the default content color, black, and vanish on the dark field.
             CompositionLocalProvider(LocalContentColor provides scheme.onSurface, content = content)
         }

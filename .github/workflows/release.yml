@@ -78,6 +78,17 @@ jobs:
       - name: Every manifest carries the version
         run: scripts/version.sh check "${{ steps.version.outputs.version }}"
 
+      # A snapshot resolves to whatever build was newest (and the Toolchain trusts a cached one for a day), so a release
+      # built from it could differ from what CI tested and could never be rebuilt.
+      - name: No snapshot dependency
+        run: |
+          # A version ending in -SNAPSHOT, quoted or not (a coordinate in a module.yaml too), and any repository URL naming
+          # snapshots (maven-snapshots, .../snapshots/).
+          if git grep -nIE -e '[0-9A-Za-z.]-SNAPSHOT\b' -e '[Uu][Rr][Ll]:.*[Ss][Nn][Aa][Pp][Ss][Hh][Oo][Tt]' -- libs.versions.toml '*.yaml' ':!.github'; then
+            echo "::error::a release builds only from released dependencies; pin a release in place of each snapshot above"
+            exit 1
+          fi
+
       - name: The changelog has the release notes
         env:
           VERSION: ${{ steps.version.outputs.version }}

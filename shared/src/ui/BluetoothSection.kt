@@ -74,12 +74,12 @@ internal fun BluetoothSection(
             },
             ButtonDefaults.shapes(),
             Modifier.fillMaxWidth().heightIn(min = MinTouch),
-        ) { Text(if (scan.scanning) "Stop scanning" else "Scan for Bluetooth radios") }
+        ) { Text(if (scan.scanning) "Stop scanning" else "Scan for Bluetooth devices") }
         scan.error?.let { ErrorSurface(it) }
         if (scan.scanning && scan.radios.isEmpty()) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LoadingIndicator(Modifier.size(LoadingSize))
-                Text("Looking for radios...", style = MaterialTheme.typography.bodyLarge)
+                Text("Scanning…", style = MaterialTheme.typography.bodyLarge)
             }
         }
         PickList(scan.radios, ::radioRow, onPick)
@@ -124,11 +124,11 @@ private suspend fun BleScan.scanUntilStopped() {
 private suspend fun BleScan.openScan(): Flow<BleRadio>? {
     if (!ensureBlePermissions()) {
         Log.w("ble", "scan not started: permission not granted")
-        stop("Bluetooth permission was not granted.")
+        stop("Aether needs the Nearby devices permission to scan. Allow it in Settings, then scan again.")
         return null
     }
     val flow = bleScan()
-    if (flow == null) stop("Bluetooth is not available on this device.")
+    if (flow == null) stop("This device has no Bluetooth. Connect over Network or USB.")
     return flow
 }
 
@@ -188,7 +188,7 @@ private fun ChooserSection(
             ButtonDefaults.shapes(),
             Modifier.fillMaxWidth().heightIn(min = MinTouch),
             enabled = !choosing,
-        ) { Text("Choose a Bluetooth radio") }
+        ) { Text("Choose a Bluetooth device") }
         error?.let { ErrorSurface(it) }
     }
 }
@@ -216,7 +216,7 @@ internal fun <T> PickList(items: List<T>, row: (T) -> PickRow, onPick: (T) -> Un
 }
 
 private fun radioRow(radio: BleRadio) =
-    PickRow(radio.name ?: "Unnamed radio", "Address ending ${addressTail(radio.address)}", signalLabel(radio.rssi))
+    PickRow(radio.name ?: "Unknown Device", "Address ending ${addressTail(radio.address)}", signalLabel(radio.rssi))
 
 /** An error in an errorContainer card that a screen reader announces when it appears. */
 @Composable

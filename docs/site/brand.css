@@ -1,0 +1,320 @@
+/* Aether's brand on the site (docs/brand.md): the standards' dark scheme from shared/src/theme/AmbientTheme.kt,
+   Instrument Serif for display and headlines, Instrument Sans for everything else. Green is an event: the primary
+   action, the selected page and a live state. Links take tertiary (Blue 300). The site is dark-only, like the app. */
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/instrument_serif_regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("../assets/fonts/instrument_serif_italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../assets/fonts/instrument_sans_regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../assets/fonts/instrument_sans_medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Instrument Sans";
+  src: url("../assets/fonts/instrument_sans_semibold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-display: swap;
+}
+
+:root {
+  /* The brand palette (design standards, section 7) and the dark scheme roles (section 8.3). */
+  --aether-accent: #67ea94;
+  --aether-neutral-950: #0f1017;
+  --aether-neutral-900: #1a1b26;
+  --aether-surface-container: #242533;
+  --aether-neutral-800: #2c2d3c;
+  --aether-neutral-700: #3d3e50;
+  --aether-neutral-100: #ecedf3;
+  --aether-variant-700: #444660;
+  --aether-variant-500: #767892;
+  --aether-variant-300: #bdbfcf;
+  --aether-blue-300: #b0bff0;
+  --aether-error-300: #ffb4ab;
+
+  --md-text-font: "Instrument Sans";
+  --md-code-font: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, monospace;
+  --aether-display-font: "Instrument Serif", Georgia, serif;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-hue: 236;
+  --md-default-bg-color: var(--aether-neutral-900);
+  --md-default-bg-color--light: rgba(26, 27, 38, 0.54);
+  --md-default-bg-color--lighter: rgba(26, 27, 38, 0.26);
+  --md-default-bg-color--lightest: rgba(26, 27, 38, 0.07);
+  --md-default-fg-color: var(--aether-neutral-100);
+  --md-default-fg-color--light: var(--aether-variant-300);
+  --md-default-fg-color--lighter: var(--aether-variant-500);
+  --md-default-fg-color--lightest: var(--aether-variant-700);
+  --md-typeset-color: var(--aether-neutral-100);
+  --md-typeset-a-color: var(--aether-blue-300);
+  --md-code-bg-color: var(--aether-surface-container);
+  --md-code-fg-color: var(--aether-neutral-100);
+  --md-typeset-table-color: rgba(189, 191, 207, 0.16);
+  --md-typeset-mark-color: rgba(103, 234, 148, 0.24);
+  --md-footer-bg-color: var(--aether-neutral-950);
+  --md-footer-bg-color--dark: var(--aether-neutral-950);
+  --md-footer-fg-color--light: var(--aether-variant-300);
+  --md-footer-fg-color--lighter: var(--aether-variant-500);
+  --md-shadow-z1: none;
+  --md-shadow-z2: none;
+  --md-shadow-z3: 0 0.2rem 1rem rgba(0, 0, 0, 0.4);
+}
+
+[data-md-color-primary="custom"] {
+  --md-primary-fg-color: var(--aether-neutral-950);
+  --md-primary-fg-color--light: var(--aether-neutral-800);
+  --md-primary-fg-color--dark: var(--aether-neutral-950);
+  --md-primary-bg-color: var(--aether-neutral-100);
+  --md-primary-bg-color--light: var(--aether-variant-300);
+}
+
+[data-md-color-accent="custom"] {
+  --md-accent-fg-color: var(--aether-accent);
+  --md-accent-fg-color--transparent: rgba(103, 234, 148, 0.1);
+  --md-accent-bg-color: var(--aether-neutral-950);
+  --md-accent-bg-color--light: rgba(15, 16, 23, 0.7);
+}
+
+/* Chrome: a quiet bar over the page, separated by a hairline instead of a shadow. */
+.md-header,
+.md-tabs {
+  background-color: var(--aether-neutral-950);
+}
+
+.md-tabs {
+  border-bottom: 1px solid var(--aether-neutral-800);
+}
+
+.md-header__topic:first-child {
+  font-family: var(--aether-display-font);
+  font-size: 1.15rem;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+.md-search__form {
+  background-color: var(--aether-neutral-800);
+  border-radius: 0.4rem;
+}
+
+/* Headlines in the serif, ranked; section headings and below stay in the sans (brand.md: ration the serif). */
+.md-typeset h1,
+.md-typeset h2 {
+  font-family: var(--aether-display-font);
+  font-weight: 400;
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset h1 {
+  font-size: 2.6em;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.md-typeset h2 {
+  font-size: 1.8em;
+  letter-spacing: -0.01em;
+}
+
+.md-typeset h3,
+.md-typeset h4 {
+  font-weight: 600;
+}
+
+.md-typeset {
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+
+.md-typeset a:hover,
+.md-typeset a:focus {
+  color: var(--md-accent-fg-color);
+}
+
+.md-nav__link--active,
+.md-nav__item .md-nav__link--active,
+.md-tabs__item--active .md-tabs__link {
+  color: var(--md-accent-fg-color);
+}
+
+.md-typeset code {
+  border-radius: 0.25rem;
+}
+
+.md-typeset table:not([class]) {
+  border: 1px solid var(--md-typeset-table-color);
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.md-typeset table:not([class]) th {
+  background-color: var(--aether-surface-container);
+  font-weight: 600;
+}
+
+.md-typeset img,
+.md-typeset .aether-video {
+  border-radius: 0.75rem;
+}
+
+.md-typeset .aether-video {
+  display: block;
+  width: 100%;
+  background: var(--aether-neutral-950);
+}
+
+/* Buttons: the stock M3 full-round shape. The primary one is the screen's single green action. */
+.md-typeset .md-button {
+  border-radius: 999px;
+  font-weight: 500;
+  padding: 0.55em 1.5em;
+  color: var(--md-default-fg-color);
+  border: 1px solid var(--aether-variant-500);
+}
+
+.md-typeset .md-button--primary {
+  background-color: var(--aether-accent);
+  border-color: var(--aether-accent);
+  color: var(--aether-neutral-950);
+}
+
+.md-typeset .md-button:hover,
+.md-typeset .md-button:focus {
+  background-color: var(--aether-neutral-800);
+  border-color: var(--aether-variant-300);
+  color: var(--md-default-fg-color);
+}
+
+.md-typeset .md-button--primary:hover,
+.md-typeset .md-button--primary:focus {
+  background-color: #8ff0b2;
+  border-color: #8ff0b2;
+  color: var(--aether-neutral-950);
+}
+
+/* The home page hero: the glyph, the wordmark, the tagline in the serif italic, then the way in. */
+.aether-hero {
+  background:
+    radial-gradient(60rem 26rem at 50% 0%, rgba(103, 234, 148, 0.10), transparent 70%),
+    linear-gradient(var(--aether-neutral-950), var(--aether-neutral-900));
+  border-bottom: 1px solid var(--aether-neutral-800);
+}
+
+.aether-hero__inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3.5rem 0.8rem 3rem;
+}
+
+.aether-hero__glyph {
+  width: 6.4rem;
+  height: 6.4rem;
+  border-radius: 22%;
+  animation: aether-breathe 12s ease-in-out infinite;
+}
+
+.aether-hero__wordmark {
+  margin: 0.6rem 0 0;
+  font-family: var(--aether-display-font);
+  font-size: clamp(3.2rem, 9vw, 5.6rem);
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--aether-neutral-100);
+}
+
+.aether-hero__tagline {
+  margin: 0.4rem 0 0;
+  font-family: var(--aether-display-font);
+  font-style: italic;
+  font-size: 1.6rem;
+  color: var(--aether-neutral-100);
+}
+
+.aether-hero__lede {
+  margin: 0.6rem 0 0;
+  max-width: 32rem;
+  font-size: 0.9rem;
+  color: var(--aether-variant-300);
+}
+
+.aether-hero__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 1.6rem;
+}
+
+.aether-hero .md-button {
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  padding: 0.6em 1.6em;
+  color: var(--aether-neutral-100);
+  border: 1px solid var(--aether-variant-500);
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.aether-hero .md-button--primary {
+  background-color: var(--aether-accent);
+  border-color: var(--aether-accent);
+  color: var(--aether-neutral-950);
+}
+
+.aether-hero .md-button:hover,
+.aether-hero .md-button:focus-visible {
+  background-color: var(--aether-neutral-800);
+  border-color: var(--aether-variant-300);
+}
+
+.aether-hero .md-button--primary:hover,
+.aether-hero .md-button--primary:focus-visible {
+  background-color: #8ff0b2;
+  border-color: #8ff0b2;
+}
+
+/* The hero carries the name, the tagline and the badges' place, so the README's own copies stay on GitHub. */
+.aether-home > h1:first-of-type,
+.aether-home > p:has(img[src*="img.shields.io"]),
+.aether-home > p:has(> em:only-child) {
+  display: none;
+}
+
+@keyframes aether-breathe {
+  0%, 100% { filter: drop-shadow(0 0 1.2rem rgba(103, 234, 148, 0.18)); }
+  50% { filter: drop-shadow(0 0 2.4rem rgba(103, 234, 148, 0.32)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aether-hero__glyph {
+    animation: none;
+    filter: drop-shadow(0 0 1.6rem rgba(103, 234, 148, 0.24));
+  }
+}

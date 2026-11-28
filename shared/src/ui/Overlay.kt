@@ -57,7 +57,7 @@ internal const val SHORTCUTS =
     "H HUD - F fullscreen - M mute - P headphones - Up and Down volume - D twice to disconnect - Esc close"
 
 /** The line that appears after the first Disconnect press. */
-internal const val DISCONNECT_HINT = "Press Disconnect again within 3 seconds"
+internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 
 /**
  * What the HUD needs from the session around it: the look in force and where a new pick goes, the Disconnect action,
@@ -207,9 +207,9 @@ private fun StatusSurface(status: EngineStatus, input: HudInput) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AetherGlyph(OVERLAY_GLYPH_SIZE)
-                Text("Aether", style = MaterialTheme.typography.titleMedium)
+                Text("Aether", style = MaterialTheme.typography.headlineSmall)
             }
-            Text("Link: ${linkStatusText(status.link)}", style = MaterialTheme.typography.bodyLarge)
+            Text(linkStatusText(status.link), style = MaterialTheme.typography.bodyLarge)
             Text("Nodes: ${status.nodes}", style = MaterialTheme.typography.bodyLarge)
             Text("Key: ${status.key} ${status.mode.lowercase()}", style = MaterialTheme.typography.bodyLarge)
             Text("Section: ${status.section}", style = MaterialTheme.typography.bodyLarge)

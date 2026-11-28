@@ -4,7 +4,7 @@ Aether releases from [`.github/workflows/release.yml`](.github/workflows/release
 
 ## Snapshots
 
-[`.github/workflows/snapshot.yml`](.github/workflows/snapshot.yml) runs after CI passes on a push to `main`. It refuses a commit that is not on `main`, builds it and moves the rolling `snapshot` prerelease and its tag to it in place, with files named `X.Y.Z-SNAPSHOT-<sha>` after the manifest version and notes that list the unreleased changelog. The new files and `update-notes.tsv` go up first, then `update.properties`, then the previous build's files are deleted, so the update check never finds the manifest missing or naming a file not yet uploaded. A newer push cancels an older snapshot build. `gh workflow run snapshot.yml --repo meshtastic/meshtastic-aether` builds `main` on demand. Snapshots build against the meshtastic-sdk snapshot the catalog pins, like every build.
+[`.github/workflows/snapshot.yml`](.github/workflows/snapshot.yml) runs after CI passes on a push to `main`. It refuses a commit that is not on `main`, builds it and moves the rolling `snapshot` prerelease and its tag to it in place, with files named `X.Y.Z-SNAPSHOT-<sha>` after the manifest version and notes that list the unreleased changelog. The new files and `update-notes.tsv` go up first, then `update.properties`, then the previous build's files are deleted, so the update check never finds the manifest missing or naming a file not yet uploaded. A newer push cancels an older snapshot build. `gh workflow run snapshot.yml --repo meshtastic/meshtastic-aether` builds `main` on demand. Snapshots build against the meshtastic-sdk release the catalog pins, like every build.
 
 ## Version
 

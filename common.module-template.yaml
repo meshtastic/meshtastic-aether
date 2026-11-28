@@ -1,10 +1,11 @@
-# Applied by every module. Kotlin is pinned to the meshtastic-sdk's compiler so its klibs link.
-repositories:
-  - id: central-snapshots
-    url: https://central.sonatype.com/repository/maven-snapshots/
+# Applied by every module. Kotlin is pinned to the meshtastic-sdk's compiler so its klibs link. Dependencies come from
+# Maven Central and Google only: a release must resolve the same artifacts every time, so no snapshot repository here
+# (the release workflow refuses a -SNAPSHOT dependency).
 
 settings:
   kotlin:
     version: 2.4.21
+    # A deprecation or a redundant call fails the build where it lands, not months later in a pile.
+    allWarningsAsErrors: true
   compose:
     version: 1.12.2

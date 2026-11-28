@@ -84,7 +84,7 @@ class ConnectScreenUiTest {
         show(focusChooser = true)
         waitForIdle()
         onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsFocused()
-        onNode(hasClickAction() and hasText("Connect over TCP")).assertIsNotFocused()
+        onNode(hasClickAction() and hasText("Connect")).assertIsNotFocused()
     }
 
     @Test
@@ -92,7 +92,7 @@ class ConnectScreenUiTest {
         show()
         waitForIdle()
         onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsNotFocused()
-        onNode(hasClickAction() and hasText("Connect over TCP")).assertIsNotFocused()
+        onNode(hasClickAction() and hasText("Connect")).assertIsNotFocused()
     }
 
     @Test
@@ -167,7 +167,7 @@ class ConnectScreenUiTest {
                 }
             }
         }
-        onNode(hasText("Find USB radios") and hasClickAction()).performClick()
+        onNode(hasText("Scan for USB devices") and hasClickAction()).performClick()
         waitForIdle()
         val rows = onAllNodes(hasClickAction() and (hasText("RAK4631") or hasText("CP2102 bridge"))).fetchSemanticsNodes()
         assertEquals(2, rows.size)
@@ -179,10 +179,10 @@ class ConnectScreenUiTest {
     @Test
     fun `the USB pane says when no serial device is present`() = runComposeUiTest {
         setContent { AmbientTheme { SerialSection({}, find = { emptyList() }) } }
-        onNode(hasText("Find USB radios") and hasClickAction()).performClick()
+        onNode(hasText("Scan for USB devices") and hasClickAction()).performClick()
         waitForIdle()
         onNodeWithText(NO_SERIAL_PORTS).assertExists()
-        onNode(hasText("Look again") and hasClickAction()).assertExists()
+        onNode(hasText("Scan again") and hasClickAction()).assertExists()
     }
 
     // Regression: editing the host left the countdown running and it connected to the saved link.
@@ -191,7 +191,7 @@ class ConnectScreenUiTest {
         val pending = PendingConnect(LinkChoice.Tcp("node.local", 4403), Countdown(5))
         show(pending)
         assertFalse(pending.countdown.cancelled)
-        onNode(hasSetTextAction() and hasText("Node host")).performTextInput("x")
+        onNode(hasSetTextAction() and hasText("Address")).performTextInput("x")
         waitForIdle()
         assertTrue(pending.countdown.cancelled)
         onNodeWithText("Connect now").assertDoesNotExist()
@@ -202,7 +202,7 @@ class ConnectScreenUiTest {
     @Test
     fun `a blank host names its own error to a screen reader`() = runComposeUiTest {
         show()
-        onNode(hasSetTextAction() and hasText("Node host")).performTextClearance()
+        onNode(hasSetTextAction() and hasText("Address")).performTextClearance()
         waitForIdle()
         onNode(hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.Error, HOST_ERROR)).assertExists()
     }
@@ -302,9 +302,18 @@ class ConnectScreenUiTest {
     @Test
     fun `the pane heading names the chosen link`() = runComposeUiTest {
         show(width = 360, height = 720)
-        onNode(hasText("Connect over the network") and isHeading()).assertExists()
+        onNode(hasText("Connect over Network") and isHeading()).assertExists()
         onNode(hasContentDescription("Demo") and hasClickAction()).performClick()
-        onNode(hasText("Play the demo") and isHeading()).assertExists()
+        onNode(hasText("Demo Mode") and isHeading()).assertExists()
+    }
+
+    // The wordmark sets the name as æther, but a screen reader hears it as spelled everywhere else.
+    @Test
+    fun `the wordmark is a heading read as Aether`() = runComposeUiTest {
+        show(width = 800, height = 600)
+        onNode(hasContentDescription(APP_NAME) and isHeading()).assertExists()
+        onNodeWithText(WORDMARK).assertDoesNotExist()
+        assertEquals(APP_NAME, WORDMARK.replace("\u00E6", "Ae"))
     }
 
     // Regression: touch targets under 44 dp are hard to hit with gloves or on a phone.
