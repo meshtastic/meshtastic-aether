@@ -82,7 +82,9 @@ jobs:
       # built from it could differ from what CI tested and could never be rebuilt.
       - name: No snapshot dependency
         run: |
-          if git grep -nI -e '-SNAPSHOT"' -e 'maven-snapshots' -- libs.versions.toml '*.yaml' ':!.github'; then
+          # A version ending in -SNAPSHOT, quoted or not (a coordinate in a module.yaml too), and any repository URL naming
+          # snapshots (maven-snapshots, .../snapshots/).
+          if git grep -nIE -e '[0-9A-Za-z.]-SNAPSHOT\b' -e '[Uu][Rr][Ll]:.*[Ss][Nn][Aa][Pp][Ss][Hh][Oo][Tt]' -- libs.versions.toml '*.yaml' ':!.github'; then
             echo "::error::a release builds only from released dependencies; pin a release in place of each snapshot above"
             exit 1
           fi
