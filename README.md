@@ -46,6 +46,7 @@ The connect screen, with the settings cog at the top right, and Settings on a wi
 ```sh
 ./kotlin run -m desktopApp                      # desktop
 ./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --ask, --look standard|projector|oled, --midi NAME, --midi-list
+./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator
 ./kotlin run -m iosApp                          # Mac only
@@ -149,6 +150,10 @@ The desktop app can play the music to a MIDI output as well, for a software synt
 
 A software synth needs a virtual port: the IAC Driver in Audio MIDI Setup on macOS, a loopback port such as loopMIDI on Windows, or `snd-virmidi` on Linux (`sudo modprobe snd-virmidi`, then `aconnect` it to the synth). Settings lists the outputs each time it opens. Android, iOS and the web have no MIDI output.
 
+## Headless
+
+The desktop app plays with no window when launched with `--headless`, for a Raspberry Pi or server beside a node. It takes the same connection flags, plays to the MIDI output from `--midi` (or saved) with no sound card needed, and otherwise plays the built-in synth to the speakers, or with `--stream [PORT]` serves it as an audio stream that VLC, mpv or a browser can open on the local network. Ctrl-C or SIGTERM ends every note. [`docs/headless.md`](docs/headless.md) covers running it as a service and reaching a software synth.
+
 ## Logs
 
 Desktop writes `aether.log` (and stdout) to `$XDG_STATE_HOME/meshtastic-aether/` or `~/.local/state/meshtastic-aether/` on Linux and `~/Library/Logs/MeshtasticAether/` on macOS, and keeps one older generation as `aether.log.1`. Android logs to logcat under `MeshtasticAether`, and web logs to the browser console.
@@ -178,7 +183,7 @@ The render tool runs the simulated mesh through the composer and synth offline. 
 
 ## Updates and privacy
 
-Aether only listens: it sends nothing to the mesh. It keeps the saved connection, the last transport, the volume, mute, headphone mode, look and MIDI choices on the device, and writes a local log. MIDI goes only to an output on the same computer. On Android the Spatial view's AR mode uses the camera only while it is open, through Google Play Services for AR (ARCore), which Google provides under the Google Privacy Policy. Android and desktop builds from [Releases](https://github.com/meshtastic/meshtastic-aether/releases) check this repository's releases for a newer build shortly after launch and then daily, and download one only when asked. A release build follows releases and a snapshot build follows snapshots until the Snapshot builds switch under Settings > About (the cog on the connect screen) picks the other track; tapping the version there checks on demand. Store installs, iOS, the web build and local builds never check.
+Aether only listens: it sends nothing to the mesh. It keeps the saved connection, the last transport, the volume, mute, headphone mode, look and MIDI choices on the device, and writes a local log. MIDI goes only to an output on the same computer. A headless run with `--stream` serves the music, and nothing else, to whoever connects to its port. On Android the Spatial view's AR mode uses the camera only while it is open, through Google Play Services for AR (ARCore), which Google provides under the Google Privacy Policy. Android and desktop builds from [Releases](https://github.com/meshtastic/meshtastic-aether/releases) check this repository's releases for a newer build shortly after launch and then daily, and download one only when asked. A release build follows releases and a snapshot build follows snapshots until the Snapshot builds switch under Settings > About (the cog on the connect screen) picks the other track; tapping the version there checks on demand. Store installs, iOS, the web build and local builds never check.
 
 ## Verified on
 
@@ -199,6 +204,7 @@ The live run was watched through the log and frame statistics; nobody sat throug
 ## Documentation
 
 - [`docs/design.md`](docs/design.md): goals, constraints, how the app works and what is built.
+- [`docs/headless.md`](docs/headless.md): playing with no window, to MIDI, the speakers or a network stream.
 - [`docs/brand.md`](docs/brand.md): the brand spec and styleguide: voice, terminology, type, color, shape, and motion.
 - [`docs/mesh-driven-parameters.md`](docs/mesh-driven-parameters.md): the parameter reference, for contributors.
 - [`docs/prior-art.md`](docs/prior-art.md): the survey of prior work and licenses behind the design.
