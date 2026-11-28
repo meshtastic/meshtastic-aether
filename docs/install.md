@@ -1,0 +1,38 @@
+# Install Aether
+
+Aether runs on desktop (Linux, macOS, and Windows), Android (phones, tablets, Android TV, and Google TV), iOS, and the web.
+
+## In a browser
+
+Each release's web build is served at [aether.meshtastic.org](https://aether.meshtastic.org), and the latest snapshot's at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). Browsers block audio until a gesture, so tap the start screen. Bluetooth needs a browser with Web Bluetooth (Chrome or Edge); the WebSocket transport works everywhere.
+
+## Download
+
+[Releases](https://github.com/meshtastic/meshtastic-aether/releases) carry the Android APK and AAB, the desktop installers (a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS, an `.msi` for Windows x64, each with its own runtime; the macOS app is ad hoc signed, not notarized: try to open it, then allow it under System Settings > Privacy & Security > Open Anyway) and, for Linux and macOS, the desktop jar (run it with Java 25: `java -jar aether-X.Y.Z-desktop-linux-x64.jar`; build any other desktop from source) and a zipped web build to serve from any static host. The `snapshot` prerelease carries the same files built from the latest `main` that passed CI, and its web build is served at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org).
+
+## Android TV and Google TV
+
+The Android app installs on Android TV and Google TV with a launcher banner. Use a release build on a TV device: `./kotlin run -m androidApp -v release` (a debug build is debuggable and runs far slower on a weak CPU). Typing a host with a remote is slow, so start it over `adb` with the desktop flags as intent extras:
+
+```sh
+adb shell am start -n org.meshtastic.aether/.MainActivity --es tcp 192.168.1.20:4403
+# also: --es serial <port>, --ez demo true, --ez replay true, --es look oled, --ez ask true
+```
+
+After the first connect the saved connection reconnects on its own. tvOS is not possible: Compose Multiplatform and meshtastic-sdk publish no tvOS variants. On an Apple TV, mirror the iOS app with AirPlay.
+
+## Run from source
+
+```sh
+./kotlin run -m desktopApp                      # desktop
+./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --ask, --look standard|projector|oled, --midi NAME, --midi-list
+./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
+./kotlin run -m webApp                          # browser; tap to start audio
+./kotlin run -m androidApp                      # device or emulator
+./kotlin run -m iosApp                          # Mac only
+./kotlin test -m shared -p jvm                  # shared tests (wasmJs: -p wasmJs)
+```
+
+The `./kotlin` wrapper downloads the Kotlin Toolchain on first use. [`CONTRIBUTING.md`](../CONTRIBUTING.md) lists the build and test commands, and [Connect to a node](connect.md) covers the connection flags.
+
+To record the sound for a video, start the desktop app with `AETHER_RECORD_AUDIO=out.wav`. The file is 16-bit stereo and stays playable if the app is killed.

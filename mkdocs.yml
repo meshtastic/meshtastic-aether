@@ -1,0 +1,95 @@
+# The documentation site, published to GitHub Pages by .github/workflows/docs.yml. The Markdown stays where it is in the
+# repository and reads the same on GitHub: docs/site/stage.py copies it into build/docs-src first, and docs/site/hooks.py
+# points links to files the site does not carry at GitHub. The look follows docs/brand.md (docs/site/brand.css).
+site_name: Aether
+site_description: >-
+  A slow, generative ambient piece shaped by the packets heard on the air. Aether connects to your Meshtastic node and
+  only listens.
+site_url: https://meshtastic.github.io/meshtastic-aether/
+repo_url: https://github.com/meshtastic/meshtastic-aether
+repo_name: meshtastic/meshtastic-aether
+edit_uri: edit/main/
+copyright: Meshtastic® is a registered trademark of Meshtastic LLC. Aether is GPL-3.0-or-later.
+docs_dir: build/docs-src
+site_dir: build/site
+hooks:
+  - docs/site/hooks.py
+use_directory_urls: false
+
+theme:
+  name: material
+  custom_dir: docs/site/overrides
+  logo: assets/glyph.svg
+  favicon: assets/glyph.svg
+  # The fonts are the app's own, served from the site (docs/site/brand.css), not fetched from Google.
+  font: false
+  icon:
+    repo: material/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - navigation.instant
+    - navigation.instant.progress
+    - search.suggest
+    - search.highlight
+    - content.action.edit
+    - content.code.copy
+    - toc.follow
+  # Dark-only, like the app (docs/brand.md, Color).
+  palette:
+    scheme: slate
+    primary: custom
+    accent: custom
+
+extra_css:
+  - stylesheets/brand.css
+
+markdown_extensions:
+  - tables
+  - attr_list
+  - md_in_html
+  - toc:
+      permalink: true
+  - admonition
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.superfences
+
+plugins:
+  - search
+
+validation:
+  omitted_files: warn
+  links:
+    not_found: warn
+    anchors: warn
+    absolute_links: info
+    unrecognized_links: info
+
+nav:
+  - Home: README.md
+  - Start:
+      - Install Aether: docs/install.md
+      - Connect to a node: docs/connect.md
+  - Guides:
+      - Controls: docs/controls.md
+      - MIDI output: docs/midi.md
+      - Headless: docs/headless.md
+      - Troubleshooting: docs/troubleshooting.md
+  - Reference:
+      - Brand: docs/brand.md
+      - Mesh-driven parameters: docs/mesh-driven-parameters.md
+      - Offline tools: docs/tools.md
+      - Updates and privacy: docs/privacy.md
+      - Verified on: docs/verified-on.md
+      - Changelog: CHANGELOG.md
+  - Explanation:
+      - Design: docs/design.md
+      - Prior art: docs/prior-art.md
+  - Contributing:
+      - Contributing: CONTRIBUTING.md
+      - Releasing: RELEASING.md
+      - Security: SECURITY.md
+      - Code of conduct: CODE_OF_CONDUCT.md

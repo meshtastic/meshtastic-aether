@@ -193,7 +193,8 @@ internal fun AppRoot(
                 settingsEntries(backStack, { content }, { showsTwoPanes(directive) }, input, safeArea)
                 entry<Screen.Playing> { key ->
                     sessions.running?.takeIf { it.session === key.session }?.let { running ->
-                        Running(running, env, look, host, app::stop)
+                        val exits = RunningExits(app::stop) { backStack.add(Screen.SettingsHome) }
+                        Running(running, env, look, host, exits)
                     }
                 }
             }

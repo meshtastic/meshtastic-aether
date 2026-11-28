@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
@@ -25,15 +25,14 @@ import org.meshtastic.aether.ui.SettingsList
 import org.meshtastic.aether.ui.SettingsTopic
 import org.meshtastic.aether.ui.SettingsTopicPane
 
-/** The pane layout the window allows; the scene strategy and the settings panes read the same one. */
+/**
+ * The pane layout the window allows; the scene strategy and the settings panes read the same one. From Large widths
+ * (1200 dp) Material offers three partitions and a 412 dp list pane: Settings has no extra pane, so it stays a list and
+ * a topic, with the wider list.
+ */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
 @Composable
-internal fun paneDirective(): PaneScaffoldDirective = calculatePaneScaffoldDirective(
-    // The V2 info reports L and XL widths, and past Expanded (1200 dp and up: a desktop window, a TV, a projector)
-    // the directive offers three partitions where it offers two today. Moving is a layout decision, not a cleanup.
-    @Suppress("DEPRECATION")
-    currentWindowAdaptiveInfo(),
-)
+internal fun paneDirective(): PaneScaffoldDirective = calculatePaneScaffoldDirective(currentWindowAdaptiveInfoV2())
 
 /** Whether [directive] shows a settings topic beside its list. */
 @OptIn(ExperimentalMaterial3AdaptiveApi::class)
@@ -60,14 +59,17 @@ internal fun MutableList<Screen>.closeSettings() {
 internal fun List<Screen>.shownTopic(): SettingsTopic? = (lastOrNull() as? Screen.SettingsDetail)?.topic
 
 /**
- * Follows the session: while [session] plays the stack is the scene alone, so Back reaches the scene's own handler,
- * and when it stops the stack returns to the connect screen.
+ * Follows the session: while [session] plays the stack is the scene, with Settings over it only when the HUD opened
+ * it, so Back reaches the scene's own handler; when it stops the stack returns to the connect screen.
  */
 internal fun MutableList<Screen>.follow(session: Session?) {
-    val top = lastOrNull()
+    val playing = session?.let { Screen.Playing(it) }
+    val settingsOver = {
+        firstOrNull() == playing && drop(1).all { it == Screen.SettingsHome || it is Screen.SettingsDetail }
+    }
     when {
-        session != null && top != Screen.Playing(session) -> reset(Screen.Playing(session))
-        session == null && top is Screen.Playing -> reset(Screen.Connect)
+        playing != null && !settingsOver() -> reset(playing)
+        session == null && any { it is Screen.Playing } -> reset(Screen.Connect)
     }
 }
 

@@ -11,7 +11,6 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,7 +44,6 @@ import kotlinx.coroutines.delay
 import org.meshtastic.aether.theme.PaletteChoice
 import org.meshtastic.aether.update.Updater
 
-private val OVERLAY_GLYPH_SIZE = 28.dp
 private val DRIVERS_PANEL_WIDTH = 360.dp
 private val TOOLBAR_CLEARANCE = 72.dp
 
@@ -61,8 +59,9 @@ internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 
 /**
  * What the HUD needs from the session around it: the look in force and where a new pick goes, the Disconnect action,
- * the host's fullscreen switch (null where it has none), the updater (null where the build has none) and the way into
- * the host's headset or AR view (null where it has none).
+ * the host's fullscreen switch (null where it has none), the updater (null where the build has none), the way into
+ * the host's headset or AR view (null where it has none), the way into Settings over the running scene (null where
+ * there is none), and the session's [transport], which picks the Disconnect icon (null for Demo Mode and the replay).
  */
 @Immutable
 internal data class HudHost(
@@ -72,6 +71,8 @@ internal data class HudHost(
     val onToggleFullscreen: (() -> Unit)?,
     val updater: Updater? = null,
     val onEnterSpatial: (() -> Unit)? = null,
+    val onOpenSettings: (() -> Unit)? = null,
+    val transport: LinkKind? = null,
 )
 
 /**
@@ -194,7 +195,10 @@ private fun DisconnectHint(armed: Boolean) {
     }
 }
 
-/** Link, nodes, key and section; its text is the same status the title screen words use. */
+/**
+ * The key and mode in the serif italic, then the connection and node count, section, any error and the shortcut line.
+ * The app's name and glyph stay off the HUD (`docs/brand.md`, Glyph).
+ */
 @Composable
 private fun StatusSurface(status: EngineStatus, input: HudInput) {
     val colors = MaterialTheme.colorScheme
@@ -205,13 +209,11 @@ private fun StatusSurface(status: EngineStatus, input: HudInput) {
         shape = MaterialTheme.shapes.large,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                AetherGlyph(OVERLAY_GLYPH_SIZE)
-                Text("Aether", style = MaterialTheme.typography.headlineSmall)
-            }
-            Text(linkStatusText(status.link), style = MaterialTheme.typography.bodyLarge)
-            Text("Nodes: ${status.nodes}", style = MaterialTheme.typography.bodyLarge)
-            Text("Key: ${status.key} ${status.mode.lowercase()}", style = MaterialTheme.typography.bodyLarge)
+            Text("${status.key} ${status.mode.lowercase()}", style = MaterialTheme.typography.headlineSmallEmphasized)
+            Text(
+                "${linkStatusText(status.link)} · ${nodeCount(status.nodes)}",
+                style = MaterialTheme.typography.bodyLarge,
+            )
             Text("Section: ${status.section}", style = MaterialTheme.typography.bodyLarge)
             status.error?.let { Text("Error: $it", style = MaterialTheme.typography.bodyLarge, color = colors.error) }
             Text(
@@ -257,3 +259,6 @@ internal fun Modifier.holdsHud(controls: Controls): Modifier = this
             }
         }
     }
+
+/** "1 node", "150 nodes". */
+internal fun nodeCount(nodes: Int): String = if (nodes == 1) "1 node" else "$nodes nodes"
