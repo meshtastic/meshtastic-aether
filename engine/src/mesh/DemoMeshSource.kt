@@ -220,6 +220,10 @@ internal object DemoScript {
         out.sortedBy { it.atMillis }
     }
 
+    /** What a pass plays: the story with the [DemoCrowd] behind it, the story first where two land together. */
+    fun pass(base: Long, first: Boolean = true): List<MeshEvent> =
+        (events(base, first) + DemoCrowd.events(base)).sortedBy { it.atMillis }
+
     /** One pass being written: every event lands in [out] at `base + offset`. */
     private class Pass(val base: Long, val first: Boolean) {
         val out = ArrayList<MeshEvent>()
@@ -358,8 +362,8 @@ internal object DemoScript {
 }
 
 /**
- * Plays [DemoScript] forever: each pass starts at the clock's now, delays are divided by [speed], and the events
- * of a pass carry that pass's own times so the composer's clock stays real.
+ * Plays [DemoScript] and its crowd forever: each pass starts at the clock's now, delays are divided by [speed], and
+ * the events of a pass carry that pass's own times so the composer's clock stays real.
  */
 class DemoMeshSource(
     private val nowMillis: () -> Long,
@@ -375,7 +379,7 @@ class DemoMeshSource(
         while (true) {
             val base = nowMillis()
             var at = base
-            for (e in DemoScript.events(base, first)) {
+            for (e in DemoScript.pass(base, first)) {
                 val gap = e.atMillis - at
                 if (gap > 0) delay((gap / speed).toLong())
                 at = maxOf(at, e.atMillis)

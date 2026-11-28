@@ -180,10 +180,10 @@ class DemoMeshSourceTest {
         val job = launch { DemoMeshSource({ currentTime }).events.collect { got += currentTime to it } }
         advanceTimeBy(DemoScript.LOOP_MS + 20_000L)
         job.cancel()
-        val first = DemoScript.events(0L)
+        val first = DemoScript.pass(0L)
         assertEquals(first, got.take(first.size).map { it.second })
         assertTrue(got.take(first.size).all { (at, e) -> at == maxOf(e.atMillis, 0L) }, "emitted at its own time and the history at once")
-        val later = DemoScript.events(DemoScript.LOOP_MS, first = false)
+        val later = DemoScript.pass(DemoScript.LOOP_MS, first = false)
         val played = got.drop(first.size).map { it.second }
         assertTrue(played.size > 5)
         assertEquals(later.take(played.size), played, "the second pass has no history")
