@@ -1,8 +1,8 @@
 name: Snapshot
 
 # After CI passes on a push to main, build that commit and move the rolling `snapshot` prerelease to it. The release
-# is updated in place, with update.properties uploaded after every file it names, so the app's update check never
-# meets a missing manifest or a manifest naming a file not yet there.
+# is updated in place, with update.properties uploaded after every file it names and after update-notes.tsv, so the
+# app's update check never meets a missing manifest, a manifest naming a file not yet there, or an older build's notes.
 # Skipped in a private repository, like CI.
 on:
   workflow_run:
@@ -99,10 +99,12 @@ jobs:
       CODE: ${{ needs.prepare.outputs.code }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      # The full history: update-notes.sh counts commits to give each changelog bullet its build code.
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.prepare.outputs.sha }}
+          fetch-depth: 0
 
       - name: Collect the artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -117,12 +119,15 @@ jobs:
             scripts/changelog.sh preview
           } > snapshot-notes.md
 
+      - name: Write the update notes
+        run: scripts/update-notes.sh snapshot > update-notes.tsv
+
       - name: Write the update manifest
         run: scripts/update-manifest.sh "$LABEL" "$CODE" snapshot artifacts/android/* artifacts/desktop-*/* > update.properties
 
       - name: Move the prerelease
         run: |
-          files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/*)
+          files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv)
           if gh release view snapshot >/dev/null 2>&1; then
             gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/snapshot" -f sha="$SHA" -F force=true >/dev/null
             gh release edit snapshot --prerelease --title "Snapshot $LABEL" --notes-file snapshot-notes.md

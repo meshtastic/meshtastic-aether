@@ -211,7 +211,8 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
 
 /**
  * The running version. With an updater, tapping it checks for a newer build, a switch follows snapshots, and an
- * offered build this platform can install gets its install button; without one it opens the releases page.
+ * offered build lists what changed and, where this platform can install it, gets its install button; without one it
+ * opens the releases page.
  */
 @Composable
 private fun VersionSection(updates: TrackedUpdates?) {
@@ -248,6 +249,7 @@ private fun VersionSection(updates: TrackedUpdates?) {
             content = { Text("Snapshot builds") },
         )
     }
+    (state as? UpdateState.Available)?.let { WhatsNewList(it.changes) }
     offered(state)?.let { UpdateActions(updater, it, updates.canBrowse) }
 }
 

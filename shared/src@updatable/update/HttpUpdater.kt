@@ -27,6 +27,24 @@ private fun checkFailed(previous: UpdateState, e: Exception): UpdateState {
     Log.w(TAG, "check failed: ${e.message}")
     return if (previous is UpdateState.Available) previous else UpdateState.Failed
 }
+/**
+ * An offered build with what changed since [runningCode], from the notes [fetch] reads beside its files. The notes are
+ * optional: a missing or unreadable file gives no changes and never fails the check.
+ */
+private suspend fun withChanges(state: UpdateState, runningCode: Long, fetch: suspend (String) -> String): UpdateState {
+    if (state !is UpdateState.Available) return state
+    val notes = try {
+        parseNotes(fetch(state.latest.notesUrl))
+    } catch (e: IOException) {
+        Log.i(TAG, "no update notes: ${e.message}")
+        emptyList()
+    } catch (e: SecurityException) {
+        Log.i(TAG, "no update notes: ${e.message}")
+        emptyList()
+    }
+    return state.copy(changes = changesSince(notes, runningCode))
+}
+
 private const val CONNECT_TIMEOUT_MS = 15_000
 private const val READ_TIMEOUT_MS = 30_000
 private const val MAX_MANIFEST_BYTES = 64 * 1024
@@ -79,7 +97,7 @@ internal abstract class HttpUpdater(
         val answer = try {
             fetchLatest(manifest, assetsBesideManifest)?.let { latest ->
                 Log.i(TAG, "running $runningCode, published ${latest.version} (${latest.code})")
-                compare(runningCode, latest)
+                withChanges(compare(runningCode, latest), runningCode, ::fetchText)
             } ?: UpdateState.Failed
         } catch (e: CancellationException) {
             synchronized(stateLock) { if (manifest == currentManifest) _update.value = previous }
