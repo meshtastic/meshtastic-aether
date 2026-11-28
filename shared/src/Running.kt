@@ -51,6 +51,7 @@ import org.meshtastic.aether.ui.ScreenGutter
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.StatusOverlay
 import org.meshtastic.aether.ui.appUpdater
+import org.meshtastic.aether.ui.audioTaper
 import org.meshtastic.aether.ui.controlsHint
 import org.meshtastic.aether.ui.nowMillis
 import org.meshtastic.aether.ui.statusLineShiftSteps
