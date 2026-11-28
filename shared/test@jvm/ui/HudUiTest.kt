@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class HudUiTest {
     private val toolbarLabels = listOf(
-        "Mute", "Volume", "Look", "Headphones", "Drivers", "Fullscreen", "Disconnect",
+        "Mute", "Volume", "Look", "Headphones", "Drivers", "Fullscreen", "Settings", "Disconnect",
     )
 
     private fun androidx.compose.ui.test.ComposeUiTest.hud(
@@ -46,6 +46,7 @@ class HudUiTest {
         heightDp: Int = 700,
         onPalette: (PaletteChoice) -> Unit = {},
         onDisconnect: () -> Unit = {},
+        onOpenSettings: () -> Unit = {},
         isTelevision: Boolean = false,
     ) = setContent {
         AmbientTheme {
@@ -53,7 +54,7 @@ class HudUiTest {
                 StatusOverlay(
                     status = EngineStatus(nodes = 3, key = "D", mode = "Dorian", section = "1 - opening"),
                     controls = controls,
-                    host = HudHost(palette, onPalette, onDisconnect, onToggleFullscreen = {}),
+                    host = HudHost(palette, onPalette, onDisconnect, onToggleFullscreen = {}, onOpenSettings = onOpenSettings),
                     input = HudInput(hasKeyboard = true, isTelevision = isTelevision),
                 )
             }
@@ -323,5 +324,18 @@ class HudUiTest {
         waitForIdle()
         val state = onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("50 percent, muted", state)
+    }
+
+    // Settings was reachable only from the connect screen, so changing MIDI or updates meant ending the session.
+    @Test
+    fun `the settings button opens settings without disconnecting`() = runComposeUiTest {
+        var opened = 0
+        var disconnected = 0
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls, onOpenSettings = { opened++ }, onDisconnect = { disconnected++ })
+        onNodeWithContentDescription("Settings").performClick()
+        waitForIdle()
+        assertEquals(1, opened)
+        assertEquals(0, disconnected)
     }
 }

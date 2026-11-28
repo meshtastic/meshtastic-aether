@@ -204,3 +204,13 @@ private const val DRIVERS_IDLE_MILLIS = 60_000L
  */
 internal fun overlayExpired(idleMillis: Long, driversOpen: Boolean, held: Boolean = false): Boolean =
     !held && idleMillis >= if (driversOpen) DRIVERS_IDLE_MILLIS else OVERLAY_IDLE_MILLIS
+
+/**
+ * The gain for a slider [position] from 0 to 1: a cubic audio taper, so equal steps of the slider sound like equal
+ * steps of loudness (about 60 dB from a step above silence to full) where a linear gain crowds every audible change
+ * into the bottom of the travel.
+ */
+internal fun audioTaper(position: Float): Float {
+    val p = position.coerceIn(0f, 1f)
+    return p * p * p
+}
