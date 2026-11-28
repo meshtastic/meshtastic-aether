@@ -215,7 +215,7 @@ Built:
 - Mesh, composer, synth and audio sink, with the visual and UI reading the engine, on jvm, android, iOS (source and simulator build) and wasmJs.
 - SDK, simulated, replay and demo sources; a connect screen with TCP, Bluetooth, USB serial, WebSocket and a saved link with auto-connect.
 - Clouds-topology reverb, polyBLEP, FM, modal, Karplus-Strong and pitch-shifter voices in pure Kotlin.
-- An update check on Android and desktop with a Release or Snapshot track in Settings, desktop installers (deb, dmg, msi) and a web build deployed from every snapshot.
+- An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, dmg, msi) and a web build deployed from every snapshot.
 - A file log on desktop, an overlay with key controls, and the `tools` render, analyze, video and MIDI export commands.
 - MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window.
 - Mesh-driven parameters, pass 1: the per-event layer and palettes, `MeshMood` with `ParamValues`, rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the overlay Drivers panel and the demo sweep. A 6 hour run on a Mac against a real mesh held 59.9 fps and 340 MB with no warnings; no person has judged the sound or the visuals from it.

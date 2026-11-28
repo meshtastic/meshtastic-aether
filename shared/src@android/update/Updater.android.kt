@@ -25,7 +25,7 @@ private val lock = Any()
 private var shared: Updater? = null
 
 internal actual fun createUpdater(): Updater? {
-    val url = manifestOverride() ?: manifestUrl(BuildInfo.CHANNEL) ?: return null
+    val url = releaseOverride() ?: releaseUrl(BuildInfo.CHANNEL) ?: return null
     val app = AndroidAppContext.context?.applicationContext ?: return null
     if (installerOf(app) in STORE_INSTALLERS) return null
     return synchronized(lock) { shared ?: AndroidUpdater(app, url).also { shared = it } }
@@ -47,8 +47,8 @@ private fun installerOf(context: Context): String? = try {
  * [PackageInstaller] session. The system asks the person to confirm, and the first time to let Aether install apps;
  * on Android 12 and later an update to an app that installed itself may skip the confirmation.
  */
-private class AndroidUpdater(private val app: Context, manifestUrl: String) :
-    HttpUpdater(manifestUrl, BuildInfo.CODE, assetsBesideManifest = manifestOverride() != null) {
+private class AndroidUpdater(private val app: Context, release: String) :
+    HttpUpdater(release, BuildInfo.CODE, assetsBesideRelease = releaseOverride() != null) {
     override fun modeFor(latest: PublishedBuild): InstallMode = if (assetFor(latest) != null) InstallMode.INSTALL else InstallMode.OPEN_PAGE
 
     override fun assetFor(latest: PublishedBuild): Asset? = latest.assets["android"]

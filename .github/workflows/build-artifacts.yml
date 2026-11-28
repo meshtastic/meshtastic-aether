@@ -4,7 +4,8 @@ name: Build artifacts
 # the desktop installers (a deb on Linux, a dmg on macOS, an msi on Windows) with the executable jar the desktop updater
 # swaps in on Linux and macOS, and the zipped web build, each uploaded as a workflow artifact. The build writes the
 # label, build code and update channel into BuildInfo from the AETHER_BUILD_* variables (plugins/build-info); the
-# Android job also stamps its manifest version (scripts/stamp-build.sh).
+# Android job also stamps its manifest version and, for a snapshot, its own application id (scripts/stamp-build.sh), and
+# a snapshot's desktop installers carry their own identity (scripts/package-desktop.sh).
 on:
   workflow_call:
     inputs:
@@ -73,8 +74,8 @@ jobs:
             kotlin-${{ runner.os }}-
 
       # After the cache step: its key hashes module.yaml, which the stamp changes on every commit.
-      - name: Stamp the Android version name and code
-        run: scripts/stamp-build.sh "$VERSION" "$CODE"
+      - name: Stamp the Android version, code and application id
+        run: scripts/stamp-build.sh "$VERSION" "$CODE" "$AETHER_BUILD_CHANNEL"
 
       - name: Build the release APK and AAB
         run: |
@@ -107,9 +108,11 @@ jobs:
             "$tools/zipalign" -f -p 4 "$apk" "out/aether-$VERSION-android-unsigned.apk"
             cp "$aab" "out/aether-$VERSION-android-unsigned.aab"
           fi
+          app_id=org.meshtastic.aether
+          if [ "$AETHER_BUILD_CHANNEL" = snapshot ]; then app_id=org.meshtastic.aether.snapshot; fi
           badging=$("$tools/aapt2" dump badging out/*.apk)
-          if ! grep -q "versionCode='$CODE' versionName='$VERSION'" <<<"$badging"; then
-            echo "::error::the APK does not carry versionCode $CODE and versionName $VERSION"
+          if ! grep -q "package: name='$app_id' versionCode='$CODE' versionName='$VERSION'" <<<"$badging"; then
+            echo "::error::the APK is not $app_id with versionCode $CODE and versionName $VERSION"
             exit 1
           fi
 

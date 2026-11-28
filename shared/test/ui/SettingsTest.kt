@@ -4,7 +4,6 @@ import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
-import org.meshtastic.aether.update.UpdateTrack
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -150,17 +149,6 @@ class SettingsTest {
         }
         store.put("brightness", "3")
         assertEquals(1f, Settings(store).brightness)
-    }
-
-    // Regression: an unset or unknown saved track must read as none, so the build's own channel stays in charge.
-    @Test
-    fun `the update track is unset until chosen and ignores an unknown saved value`() {
-        val store = MemoryStore()
-        assertNull(Settings(store).updateTrack)
-        Settings(store).updateTrack = UpdateTrack.Snapshot
-        assertEquals(UpdateTrack.Snapshot, Settings(store).updateTrack)
-        store.put("update_track", "Nightly")
-        assertNull(Settings(store).updateTrack)
     }
 
     // Port rules: the phone API default is 4403 and a TCP port is 1..65535.

@@ -7,7 +7,6 @@ import androidx.compose.runtime.setValue
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
-import org.meshtastic.aether.update.UpdateTrack
 
 /** A small persistent string store; the platform supplies the real one. Implementations must not throw. */
 internal interface KeyValueStore {
@@ -80,11 +79,6 @@ internal class Settings(private val store: KeyValueStore) {
         get() = store.get(KEY_HEADPHONES) == "1"
         set(value) = store.put(KEY_HEADPHONES, if (value) "1" else "0")
 
-    /** The update track the person picked, or null while the build's own channel decides. */
-    var updateTrack: UpdateTrack?
-        get() = UpdateTrack.entries.firstOrNull { it.name == store.get(KEY_UPDATE_TRACK) }
-        set(value) = if (value == null) store.remove(KEY_UPDATE_TRACK) else store.put(KEY_UPDATE_TRACK, value.name)
-
     /** The MIDI choices; a saved value out of range reads as the nearest valid one. */
     var midi: MidiChoice
         get() = MidiChoice(
@@ -108,7 +102,6 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_MIDI_ALONGSIDE = "midi_alongside"
         const val KEY_MIDI_RELEASE = "midi_release"
         const val KEY_MIDI_LATENCY = "midi_latency"
-        const val KEY_UPDATE_TRACK = "update_track"
         const val KEY_HEADPHONES = "headphones"
         const val KEY_LINK = "link"
         const val KEY_LINK_KIND = "link_kind"
