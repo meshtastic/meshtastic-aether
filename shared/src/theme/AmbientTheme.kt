@@ -87,7 +87,8 @@ fun ambientColorScheme(): ColorScheme = darkColorScheme(
 
 /**
  * Every color the ambient scene and its overlay draw. [dimFloor] is the dimmest the scene gets at the deepest night
- * (1.0 is never dimmed). [trueBlack] marks a look whose black must stay off, so it is drawn without dither.
+ * (1.0 is never dimmed). [trueBlack] marks a look whose black must stay off, so it is drawn without dither. [gain]
+ * scales the whole scene's light, 0 to 1, so the brightness slider dims a look without leaving its colors.
  */
 data class AmbientPalette(
     val backgroundTop: Color,
@@ -98,16 +99,20 @@ data class AmbientPalette(
     val text: Color,
     val dimFloor: Double,
     val trueBlack: Boolean = false,
+    val gain: Double = 1.0,
 ) {
-    /** Scene brightness multiplier at [minuteOfDay]: 1.0 from 07:00 to 22:00, [dimFloor] from 00:00 to 05:00. */
+    /**
+     * Scene brightness multiplier at [minuteOfDay]: [gain] from 07:00 to 22:00, [gain] times [dimFloor] from 00:00 to
+     * 05:00.
+     */
     fun dim(minuteOfDay: Int): Double {
         val dimmed = SceneModel.nightDim(minuteOfDay) - SceneModel.NIGHT_DIM_MIN
         val night = (dimmed / (1.0 - SceneModel.NIGHT_DIM_MIN)).coerceIn(0.0, 1.0)
-        return dimFloor + (1.0 - dimFloor) * night
+        return gain.coerceIn(0.0, 1.0) * (dimFloor + (1.0 - dimFloor) * night)
     }
 }
 
-/** The selectable looks; the overlay offers these and the UI persists the choice. */
+/** The three looks the brightness slider runs through, from OLED night at the bottom to Projector at the top. */
 enum class PaletteChoice(val label: String) {
     Standard("Standard"),
     Projector("Projector"),
@@ -163,12 +168,13 @@ val LocalAmbientPalette = staticCompositionLocalOf { PaletteChoice.Standard.pale
 
 /**
  * Expressive Material theme with the standards' dark scheme, the brand type scale, the stock shape scale, the calm
- * standard motion scheme, and the chosen [AmbientPalette] for the scene. `docs/brand.md` is the spec each slot follows.
+ * standard motion scheme, and the [palette] the brightness slider sets for the scene. `docs/brand.md` is the spec each
+ * slot follows.
  */
 @Composable
-fun AmbientTheme(choice: PaletteChoice = PaletteChoice.Standard, content: @Composable () -> Unit) {
+fun AmbientTheme(palette: AmbientPalette = PaletteChoice.Standard.palette, content: @Composable () -> Unit) {
     val scheme = ambientColorScheme()
-    CompositionLocalProvider(LocalAmbientPalette provides choice.palette) {
+    CompositionLocalProvider(LocalAmbientPalette provides palette) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.standard(),

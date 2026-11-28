@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.log.Level
+import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -66,14 +67,17 @@ class LaunchArgsTest {
         assertEquals(LinkChoice.Replay, parseLaunchArgs(arrayOf("--replay")).link)
     }
 
-    // A fullscreen launch with nothing saved defaults to Projector; a flag or a saved look wins.
+    // A fullscreen launch with nothing saved defaults to Projector; a flag or a saved brightness wins.
     @Test
     fun `fullscreen defaults to projector only when no flag and nothing is saved`() {
-        assertEquals(PaletteChoice.Projector, resolveLook(null, null, fullscreenLaunch = true))
-        assertEquals(PaletteChoice.Standard, resolveLook(null, null, fullscreenLaunch = false))
-        assertEquals(PaletteChoice.Standard, resolveLook(null, PaletteChoice.Standard, fullscreenLaunch = true))
-        assertEquals(PaletteChoice.OledNight, resolveLook(PaletteChoice.OledNight, PaletteChoice.Standard, fullscreenLaunch = true))
-        assertEquals(PaletteChoice.Projector, resolveLook(PaletteChoice.Projector, null, fullscreenLaunch = false))
+        val projector = Brightness.preset(PaletteChoice.Projector)
+        val standard = Brightness.preset(PaletteChoice.Standard)
+        val oled = Brightness.preset(PaletteChoice.OledNight)
+        assertEquals(projector, resolveBrightness(null, null, fullscreenLaunch = true))
+        assertEquals(standard, resolveBrightness(null, null, fullscreenLaunch = false))
+        assertEquals(0.4f, resolveBrightness(null, 0.4f, fullscreenLaunch = true))
+        assertEquals(oled, resolveBrightness(PaletteChoice.OledNight, 0.4f, fullscreenLaunch = true))
+        assertEquals(projector, resolveBrightness(PaletteChoice.Projector, null, fullscreenLaunch = false))
     }
 
     // Regression: a saved link reconnected on launch with no way to pick another radio.

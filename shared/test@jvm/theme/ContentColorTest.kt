@@ -32,7 +32,7 @@ class ContentColorTest {
     fun `every palette keeps the content color readable against its own background`() = runComposeUiTest {
         for (choice in PaletteChoice.entries) {
             var seen = Color.Unspecified
-            setContent { AmbientTheme(choice) { seen = LocalContentColor.current } }
+            setContent { AmbientTheme(choice.palette) { seen = LocalContentColor.current } }
             waitForIdle()
             assertNotEquals(Color.Black, seen, choice.name)
         }

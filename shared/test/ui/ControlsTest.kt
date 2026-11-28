@@ -190,7 +190,7 @@ class ControlsTest {
         assertTrue(c.held)
         c.pressed = false
         assertFalse(c.held)
-        c.popoutOpen = true
+        c.popouts = 1
         assertTrue(c.held)
     }
 
