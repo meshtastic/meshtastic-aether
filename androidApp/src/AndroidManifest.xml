@@ -53,6 +53,27 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
             </intent-filter>
+            <!-- Deep links, after meshtastic-android's meshtastic://meshtastic/ links: meshtastic://aether/connections. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+
+                <data android:scheme="meshtastic" android:host="aether"/>
+            </intent-filter>
+            <!-- The same paths on the web app's host, verified by its .well-known/assetlinks.json; any other path stays
+                 in the browser. scripts/stamp-build.sh points a snapshot at aether-snapshot.meshtastic.org. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW"/>
+
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+
+                <data android:scheme="https"/>
+                <data android:host="aether.meshtastic.org"/>
+                <data android:pathPrefix="/connections"/>
+            </intent-filter>
         </activity>
         <service
                 android:name=".PlaybackService"

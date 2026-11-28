@@ -15,4 +15,18 @@ Desktop, Android, and iOS remember the last Demo Mode, Network, USB, WebSocket, 
 
 `--ask` shows the connect screen with no countdown: it ignores the saved connection and any `--demo`, `--replay`, `--tcp` or `--serial` on the same command line. A bad `--tcp`, `--serial`, `--look` or `--log-level` value shows its error and doesn't connect.
 
+## Deep links
+
+Aether opens links that follow meshtastic-android's connection links, under its own host: `meshtastic://aether/{path}`, or the same path on the web app, `https://aether.meshtastic.org/{path}` (a snapshot's on `aether-snapshot.meshtastic.org`). On Android the https form opens the app once the site's `.well-known/assetlinks.json` verifies it and opens the web app otherwise. Desktop reads a link given on its command line, and the web app reads the address it was opened at.
+
+| Link | Opens |
+|---|---|
+| `/connections` | The connect screen, as `--ask` does |
+| `/connections?address=t{host}[:{port}]` | Asks `Connect to host:port?`, with Connect and Cancel |
+| `/connections?address=s{port}` | The same for a USB serial port, for example `s/dev/ttyUSB0` |
+| `/connections?address=wss://{node}/api/v1/ws` | The same for a WebSocket (`ws://` too) |
+| `/connections?address=n` | Ends the session and shows the connect screen |
+
+Aether always asks before it connects from a link, as the Android app does, and the question fills the fields with the link's address. A Bluetooth address (`x…`) needs a scan here, so it and any address that can't be read open the connect screen; a `pin` is ignored. Escape the address in a query (`s%2Fdev%2FttyUSB0`) when the link passes through something that would split it. A link sent to the open Android app ends the running session first. Any other path does nothing. A browser blocks TCP, and a web page can't open a USB port by name, so on web only the WebSocket form connects.
+
 The layout follows the window width. Under 600 dp it is one column with the connect button pinned to the bottom. From 600 to 839 dp the column is capped at 560 dp and the host and port fields sit side by side. At 840 dp and wider, or in a window shorter than 480 dp, it splits into two panes: the glyph, name, tagline and countdown banner on one side, and a card with the transports and fields on the other.

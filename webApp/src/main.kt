@@ -7,6 +7,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
+import org.meshtastic.aether.ui.DEEP_LINK_HOST
+import org.meshtastic.aether.ui.DEEP_LINK_SCHEME
+import org.meshtastic.aether.ui.parseDeepLink
+import org.meshtastic.aether.ui.launchPrompt
+import org.meshtastic.aether.ui.parseLaunchArgs
 import kotlin.js.ExperimentalWasmJsInterop
 
 @JsFun("() => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }")
@@ -31,14 +36,36 @@ private external fun toggleBrowserFullscreen()
 )
 private external fun keepAwake()
 
+@JsFun("() => window.location.pathname + window.location.search")
+private external fun pagePath(): String
+
+/** Drops the deep link's path and query, so a reload or a saved bookmark does not ask again. */
+@JsFun("() => window.history.replaceState(null, '', '/')")
+private external fun clearPageLink()
+
+/**
+ * A deep link the page was opened at (`/connections?address=...`), read as the custom scheme's link on any host, so a
+ * local or preview server behaves like aether.meshtastic.org.
+ */
+private fun pageLaunch(): LaunchOptions {
+    val url = "$DEEP_LINK_SCHEME://$DEEP_LINK_HOST${pagePath()}"
+    if (parseDeepLink(url) == null) return LaunchOptions()
+    clearPageLink()
+    val args = arrayOf(url)
+    val launch = parseLaunchArgs(args)
+    return LaunchOptions(ask = launch.ask, prompt = launchPrompt(args))
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     keepAwake()
+    val launch = pageLaunch()
     var spatialMode by mutableIntStateOf(SPATIAL_NONE)
     probeSpatial { spatialMode = it }
     ComposeViewport {
         val mode = spatialMode
         App(
+            launch = launch,
             host = HostWindow(
                 onToggleFullscreen = ::toggleBrowserFullscreen,
                 onEnterSpatial = if (mode == SPATIAL_NONE) null else { source -> enterSpatial(mode, source) },

@@ -41,7 +41,8 @@ runs:
         {
           "version": 3,
           "routes": [
-            { "handle": "filesystem" }
+            { "handle": "filesystem" },
+            { "src": "^/connections/?$", "dest": "/index.html" }
           ]
         }
         JSON
