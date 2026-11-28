@@ -361,7 +361,7 @@ internal object DemoScript {
  * Plays [DemoScript] forever: each pass starts at the clock's now, delays are divided by [speed], and the events
  * of a pass carry that pass's own times so the composer's clock stays real.
  */
-internal class DemoMeshSource(
+class DemoMeshSource(
     private val nowMillis: () -> Long,
     private val speed: Double = 1.0,
 ) : MeshSource {

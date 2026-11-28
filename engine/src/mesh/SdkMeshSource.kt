@@ -42,7 +42,7 @@ private class RadioClientFeed(private val client: RadioClient) : SdkFeed {
  * (`NodeSeen`, `Environment`, `Health`, `Vitals`, `Stats`, `Self`) and no `PacketHeard`, `Neighbors` or `Route` for
  * [warmUpMillis], because the node snapshot and retained handshake packets flush at that point.
  */
-internal class SdkMeshSource internal constructor(
+class SdkMeshSource internal constructor(
     private val feed: SdkFeed,
     private val warmUpMillis: Long,
     private val nowMillis: () -> Long,

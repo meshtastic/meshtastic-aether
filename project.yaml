@@ -2,6 +2,7 @@ modules:
   - androidApp
   - blescan
   - desktopApp
+  - engine
   - iosApp
   - plugins/build-info
   - plugins/detekt
