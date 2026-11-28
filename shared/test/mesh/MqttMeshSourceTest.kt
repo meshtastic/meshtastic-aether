@@ -11,6 +11,7 @@ import org.meshtastic.proto.Data
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.ServiceEnvelope
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -26,7 +27,7 @@ class MqttMeshSourceTest {
     fun `a broker that has not connected yet is Connecting and only a drop after a connection is Lost`() = runTest {
         val feed = FakeBroker()
         val got = mutableListOf<MeshEvent>()
-        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT)) { 0L }.events.collect { got += it } }
+        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT), { 0L }, EmptyCoroutineContext).events.collect { got += it } }
         runCurrent()
         feed.state.value = BrokerState.Connecting
         runCurrent()
@@ -42,7 +43,7 @@ class MqttMeshSourceTest {
     fun `a frame from the broker reaches the engine as a heard packet`() = runTest {
         val feed = FakeBroker()
         val got = mutableListOf<MeshEvent>()
-        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT)) { 42L }.events.collect { got += it } }
+        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT), { 42L }, EmptyCoroutineContext).events.collect { got += it } }
         runCurrent()
         val packet = MeshPacket.Builder().from(0x10).id(1)
             .decoded(Data.Builder().portnum(PortNum.TEXT_MESSAGE_APP).payload(ByteArray(2).toByteString()).build())

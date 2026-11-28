@@ -24,7 +24,8 @@ private val WebSocketSchemes = listOf("ws://", "wss://")
 
 internal const val MQTT_BLANK_ERROR = "Enter the broker's address"
 internal const val MQTT_SCHEME_ERROR = "Use a host, host:port, or a tcp://, tls://, ws:// or wss:// address"
-internal const val MQTT_BROWSER_ERROR = "In a browser the broker needs a ws:// or wss:// address"
+internal const val MQTT_BROWSER_ERROR =
+    "In a browser the broker needs a ws:// or wss:// address. mqtt.meshtastic.org has no WebSocket."
 internal const val MQTT_ROOT_ERROR = "Enter the root topic, for example msh/US"
 internal const val MQTT_PSK_ERROR = "The PSK must be a base64 key of 1, 16 or 32 bytes"
 
