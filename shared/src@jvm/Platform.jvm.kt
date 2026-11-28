@@ -1,5 +1,6 @@
 package org.meshtastic.aether
 
+import androidx.compose.ui.graphics.ImageBitmap
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.sdk.RadioTransport
 import org.meshtastic.sdk.transport.tcp.TcpTransport
@@ -55,3 +56,5 @@ private class PreferencesStore : KeyValueStore {
 }
 
 internal actual fun createKeyValueStore(): KeyValueStore = PreferencesStore()
+
+internal actual fun readyToDraw(bitmap: ImageBitmap): ImageBitmap = bitmap

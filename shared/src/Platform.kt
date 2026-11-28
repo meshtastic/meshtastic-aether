@@ -1,5 +1,6 @@
 package org.meshtastic.aether
 
+import androidx.compose.ui.graphics.ImageBitmap
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.mqtt.MqttTransportFactory
 import org.meshtastic.sdk.RadioTransport
@@ -59,3 +60,9 @@ internal expect fun createKeyValueStore(): KeyValueStore
 
 /** The MQTT transports this target has: TCP, TLS and WebSocket natively, WebSocket alone in the browser. */
 internal expect fun mqttTransports(): MqttTransportFactory
+
+/**
+ * [bitmap] made ready to draw every frame: drawn once and never changed, it is handed to the GPU once instead of with
+ * each frame, which a weak TV GPU cannot afford for a sprite drawn hundreds of times a frame.
+ */
+internal expect fun readyToDraw(bitmap: ImageBitmap): ImageBitmap

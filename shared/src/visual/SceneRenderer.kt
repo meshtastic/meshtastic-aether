@@ -14,11 +14,12 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
+import kotlin.math.sqrt
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Rng
+import org.meshtastic.aether.readyToDraw
 import org.meshtastic.aether.theme.AmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
-import kotlin.math.sqrt
 
 private const val DITHER_SIZE = 96
 private const val DITHER_SEED = 77L
@@ -266,7 +267,7 @@ private fun ditherTile(): ImageBitmap {
         paint.color = Color(argb)
         canvas.drawRect(Rect(x.toFloat(), y.toFloat(), x + 1f, y + 1f), paint)
     }
-    return bmp
+    return readyToDraw(bmp)
 }
 
 /** [c] pulled toward a cool blue by [mix] 0..1. */
