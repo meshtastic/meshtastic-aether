@@ -78,7 +78,7 @@ internal fun checkStatus(state: UpdateState, runningCode: Long = BuildInfo.CODE)
     }
     is UpdateState.Available -> "Aether ${state.latest.version} is ready"
     UpdateState.NothingPublished -> "Nothing is published on this track yet"
-    UpdateState.Failed -> "Could not reach the update server"
+    UpdateState.Failed -> "Couldn't check for updates. Check the network connection and try again."
 }
 
 /** What the update controls edit: the [updater], the [track] it follows, and [onTrack] to follow another. */

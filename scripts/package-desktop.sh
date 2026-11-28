@@ -54,7 +54,7 @@ modules=java.base,java.desktop,java.instrument,java.logging,java.management,java
 
 common=(--input "$work/in" --main-jar aether.jar --runtime-image "$work/runtime"
   --name Aether --app-version "$version" --vendor "Meshtastic LLC" --copyright "Meshtastic LLC"
-  --description "Generative ambient music and visuals from live mesh traffic" --icon "$icon"
+  --description "Ambient music shaped by the packets your Meshtastic node hears" --icon "$icon"
   --java-options --enable-native-access=ALL-UNNAMED --dest "$work/dist")
 
 # jpackage names each dependency by running `dpkg -S` on the build host, so a deb built on Ubuntu 24.04 or later

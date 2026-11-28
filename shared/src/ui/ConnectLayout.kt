@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)
+
 package org.meshtastic.aether.ui
 
 import androidx.compose.foundation.layout.Arrangement
@@ -18,6 +20,7 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,11 +34,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
-private const val TAGLINE = "The mesh, on the ether."
+/** The app's name, as every string, file and identifier spells it. */
+internal const val APP_NAME = "Aether"
+
+/** The wordmark artwork: the name set with the ae ligature. The only place the ligature appears (`docs/brand.md`). */
+internal const val WORDMARK = "\u00C6ther"
+
+/** The brand line (`docs/brand.md`, Voice), after Brian Eno's *Music for Airports*. */
+internal const val TAGLINE = "Music for the mesh."
 private val GLYPH_SIZE = 56.dp
 private val MediumColumnWidth = 560.dp
 private val ShortHeight = 480.dp
@@ -148,10 +160,23 @@ private fun KeptInView(fields: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun Brand() {
     AetherGlyph(GLYPH_SIZE)
-    Text("Aether", style = MaterialTheme.typography.headlineMedium, modifier = Modifier.semantics { heading() })
-    Text(TAGLINE, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    // The wordmark is the display face at displayMedium, the tagline its italic (`docs/brand.md`, Wordmark). The
+    // artwork's ligature is not read aloud: a screen reader hears the name as it is spelled everywhere else.
     Text(
-        "It only listens. Nothing is sent to the mesh.",
+        WORDMARK,
+        style = MaterialTheme.typography.displayMedium,
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = APP_NAME
+            heading()
+        },
+    )
+    Text(
+        TAGLINE,
+        style = MaterialTheme.typography.headlineSmallEmphasized,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+    Text(
+        "Shaped by the packets heard on the air. It only listens.",
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -159,11 +184,11 @@ private fun Brand() {
 
 /** The pane's title, naming the chosen link so it reads even when the chooser shows only icons. */
 internal fun paneHeading(kind: LinkKind): String = when (kind) {
-    LinkKind.Network -> "Connect over the network"
+    LinkKind.Network -> "Connect over Network"
     LinkKind.Bluetooth -> "Connect over Bluetooth"
     LinkKind.Serial -> "Connect over USB"
-    LinkKind.WebSocket -> "Connect to a node's WebSocket"
-    LinkKind.Demo -> "Play the demo"
+    LinkKind.WebSocket -> "Connect over WebSocket"
+    LinkKind.Demo -> "Demo Mode"
 }
 
 @Composable
