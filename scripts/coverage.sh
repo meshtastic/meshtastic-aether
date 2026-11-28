@@ -36,12 +36,15 @@ cd "$root"
 ./kotlin test -m shared -m tools -p jvm \
   --jvm-args="-javaagent:$agent=destfile=$exec_file,append=true,includes=org.meshtastic.aether.*,excludes=org.meshtastic.aether.resources.*"
 
-# The Toolchain's compiled-class layout is internal, so find it rather than hard-code it.
+# The Toolchain's compiled-class layout is internal, so fail loudly if it moves. The report reads a copy without the
+# generated Compose resource accessors: the agent skips them, but the report would still count their lines as missed.
 classes=()
 for module in shared tools; do
   dir="build/artifacts/CompiledJvmArtifact/${module}jvm/kotlin-output"
   [ -d "$dir" ] || { echo "coverage.sh: no compiled classes at $dir" >&2; exit 1; }
-  classes+=(--classfiles "$dir")
+  rm -rf "$out/classes/$module" && mkdir -p "$out/classes" && cp -R "$dir" "$out/classes/$module"
+  rm -rf "$out/classes/$module/org/meshtastic/aether/resources"
+  classes+=(--classfiles "$out/classes/$module")
 done
 sources=()
 for dir in shared/src shared/src@jvm shared/src@ble shared/src@updatable tools/src; do
