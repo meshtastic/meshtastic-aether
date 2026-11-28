@@ -11,8 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
@@ -23,11 +23,11 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -37,10 +37,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -85,25 +85,41 @@ internal class TrackedUpdates(
     val canBrowse: Boolean = true,
 )
 
-/** The settings list's topics, in order; MIDI output only where Aether can play to MIDI. */
+/**
+ * The settings list's topics, in order; MIDI output only where Aether can play to MIDI, and the Debug Panel only while
+ * a session plays.
+ */
 internal enum class SettingsTopic(val title: String) {
     Midi("MIDI output"),
+    Debug("Debug Panel"),
     About("About"),
 }
 
 /**
  * What the settings panes show. [updates] is null where updates come another way (an app store, iOS, the web) or on a
- * local build, and About then shows the version alone. [midi] is null where Aether cannot play to MIDI, and the list
- * leaves that topic out.
+ * local build, and About then shows the version alone. [midi] is null where Aether cannot play to MIDI, and [debug],
+ * which reads the running session's status, is null while none plays; the list leaves out a topic it has nothing for.
  */
 @Stable
-internal class SettingsContent(val updates: TrackedUpdates?, val midi: MidiSettingsState?) {
-    val topics: List<SettingsTopic> get() = SettingsTopic.entries.filter { it != SettingsTopic.Midi || midi != null }
+internal class SettingsContent(
+    val updates: TrackedUpdates?,
+    val midi: MidiSettingsState?,
+    val debug: (() -> EngineStatus)? = null,
+) {
+    val topics: List<SettingsTopic>
+        get() = SettingsTopic.entries.filter {
+            when (it) {
+                SettingsTopic.Midi -> midi != null
+                SettingsTopic.Debug -> debug != null
+                SettingsTopic.About -> true
+            }
+        }
 }
 
 /** The one-line summary under a topic in the list. */
 internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): String = when (topic) {
     SettingsTopic.Midi -> content.midi?.choice?.output ?: "Off"
+    SettingsTopic.Debug -> "Each parameter's live value"
     SettingsTopic.About -> "Version, updates, licenses and links"
 }
 
@@ -170,6 +186,7 @@ internal fun SettingsTopicPane(
     SettingsScaffold(topic.title, chrome, modifier) {
         when (topic) {
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
+            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it()) }
             SettingsTopic.About -> AboutSection(content.updates)
         }
     }
@@ -211,7 +228,8 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
 
 /**
  * The running version. With an updater, tapping it checks for a newer build, a switch follows snapshots, and an
- * offered build this platform can install gets its install button; without one it opens the releases page.
+ * offered build lists what changed and, where this platform can install it, gets its install button; without one it
+ * opens the releases page.
  */
 @Composable
 private fun VersionSection(updates: TrackedUpdates?) {
@@ -248,6 +266,7 @@ private fun VersionSection(updates: TrackedUpdates?) {
             content = { Text("Snapshot builds") },
         )
     }
+    (state as? UpdateState.Available)?.let { WhatsNewList(it.changes) }
     offered(state)?.let { UpdateActions(updater, it, updates.canBrowse) }
 }
 

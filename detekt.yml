@@ -15,3 +15,10 @@ naming:
     # The Toolchain layout has no org/meshtastic/aether directories: src/ui holds org.meshtastic.aether.ui.
     rootPackage: org.meshtastic.aether
     requireRootInDeclaration: true
+
+formatting:
+  # ktlint's rules, through detekt-formatting: `./kotlin check detekt` reports them, `./kotlin do formatKotlin` fixes
+  # what it can.
+  Filename:
+    # An application's entry point is main.kt.
+    excludes: ['**/main.kt']

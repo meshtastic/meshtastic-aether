@@ -11,8 +11,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.assertIsFocused
-import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -22,21 +20,29 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
-import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.PaletteChoice
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import org.meshtastic.aether.update.Asset
+import org.meshtastic.aether.update.InstallMode
+import org.meshtastic.aether.update.InstallState
+import org.meshtastic.aether.update.PublishedBuild
+import org.meshtastic.aether.update.UpdateState
+import org.meshtastic.aether.update.UpdateTrack
+import org.meshtastic.aether.update.Updater
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class HudUiTest {
     private val toolbarLabels = listOf(
-        "Mute", "Volume", "Look", "Headphones", "Drivers", "Fullscreen", "Disconnect",
+        "Volume", "Look", "Headphones", "Fullscreen", "Settings", "Disconnect",
     )
 
     private fun androidx.compose.ui.test.ComposeUiTest.hud(
@@ -46,14 +52,23 @@ class HudUiTest {
         heightDp: Int = 700,
         onPalette: (PaletteChoice) -> Unit = {},
         onDisconnect: () -> Unit = {},
+        onOpenSettings: () -> Unit = {},
         isTelevision: Boolean = false,
+        updater: Updater? = null,
     ) = setContent {
         AmbientTheme {
             Box(Modifier.size(widthDp.dp, heightDp.dp)) {
                 StatusOverlay(
                     status = EngineStatus(nodes = 3, key = "D", mode = "Dorian", section = "1 - opening"),
                     controls = controls,
-                    host = HudHost(palette, onPalette, onDisconnect, onToggleFullscreen = {}),
+                    host = HudHost(
+                        palette,
+                        onPalette,
+                        onDisconnect,
+                        onToggleFullscreen = {},
+                        updater = updater,
+                        onOpenSettings = onOpenSettings,
+                    ),
                     input = HudInput(hasKeyboard = true, isTelevision = isTelevision),
                 )
             }
@@ -95,59 +110,99 @@ class HudUiTest {
         assertEquals(ToggleableState.On, onNodeWithContentDescription("Headphones").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
     }
 
-    // Regression: the slider consumed Left and Right, so a TV remote could never reach the buttons past it.
+    private fun androidx.compose.ui.test.ComposeUiTest.slider() =
+        onNode(hasContentDescription("Volume") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+
+    private fun androidx.compose.ui.test.ComposeUiTest.sliderCount() =
+        onAllNodes(hasContentDescription("Volume") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .fetchSemanticsNodes().size
+
     @Test
-    fun `on a television Right leaves the volume slider and Down lowers the volume`() = runComposeUiTest {
-        val controls = Controls().also { it.overlayOpen = true; it.volume = 0.5f }
+    fun `the volume button opens a slider and Up and Down move it in five percent steps`() = runComposeUiTest {
+        val controls = Controls(volume = 0.5f).also { it.overlayOpen = true }
         hud(controls, isTelevision = true)
         waitForIdle()
-        onNodeWithContentDescription("Volume").requestFocus()
-        onNodeWithContentDescription("Volume").performKeyInput { pressKey(Key.DirectionRight) }
+        assertEquals(0, sliderCount())
+        onNodeWithContentDescription("Volume").performClick()
         waitForIdle()
-        assertEquals(0.5f, controls.volume, 1e-6f)
-        onNodeWithContentDescription("Look").assertIsFocused()
-        onNodeWithContentDescription("Volume").requestFocus()
-        onNodeWithContentDescription("Volume").performKeyInput { pressKey(Key.DirectionDown) }
+        assertTrue(controls.held)
+        slider().requestFocus()
+        slider().performKeyInput { pressKey(Key.DirectionUp) }
         waitForIdle()
-        assertEquals(0.5f - Controls.VOLUME_STEP, controls.volume, 1e-6f)
+        assertEquals(0.55f, controls.volume, 0.001f)
+        slider().performKeyInput { pressKey(Key.DirectionDown) }
+        slider().performKeyInput { pressKey(Key.DirectionDown) }
+        waitForIdle()
+        assertEquals(0.45f, controls.volume, 0.001f)
     }
 
+    // On a remote the slider has no click, so Select mutes; moving the slider again unmutes.
     @Test
-    fun `with a keyboard Right still adjusts the volume slider and does not move focus`() = runComposeUiTest {
-        val controls = Controls().also { it.overlayOpen = true; it.volume = 0.5f }
-        hud(controls, isTelevision = false)
+    fun `select on the slider mutes and keeps the level and moving it unmutes`() = runComposeUiTest {
+        val controls = Controls(volume = 0.5f).also { it.overlayOpen = true }
+        hud(controls, isTelevision = true)
+        onNodeWithContentDescription("Volume").performClick()
         waitForIdle()
-        onNodeWithContentDescription("Volume").requestFocus()
-        onNodeWithContentDescription("Volume").performKeyInput { pressKey(Key.DirectionRight) }
-        waitForIdle()
-        assertTrue(controls.volume > 0.5f, "Right raised the slider to ${controls.volume}")
-        onNodeWithContentDescription("Look").assertIsNotFocused()
-    }
-
-    // Regression: Mute was a text button toggling its own label; as a toggle its state must be readable.
-    @Test
-    fun `mute toggles its checked state and the controls mute flag`() = runComposeUiTest {
-        val controls = Controls().also { it.overlayOpen = true }
-        hud(controls)
-        waitForIdle()
-        val mute = onNodeWithContentDescription("Mute")
-        assertEquals(ToggleableState.Off, mute.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
-        mute.performClick()
+        slider().requestFocus()
+        slider().performKeyInput { pressKey(Key.DirectionCenter) }
         waitForIdle()
         assertTrue(controls.muted)
-        assertEquals(ToggleableState.On, onNodeWithContentDescription("Mute").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
-        assertEquals("Muted", onNodeWithContentDescription("Mute").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
+        assertEquals(0.5f, controls.volume, 0.001f)
+        val state = slider().fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        assertEquals("50 percent, muted", state)
+        slider().performKeyInput { pressKey(Key.DirectionUp) }
+        waitForIdle()
+        assertFalse(controls.muted)
     }
 
     @Test
-    fun `there is one mute control not two`() = runComposeUiTest {
+    fun `a screen reader mutes from the slider with its own action`() = runComposeUiTest {
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls)
+        onNodeWithContentDescription("Volume").performClick()
+        waitForIdle()
+        slider().performCustomAccessibilityActionWithLabel("Mute")
+        waitForIdle()
+        assertTrue(controls.muted)
+        slider().performCustomAccessibilityActionWithLabel("Unmute")
+        waitForIdle()
+        assertFalse(controls.muted)
+    }
+
+    @Test
+    fun `the volume popout closes on Esc`() = runComposeUiTest {
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls)
+        onNodeWithContentDescription("Volume").performClick()
+        waitForIdle()
+        slider().requestFocus()
+        slider().performKeyInput { pressKey(Key.Escape) }
+        waitForIdle()
+        assertEquals(0, sliderCount())
+        assertFalse(controls.popoutOpen)
+    }
+
+    @Test
+    fun `the volume popout closes after four seconds untouched`() = runComposeUiTest {
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls)
+        onNodeWithContentDescription("Volume").performClick()
+        waitForIdle()
+        assertEquals(1, sliderCount())
+        mainClock.advanceTimeBy(POPOUT_IDLE_MILLIS + 500)
+        waitForIdle()
+        assertEquals(0, sliderCount())
+    }
+
+    // Mute folded into the volume control: the toolbar has no second mute button.
+    @Test
+    fun `there is no separate mute button`() = runComposeUiTest {
         val controls = Controls().also { it.overlayOpen = true }
         hud(controls)
         waitForIdle()
-        onNodeWithContentDescription("Mute").assertExists()
-        // The focused button's tooltip also says Mute, so count controls by description, and no second toggle by text.
-        assertEquals(1, onAllNodes(hasContentDescription("Mute")).fetchSemanticsNodes().size)
-        assertEquals(0, onAllNodes(hasText("Unmute") or hasContentDescription("Unmute")).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodes(hasContentDescription("Mute")).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodes(hasContentDescription("Drivers")).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodes(hasContentDescription("Update")).fetchSemanticsNodes().size)
     }
 
     // Regression: three always-visible look buttons took three toolbar slots for one choice; one menu button takes one.
@@ -234,14 +289,14 @@ class HudUiTest {
         val controls = Controls()
         hud(controls)
         waitForIdle()
-        assertEquals(0, onAllNodes(hasContentDescription("Mute")).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodes(hasContentDescription("Volume")).fetchSemanticsNodes().size)
         controls.overlayOpen = true
         waitForIdle()
-        onNodeWithContentDescription("Mute").assertExists()
+        onNodeWithContentDescription("Volume").assertExists()
         controls.overlayOpen = false
         mainClock.advanceTimeBy(2_000)
         waitForIdle()
-        assertEquals(0, onAllNodes(hasContentDescription("Mute")).fetchSemanticsNodes().size)
+        assertEquals(0, onAllNodes(hasContentDescription("Volume")).fetchSemanticsNodes().size)
     }
 
     // Regression: opening the HUD left focus on the scene, so Tab and a screen reader never reached the toolbar.
@@ -252,7 +307,7 @@ class HudUiTest {
         waitForIdle()
         assertTrue(controls.focusWithin)
         assertTrue(controls.held)
-        assertEquals(true, onNodeWithContentDescription("Mute").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused))
+        assertEquals(true, onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused))
     }
 
     @Test
@@ -267,54 +322,11 @@ class HudUiTest {
         }
         waitForIdle()
         assertEquals(0, onAllNodes(hasContentDescription("Fullscreen")).fetchSemanticsNodes().size)
-        onNodeWithContentDescription("Drivers").assertExists()
-    }
-
-    // Regression: the Drivers rows were bodyMedium and bodySmall, under the 16 sp floor.
-    @Test
-    fun `every drivers text is at least 16 sp at both layouts`() {
-        for (width in listOf(360, 1000)) {
-            runComposeUiTest {
-                val controls = Controls().also {
-                    it.overlayOpen = true
-                    it.driversOpen = true
-                }
-                hud(controls, widthDp = width)
-                waitForIdle()
-                val rows = ParamValues.NEUTRAL.describe()
-                assertTrue(rows.isNotEmpty())
-                val nodes = onAllNodes(hasText(rows.first().name)).fetchSemanticsNodes()
-                assertEquals(1, nodes.size, "drivers panel at $width dp")
-                for (row in rows) {
-                    for (text in listOf(row.name, paramDriverText(row))) {
-                        val node = onAllNodes(hasText(text)).fetchSemanticsNodes().firstOrNull()
-                        assertNotNull(node, "$text at $width dp")
-                        val results = ArrayList<TextLayoutResult>()
-                        node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
-                        val size = results.single().layoutInput.style.fontSize
-                        assertTrue(size.value >= 16f, "$text is ${size.value} sp at $width dp")
-                    }
-                }
-            }
-        }
+        onNodeWithContentDescription("Volume").assertExists()
     }
 
     @Test
-    fun `the drivers toggle shows the panel and reports its state`() = runComposeUiTest {
-        val controls = Controls().also { it.overlayOpen = true }
-        hud(controls)
-        waitForIdle()
-        val first = ParamValues.NEUTRAL.describe().first().name
-        assertEquals(0, onAllNodes(hasText(first)).fetchSemanticsNodes().size)
-        onNodeWithContentDescription("Drivers").performClick()
-        waitForIdle()
-        assertTrue(controls.driversOpen)
-        onNodeWithText(first).assertExists()
-        assertEquals("shown", onNodeWithContentDescription("Drivers").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription))
-    }
-
-    @Test
-    fun `the volume slider describes its percent and a drag unmutes`() = runComposeUiTest {
+    fun `the volume button reads its percent and a mute`() = runComposeUiTest {
         val controls = Controls(volume = 0.5f).also {
             it.overlayOpen = true
             it.muted = true
@@ -324,4 +336,47 @@ class HudUiTest {
         val state = onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("50 percent, muted", state)
     }
+
+    @Test
+    fun `settings carries a dot while an update is ready to install`() = runComposeUiTest {
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls, updater = ReadyUpdater())
+        waitForIdle()
+        val state = onNodeWithContentDescription("Settings").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        assertEquals("Update available", state)
+    }
+
+    // Settings was reachable only from the connect screen, so changing MIDI or updates meant ending the session.
+    @Test
+    fun `the settings button opens settings without disconnecting`() = runComposeUiTest {
+        var opened = 0
+        var disconnected = 0
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls, onOpenSettings = { opened++ }, onDisconnect = { disconnected++ })
+        onNodeWithContentDescription("Settings").performClick()
+        waitForIdle()
+        assertEquals(1, opened)
+        assertEquals(0, disconnected)
+    }
+}
+
+private class ReadyUpdater : Updater {
+    private val build = PublishedBuild(
+        version = "0.2.0",
+        code = 99,
+        tag = "v0.2.0",
+        assets = mapOf("android" to Asset("aether-android.apk", "0".repeat(64))),
+    )
+    override val update: StateFlow<UpdateState> = MutableStateFlow(UpdateState.Available(build))
+    override val install: StateFlow<InstallState> = MutableStateFlow(InstallState.Idle)
+
+    override fun modeFor(latest: PublishedBuild) = InstallMode.INSTALL
+
+    override fun follow(track: UpdateTrack) = Unit
+
+    override suspend fun check(): UpdateState = update.value
+
+    override fun install(latest: PublishedBuild) = Unit
+
+    override fun openPage(latest: PublishedBuild) = Unit
 }

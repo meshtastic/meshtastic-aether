@@ -27,7 +27,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.platform.LocalFocusManager
@@ -51,6 +50,7 @@ import org.meshtastic.aether.ui.ScreenGutter
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.StatusOverlay
 import org.meshtastic.aether.ui.appUpdater
+import org.meshtastic.aether.ui.audioTaper
 import org.meshtastic.aether.ui.controlsHint
 import org.meshtastic.aether.ui.nowMillis
 import org.meshtastic.aether.ui.statusLineShiftSteps
@@ -63,22 +63,27 @@ private const val SAVE_DEBOUNCE_MS = 500L
 private const val HINT_SHOW_MS = 8_000L
 private const val STATUS_TICK_MS = 1_000L
 private val StatusShift = 12.dp
+
 /** The status line's and the hint's alpha over the scene; text at either must still reach 4.5:1 on every palette. */
 internal const val STATUS_ALPHA = 0.6f
 internal const val HINT_ALPHA = 0.6f
 
 /**
- * The [running] session's window: the scene, its keys and pointer, and the HUD; [onStop] ends the session and returns
- * to the connect screen.
+ * Where a running session's window can go: [stop] ends the session and returns to the connect screen, and
+ * [openSettings] shows Settings over the scene while the session keeps playing.
  */
+internal class RunningExits(val stop: () -> Unit, val openSettings: (() -> Unit)? = null)
+
+/** The [running] session's window: the scene, its keys and pointer, and the HUD, leaving through [exits]. */
 @Composable
 internal fun Running(
     running: RunningSession,
     env: AppEnvironment,
     look: LookState,
     host: HostWindow,
-    onStop: () -> Unit,
+    exits: RunningExits,
 ) {
+    val onStop = exits.stop
     val sessions = running.sessions
     val platform = env.platform
     val haptics = LocalHapticFeedback.current
@@ -133,6 +138,8 @@ internal fun Running(
                     host.onToggleFullscreen,
                     appUpdater,
                     host.onEnterSpatial?.let { enter -> { enter(spatial.open(engine, palette)) } },
+                    onOpenSettings = exits.openSettings,
+                    transport = running.session.transport,
                 ),
                 input = HudInput(platform.hasKeyboard, platform.isTelevision),
                 modifier = Modifier.align(Alignment.TopStart),
@@ -197,12 +204,12 @@ private fun SessionBack(enabled: Boolean, controls: Controls, onStop: () -> Unit
 }
 
 /**
- * The viewer's volume, silent while muted, to the session host, which applies its fade-in and any pause; a mute or
- * unmute ends a pause, so the M key is never dead.
+ * The viewer's volume, silent while muted and on the audio taper, to the session host, which applies its fade-in and
+ * any pause; a mute or unmute ends a pause, so the M key is never dead.
  */
 @Composable
 private fun MasterVolume(sessions: SessionHost, controls: Controls) {
-    LaunchedEffect(controls.effectiveVolume) { sessions.setVolume(controls.effectiveVolume) }
+    LaunchedEffect(controls.effectiveVolume) { sessions.setVolume(audioTaper(controls.effectiveVolume)) }
     var muteSeen by remember(controls) { mutableStateOf(controls.muted) }
     LaunchedEffect(controls.muted) {
         if (controls.muted == muteSeen) return@LaunchedEffect

@@ -37,10 +37,11 @@ THE SOFTWARE.
 Material Symbols path data (Apache-2.0), in shared/src/ui/LinkIcons.kt, shared/src/ui/HudIcons.kt,
 androidApp/res/drawable/ic_brightness.xml and webApp/resources/spatial.js
 
-  google/material-design-icons  symbols: wifi, bluetooth, usb, language, cloud, play_arrow, volume_up,
-                                volume_off, contrast, videocam, dark_mode, tune, headphones, check, fullscreen,
-                                power_settings_new, settings, arrow_back, download, view_in_ar,
-                                brightness_6 (Rounded)
+  google/material-design-icons  symbols: wifi, bluetooth, usb, language, cloud, play_arrow, volume_up, volume_off,
+                                contrast, videocam, dark_mode, headphones, check, fullscreen,
+                                settings, arrow_back, view_in_ar,
+                                brightness_6, wifi_off, bluetooth_disabled, usb_off, cloud_off,
+                                stop_circle (Rounded)
 
 Copyright Google LLC
 

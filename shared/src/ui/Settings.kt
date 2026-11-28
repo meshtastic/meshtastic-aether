@@ -91,7 +91,8 @@ internal class Settings(private val store: KeyValueStore) {
                 .coerceIn(MidiChoice.MIN_LATENCY, MidiChoice.MAX_LATENCY),
         )
         set(value) {
-            if (value.output == null) store.remove(KEY_MIDI_OUTPUT) else store.put(KEY_MIDI_OUTPUT, value.output)
+            val output = value.output
+            if (output == null) store.remove(KEY_MIDI_OUTPUT) else store.put(KEY_MIDI_OUTPUT, output)
             store.put(KEY_MIDI_ALONGSIDE, if (value.playAlongside) "1" else "0")
             store.put(KEY_MIDI_RELEASE, value.releaseSeconds.toString())
             store.put(KEY_MIDI_LATENCY, value.latencyMillis.toString())

@@ -1,0 +1,224 @@
+package org.meshtastic.aether.mesh
+
+import com.squareup.wire.ProtoAdapter
+import org.meshtastic.proto.Data
+import org.meshtastic.proto.HardwareModel
+import org.meshtastic.proto.MapReport
+import org.meshtastic.proto.MeshPacket
+import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Position
+import org.meshtastic.proto.ServiceEnvelope
+import org.meshtastic.proto.Telemetry
+import org.meshtastic.proto.User
+
+/**
+ * Turns the ServiceEnvelopes a Meshtastic MQTT broker carries into [MeshEvent]s. Gateways publish a packet once each,
+ * so a packet heard by several sounds once; a packet on a channel whose key [keys] holds is decrypted, and one on any
+ * other channel is a pitchless Encrypted packet. There is no node database over MQTT, so names, positions, roles and
+ * hardware come from the NodeInfo, Position and map report packets themselves.
+ *
+ * Not thread-safe: one collector feeds it.
+ */
+internal class MqttMapper(private val keys: List<ByteArray> = listOf(ChannelKeys.DEFAULT)) {
+    private val recent = RecentPackets(DEDUP_WINDOW)
+    private val nodes = NodeBook(MAX_NODES)
+
+    /** The events in the envelope [payload] that arrived on [topic]; empty for other topics and unreadable payloads. */
+    fun map(topic: String, payload: ByteArray, nowMillis: Long): List<MeshEvent> {
+        val kind = topicKind(topic)
+        val envelope = kind?.let { decodeOrNull(ServiceEnvelope.ADAPTER, payload) }
+        val raw = envelope?.packet?.takeIf { it.from != 0 }
+            ?.takeIf { recent.firstSighting(it.from.toNodeNum(), it.id.toNodeNum()) }
+        if (kind == null || envelope == null || raw == null) return emptyList()
+        val packet = decrypt(raw, envelope.channel_id)
+        return when (kind) {
+            TopicKind.Map -> listOfNotNull(mapReport(packet, nowMillis))
+            TopicKind.Encrypted -> packetEvents(packet, nowMillis)
+        }
+    }
+
+    private fun packetEvents(p: MeshPacket, nowMillis: Long): List<MeshEvent> {
+        val from = p.from.toNodeNum()
+        val out = ArrayList<MeshEvent>()
+        val seen = nodes.learn(from, p)?.seen(nowMillis) ?: nodes.firstHeard(from, nowMillis)
+        if (seen != null) out += seen
+        val heard = if (p.decoded != null) {
+            PacketMapper.map(p, nowMillis)
+        } else {
+            RawFrameMapper.map(org.meshtastic.proto.FromRadio.Builder().packet(p).build(), nowMillis)
+        }
+        // The channel field over MQTT is the channel hash, not an index; via_mqtt is the packet's own flag, so a packet
+        // only a gateway heard over the air keeps the sound of one heard over the air.
+        heard?.let { out += it.copy(channel = null) }
+        p.toNeighbors(nowMillis)?.let { out += it }
+        p.toRoute(nowMillis)?.let { out += it }
+        p.payloadOn(PortNum.TELEMETRY_APP, Telemetry.ADAPTER)?.let { t ->
+            t.toEnvironment(from, nowMillis)?.let { out += it }
+            t.toHealth(from, nowMillis)?.let { out += it }
+        }
+        return out
+    }
+
+    private fun mapReport(p: MeshPacket, nowMillis: Long): MeshEvent.NodeSeen? {
+        val report = p.payloadOn(PortNum.MAP_REPORT_APP, MapReport.ADAPTER) ?: return null
+        return nodes.report(p.from.toNodeNum(), report)?.seen(nowMillis)
+    }
+
+    /**
+     * [p] with its payload decrypted when one of [keys] is the key of [channelName] (its hash matches the packet's
+     * channel field) and the plaintext reads as a Data message; otherwise [p] as it came.
+     */
+    private fun decrypt(p: MeshPacket, channelName: String): MeshPacket {
+        val cipher = p.encrypted?.toByteArray()?.takeIf { it.isNotEmpty() && p.decoded == null && !p.pki_encrypted }
+            ?: return p
+        val nonce = packetNonce(p.id.toNodeNum(), p.from.toNodeNum())
+        val data = keys.asSequence()
+            .filter { ChannelKeys.hash(channelName, it) == (p.channel and HASH_MASK) }
+            .mapNotNull { key -> decodeOrNull(Data.ADAPTER, aesCtr(key, nonce, cipher)) }
+            .firstOrNull { it.portnum != PortNum.UNKNOWN_APP }
+        return if (data == null) p else p.newBuilder().decoded(data).build()
+    }
+
+    private companion object {
+        /** Packets remembered for de-duplication: well over a busy region's packets in the minutes a flood lasts. */
+        const val DEDUP_WINDOW = 4096
+
+        /** Nodes whose name and position are remembered; the oldest is forgotten past this. */
+        const val MAX_NODES = 4096
+
+        const val HASH_MASK = 0xFF
+    }
+}
+
+private enum class TopicKind { Encrypted, Map }
+
+/** `<root>/2/e/<channel>/<gateway>` carries protobuf packets and `<root>/2/map/` map reports; JSON is skipped. */
+private fun topicKind(topic: String): TopicKind? = when {
+    topic.contains("/2/e/") -> TopicKind.Encrypted
+    topic.contains("/2/map/") || topic.endsWith("/2/map") -> TopicKind.Map
+    else -> null
+}
+
+private fun <T> decodeOrNull(adapter: ProtoAdapter<T>, bytes: ByteArray): T? = try {
+    adapter.decode(bytes)
+} catch (_: Exception) {
+    null
+}
+
+private fun <T> MeshPacket.payloadOn(port: PortNum, adapter: ProtoAdapter<T>): T? {
+    val data = decoded?.takeIf { it.portnum == port } ?: return null
+    return decodeOrNull(adapter, data.payload.toByteArray())
+}
+
+/**
+ * The topic filters for [root], a root topic such as `msh/US`: its protobuf packets and map reports, and the same one
+ * level down, where regional roots such as `msh/US/CA` publish.
+ */
+fun mqttSubscriptions(root: String): List<String> {
+    val r = normalizeRootTopic(root)
+    return listOf("$r/2/e/#", "$r/2/map/#", "$r/+/2/e/#", "$r/+/2/map/#")
+}
+
+/** [root] without spaces, a trailing slash or a trailing `#` wildcard: `msh/US/#` and `msh/US/` are `msh/US`. */
+fun normalizeRootTopic(root: String): String = root.trim().removeSuffix("#").trimEnd('/')
+
+/** The last [capacity] (sender, packet id) pairs; a pair seen again within them is a copy from another gateway. */
+private class RecentPackets(private val capacity: Int) {
+    private val ring = LongArray(capacity)
+    private var next = 0
+    private var filled = 0
+    private val members = HashSet<Long>()
+
+    fun firstSighting(from: Long, id: Long): Boolean {
+        val key = (from shl ID_BITS) xor id
+        if (id != 0L && key in members) return false
+        if (filled == capacity) members.remove(ring[next]) else filled++
+        ring[next] = key
+        members += key
+        next = (next + 1) % capacity
+        return true
+    }
+
+    private companion object {
+        const val ID_BITS = 32
+    }
+}
+
+/** What MQTT has told about one node. */
+private data class NodeFacts(
+    val node: Long,
+    val name: String? = null,
+    val position: GeoPoint? = null,
+    val role: String? = null,
+    val hardware: String? = null,
+    val announced: Boolean = false,
+) {
+    fun seen(nowMillis: Long) = MeshEvent.NodeSeen(node, name, position, !announced, nowMillis, role, hardware)
+}
+
+/** The nodes heard this session, at most [capacity], forgetting the least recently heard. */
+private class NodeBook(private val capacity: Int) {
+    private val facts = LinkedHashMap<Long, NodeFacts>()
+
+    /** A NodeSeen for a node heard for the first time with nothing to say about it yet; null for a known node. */
+    fun firstHeard(node: Long, nowMillis: Long): MeshEvent.NodeSeen? {
+        if (touch(node) != null) return null
+        val f = NodeFacts(node)
+        put(f.copy(announced = true))
+        return f.seen(nowMillis)
+    }
+
+    /** The node's facts after [p], when it carried a User or Position that changed them; else null. */
+    fun learn(node: Long, p: MeshPacket): NodeFacts? {
+        val user = p.payloadOn(PortNum.NODEINFO_APP, User.ADAPTER)
+        val position = p.payloadOn(PortNum.POSITION_APP, Position.ADAPTER)?.let {
+            geo(it.latitude_i, it.longitude_i, it.altitude)
+        }
+        if (user == null && position == null) return null
+        val old = touch(node) ?: NodeFacts(node)
+        val updated = old.copy(
+            name = user?.let { nameOf(it.long_name, it.short_name) } ?: old.name,
+            role = user?.role?.name ?: old.role,
+            hardware = user?.hw_model?.takeIf { it != HardwareModel.UNSET }?.name ?: old.hardware,
+            position = position ?: old.position,
+        )
+        return changed(old, updated)
+    }
+
+    fun report(node: Long, r: MapReport): NodeFacts? {
+        val old = touch(node) ?: NodeFacts(node)
+        val updated = old.copy(
+            name = nameOf(r.long_name, r.short_name) ?: old.name,
+            role = r.role.name,
+            hardware = r.hw_model.takeIf { it != HardwareModel.UNSET }?.name ?: old.hardware,
+            position = geo(r.latitude_i, r.longitude_i, r.altitude.takeIf { it != 0 }) ?: old.position,
+        )
+        return changed(old, updated)
+    }
+
+    /** Stores [updated] and returns it as it was before being marked announced, or null when nothing changed. */
+    private fun changed(old: NodeFacts, updated: NodeFacts): NodeFacts? {
+        if (old.announced && updated == old) return null
+        put(updated.copy(announced = true))
+        return updated
+    }
+
+    private fun touch(node: Long): NodeFacts? = facts.remove(node)?.also { facts[node] = it }
+
+    private fun put(f: NodeFacts) {
+        facts.remove(f.node)
+        facts[f.node] = f
+        if (facts.size > capacity) facts.remove(facts.keys.first())
+    }
+}
+
+private fun nameOf(long: String, short: String): String? =
+    long.takeIf { it.isNotBlank() } ?: short.takeIf { it.isNotBlank() }
+
+/** A position from degrees times 1e7; null when either is absent or both are 0 (unset). */
+private fun geo(latE7: Int?, lonE7: Int?, altitude: Int?): GeoPoint? {
+    val unset = latE7 == 0 && lonE7 == 0
+    return if (latE7 == null || lonE7 == null || unset) null else GeoPoint(latE7 * E7, lonE7 * E7, altitude)
+}
+
+private const val E7 = 1e-7

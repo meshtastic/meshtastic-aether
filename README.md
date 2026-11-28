@@ -33,7 +33,7 @@ The 90 second demo above has sound; it was rendered offline from the in-repo sim
 
 The HUD over the same mesh:
 
-![The HUD with the status card, toolbar, and Drivers panel](docs/screenshots/hud.jpg)
+![The HUD with the status card and toolbar](docs/screenshots/hud.jpg)
 
 The connect screen, with the settings cog at the top right, and Settings on a wide window, its topics beside the one open:
 
@@ -59,6 +59,7 @@ Using Aether:
 - [Connect to a node](docs/connect.md): the transports, the saved connection, and the launch flags.
 - [Controls](docs/controls.md): the HUD, the toolbar, and the keys.
 - [MIDI output](docs/midi.md): playing the notes to a synth or DAW from the desktop app.
+- [Headless](docs/headless.md): playing with no window, to MIDI, the speakers, or a stream on the local network.
 - [Troubleshooting](docs/troubleshooting.md): common problems and where the log is.
 - [Updates and privacy](docs/privacy.md): what Aether keeps and when it checks for updates.
 

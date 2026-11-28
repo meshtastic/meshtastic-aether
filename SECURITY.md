@@ -12,7 +12,7 @@ Aether is pre-1.0. Only the latest published release receives security fixes, an
 
 ## Scope
 
-The app only listens. It connects to a node over TCP, Bluetooth, USB serial or WebSocket, stores a saved link, the volume and mute, the headphone mode and the palette choice on the device, writes a local log, and sends nothing to the mesh. Android and desktop builds from CI also fetch `update.properties` from this repository's GitHub releases, and download the build it names only when asked. The security surface is the data it accepts from a node, what it keeps locally and the update.
+The app only listens. It connects to a node over TCP, Bluetooth, USB serial or WebSocket, stores a saved link, the volume and mute, the headphone mode and the palette choice on the device, writes a local log, and sends nothing to the mesh. Android and desktop builds from CI also fetch `update.properties`, and the `update-notes.tsv` of a newer build it names, from this repository's GitHub releases, and download the build it names only when asked. The security surface is the data it accepts from a node, what it keeps locally and the update.
 
 An update is trusted as far as HTTPS and this repository's releases are: the manifest carries each file's SHA-256, and the file must match it. On Android the package must also carry the installed app's signing key and a higher version code. The desktop jar is not signed, so its digest guards against a damaged download, not against a replaced release. `AETHER_UPDATE_MANIFEST` points the check at another manifest for testing, and whoever sets it chooses what is installed.
 

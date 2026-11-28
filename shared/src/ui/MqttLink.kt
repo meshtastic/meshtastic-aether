@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.io.bytestring.encodeToByteString
+import org.meshtastic.aether.getPlatform
 import org.meshtastic.aether.mesh.BrokerState
 import org.meshtastic.aether.mesh.ChannelKeys
 import org.meshtastic.aether.mesh.MqttFeed
@@ -15,7 +16,6 @@ import org.meshtastic.aether.mesh.MqttFrame
 import org.meshtastic.aether.mesh.MqttMeshSource
 import org.meshtastic.aether.mesh.mqttSubscriptions
 import org.meshtastic.aether.mesh.normalizeRootTopic
-import org.meshtastic.aether.getPlatform
 import org.meshtastic.aether.mqttTransports
 import org.meshtastic.mqtt.ConnectionState
 import org.meshtastic.mqtt.MqttClient

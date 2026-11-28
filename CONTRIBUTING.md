@@ -63,12 +63,13 @@ cd meshtastic-aether
 |---|---|
 | Build every target that compiles on this OS | `./kotlin build` |
 | Full check (the tests and detekt) | `./kotlin check` |
-| Lint only; a finding is fixed in code, never baselined | `./kotlin check detekt` |
-| Shared tests on the JVM | `./kotlin test -m shared -p jvm` |
-| Shared tests on Wasm, when shared code changed (check the output for `ERROR` lines) | `./kotlin test -m shared -p wasmJs` |
+| Lint only, ktlint's formatting rules included; a finding is fixed in code, never baselined | `./kotlin check detekt` |
+| Apply ktlint's formatting fixes | `./kotlin do formatKotlin` |
+| Engine and shared tests on the JVM | `./kotlin test -m engine -m shared -p jvm` |
+| Engine and shared tests on Wasm, when either changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |
 | `BuildInfo` generator tests | `./kotlin test -m build-info` |
-| JVM line coverage of shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
+| JVM line coverage of engine, shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
 | Build the iOS app (macOS) | `./kotlin build -m iosApp` |
 | Run the desktop app | `./kotlin run -m desktopApp` |
 | Run the web app | `./kotlin run -m webApp` |
@@ -81,7 +82,7 @@ cd meshtastic-aether
 
 ## CI and dependency updates
 
-`.github/workflows/ci.yml` runs the same gate as above on Linux (build every module, shared tests on JVM and Wasm, tools tests, the `BuildInfo` generator tests, detekt, the Kotlin/Native test-name check and the changelog fragment check) and the shared tests on the iOS simulator on macOS. The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
+`.github/workflows/ci.yml` runs the same gate as above on Linux (build every module, engine and shared tests on JVM and Wasm, tools tests, the `BuildInfo` generator tests, detekt, the Kotlin/Native test-name check and the changelog fragment check) and the engine and shared tests on the iOS simulator on macOS. The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
 
 Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` policy. Non-major updates automerge once the required CI checks pass. Kotlin and Compose in `common.module-template.yaml` are read by regex managers and grouped with the catalog, and Kotlin stays on the meshtastic-sdk's compiler. The toolchain itself is updated by `./kotlin update`, which rewrites the wrapper's version and checksum together: `.github/workflows/toolchain-update.yml` runs it nightly and opens a pull request for a person to merge.
 
@@ -100,7 +101,7 @@ Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` 
 3. Make the change:
    - Add tests where there is behavior to verify. A test names the regression it catches, and its expected values come from music theory, the design documents, the proto or the design standards, never from running the code under test.
    - Update `docs/` and `README.md` if the change touches behavior, flags or design.
-   - Run `./kotlin check`, plus `./kotlin test -m shared -p wasmJs` when shared code changed, and fix anything red.
+   - Run `./kotlin check`, plus `./kotlin test -m engine -m shared -p wasmJs` when engine or shared code changed, and fix anything red.
 4. Sign off every commit (`git commit -s`).
 5. Open the PR and fill in the template.
 6. Iterate on review. PRs are squash-merged, so intermediate commits don't need to be tidy, but each PR lands as one coherent commit.

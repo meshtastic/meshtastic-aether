@@ -5,10 +5,10 @@ package org.meshtastic.aether.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -38,6 +38,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.io.IOException
 import org.meshtastic.aether.ble.BleChooserException
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.ble.RadioList
@@ -45,7 +46,6 @@ import org.meshtastic.aether.ble.bleChooser
 import org.meshtastic.aether.ble.bleScan
 import org.meshtastic.aether.ble.ensureBlePermissions
 import org.meshtastic.aether.log.Log
-import kotlinx.io.IOException
 import org.meshtastic.sdk.MeshtasticException
 
 /**
