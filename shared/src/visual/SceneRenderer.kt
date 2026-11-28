@@ -37,8 +37,11 @@ private const val WHITE_SHARE = 0.5
 private const val GRADIENT_CENTER = 0.5f
 private const val BOTTOM_HUE_OFFSET_DEG = 20.0
 
-private const val MIN_HAZE = 0.005
-private const val HAZE_SPREAD = 1.4f
+internal const val MIN_HAZE = 0.005
+internal const val HAZE_SPREAD = 1.4f
+
+/** The haze's opacity at its centre for a full haze of 1. */
+internal const val HAZE_ALPHA = 0.12
 
 /** The anchor ring's radius as a fraction of the scene radius, breathing from 0.9 to 1.1 of it. */
 private const val ANCHOR_RING = 0.035f
@@ -58,20 +61,20 @@ internal const val PULSE_TAIL = 0.25f
 internal const val PULSE_ALPHA = 0.85f
 internal const val ARRIVED_PULSE_ALPHA = 0.4f
 
-private const val RIPPLE_ALPHA = 0.8f
-private const val ECHO_RIPPLE_ALPHA = 0.35f
-private const val RIPPLE_REACH = 0.12f
-private const val RIPPLE_REACH_PER_STRENGTH = 0.25f
+internal const val RIPPLE_ALPHA = 0.8f
+internal const val ECHO_RIPPLE_ALPHA = 0.35f
+internal const val RIPPLE_REACH = 0.12f
+internal const val RIPPLE_REACH_PER_STRENGTH = 0.25f
 
 /**
  * Each extra ring of a long text is this fraction of the radius smaller than the one outside it, and this much
  * fainter.
  */
-private const val RING_INSET = 0.22f
-private const val RING_FADE = 0.3f
+internal const val RING_INSET = 0.22f
+internal const val RING_FADE = 0.3f
 
 /** A dashed ring is this many dashes with a gap after each. */
-private const val DASH_COUNT = 16
+internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
 
 private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
@@ -133,7 +136,7 @@ internal class SceneRenderer {
         if (scene.haze > MIN_HAZE) {
             val center = Offset(screen.cx, screen.cy)
             val hazeRadius = screen.radius * HAZE_SPREAD
-            val hazeColor = desaturate(palette.haze, sat).copy(alpha = (scene.haze * 0.12 * dim).toFloat())
+            val hazeColor = desaturate(palette.haze, sat).copy(alpha = (scene.haze * HAZE_ALPHA * dim).toFloat())
             drawCircle(
                 Brush.radialGradient(listOf(hazeColor, Color.Transparent), center = center, radius = hazeRadius),
                 radius = hazeRadius,

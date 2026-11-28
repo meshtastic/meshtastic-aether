@@ -53,7 +53,7 @@ class AppNavTest {
     fun `picking a second topic replaces the first so one Back returns to the list`() {
         val stack = mutableListOf<Screen>(Screen.Connect, Screen.SettingsHome)
         assertNull(stack.shownTopic())
-        stack.showTopic(SettingsTopic.Updates)
+        stack.showTopic(SettingsTopic.About)
         stack.showTopic(SettingsTopic.Midi)
         assertEquals(SettingsTopic.Midi, stack.shownTopic())
         assertEquals(listOf(Screen.Connect, Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi)), stack)

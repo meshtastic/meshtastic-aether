@@ -417,15 +417,19 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     private val lock = Any()
     private var stagedSprites = FloatArray(0)
     private var stagedLines = FloatArray(0)
+    private var stagedRings = FloatArray(0)
     private var stagedSpriteCount = 0
     private var stagedLineCount = 0
+    private var stagedRingCount = 0
     private var staged = 0L
     private var uploaded = -1L
 
     private var spriteData: FloatBuffer = floats(0)
     private var lineData: FloatBuffer = floats(0)
+    private var ringData: FloatBuffer = floats(0)
     private var spriteCount = 0
     private var lineCount = 0
+    private var ringCount = 0
 
     /** How much of the camera image shows under the cloud, 0 to 1; set from the UI thread. */
     @Volatile var cameraBrightness = DEFAULT_CAMERA_BRIGHTNESS
@@ -465,26 +469,35 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     private var cameraDim = 0
     private var spriteProg = 0
     private var lineProg = 0
+    private var ringProg = 0
     private var spriteVao = 0
     private var lineVao = 0
+    private var ringVao = 0
     private var spriteBuf = 0
     private var lineBuf = 0
+    private var ringBuf = 0
     private var spriteView = 0
     private var spriteProj = 0
     private var lineView = 0
     private var lineProj = 0
+    private var ringView = 0
+    private var ringProj = 0
 
     /** Copies this frame's arrays for the GL thread; grows the copies only when a frame outgrows them. */
     fun stage(frame: SpatialFrame) {
         val spriteFloats = frame.spriteCount * SpatialFrame.SPRITE_STRIDE
         val lineFloats = frame.lineVertexCount * SpatialFrame.LINE_STRIDE
+        val ringFloats = frame.ringCount * SpatialFrame.RING_STRIDE
         synchronized(lock) {
             if (stagedSprites.size < spriteFloats) stagedSprites = FloatArray(frame.sprites.size)
             if (stagedLines.size < lineFloats) stagedLines = FloatArray(frame.lines.size)
+            if (stagedRings.size < ringFloats) stagedRings = FloatArray(frame.rings.size)
             System.arraycopy(frame.sprites, 0, stagedSprites, 0, spriteFloats)
             System.arraycopy(frame.lines, 0, stagedLines, 0, lineFloats)
+            System.arraycopy(frame.rings, 0, stagedRings, 0, ringFloats)
             stagedSpriteCount = frame.spriteCount
             stagedLineCount = frame.lineVertexCount
+            stagedRingCount = frame.ringCount
             staged++
         }
     }
@@ -505,15 +518,17 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         cameraUv = GLES30.glGetAttribLocation(cameraProg, "aUv")
         cameraDim = GLES30.glGetUniformLocation(cameraProg, "uDim")
 
-        val ids = IntArray(3)
+        val ids = IntArray(4)
         spriteProg = program(SPRITE_VS, SPRITE_FS)
-        GLES30.glGenVertexArrays(2, ids, 0)
+        GLES30.glGenVertexArrays(3, ids, 0)
         spriteVao = ids[0]
         lineVao = ids[1]
-        GLES30.glGenBuffers(3, ids, 0)
+        ringVao = ids[2]
+        GLES30.glGenBuffers(4, ids, 0)
         val cornerBuf = ids[0]
         spriteBuf = ids[1]
         lineBuf = ids[2]
+        ringBuf = ids[3]
         GLES30.glBindVertexArray(spriteVao)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, cornerBuf)
         val corners = floats(8).apply { put(QUAD).flip() }
@@ -528,11 +543,22 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, lineBuf)
         attribute(lineProg, "aPlace", 3, SpatialFrame.LINE_STRIDE, 0, 0)
         attribute(lineProg, "aColor", 4, SpatialFrame.LINE_STRIDE, 3, 0)
+        ringProg = program(RING_VS, RING_FS)
+        GLES30.glBindVertexArray(ringVao)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, cornerBuf)
+        attribute(ringProg, "aCorner", 2, 2, 0, 0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ringBuf)
+        attribute(ringProg, "aPlace", 4, SpatialFrame.RING_STRIDE, 0, 1)
+        attribute(ringProg, "aWidth", 1, SpatialFrame.RING_STRIDE, SpatialFrame.RING_WIDTH, 1)
+        attribute(ringProg, "aColor", 4, SpatialFrame.RING_STRIDE, SpatialFrame.RING_RED, 1)
+        attribute(ringProg, "aDashes", 1, SpatialFrame.RING_STRIDE, SpatialFrame.RING_DASHES, 1)
         GLES30.glBindVertexArray(0)
         spriteView = GLES30.glGetUniformLocation(spriteProg, "uView")
         spriteProj = GLES30.glGetUniformLocation(spriteProg, "uProj")
         lineView = GLES30.glGetUniformLocation(lineProg, "uView")
         lineProj = GLES30.glGetUniformLocation(lineProg, "uProj")
+        ringView = GLES30.glGetUniformLocation(ringProg, "uView")
+        ringProj = GLES30.glGetUniformLocation(ringProg, "uProj")
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -647,13 +673,17 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             uploaded = staged
             spriteCount = stagedSpriteCount
             lineCount = stagedLineCount
+            ringCount = stagedRingCount
             spriteData = fill(spriteData, stagedSprites, spriteCount * SpatialFrame.SPRITE_STRIDE)
             lineData = fill(lineData, stagedLines, lineCount * SpatialFrame.LINE_STRIDE)
+            ringData = fill(ringData, stagedRings, ringCount * SpatialFrame.RING_STRIDE)
         }
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, spriteBuf)
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, spriteData.limit() * 4, spriteData, GLES30.GL_DYNAMIC_DRAW)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, lineBuf)
         GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, lineData.limit() * 4, lineData, GLES30.GL_DYNAMIC_DRAW)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ringBuf)
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, ringData.limit() * 4, ringData, GLES30.GL_DYNAMIC_DRAW)
     }
 
     private fun drawCamera() {
@@ -682,6 +712,11 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         GLES30.glUniformMatrix4fv(lineView, 1, false, viewModel, 0)
         GLES30.glBindVertexArray(lineVao)
         GLES30.glDrawArrays(GLES30.GL_LINES, 0, lineCount)
+        GLES30.glUseProgram(ringProg)
+        GLES30.glUniformMatrix4fv(ringProj, 1, false, proj, 0)
+        GLES30.glUniformMatrix4fv(ringView, 1, false, viewModel, 0)
+        GLES30.glBindVertexArray(ringVao)
+        GLES30.glDrawArraysInstanced(GLES30.GL_TRIANGLE_STRIP, 0, 4, ringCount)
         GLES30.glUseProgram(spriteProg)
         GLES30.glUniformMatrix4fv(spriteProj, 1, false, proj, 0)
         GLES30.glUniformMatrix4fv(spriteView, 1, false, viewModel, 0)
@@ -798,6 +833,48 @@ in vec4 vColor;
 out vec4 color;
 void main() {
   color = vec4(vColor.rgb * vColor.a, vColor.a);
+}"""
+        const val RING_VS = """#version 300 es
+uniform mat4 uProj;
+uniform mat4 uView;
+in vec2 aCorner;
+in vec4 aPlace;
+in float aWidth;
+in vec4 aColor;
+in float aDashes;
+out vec2 vMeters;
+out float vRadius;
+out float vWidth;
+out vec4 vColor;
+out float vDashes;
+void main() {
+  float extent = aPlace.w + aWidth;
+  vec4 eye = uView * vec4(aPlace.xyz, 1.0);
+  eye.xy += aCorner * extent;
+  gl_Position = uProj * eye;
+  vMeters = aCorner * extent;
+  vRadius = aPlace.w;
+  vWidth = aWidth;
+  vColor = aColor;
+  vDashes = aDashes;
+}"""
+        const val RING_FS = """#version 300 es
+precision highp float;
+in vec2 vMeters;
+in float vRadius;
+in float vWidth;
+in vec4 vColor;
+in float vDashes;
+out vec4 color;
+void main() {
+  float d = length(vMeters);
+  float pixel = max(fwidth(d), 1e-6);
+  float x = d - vRadius;
+  float band = 0.5 * vWidth;
+  float cover = clamp((min(x + 0.5 * pixel, band) - max(x - 0.5 * pixel, -band)) / pixel, 0.0, 1.0);
+  if (vDashes > 0.5 && fract((atan(vMeters.y, vMeters.x) / 6.2831853 + 0.5) * vDashes) > 0.5) cover = 0.0;
+  float a = vColor.a * cover;
+  color = vec4(vColor.rgb * a, a);
 }"""
     }
 }
