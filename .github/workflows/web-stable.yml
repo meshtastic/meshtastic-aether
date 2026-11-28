@@ -67,6 +67,7 @@ jobs:
         run: |
           curl -fsSI https://aether.meshtastic.org/webApp.wasm | head -1
           curl -fsS https://aether.meshtastic.org/ | grep -q webApp.mjs
+          curl -fsS https://aether.meshtastic.org/connections | grep -q webApp.mjs
 
       - name: Summarize
         env:

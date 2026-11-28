@@ -9,6 +9,7 @@ import org.meshtastic.aether.mesh.DemoCapture
 import org.meshtastic.aether.mesh.DemoMeshSource
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.ui.AmbientEngine
+import org.meshtastic.aether.ui.DeepLink
 import org.meshtastic.aether.ui.LOCAL_NETWORK_DENIED
 import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.ui.LinkKind
@@ -156,6 +157,16 @@ internal class AppSession(
     /** Plays [session], ending any running one. */
     fun begin(session: Session) {
         host.start(session, engineFor(session))
+    }
+
+    /**
+     * Acts on a deep link that arrived while the app runs: ends any session, then shows the connect screen, asking to
+     * connect when [link] names a connection.
+     */
+    fun open(link: DeepLink) {
+        stop()
+        failure = null
+        pending = (link as? DeepLink.Connect)?.let { PendingConnect.confirm(it.link) }
     }
 
     /** Back to the connect screen, with no reconnect pending. */

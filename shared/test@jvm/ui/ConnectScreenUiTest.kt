@@ -26,6 +26,8 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performClick
@@ -234,6 +236,26 @@ class ConnectScreenUiTest {
         show(PendingConnect(LinkChoice.Tcp("saved.local", 1), Countdown(5)), chosen = chosen)
         onNodeWithText("Connect now").performClick()
         assertEquals(listOf<LinkChoice>(LinkChoice.Tcp("node.local", 4403)), chosen)
+    }
+
+    // A deep link asks before connecting, like meshtastic-android, and Connect uses the link it named.
+    @Test
+    fun `a deep link asks and Connect uses its link`() = runComposeUiTest {
+        val chosen = mutableListOf<LinkChoice>()
+        val link = LinkChoice.WebSocket("wss://node.example/ws")
+        show(PendingConnect.confirm(link), chosen = chosen)
+        onNodeWithText("Connect to wss://node.example/ws?").assertExists()
+        onNodeWithText("Connect now").assertDoesNotExist()
+        // The banner's Connect comes before the pane's own.
+        onAllNodesWithText("Connect").onFirst().performClick()
+        assertEquals(listOf<LinkChoice>(link), chosen)
+    }
+
+    @Test
+    fun `a deep link to a tcp node fills the network fields`() = runComposeUiTest {
+        show(PendingConnect.confirm(LinkChoice.Tcp("10.1.2.3", 4404)))
+        onNodeWithText("10.1.2.3").assertExists()
+        onNodeWithText("4404").assertExists()
     }
 
     @Test

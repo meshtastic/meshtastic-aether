@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.meshtastic.aether",
+      "sha256_cert_fingerprints": [
+        "F1:22:BD:94:39:CF:2E:2F:F0:4A:35:16:A8:D6:15:B3:E4:31:6F:F4:35:8A:66:21:2D:94:4D:48:F7:1B:F0:DF"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "org.meshtastic.aether.snapshot",
+      "sha256_cert_fingerprints": [
+        "F1:22:BD:94:39:CF:2E:2F:F0:4A:35:16:A8:D6:15:B3:E4:31:6F:F4:35:8A:66:21:2D:94:4D:48:F7:1B:F0:DF"
+      ]
+    }
+  }
+]

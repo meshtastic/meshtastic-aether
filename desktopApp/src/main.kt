@@ -22,6 +22,8 @@ import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.launchLogLevel
+import org.meshtastic.aether.ui.launchPrompt
+import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.parseLaunchArgs
 import org.meshtastic.aether.update.DesktopLaunch
 import java.awt.Cursor
@@ -109,7 +111,8 @@ fun main(args: Array<String>) {
     Diagnostics.install(launchLogLevel(args))
     if (runWithoutWindow(args)) return
     val appArgs = DesktopLaunch.afterUpdate(args)
-    DesktopLaunch.args = appArgs
+    // A relaunch after an update keeps the flags but not a deep link, which was answered in the old process.
+    DesktopLaunch.args = appArgs.filter { parseDeepLink(it) == null }
     val launch = parseLaunchArgs(appArgs.toTypedArray())
     KeepAwake.start()
     val icon = loadIcon()
@@ -145,6 +148,7 @@ fun main(args: Array<String>) {
                     launchedFullscreen = launch.fullscreen,
                     ask = launch.ask,
                     midi = launch.midi,
+                    prompt = launchPrompt(appArgs.toTypedArray()),
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,

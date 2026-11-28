@@ -76,7 +76,8 @@ private const val SECOND_MS = 1_000L
  * How the host launched the app. [link] skips the connect screen; [startupError] is a launch argument the host could
  * not read, shown as a failure on the connect screen. [look] is a launch flag that starts the brightness at that look's
  * place on the slider; with no flag and nothing saved a [launchedFullscreen] start uses the Projector look. [midi]
- * names a MIDI output the music also plays to.
+ * names a MIDI output the music also plays to. [prompt] is a deep link's connection: the connect screen asks before
+ * connecting to it.
  */
 @Immutable
 data class LaunchOptions(
@@ -86,6 +87,7 @@ data class LaunchOptions(
     val launchedFullscreen: Boolean = false,
     val ask: Boolean = false,
     val midi: String? = null,
+    val prompt: LinkChoice? = null,
 )
 
 /**
@@ -158,6 +160,7 @@ internal fun AppRoot(
             )
         }
         LaunchedEffect(app.session, started) { if (started) backStack.follow(app.session) }
+        IncomingLink(app, started, backStack)
         AutoConnect(app, started, saved)
         val engine = sessions.running?.engine
         val content = rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine)
@@ -260,7 +263,8 @@ private fun rememberOpening(
             autoConnectLink(settings.link, launch.ask, platform.autoConnects, initialLink != null, launchError != null)
         }
         val failure = launchError ?: startup?.exceptionOrNull()?.let(::startFailureText)
-        val pending = saved?.let { PendingConnect(it, Countdown(AUTO_CONNECT_SECONDS)) }
+        val asked = launch.prompt?.takeUnless { resumed }?.let(PendingConnect::confirm)
+        val pending = asked ?: saved?.let { PendingConnect(it, Countdown(AUTO_CONNECT_SECONDS)) }
         val app = AppSession(settings, sessions, { createEngine(it, platform, env.midiChoice()) }, failure, pending)
         Opening(app, saved, startup?.getOrNull())
     }

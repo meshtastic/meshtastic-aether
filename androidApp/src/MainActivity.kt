@@ -24,7 +24,11 @@ import kotlinx.coroutines.launch
 import org.meshtastic.aether.ble.AndroidBlePermissions
 import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.ui.DeepLink
+import org.meshtastic.aether.ui.IncomingLinks
 import org.meshtastic.aether.ui.launchLogLevel
+import org.meshtastic.aether.ui.parseDeepLink
+import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseLaunchArgs
 
 class MainActivity : ComponentActivity() {
@@ -65,12 +69,20 @@ class MainActivity : ComponentActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         val launchArgs = launchArgsFrom(intent)
         val launch = parseLaunchArgs(launchArgs)
+        // A link that reopens the window over a running session is acted on like one sent to the open window.
+        if (Playback.sessions.isRunning) deepLinkFrom(intent)?.let(IncomingLinks::post)
         Diagnostics.install(launchLogLevel(launchArgs))
         val isTelevision = (getSystemService(UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         val spatial = xrSpatialHost(this)?.let { it::enter } ?: phoneArSpatialHost(this, isTelevision)?.let { it::enter }
         setContent {
             App(
-                launch = LaunchOptions(link = launch.link, startupError = launch.error, look = launch.look, ask = launch.ask),
+                launch = LaunchOptions(
+                    link = launch.link,
+                    startupError = launch.error,
+                    look = launch.look,
+                    ask = launch.ask,
+                    prompt = launchPrompt(launchArgs),
+                ),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {
                         null
@@ -95,6 +107,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** A deep link sent to the open window (the activity is singleTop). */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLinkFrom(intent)?.let(IncomingLinks::post)
+    }
+
     private fun startPlayback() {
         try {
             startForegroundService(Intent(this, PlaybackService::class.java))
@@ -107,9 +126,10 @@ class MainActivity : ComponentActivity() {
 /**
  * The desktop flags, from intent extras, so a TV with no keyboard can be started from adb:
  * `am start -n org.meshtastic.aether/.MainActivity --es tcp host:port` (also `--es serial <port>`, `--ez demo true`, `--ez replay true`,
- * `--es look oled`, `--ez ask true`, `--es log_level debug`).
+ * `--es look oled`, `--ez ask true`, `--es log_level debug`). A deep link's URI comes along as it would on the desktop command line.
  */
 internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = buildList {
+    intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { add(it) }
     intent?.getStringExtra("tcp")?.let { add("--tcp"); add(it) }
     intent?.getStringExtra("serial")?.let { add("--serial"); add(it) }
     intent?.getStringExtra("look")?.let { add("--look"); add(it) }
@@ -118,6 +138,10 @@ internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = bu
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")
 }.toTypedArray()
+
+/** The deep link a VIEW intent carries, or null. */
+private fun deepLinkFrom(intent: Intent?): DeepLink? =
+    intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let(::parseDeepLink)
 
 private val BLE_PERMISSIONS: Array<String> =
     if (android.os.Build.VERSION.SDK_INT >= 31) {
