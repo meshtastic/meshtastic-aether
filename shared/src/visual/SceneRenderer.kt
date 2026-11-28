@@ -13,13 +13,18 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.layer.CompositingStrategy
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlin.math.sqrt
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.readyToDraw
 import org.meshtastic.aether.theme.AmbientPalette
 import org.meshtastic.aether.ui.AmbientEngine
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 private const val DITHER_SIZE = 96
 private const val DITHER_SEED = 77L
@@ -78,6 +83,9 @@ internal const val RING_FADE = 0.3f
 internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
 
+/** The halo layer is drawn at this fraction of the frame's width and height, then scaled back up. */
+private const val HALO_LAYER_SCALE = 4f
+
 private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
 /** Draws one frame of the scene. Holds every buffer a frame needs, so a steady frame allocates nothing new. */
@@ -96,7 +104,17 @@ internal class SceneRenderer {
     private var sat = 1.0
     private var dp1 = 1f
 
-    fun draw(scope: DrawScope, engine: AmbientEngine, scene: SceneModel, palette: AmbientPalette) {
+    /**
+     * Draws the frame into [scope]. [haloLayer] is where the orb halos are drawn at a fraction of the resolution:
+     * they are soft enough that scaling them up shows nothing, and a TV's GPU spends most of a frame filling them.
+     */
+    fun draw(
+        scope: DrawScope,
+        engine: AmbientEngine,
+        scene: SceneModel,
+        palette: AmbientPalette,
+        haloLayer: GraphicsLayer,
+    ) {
         colors.use(palette)
         val t = engine.playbackSeconds()
         val minute = scene.minuteOfDay
@@ -113,7 +131,8 @@ internal class SceneRenderer {
             screen.projectOrbs()
             drawEdges(scene, palette)
             drawAnchor(scene, palette)
-            drawOrbs(scene)
+            drawHalos(scene, haloLayer)
+            drawCores(scene)
             drawPulses(scene)
             drawRipples(scene, palette)
         }
@@ -175,16 +194,39 @@ internal class SceneRenderer {
         )
     }
 
-    private fun DrawScope.drawOrbs(scene: SceneModel) {
+    /** Every orb's halo, far to near, into [layer] at 1/[HALO_LAYER_SCALE] of the frame, then the layer scaled up. */
+    private fun DrawScope.drawHalos(scene: SceneModel, layer: GraphicsLayer) {
+        val radius = screen.radius
+        val inv = 1f / HALO_LAYER_SCALE
+        layer.compositingStrategy = CompositingStrategy.Offscreen
+        layer.pivotOffset = Offset.Zero
+        layer.scaleX = HALO_LAYER_SCALE
+        layer.scaleY = HALO_LAYER_SCALE
+        val small = IntSize(
+            ceil(size.width * inv).toInt().coerceAtLeast(1),
+            ceil(size.height * inv).toInt().coerceAtLeast(1),
+        )
+        layer.record(small) {
+            for (idx in 0 until screen.orbCount) {
+                val o = screen.orbAt(idx) ?: continue
+                look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
+                val c = Offset(o.projX.toFloat() * inv, o.projY.toFloat() * inv)
+                val r = radius * look.haloRadius * o.projScale.toFloat() * inv
+                halos.draw(this, c, r, look.haloColor, look.haloAlpha * dim)
+            }
+        }
+        drawLayer(layer)
+    }
+
+    /** Every orb's crisp core, far to near, over all the halos. */
+    private fun DrawScope.drawCores(scene: SceneModel) {
         val radius = screen.radius
         val minCore = 1.5.dp.toPx()
         for (idx in 0 until screen.orbCount) {
             val o = screen.orbAt(idx) ?: continue
             look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
-            val s = o.projScale.toFloat()
             val c = Offset(o.projX.toFloat(), o.projY.toFloat())
-            halos.draw(this, c, radius * look.haloRadius * s, look.haloColor, look.haloAlpha * dim)
-            val coreR = maxOf(minCore, radius * look.coreGlowRadius) * look.coreScale * s
+            val coreR = maxOf(minCore, radius * look.coreGlowRadius) * look.coreScale * o.projScale.toFloat()
             drawCircle(look.color.copy(alpha = look.coreAlpha * coreDim), radius = coreR, center = c)
         }
     }
