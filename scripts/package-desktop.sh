@@ -59,7 +59,7 @@ mkdir -p "$work/in" "$out"
 cp "$jar" "$work/in/aether.jar"
 
 # What the Compose desktop app and the SDK transports load; `jdeps` over the jar's libraries is the check for a new one.
-modules=java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.sql,jdk.unsupported,jdk.crypto.ec
+modules=java.base,java.desktop,java.instrument,java.logging,java.management,java.naming,java.net.http,java.prefs,java.sql,jdk.httpserver,jdk.unsupported,jdk.crypto.ec
 "$jdk/bin/jlink" --add-modules "$modules" --strip-debug --no-header-files --no-man-pages --output "$work/runtime"
 
 common=(--input "$work/in" --main-jar aether.jar --runtime-image "$work/runtime"

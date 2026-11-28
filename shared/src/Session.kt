@@ -8,9 +8,8 @@ import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.mesh.DemoCapture
 import org.meshtastic.aether.mesh.DemoMeshSource
 import org.meshtastic.aether.mesh.MeshSource
-import org.meshtastic.aether.ui.LOCAL_NETWORK_DENIED
-
 import org.meshtastic.aether.ui.AmbientEngine
+import org.meshtastic.aether.ui.LOCAL_NETWORK_DENIED
 import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.ui.LinkKind
 import org.meshtastic.aether.ui.LiveLink

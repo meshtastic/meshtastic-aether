@@ -28,7 +28,6 @@ private const val MINUTES_PER_DAY = 1440.0
 fun timeHueOffset(minuteOfDay: Int): Double =
     TIME_HUE_SWING_DEG * sin(2 * PI * (minuteOfDay - DAWN_MINUTE) / MINUTES_PER_DAY)
 
-
 /** [c] with its hue rotated by [hueDeg], saturation scaled by [saturation] and brightness by [value]. */
 fun shiftColor(c: Color, hueDeg: Double, saturation: Double, value: Double): Color {
     val r = c.red.toDouble()

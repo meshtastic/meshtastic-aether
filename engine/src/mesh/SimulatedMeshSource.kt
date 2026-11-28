@@ -370,7 +370,13 @@ class SimulatedMeshSource(
         for (n in nodes) {
             emit(
                 MeshEvent.NodeSeen(
-                    n.num, n.name, n.position, true, nowMillis(), role = n.device.role, hardware = n.device.hardware,
+                    n.num,
+                    n.name,
+                    n.position,
+                    true,
+                    nowMillis(),
+                    role = n.device.role,
+                    hardware = n.device.hardware,
                 ),
             )
         }
@@ -387,8 +393,15 @@ class SimulatedMeshSource(
             var idx = -1
             var hidx = -1
             var next = minOf(envDue, vitalsDue, statsDue)
-            for (i in due.indices) if (due[i] < next) { next = due[i]; idx = i }
-            for (i in healthDue.indices) if (healthDue[i] < next) { next = healthDue[i]; hidx = i; idx = -1 }
+            for (i in due.indices) if (due[i] < next) {
+                next = due[i]
+                idx = i
+            }
+            for (i in healthDue.indices) if (healthDue[i] < next) {
+                next = healthDue[i]
+                hidx = i
+                idx = -1
+            }
             if (next > now) delay(((next - now) / speed).toLong().coerceAtLeast(0))
             now = next
             when {

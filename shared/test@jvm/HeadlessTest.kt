@@ -1,0 +1,87 @@
+package org.meshtastic.aether
+
+import org.meshtastic.aether.ble.BleRadio
+import org.meshtastic.aether.midi.MidiChoice
+import org.meshtastic.aether.ui.LinkChoice
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
+
+class HeadlessTest {
+    private val outputs = listOf("Gervill", "VirMIDI [hw:1,0,0]", "Surge XT")
+
+    private fun ready(vararg args: String, saved: LinkChoice? = null, midi: MidiChoice = MidiChoice()): HeadlessPlan =
+        assertIs<HeadlessResolution.Ready>(headlessPlan(arrayOf("--headless", *args), saved, midi, outputs)).plan
+
+    private fun refused(vararg args: String, saved: LinkChoice? = null, midi: MidiChoice = MidiChoice()): String =
+        assertIs<HeadlessResolution.Refused>(headlessPlan(arrayOf("--headless", *args), saved, midi, outputs)).message
+
+    @Test
+    fun `a midi flag plays to that output only with no sound card`() {
+        val plan = ready("--demo", "--midi", "virmidi")
+        assertEquals(LinkChoice.Demo, plan.link)
+        assertEquals("virmidi", plan.midi.output)
+        assertTrue(plan.midiOnly)
+    }
+
+    // The saved release and latency are the person's tuning for their synth; a launch flag names only the output.
+    @Test
+    fun `the saved midi choices apply with the flag naming the output`() {
+        val saved = MidiChoice(output = "Surge XT", releaseSeconds = 8.0, latencyMillis = 30)
+        val plan = ready("--tcp", "node.local", "--midi", "VirMIDI", midi = saved)
+        assertEquals(LinkChoice.Tcp("node.local", 4403), plan.link)
+        assertEquals(MidiChoice(output = "VirMIDI", releaseSeconds = 8.0, latencyMillis = 30), plan.midi)
+    }
+
+    @Test
+    fun `play alongside keeps the sound card and the built-in synth`() {
+        val plan = ready("--demo", midi = MidiChoice(output = "Surge XT", playAlongside = true))
+        assertFalse(plan.midiOnly)
+    }
+
+    @Test
+    fun `no midi output plays to the speakers`() {
+        val plan = ready("--replay")
+        assertEquals(null, plan.midi.output)
+        assertFalse(plan.midiOnly)
+    }
+
+    @Test
+    fun `the saved connection opens when no flag names one`() {
+        assertEquals(LinkChoice.Tcp("10.0.0.5", 4403), ready(saved = LinkChoice.Tcp("10.0.0.5", 4403)).link)
+        assertEquals(LinkChoice.Demo, ready("--demo", saved = LinkChoice.Tcp("10.0.0.5", 4403)).link)
+    }
+
+    // A server has no screen to fall back to, so every way the window app would ask must instead say why it stops.
+    @Test
+    fun `a run with nothing to open or ask on is refused with the reason`() {
+        assertTrue("--demo" in refused())
+        assertTrue("--ask" in refused("--ask", "--demo"))
+        assertTrue("--tcp" in refused("--tcp", "host:99999"))
+        assertTrue("Bluetooth" in refused(saved = LinkChoice.Ble(BleRadio("Node", null, "AA:BB", Unit))))
+    }
+
+    // A missing output would otherwise run silently with no sound card; the refusal lists what is there.
+    @Test
+    fun `a midi output that is not there is refused with the outputs listed`() {
+        val message = refused("--demo", "--midi", "Pianoteq")
+        assertTrue("Pianoteq" in message)
+        assertTrue("Surge XT" in message)
+        val saved = refused("--demo", midi = MidiChoice(output = "Unplugged"))
+        assertTrue("Unplugged" in saved)
+    }
+
+    // A stream carries the built-in synth, so MIDI alongside it must not switch the synth off.
+    @Test
+    fun `a stream plays the built-in synth even with a midi output`() {
+        assertEquals(DEFAULT_STREAM_PORT, ready("--demo", "--stream").streamPort)
+        assertEquals(DEFAULT_STREAM_PORT, ready("--stream", "--demo").streamPort)
+        val plan = ready("--demo", "--stream", "9000", "--midi", "VirMIDI")
+        assertEquals(9000, plan.streamPort)
+        assertFalse(plan.midiOnly)
+        assertTrue("--stream" in refused("--demo", "--stream", "70000"))
+        assertTrue("--stream" in refused("--demo", "--stream", "radio"))
+    }
+}

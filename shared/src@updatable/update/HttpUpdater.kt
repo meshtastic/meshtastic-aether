@@ -27,6 +27,7 @@ private fun checkFailed(previous: UpdateState, e: Exception): UpdateState {
     Log.w(TAG, "check failed: ${e.message}")
     return if (previous is UpdateState.Available) previous else UpdateState.Failed
 }
+
 /**
  * An offered build with what changed since [runningCode], from the notes [fetch] reads beside its files when [latest]
  * lists them. The notes are optional: a missing or unreadable file gives no changes and never fails the check.
@@ -54,8 +55,10 @@ private suspend fun withChanges(
 
 private const val CONNECT_TIMEOUT_MS = 15_000
 private const val READ_TIMEOUT_MS = 30_000
+
 /** A release object lists every file with its uploader and the whole changelog section; a few tens of KB today. */
 private const val MAX_RESPONSE_BYTES = 1024 * 1024
+
 private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
 private const val READ_BUFFER_BYTES = 8 * 1024
 private const val FULL_PERCENT = 100

@@ -23,13 +23,13 @@ import org.meshtastic.aether.mesh.LinkState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.midi.MidiLiveOutput
+import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.Composer
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.Day
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Texture
-import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.synth.Synth
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.sdk.MeshtasticException
@@ -104,13 +104,15 @@ private fun dueFrame(rendered: Long, tickFrames: Long, sampleRate: Int): Long {
  * turns a failed link open into the line the person sees (the raw exception goes to the log only), and [midi] opens a
  * MIDI output at the sink's rate that also plays the music: the engine opens it when it starts running and closes it
  * once everything it started has stopped. While that output is open, [midiMutesBuiltIn] silences the built-in synth;
- * an output that fails to open leaves it playing.
+ * an output that fails to open leaves it playing. With [builtInSynth] false the built-in synth is left out entirely:
+ * nothing is scheduled on it or rendered, and the sink gets silence, for a sink that only keeps time.
  */
 class EngineOptions(
     val pinFormFull: Boolean = false,
     val failureText: (Throwable) -> String = { unreachableText(null) },
     val midi: ((sampleRate: Int) -> MidiLiveOutput?)? = null,
     val midiMutesBuiltIn: Boolean = true,
+    val builtInSynth: Boolean = true,
 )
 
 /**
@@ -135,6 +137,7 @@ class AmbientEngine(
 
     @Volatile private var builtInSilent = false
     private val midiMutesBuiltIn = options.midiMutesBuiltIn
+    private val builtInSynth = options.builtInSynth
     private val tickMillis = timing.tickMillis
     private val now = timing.now
     private val composerContext = timing.composerContext
@@ -182,6 +185,11 @@ class AmbientEngine(
         }
 
     private val renderer = BlockRenderer { out, frames ->
+        if (!builtInSynth) {
+            out.fill(0f, 0, 2 * frames)
+            rendered.addAndFetch(frames.toLong())
+            return@BlockRenderer
+        }
         synth.render(out, frames)
         val target = if (builtInSilent) 0f else Float.fromBits(gainBits.load())
         var g = smoothedGain
@@ -327,7 +335,7 @@ class AmbientEngine(
         val moment = localMoment(ms)
         val renderedNow = rendered.load()
         val out = composer.advance(renderedNow, lookaheadFrames, moment)
-        synth.schedule(out)
+        if (builtInSynth) synth.schedule(out)
         midi?.let {
             it.gain = Float.fromBits(gainBits.load())
             it.schedule(out)

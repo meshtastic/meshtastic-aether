@@ -26,7 +26,10 @@ internal class TraitBook {
         t.hardware = e.hardware ?: t.hardware
         val alt = e.position?.altitudeM
         if (alt != null && alt != t.altitudeM) {
-            t.altitudeM?.let { altitudeSum -= it; altitudeCount-- }
+            t.altitudeM?.let {
+                altitudeSum -= it
+                altitudeCount--
+            }
             t.altitudeM = alt
             altitudeSum += alt
             altitudeCount++
@@ -41,7 +44,10 @@ internal class TraitBook {
     }
 
     fun remove(node: Long) {
-        traits.remove(node)?.altitudeM?.let { altitudeSum -= it; altitudeCount-- }
+        traits.remove(node)?.altitudeM?.let {
+            altitudeSum -= it
+            altitudeCount--
+        }
     }
 
     fun meanAltitude(): Double? = if (altitudeCount > 0) altitudeSum / altitudeCount else null

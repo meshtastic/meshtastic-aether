@@ -1,9 +1,9 @@
 package org.meshtastic.aether.mood
 
-import kotlin.math.exp
-import kotlin.math.ln
 import org.meshtastic.aether.mesh.LinkState
 import org.meshtastic.aether.mesh.MeshEvent
+import kotlin.math.exp
+import kotlin.math.ln
 
 /**
  * The mood signals at one instant. Each signal is 0..1 with a confidence 0..1; a signal with no data holds its neutral
@@ -13,18 +13,28 @@ import org.meshtastic.aether.mesh.MeshEvent
  */
 data class MoodSnapshot(
     val nowMillis: Long,
-    val activity: Double, val activityConfidence: Double,
-    val reach: Double, val reachConfidence: Double,
-    val linkQuality: Double, val linkQualityConfidence: Double,
-    val senders: Double, val sendersConfidence: Double,
+    val activity: Double,
+    val activityConfidence: Double,
+    val reach: Double,
+    val reachConfidence: Double,
+    val linkQuality: Double,
+    val linkQualityConfidence: Double,
+    val senders: Double,
+    val sendersConfidence: Double,
     /** Median temperature over reporting nodes against its own 24 h range. */
-    val warmth: Double, val warmthConfidence: Double,
+    val warmth: Double,
+    val warmthConfidence: Double,
     /** Median wind speed as a fraction of 15 m/s. */
-    val wind: Double, val windConfidence: Double,
-    val pressureTrend: Double, val pressureTrendConfidence: Double,
-    val temperatureTrend: Double, val temperatureTrendConfidence: Double,
-    val batteryTrend: Double, val batteryTrendConfidence: Double,
-    val activityTrend: Double, val activityTrendConfidence: Double,
+    val wind: Double,
+    val windConfidence: Double,
+    val pressureTrend: Double,
+    val pressureTrendConfidence: Double,
+    val temperatureTrend: Double,
+    val temperatureTrendConfidence: Double,
+    val batteryTrend: Double,
+    val batteryTrendConfidence: Double,
+    val activityTrend: Double,
+    val activityTrendConfidence: Double,
     /** Nodes whose battery level changed over the 3 h window: the only ones the battery trend counts. */
     val batteryMovedNodes: Int,
     /** True when the mesh is quiet against its own history (or nothing is known yet) and the link is not warming up. */
@@ -187,7 +197,10 @@ class MeshMood {
             RotationTargets.chooseDirection(s.pressureTrend, s.temperatureTrend, s.batteryTrend, s.activityTrend)
         val tilt = RotationTargets.cappedTilt(
             RotationTargets.tiltDegrees(
-                s.pressureTrend.value, s.pressureTrend.confidence, s.reach.value, s.reach.confidence,
+                s.pressureTrend.value,
+                s.pressureTrend.confidence,
+                s.reach.value,
+                s.reach.confidence,
             ),
         )
         val wobble = RotationTargets.cappedWobble(tilt, RotationTargets.wobbleDegrees(s.wind, s.senders, s.channel))

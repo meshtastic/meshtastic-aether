@@ -75,7 +75,10 @@ class SdkMeshSource internal constructor(
                 val seen = info?.toNodeSeen(false, nowMillis()) ?: return@collect
                 val prev = last
                 if (prev == null || !prev.sameAs(seen)) {
-                    MeshEvent.Self(seen.node, seen.name, seen.position, nowMillis()).also { last = it; send(it) }
+                    MeshEvent.Self(seen.node, seen.name, seen.position, nowMillis()).also {
+                        last = it
+                        send(it)
+                    }
                 }
             }
         }

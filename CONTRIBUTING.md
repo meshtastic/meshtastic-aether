@@ -63,7 +63,8 @@ cd meshtastic-aether
 |---|---|
 | Build every target that compiles on this OS | `./kotlin build` |
 | Full check (the tests and detekt) | `./kotlin check` |
-| Lint only; a finding is fixed in code, never baselined | `./kotlin check detekt` |
+| Lint only, ktlint's formatting rules included; a finding is fixed in code, never baselined | `./kotlin check detekt` |
+| Apply ktlint's formatting fixes | `./kotlin do formatKotlin` |
 | Engine and shared tests on the JVM | `./kotlin test -m engine -m shared -p jvm` |
 | Engine and shared tests on Wasm, when either changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |
