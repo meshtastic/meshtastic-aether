@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import org.meshtastic.aether.ble.bleSupported
 import org.meshtastic.aether.getPlatform
+import org.meshtastic.aether.mesh.ChannelKeys
+import org.meshtastic.aether.mesh.normalizeRootTopic
 import org.meshtastic.aether.serial.serialSupported
 
 
@@ -54,6 +56,7 @@ internal fun LinkChoice.label(): String = when (this) {
     is LinkChoice.WebSocket -> url
     is LinkChoice.Ble -> radio.name ?: radio.address
     is LinkChoice.Serial -> label
+    is LinkChoice.Mqtt -> broker
 }
 
 /**
@@ -99,16 +102,53 @@ internal fun webSocketError(url: String): String? {
 /**
  * The link the visible fields describe for [kind], or null while they are invalid or the kind needs a pick (Bluetooth).
  */
-internal fun currentLink(kind: LinkKind, host: String, port: String, ws: String): LinkChoice? = when (kind) {
+internal fun currentLink(
+    kind: LinkKind,
+    host: String,
+    port: String,
+    ws: String,
+    mqtt: MqttEntry = MqttEntry(),
+): LinkChoice? = when (kind) {
     LinkKind.Demo -> LinkChoice.Demo
     LinkKind.Network -> (tcpEntry(host, port) as? TcpEntry.Valid)?.link
     LinkKind.WebSocket -> if (webSocketError(ws) == null) LinkChoice.WebSocket(ws.trim()) else null
+    LinkKind.Mqtt -> mqtt.link()
     LinkKind.Bluetooth, LinkKind.Serial -> null
+}
+
+/** The MQTT pane's fields as typed; [browser] accepts only WebSocket brokers. */
+internal data class MqttEntry(
+    val broker: String = LinkChoice.PUBLIC_BROKER,
+    val rootTopic: String = LinkChoice.DEFAULT_ROOT_TOPIC,
+    val username: String = LinkChoice.PUBLIC_USERNAME,
+    val password: String = LinkChoice.PUBLIC_PASSWORD,
+    val psk: String = "",
+    val browser: Boolean = false,
+) {
+    val brokerError: String? get() = mqttBrokerError(broker, browser)
+    val rootError: String? get() = if (normalizeRootTopic(rootTopic).isEmpty()) MQTT_ROOT_ERROR else null
+    val pskError: String? get() = if (ChannelKeys.isValid(psk)) null else MQTT_PSK_ERROR
+
+    /** Whether [broker] is the public broker, whose shared login needs no fields and is always the one sent. */
+    val publicBroker: Boolean
+        get() = brokerError == null && mqttHost(broker).equals(LinkChoice.PUBLIC_BROKER, ignoreCase = true)
+
+    /** The link these fields describe, or null while one of them is in error. */
+    fun link(): LinkChoice.Mqtt? = if (listOfNotNull(brokerError, rootError, pskError).isNotEmpty()) {
+        null
+    } else {
+        val (user, pass) = if (publicBroker) {
+            LinkChoice.PUBLIC_USERNAME to LinkChoice.PUBLIC_PASSWORD
+        } else {
+            username.trim() to password
+        }
+        LinkChoice.Mqtt(broker.trim(), normalizeRootTopic(rootTopic), user, pass, psk.trim())
+    }
 }
 
 /**
  * What the connect screen opens with: [pending] is a saved link about to reconnect, [failure] is why the last attempt
- * did not start, and [lastTcp] and [lastKind] prefill the TCP fields and pick the pane.
+ * did not start, [lastTcp] and [lastMqtt] prefill the TCP and MQTT fields, and [lastKind] picks the pane.
  */
 @Stable
 internal data class ConnectContext(
@@ -116,6 +156,7 @@ internal data class ConnectContext(
     val failure: String?,
     val lastTcp: LinkChoice.Tcp? = null,
     val lastKind: LinkKind? = null,
+    val lastMqtt: LinkChoice.Mqtt? = null,
 )
 
 /**
@@ -131,13 +172,14 @@ internal data class ConnectTarget(
     val focusChooser: Boolean = false,
 )
 
-/** The connect screen's edits: the TCP and WebSocket fields, the pane shown, and the pane of the last attempt. */
+/** The connect screen's edits: the TCP, WebSocket and MQTT fields, the pane shown, and the pane of the last attempt. */
 @Stable
-internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKind) {
+internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKind, mqtt: MqttEntry = MqttEntry()) {
     var host by mutableStateOf(host)
     var port by mutableStateOf(port)
     var ws by mutableStateOf(ws)
     var kind by mutableStateOf(kind)
+    var mqtt by mutableStateOf(mqtt)
 
     /** The pane that started the last attempt; its failure shows only there. */
     var chosen by mutableStateOf<LinkKind?>(null)
@@ -148,11 +190,22 @@ internal class ConnectForm(host: String, port: String, ws: String, kind: LinkKin
     companion object {
         /** Keeps the typed fields and the pane across a visit to the settings screen. */
         val Saver: Saver<ConnectForm, Any> = listSaver(
-            save = { listOf(it.host, it.port, it.ws, it.kind.name) },
-            restore = { ConnectForm(it[0], it[1], it[2], LinkKind.valueOf(it[3])) },
+            save = {
+                val m = it.mqtt
+                listOf(it.host, it.port, it.ws, it.kind.name) +
+                    listOf(m.broker, m.rootTopic, m.username, m.password, m.psk, m.browser.toString())
+            },
+            restore = {
+                val m = it.drop(FORM_FIELDS).iterator()
+                val mqtt = MqttEntry(m.next(), m.next(), m.next(), m.next(), m.next(), m.next().toBoolean())
+                ConnectForm(it[0], it[1], it[2], LinkKind.valueOf(it[FORM_FIELDS - 1]), mqtt)
+            },
         )
     }
 }
+
+/** The saved fields ahead of the MQTT ones: host, port, WebSocket address and pane. */
+private const val FORM_FIELDS = 4
 
 private fun connectForm(context: ConnectContext, kinds: List<LinkKind>, secureWebSocket: Boolean): ConnectForm {
     val pendingLink = context.pending?.link
@@ -161,7 +214,18 @@ private fun connectForm(context: ConnectContext, kinds: List<LinkKind>, secureWe
         port = (context.lastTcp?.port ?: LinkChoice.DEFAULT_TCP_PORT).toString(),
         ws = (pendingLink as? LinkChoice.WebSocket)?.url ?: defaultWebSocketUrl(secureWebSocket),
         kind = initialKind(kinds, pendingLink?.kind(), context.lastKind),
+        mqtt = mqttEntry(context.lastMqtt, browser = secureWebSocket),
     )
+}
+
+/**
+ * The MQTT fields prefilled from [last], else for the public broker. A browser cannot open its TCP port, so there the
+ * broker starts blank for a WebSocket address.
+ */
+internal fun mqttEntry(last: LinkChoice.Mqtt?, browser: Boolean): MqttEntry = when {
+    last != null -> MqttEntry(last.broker, last.rootTopic, last.username, last.password, last.psk, browser)
+    browser -> MqttEntry(broker = "", browser = true)
+    else -> MqttEntry()
 }
 
 /**
@@ -193,7 +257,7 @@ internal fun ConnectScreen(
         onChoose(link)
     }
 
-    val link = currentLink(selected, form.host, form.port, form.ws)
+    val link = currentLink(selected, form.host, form.port, form.ws, form.mqtt)
     val active = pending?.takeIf { !it.countdown.cancelled }
     val fields: @Composable ColumnScope.(Boolean) -> Unit = { sideBySide ->
         LinkFields(selected, form, sideBySide, ::cancelPending, ::choose)

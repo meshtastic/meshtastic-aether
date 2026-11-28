@@ -19,11 +19,37 @@ sealed interface LinkChoice {
     /** A radio on a USB serial port: [path] reopens it (a stable by-id path where Linux has one), [label] names it. */
     data class Serial(val path: String, val label: String) : LinkChoice
 
+    /**
+     * A Meshtastic MQTT broker, listened to and never published to. [broker] is a host, `host:port` or a `tcp://`,
+     * `tls://`, `ws://` or `wss://` address; [rootTopic] is the root topic the gateways publish under (`msh/US`);
+     * [username] and [password] are blank for a broker without them; [psk] is a base64 channel key for a private
+     * channel, blank for none (channels on the default key decrypt without one).
+     */
+    data class Mqtt(
+        val broker: String,
+        val rootTopic: String = DEFAULT_ROOT_TOPIC,
+        val username: String = "",
+        val password: String = "",
+        val psk: String = "",
+    ) : LinkChoice {
+        override fun toString(): String = "Mqtt(broker=$broker, rootTopic=$rootTopic, username=$username)"
+    }
+
     /** A scanned Bluetooth radio; it cannot be saved, because the scan handle does not outlive the scan. */
     data class Ble(val radio: BleRadio) : LinkChoice
 
     companion object {
         const val DEFAULT_TCP_PORT = 4403
+
+        /** The public broker the Meshtastic project runs, and the firmware's default MQTT server. */
+        const val PUBLIC_BROKER = "mqtt.meshtastic.org"
+
+        /** The public broker's shared credentials, the firmware's defaults. */
+        const val PUBLIC_USERNAME = "meshdev"
+        const val PUBLIC_PASSWORD = "large4cats"
+
+        /** The firmware's default root topic for a US node: `msh/` and the LoRa region. */
+        const val DEFAULT_ROOT_TOPIC = "msh/US"
         private const val MAX_PORT = 65_535
 
         /** `host` or `host:port`; null for a blank host, a non-numeric port or a port outside 1..65535. */

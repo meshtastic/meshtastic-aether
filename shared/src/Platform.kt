@@ -1,6 +1,7 @@
 package org.meshtastic.aether
 
 import org.meshtastic.aether.ui.KeyValueStore
+import org.meshtastic.mqtt.MqttTransportFactory
 import org.meshtastic.sdk.RadioTransport
 
 /** What the running target can and cannot do; the UI branches on these flags, never on [name]. */
@@ -55,3 +56,6 @@ internal expect suspend fun ensureLocalNetworkPermission(ask: Boolean): Boolean
 
 /** The platform's small persistent string store: Preferences, SharedPreferences, NSUserDefaults or localStorage. */
 internal expect fun createKeyValueStore(): KeyValueStore
+
+/** The MQTT transports this target has: TCP, TLS and WebSocket natively, WebSocket alone in the browser. */
+internal expect fun mqttTransports(): MqttTransportFactory

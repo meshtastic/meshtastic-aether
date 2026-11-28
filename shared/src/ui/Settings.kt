@@ -119,14 +119,22 @@ internal fun encodeLink(choice: LinkChoice): String? = when (choice) {
     LinkChoice.Demo -> "demo"
     is LinkChoice.Tcp -> "tcp$SEP${choice.host}$SEP${choice.port}"
     is LinkChoice.WebSocket -> "ws$SEP${choice.url}"
+    is LinkChoice.Mqtt -> encodeMqtt(choice)
     is LinkChoice.Serial -> "serial$SEP${choice.path}$SEP${choice.label}"
     LinkChoice.Replay, is LinkChoice.Ble -> null
+}
+
+/** `mqtt|broker|root|username|psk|password`; null when a field before the password holds the separator. */
+private fun encodeMqtt(c: LinkChoice.Mqtt): String? {
+    val fields = listOf(c.broker, c.rootTopic, c.username, c.psk)
+    return if (fields.any { SEP in it }) null else (listOf("mqtt") + fields + c.password).joinToString(SEP.toString())
 }
 
 /** Inverse of [encodeLink]; null for anything unreadable, so a corrupt store means no saved link. */
 internal fun decodeLink(text: String): LinkChoice? {
     val parts = text.split(SEP, limit = 3)
     return when (parts[0]) {
+        "mqtt" -> decodeMqtt(text.split(SEP, limit = MQTT_PARTS))
         "demo" -> LinkChoice.Demo
         "tcp" -> decodeTcp(parts)
         "ws" -> text.substringAfter(SEP, "").takeIf { it.isNotBlank() }?.let { LinkChoice.WebSocket(it) }
@@ -141,6 +149,22 @@ private fun decodeTcp(parts: List<String>): LinkChoice.Tcp? {
     val host = parts.getOrNull(1)?.takeIf { it.isNotBlank() }
     return if (port == null || host == null) null else LinkChoice.Tcp(host, port)
 }
+
+/**
+ * `mqtt|broker|root|username|psk|password` split into its parts, the password last so it may hold any character; null
+ * for a blank broker.
+ */
+private fun decodeMqtt(parts: List<String>): LinkChoice.Mqtt? {
+    val f = (parts.drop(1) + List(MQTT_PARTS) { "" }).iterator()
+    val broker = f.next()
+    val root = f.next().ifBlank { LinkChoice.DEFAULT_ROOT_TOPIC }
+    val username = f.next()
+    val psk = f.next()
+    val password = f.next()
+    return if (broker.isBlank()) null else LinkChoice.Mqtt(broker, root, username, password, psk)
+}
+
+private const val MQTT_PARTS = 6
 
 /** `serial|path|label` split into its parts; null for a blank path, and the path stands in for a blank label. */
 private fun decodeSerial(parts: List<String>): LinkChoice.Serial? {

@@ -21,13 +21,16 @@ import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 private val PortFieldWidth = 120.dp
 
 /**
- * The pane for [selected]: the demo's note, the TCP or WebSocket fields, or the Bluetooth or USB radio list. [onEdit]
- * runs on every edit or pick (it cancels a pending reconnect); [choose] starts the link with the pane it came from.
+ * The pane for [selected]: the demo's note, the TCP, WebSocket or MQTT fields, or the Bluetooth or USB radio list.
+ * [onEdit] runs on every edit or pick (it cancels a pending reconnect); [choose] starts the link with the pane it came
+ * from.
  */
 @Composable
 internal fun LinkFields(
@@ -37,7 +40,7 @@ internal fun LinkFields(
     onEdit: () -> Unit,
     choose: (LinkKind, LinkChoice) -> Unit,
 ) {
-    val link = currentLink(selected, form.host, form.port, form.ws)
+    val link = currentLink(selected, form.host, form.port, form.ws, form.mqtt)
     val submit = { link?.let { choose(selected, it) } ?: Unit }
     when (selected) {
         LinkKind.Demo -> Text(
@@ -56,6 +59,8 @@ internal fun LinkFields(
         )
 
         LinkKind.WebSocket -> WebSocketField(form, onEdit, submit)
+
+        LinkKind.Mqtt -> MqttFields(form, sideBySide, onEdit, submit)
     }
 }
 
@@ -125,6 +130,111 @@ private fun WebSocketField(form: ConnectForm, onEdit: () -> Unit, submit: () -> 
         supportingText = wsError?.let { { Text(it) } },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
         keyboardActions = KeyboardActions(onGo = { submit() }),
+    )
+}
+
+/**
+ * The broker, root topic and an optional channel key (PSK) on one row when there is room, and the login on the next.
+ * The public broker comes prefilled and its shared login is the firmware's default, so the login row shows only for
+ * another broker. Go on the last field submits.
+ */
+@Composable
+private fun MqttFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> Unit, submit: () -> Unit) {
+    val entry = form.mqtt
+    fun update(change: MqttEntry) {
+        onEdit()
+        form.mqtt = change
+    }
+    val login = !entry.publicBroker
+    val brokerHint = if (entry.browser) "wss://broker.example/mqtt" else "host or tls://host"
+    FieldRow(
+        sideBySide,
+        { m ->
+            TextEntry(
+                Field("Broker", FieldKind.Address, brokerHint),
+                entry.broker,
+                { update(entry.copy(broker = it)) },
+                entry.brokerError,
+                m,
+            )
+        },
+        { m ->
+            TextEntry(Field("Root topic"), entry.rootTopic, { update(entry.copy(rootTopic = it)) }, entry.rootError, m)
+        },
+        { m ->
+            TextEntry(
+                Field("PSK", FieldKind.Secret, "Optional", submit.takeUnless { login }),
+                entry.psk,
+                { update(entry.copy(psk = it)) },
+                entry.pskError,
+                m,
+            )
+        },
+    )
+    if (login) {
+        FieldRow(
+            sideBySide,
+            { m -> TextEntry(Field("Username"), entry.username, { update(entry.copy(username = it)) }, null, m) },
+            { m ->
+                TextEntry(
+                    Field("Password", FieldKind.Secret, submit = submit),
+                    entry.password,
+                    { update(entry.copy(password = it)) },
+                    null,
+                    m,
+                )
+            },
+        )
+    }
+}
+
+/** [fields] in one row of equal widths when [sideBySide], else one above the other. */
+@Composable
+private fun FieldRow(sideBySide: Boolean, vararg fields: @Composable (Modifier) -> Unit) {
+    if (sideBySide) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            fields.forEach { it(Modifier.weight(1f)) }
+        }
+    } else {
+        fields.forEach { it(Modifier.fillMaxWidth()) }
+    }
+}
+
+/** What a field takes: free text, an address (no autocorrect, a URL keyboard), or a secret shown as dots. */
+private enum class FieldKind { Text, Address, Secret }
+
+/** A field's [label], [kind] and [placeholder] (shown inside while empty); a [submit] makes Go its IME action. */
+private class Field(
+    val label: String,
+    val kind: FieldKind = FieldKind.Text,
+    val placeholder: String? = null,
+    val submit: (() -> Unit)? = null,
+)
+
+/** One single-line field of the MQTT pane, with its [error] below it. */
+@Composable
+private fun TextEntry(field: Field, value: String, onValue: (String) -> Unit, error: String?, modifier: Modifier) {
+    val secret = field.kind == FieldKind.Secret
+    OutlinedTextField(
+        value,
+        onValue,
+        modifier.errorSemantics(error),
+        label = { Text(field.label) },
+        placeholder = field.placeholder?.let { { Text(it) } },
+        singleLine = true,
+        isError = error != null,
+        supportingText = error?.let { { Text(it) } },
+        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(
+            keyboardType = when (field.kind) {
+                FieldKind.Text -> KeyboardType.Text
+                FieldKind.Address -> KeyboardType.Uri
+                FieldKind.Secret -> KeyboardType.Password
+            },
+            imeAction = if (field.submit != null) ImeAction.Go else ImeAction.Next,
+            autoCorrectEnabled = false,
+        ),
+        keyboardActions = KeyboardActions(onGo = { field.submit?.invoke() }),
     )
 }
 

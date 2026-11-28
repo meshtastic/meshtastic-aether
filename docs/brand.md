@@ -72,6 +72,7 @@ Meshtastic concept.
 | Unknown Device | Unnamed radio | Android `unknown_device` |
 | No USB devices detected | No USB serial devices found | Android `no_usb_devices_seen` |
 | Address | Host, node host | Android connections docs |
+| MQTT, broker, root topic, PSK | MQTT server, topic prefix, channel password | firmware MQTT module config, Android `mqtt` |
 | Debug Panel | Drivers (as a user-facing name) | Android `debug_panel` |
 
 "Link" stays correct where it means a neighbor link in the scene or link quality in the parameter reference.
@@ -174,6 +175,7 @@ is in `NOTICE`). Transport icons match Meshtastic-Android's transport selector:
 | Bluetooth | `bluetooth` |
 | USB | `usb` |
 | WebSocket | `language` |
+| MQTT | `cloud` (Android's MQTT settings and status icon) |
 | Demo Mode | `play_arrow` |
 
 ## Changing the brand

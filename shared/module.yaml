@@ -25,6 +25,8 @@ dependencies:
   - $libs.kotlinx.coroutines.core
   - $libs.meshtastic.sdk.core
   - $libs.meshtastic.sdk.transport.websocket
+  - $libs.mqtt.client.core
+  - $libs.mqtt.client.transport.ws
 
 test-dependencies:
   - $libs.kotlinx.coroutines.test
@@ -35,16 +37,19 @@ test-dependencies@jvm:
 
 dependencies@jvm:
   - $libs.meshtastic.sdk.transport.tcp
+  - $libs.mqtt.client.transport.tcp
   - $libs.meshtastic.sdk.transport.serial
   - $libs.meshtastic.sdk.transport.ble
 
 dependencies@android:
   - $libs.meshtastic.sdk.transport.tcp
+  - $libs.mqtt.client.transport.tcp
   - $libs.meshtastic.sdk.transport.serial
   - $libs.meshtastic.sdk.transport.ble
 
 dependencies@ios:
   - $libs.meshtastic.sdk.transport.tcp
+  - $libs.mqtt.client.transport.tcp
   - $libs.meshtastic.sdk.transport.ble
 
 dependencies@wasmJs:

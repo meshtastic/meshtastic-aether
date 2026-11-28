@@ -191,6 +191,7 @@ internal fun paneHeading(kind: LinkKind): String = when (kind) {
     LinkKind.Bluetooth -> "Connect over Bluetooth"
     LinkKind.Serial -> "Connect over USB"
     LinkKind.WebSocket -> "Connect over WebSocket"
+    LinkKind.Mqtt -> "Connect over MQTT"
     LinkKind.Demo -> "Demo Mode"
 }
 
