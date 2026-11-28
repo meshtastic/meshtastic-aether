@@ -47,7 +47,7 @@ private suspend fun withChanges(
         Log.i(TAG, "no update notes: ${e.message}")
         emptyList()
     }
-    // A snapshot's notes are replaced before its manifest, so they can already describe a build newer than the one offered.
+    // A snapshot's notes are replaced before its manifest, so they can describe a build newer than the one offered.
     return state.copy(changes = changesSince(notes, runningCode).filter { it.code <= state.latest.code })
 }
 
