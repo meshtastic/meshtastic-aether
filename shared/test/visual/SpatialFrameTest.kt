@@ -111,9 +111,9 @@ class SpatialFrameTest {
     private fun heard(node: Long, kind: PacketKind) = MeshEvent.PacketHeard(node, kind, 5f, -80, 0, false, 0)
 
     /** A scene with one orb due north that sent a [kind] packet at frame 0, seen halfway through the ripple's life. */
-    private fun rippling(kind: PacketKind): Pair<SceneModel, SpatialFrame> {
+    private fun rippling(kind: PacketKind, textLength: Int? = null): Pair<SceneModel, SpatialFrame> {
         val s = scene().also { it.onEvent(seen(2, at(1000.0, 0.0)), 0) }
-        s.onEvent(heard(2, kind), 0)
+        s.onEvent(heard(2, kind).copy(textLength = textLength), 0)
         s.update(0)
         return s to frame(s, (SceneModel.RIPPLE_LIFE_SECONDS / 2 * sr).toLong())
     }
@@ -144,6 +144,18 @@ class SpatialFrameTest {
         assertEquals(16f, f.rings[SpatialFrame.RING_DASHES])
         // 1.5 dp plus half of the 2 dp thinning.
         assertEquals((2.5 * SpatialLayout.METERS_PER_DP).toFloat(), f.rings[SpatialFrame.RING_WIDTH], 1e-6f)
+    }
+
+    @Test
+    fun `a text over a hundred characters draws three rings each smaller and fainter than the one outside it`() {
+        val (_, f) = rippling(PacketKind.Text, textLength = 150)
+        assertEquals(3, f.ringCount)
+        val r = f.rings
+        val stride = SpatialFrame.RING_STRIDE
+        for (ri in 1 until 3) {
+            assertEquals(1f - 0.22f * ri, r[ri * stride + SpatialFrame.RING_RADIUS] / r[SpatialFrame.RING_RADIUS], 1e-5f)
+            assertEquals(1f - 0.3f * ri, r[ri * stride + SpatialFrame.RING_ALPHA] / r[SpatialFrame.RING_ALPHA], 1e-5f)
+        }
     }
 
     @Test

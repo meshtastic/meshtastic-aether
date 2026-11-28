@@ -138,11 +138,11 @@ class SpatialMeshTest {
     }
 
     /** One orb due north that sent a [kind] packet, seen halfway through the ripple's life. */
-    private fun frameWithRipple(kind: PacketKind): SpatialFrame {
+    private fun frameWithRipple(kind: PacketKind, textLength: Int? = null): SpatialFrame {
         val s = SceneModel(sr)
         s.onEvent(MeshEvent.Self(1, null, origin, 0), 0)
         s.onEvent(MeshEvent.NodeSeen(2, null, GeoPoint(origin.lat + 0.01, origin.lon), true, 0), 0)
-        s.onEvent(MeshEvent.PacketHeard(2, kind, 5f, -80, 0, false, 0), 0)
+        s.onEvent(MeshEvent.PacketHeard(2, kind, 5f, -80, 0, false, 0, textLength = textLength), 0)
         val half = (SceneModel.RIPPLE_LIFE_SECONDS / 2 * sr).toLong()
         s.update(0)
         s.update(half)
@@ -177,6 +177,16 @@ class SpatialMeshTest {
         }
         assertTrue(facesEye(m, 0, 0f, 1.4f, 0f) > 0f, "ring faces away")
         assertTrue(facesEye(m, 3, 0f, 1.4f, 0f) > 0f, "ring faces away")
+    }
+
+    @Test
+    fun `a ring past the capacity is dropped rather than overrunning the buffers`() {
+        val f = frameWithRipple(PacketKind.Text, textLength = 150)
+        assertEquals(3, f.ringCount)
+        val m = SpatialMesh(0, 0, 1)
+        m.build(f, 0f, 1.4f, 0f)
+        assertEquals(SpatialMesh.RING_VERTICES, m.vertexCount)
+        assertEquals(SpatialMesh.RING_INDICES, m.indexCount)
     }
 
     @Test
