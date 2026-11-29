@@ -31,7 +31,7 @@ data class ComposerOptions(
 
 /**
  * A pure, deterministic music generator driven by [MeshEvent]s and the audio sample clock.
- * Implementations are single-threaded: called from the engine's composer coroutine only.
+ * Implementations are single-threaded: called from the engine's composer coroutine only, except [estimateDueFrame].
  */
 interface MusicComposer {
     /** Our own node's position when known; pans are relative to it, else to the centroid of known nodes. */
@@ -51,6 +51,17 @@ interface MusicComposer {
 
     /** Musical status at [nowFrame] and [moment] for the HUD, Debug Panel, and minute log. */
     fun statusAt(nowFrame: Long, moment: LocalMoment): MusicStatus
+
+    /**
+     * The audio frame a packet heard now will sound at, so its ripple lands with it: the composer takes the packet on
+     * its next tick, [tickFrames] after [renderedFrames]. Called from the main thread, so an override reads only state
+     * the composer publishes safely. Defaults to the next point of the [Ornaments.GRID_SECONDS] grid.
+     */
+    fun estimateDueFrame(renderedFrames: Long, tickFrames: Long, sampleRate: Int): Long {
+        val earliest = renderedFrames + tickFrames
+        val grid = (Ornaments.GRID_SECONDS * sampleRate).toLong().coerceAtLeast(1L)
+        return -((-earliest).floorDiv(grid)) * grid
+    }
 }
 
 /**
@@ -85,14 +96,4 @@ interface MusicGenre {
 
     /** Creates a matching synthesizer running at [sampleRate]. */
     fun createSynth(sampleRate: Int): MusicSynth
-
-    /**
-     * Thread-safe estimate of the audio sample frame at which a packet arriving now will sound, so visual ripples
-     * align with audio. Defaults to quantizing onto [Ornaments.GRID_SECONDS].
-     */
-    fun estimateDueFrame(renderedFrames: Long, tickFrames: Long, sampleRate: Int): Long {
-        val earliest = renderedFrames + tickFrames
-        val grid = (Ornaments.GRID_SECONDS * sampleRate).toLong().coerceAtLeast(1L)
-        return -((-earliest).floorDiv(grid)) * grid
-    }
 }

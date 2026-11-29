@@ -149,7 +149,48 @@ class TechnoComposerTest {
         val status = composer.statusAt(0L, moment(0L))
         assertTrue("BPM" in status.headline, "headline missing BPM: ${status.headline}")
         assertTrue("bar" in status.section, "section missing bar: ${status.section}")
-        val due = TechnoGenre.estimateDueFrame(renderedFrames = 10_000L, tickFrames = 4_800L, sampleRate = sr)
+        val due = composer.estimateDueFrame(renderedFrames = 10_000L, tickFrames = 4_800L, sampleRate = sr)
         assertTrue(due >= 14_800L, "due frame $due before earliest 14800")
+    }
+
+    private fun text(from: Long, atMillis: Long) =
+        MeshEvent.PacketHeard(from, PacketKind.Text, snr = 5f, rssi = -85, hopsTaken = 0, viaMqtt = false, atMillis = atMillis)
+
+    /** Ticks [composer] every 100 ms for [ticks] ticks from frame zero; returns the next tick's frame. */
+    private fun warm(composer: TechnoComposer, ticks: Int): Long {
+        var frame = 0L
+        repeat(ticks) {
+            composer.advance(frame, lookahead, moment(frame * 1000L / sr))
+            frame += sr / 10L
+        }
+        return frame
+    }
+
+    // Regression: packets waited for the next unscheduled step, a lookahead after their ripple.
+    @Test
+    fun `a packet sounds on the step its ripple was promised and not a lookahead later`() {
+        val composer = TechnoComposer(seed = 5L, sampleRate = sr, pinFormFull = true)
+        val tick = sr / 10L
+        val frame = warm(composer, ticks = 37)
+        val due = composer.estimateDueFrame(renderedFrames = frame - tick, tickFrames = tick, sampleRate = sr)
+        composer.onEvent(text(from = 7L, atMillis = frame * 1000L / sr))
+        val out = composer.advance(frame, lookahead, moment(frame * 1000L / sr))
+        val hit = out.notes.filter { it.node == 7L }.minOf { it.atFrame }
+        assertEquals(due, hit)
+        val stepFrames = sr * 60.0 / (composer.currentBpm * 4)
+        assertTrue(hit - frame <= stepFrames * 1.1, "hit $hit is more than a step after the tick at $frame")
+    }
+
+    @Test
+    fun `a burst of packets rolls over the next steps three to a step`() {
+        val composer = TechnoComposer(seed = 9L, sampleRate = sr, pinFormFull = true)
+        val frame = warm(composer, ticks = 20)
+        for (i in 1..7) composer.onEvent(text(from = 1000L + i, atMillis = frame * 1000L / sr))
+        val out = composer.advance(frame, lookahead, moment(frame * 1000L / sr))
+        val hits = out.notes.filter { it.node != null && it.node!! > 1000L && it.voice == Voice.Stab }
+            .groupBy { it.node }.mapValues { (_, n) -> n.minOf { it.atFrame } }
+        val byFrame = hits.values.groupingBy { it }.eachCount().toSortedMap()
+        assertEquals(listOf(3, 3, 1), byFrame.values.toList(), "hits per step: $byFrame")
+        assertTrue(byFrame.firstKey() >= frame)
     }
 }

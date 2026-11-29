@@ -312,7 +312,7 @@ class AmbientEngine(
     private fun onEvent(e: MeshEvent) {
         if (e !is MeshEvent.Connection) Log.d(MESH_TAG) { describeEvent(e) }
         val due = if (e is MeshEvent.PacketHeard) {
-            genre.estimateDueFrame(rendered.load(), tickFrames, sampleRate)
+            composer.estimateDueFrame(rendered.load(), tickFrames, sampleRate)
         } else {
             0L
         }

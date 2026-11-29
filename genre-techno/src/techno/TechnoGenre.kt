@@ -15,13 +15,4 @@ object TechnoGenre : MusicGenre {
         TechnoComposer(seed, sampleRate, options.pinFormFull)
 
     override fun createSynth(sampleRate: Int): MusicSynth = TechnoSynth(sampleRate)
-
-    override fun estimateDueFrame(renderedFrames: Long, tickFrames: Long, sampleRate: Int): Long {
-        val earliest = renderedFrames + tickFrames
-        val stepFrames = (DEFAULT_STEP_SECONDS * sampleRate).toLong().coerceAtLeast(1L)
-        return -((-earliest).floorDiv(stepFrames)) * stepFrames
-    }
-
-    /** Neutral 16th-note grid duration at 126 BPM: 60 / (126 * 4) seconds. */
-    private const val DEFAULT_STEP_SECONDS = 60.0 / (TechnoPatterns.NEUTRAL_BPM * TechnoPatterns.STEPS_PER_BEAT)
 }

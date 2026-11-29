@@ -239,7 +239,8 @@ class TechnoSynth(val sampleRate: Int) : MusicSynth {
         private const val REVERB_INPUT_GAIN = 0.28f
         private const val WET_GAIN = 0.72f
 
-        // Dotted-8th (~357 ms) and quarter (~238 ms) at 126 BPM for classic dub techno stereo echo.
+        // Dotted 8th (~357 ms) left and 8th (~238 ms) right at the neutral 126 BPM. The times are fixed, so the echo
+        // drifts against the beat when the mood moves the tempo.
         private const val DELAY_PAD_SAMPLES = 16
         private const val DELAY_LEFT_SECONDS = 0.357
         private const val DELAY_RIGHT_SECONDS = 0.238

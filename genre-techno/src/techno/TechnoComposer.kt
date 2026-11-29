@@ -21,6 +21,7 @@ import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Theory
 import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.music.keyNameFor
+import kotlin.concurrent.Volatile
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -33,6 +34,10 @@ private const val SWING_AMOUNT = 0.05
 private const val TEXT_FILTER_BOOST = 0.28f
 private const val FILTER_BOOST_DECAY = 0.88f
 private const val WELCOME_ENERGY = 0.75f
+
+/** Frames per 16th-note step at [bpm]. */
+private fun stepFramesAt(sampleRate: Int, bpm: Double): Double =
+    sampleRate.toDouble() * SECONDS_PER_MINUTE / (bpm * TechnoPatterns.STEPS_PER_BEAT)
 
 /**
  * Pure, deterministic mesh-driven 16-step techno beat sequencer implementing [MusicComposer].
@@ -57,7 +62,10 @@ class TechnoComposer(
 
     private var snapshot = MoodSnapshot.NEUTRAL
     private var started = false
-    private var nextStepExact = 0.0
+
+    /** The grid being played; published for [estimateDueFrame] on the main thread. */
+    @Volatile private var grid: StepGrid? = null
+    private var stepsOnGrid = 0L
     private var stepIndex = 0
     private var barIndex = 0
     private var bpm = TechnoPatterns.NEUTRAL_BPM
@@ -136,20 +144,30 @@ class TechnoComposer(
         snapshot = mood.advance(moment.epochMillis)
         if (!started) {
             started = true
-            nextStepExact = nowFrame.toDouble()
             keySemitones = day.rootSemitones
             keyHz = day.rootHz
             mode = TechnoPatterns.modeFor(day.brightness, snapshot.params.modeLean)
             bpm = TechnoPatterns.targetBpm(snapshot)
+            grid = StepGrid(nowFrame.toDouble(), stepFramesAt(sampleRate, bpm), SWING_AMOUNT)
         }
 
         val notes = ArrayList<NoteEvent>()
         val controls = ArrayList<ControlEvent>()
-        while (nextStepExact < windowEnd.toDouble()) {
-            val stepFrames = sampleRate.toDouble() * SECONDS_PER_MINUTE / (bpm * TechnoPatterns.STEPS_PER_BEAT)
-            val swingOffset = if (stepIndex % 2 == 1) stepFrames * SWING_AMOUNT else 0.0
-            val at = max((nextStepExact + swingOffset).toLong(), nowFrame)
-            if (stepIndex == 0) beginBar(day)
+        placePackets(nowFrame, moment, day, notes)
+        while (true) {
+            var g = checkNotNull(grid)
+            if (g.straightAt(stepsOnGrid) >= windowEnd.toDouble()) break
+            if (stepIndex == 0) {
+                val before = bpm
+                beginBar(day)
+                if (bpm != before) {
+                    g = g.retimed(g.straightAt(stepsOnGrid), stepFramesAt(sampleRate, bpm))
+                    grid = g
+                    stepsOnGrid = 0L
+                }
+            }
+            val stepFrames = g.stepFrames
+            val at = max(g.frameOf(stepsOnGrid), nowFrame)
             val section = TechnoPatterns.sectionAt(barIndex, pinFormFull)
             val turnaround = (barIndex + 1) % FILL_BAR_INTERVAL == 0 || fillPending
             val state = StepState(
@@ -160,9 +178,9 @@ class TechnoComposer(
                 emitter.emitBarPad(state, padLevel, notes)
                 controls += ControlEvent.SetTexture(at, emitter.buildTexture(state, snapshot, padLevel))
             }
-            emitter.emitStep(state, moment, pending, notes)
+            emitter.emitStep(state, notes)
             if (stepIndex == TechnoPatterns.STEPS_PER_BAR - 1) fillPending = false
-            nextStepExact += stepFrames
+            stepsOnGrid++
             stepIndex++
             if (stepIndex >= TechnoPatterns.STEPS_PER_BAR) {
                 stepIndex = 0
@@ -173,6 +191,25 @@ class TechnoComposer(
         controls.sortBy { it.atFrame }
         return ComposerOutput(notes, controls)
     }
+
+    /**
+     * Packets wait for the first step at or after [nowFrame], not the next unscheduled one, so they sound as soon as
+     * the grid allows and on the frame [estimateDueFrame] predicted for their ripple.
+     */
+    private fun placePackets(nowFrame: Long, moment: LocalMoment, day: DayState, notes: MutableList<NoteEvent>) {
+        if (pending.isEmpty()) return
+        val g = checkNotNull(grid)
+        val at = g.firstAtOrAfter(nowFrame)
+        val state = StepState(
+            at, stepIndex, barIndex, g.stepFrames, TechnoPatterns.sectionAt(barIndex, pinFormFull), false, keyHz, mode,
+            day.brightness, filterBoost,
+        )
+        emitter.emitPackets(state, g, moment, pending, notes)
+    }
+
+    override fun estimateDueFrame(renderedFrames: Long, tickFrames: Long, sampleRate: Int): Long =
+        grid?.firstAtOrAfter(renderedFrames + tickFrames)
+            ?: super.estimateDueFrame(renderedFrames, tickFrames, sampleRate)
 
     private fun beginBar(day: DayState) {
         keySemitones = day.rootSemitones

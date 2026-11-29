@@ -11,7 +11,6 @@ import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
 
 private const val MILLIS_PER_SECOND = 1000L
-private const val DAY_MS = 86_400_000L
 private const val MAX_MESH_HITS_PER_STEP = 3
 
 private const val KICK_HZ = 48.0
@@ -198,15 +197,12 @@ internal class TechnoStepEmitter(
 
     fun emitStep(
         s: StepState,
-        moment: LocalMoment,
-        pending: ArrayDeque<MeshEvent.PacketHeard>,
         notes: MutableList<NoteEvent>,
     ) {
         emitKickAndClap(s, notes)
         emitHatsAndFill(s, notes)
         emitAcidAndBass(s, notes)
         emitMeshRingStep(s, notes)
-        drainMeshPackets(s, moment, pending, notes)
     }
 
     private fun emitKickAndClap(s: StepState, notes: MutableList<NoteEvent>) {
@@ -299,24 +295,29 @@ internal class TechnoStepEmitter(
         notes += NoteEvent(s.at, slot.voice, hz, vel, pan, HAT_SEND, gate, bright, slot.node)
     }
 
-    private fun drainMeshPackets(
+    /**
+     * Plays every waiting packet from [s]'s step on, at most [MAX_MESH_HITS_PER_STEP] to a step of [grid], so a burst
+     * rolls over the next steps instead of striking as one; a packet older than the ornament TTL is dropped.
+     */
+    fun emitPackets(
         s: StepState,
+        grid: StepGrid,
         moment: LocalMoment,
         pending: ArrayDeque<MeshEvent.PacketHeard>,
         notes: MutableList<NoteEvent>,
     ) {
-        var emitted = 0
         val ttlMs = (Ornaments.TTL_SECONDS * MILLIS_PER_SECOND).toLong()
-        while (pending.isNotEmpty() && emitted < MAX_MESH_HITS_PER_STEP) {
-            val e = pending.removeFirst()
-            val ageMs = moment.epochMillis - e.atMillis
-            if (ageMs > DAY_MS || ageMs > ttlMs) continue
-            emitPacketHit(s, e, notes)
-            emitted++
-        }
+        var at = s.at
+        var onStep = 0
         while (pending.isNotEmpty()) {
-            val ageMs = moment.epochMillis - pending.first().atMillis
-            if (ageMs > ttlMs || ageMs > DAY_MS) pending.removeFirst() else break
+            val e = pending.removeFirst()
+            if (moment.epochMillis - e.atMillis > ttlMs) continue
+            if (onStep == MAX_MESH_HITS_PER_STEP) {
+                at = grid.firstAtOrAfter(at + 1)
+                onStep = 0
+            }
+            emitPacketHit(s.copy(at = at), e, notes)
+            onStep++
         }
     }
 
