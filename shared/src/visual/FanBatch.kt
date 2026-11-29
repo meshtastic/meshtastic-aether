@@ -84,6 +84,7 @@ internal class FanBatch {
          * Edges around a disc. Sixteen leave the rim within 2% of the radius of a circle, where the falloff is already
          * under 2%.
          */
+        private const val TRIANGLE = 3
         const val RIM = 16
         const val VERTICES_PER_FAN = RIM + 1
         const val FLOATS_PER_FAN = 2 * VERTICES_PER_FAN
@@ -92,7 +93,6 @@ internal class FanBatch {
         /** Discs a 16-bit index can reach. */
         const val CHUNK = 65_536 / VERTICES_PER_FAN
 
-        private const val TRIANGLE = 3
         private const val INITIAL_CAPACITY = 64
         private const val RGB_MASK = 0x00FFFFFF
         private val COS = FloatArray(RIM) { cos(2 * PI * it / RIM).toFloat() }
