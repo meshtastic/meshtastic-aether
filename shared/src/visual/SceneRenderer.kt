@@ -74,13 +74,6 @@ internal const val ECHO_RIPPLE_ALPHA = 0.35f
 internal const val RIPPLE_REACH = 0.12f
 internal const val RIPPLE_REACH_PER_STRENGTH = 0.25f
 
-/**
- * Each extra ring of a long text is this fraction of the radius smaller than the one outside it, and this much
- * fainter.
- */
-internal const val RING_INSET = 0.22f
-internal const val RING_FADE = 0.3f
-
 /** A dashed ring is this many dashes with a gap after each. */
 internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
@@ -303,14 +296,11 @@ internal class SceneRenderer {
             val color = cool(desaturate(base, sat), rp.coolMix)
             val width = RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()).toFloat() * dp1 * s
             val center = Offset(o.projX.toFloat(), o.projY.toFloat())
-            for (ri in 0 until rp.ringCount) {
-                val ringR = maxR * p * (1f - RING_INSET * ri)
-                val ringColor = color.copy(alpha = fade * (1f - RING_FADE * ri))
-                if (rp.style == RingStyle.Dashed) {
-                    drawDashedRing(ringColor, center, ringR, width)
-                } else {
-                    drawCircle(ringColor, radius = ringR, center = center, style = Stroke(width = width))
-                }
+            val ringColor = color.copy(alpha = fade)
+            if (rp.style == RingStyle.Dashed) {
+                drawDashedRing(ringColor, center, maxR * p, width)
+            } else {
+                drawCircle(ringColor, radius = maxR * p, center = center, style = Stroke(width = width))
             }
         }
     }

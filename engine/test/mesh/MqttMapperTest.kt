@@ -57,7 +57,7 @@ class MqttMapperTest {
         val e = MqttMapper().map(TOPIC, envelope(p), 1_000L).heard()
         assertEquals(PacketKind.Text, e.kind)
         assertEquals(0x1234L, e.from)
-        assertEquals(5, e.textLength)
+        assertEquals(5, e.payloadBytes)
         assertEquals(2, e.hopsTaken)
         assertEquals(1_000L, e.atMillis)
     }
@@ -80,7 +80,6 @@ class MqttMapperTest {
         val p = sealed(0x55, 1, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()), key = secret, hash = hash)
         val e = MqttMapper().map("msh/US/2/e/Secret/!0000beef", envelope(p, "Secret"), 0L).heard()
         assertEquals(PacketKind.Encrypted, e.kind)
-        assertNull(e.textLength)
     }
 
     // The PSK field: a private channel decrypts once its key is given.

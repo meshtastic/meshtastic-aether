@@ -157,11 +157,9 @@ class DemoMeshSourceTest {
     }
 
     @Test
-    fun `texts carry their length and every packet a size and a channel`() {
+    fun `every packet carries a size and a channel`() {
         val packets = script.filterIsInstance<MeshEvent.PacketHeard>()
         assertTrue(packets.all { it.payloadBytes != null && it.channel != null })
-        assertTrue(packets.filter { it.kind == PacketKind.Text }.all { it.textLength != null })
-        assertTrue(packets.filter { it.kind != PacketKind.Text }.all { it.textLength == null })
     }
 
     @Test

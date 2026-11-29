@@ -26,7 +26,8 @@ private const val PAD_VOICES = 4
  * The drone and pad struck at every tick in the current chord, and the chord and key changes between them. Every
  * [Score.SWELL_SECONDS] the bed is struck again and each bed note ends at the next tick, so a chord or key change
  * never sits on top of the one before. A chord changes when its one duration draw has run out, when the day's key
- * has changed, or when a text asked for it and the last change was at least [MIN_FORCED_SECONDS] ago.
+ * has changed, or when a text that ended a lull in texts asked for it and the last change was at least
+ * [MIN_FORCED_SECONDS] ago.
  */
 internal class Bed(
     private val score: Score,
@@ -34,7 +35,7 @@ internal class Bed(
     private val sessionVoices: SessionVoices,
     private val mixer: TextureMixer,
 ) {
-    /** Set by a text: change the chord at the next tick that is far enough from the last change. */
+    /** Set by a text that ended a lull: change the chord at the next tick that is far enough from the last change. */
     var chordRequested = false
 
     private val scales = ScalePicker()
