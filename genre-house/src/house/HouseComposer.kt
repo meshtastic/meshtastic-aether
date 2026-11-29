@@ -102,7 +102,7 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
             }
             is MeshEvent.PacketHeard -> onPacket(e)
             is MeshEvent.Neighbors, is MeshEvent.Route, is MeshEvent.Connection, is MeshEvent.Environment,
-            is MeshEvent.Health, is MeshEvent.Stats, is MeshEvent.Vitals,
+            is MeshEvent.Health, is MeshEvent.Stats, is MeshEvent.Vitals, is MeshEvent.Hearing,
             -> Unit
         }
     }

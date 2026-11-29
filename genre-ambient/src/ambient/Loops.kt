@@ -120,6 +120,7 @@ internal class Loops(
         val from = loop.index % (motif.size - FRAGMENT_NOTES + 1)
         val band = Ornaments.band(id)
         val pan = nodes.panOf(id)
+        val azimuth = nodes.azimuthOf(id)
         val chord = score.chord
         for (j in 0 until FRAGMENT_NOTES) {
             val k = from + j
@@ -128,6 +129,7 @@ internal class Loops(
                 NoteEvent(
                     intended, voiceOf(id), Ornaments.pitchHz(motif.roles[k], band, chord, score.keyHz),
                     MEMORY_VELOCITY, pan, Score.LOOP_SEND, score.sec(MEMORY_SECONDS), Score.MEMORY_BRIGHTNESS, id,
+                    azimuth,
                 ),
             )
         }

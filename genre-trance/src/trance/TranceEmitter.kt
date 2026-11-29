@@ -227,13 +227,14 @@ internal class TranceEmitter(private val nodes: NodeRegistry) {
             .coerceIn(MIN_BRIGHT, 1f)
         // A packet sounds an octave above the arp, so it reads as a lead over it.
         val hz = hz(voice, s, role, octave = 1)
-        notes += NoteEvent(s.at, voice, hz, vel, pan, send, g, bright, e.from)
+        val azimuth = nodes.azimuthOf(e.from)
+        notes += NoteEvent(s.at, voice, hz, vel, pan, send, g, bright, e.from, azimuth)
         if (breath) return
         var echoVel = vel * ECHO_VEL_DECAY
         for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
             val echoAt = s.at + (s.stepFrames * ECHO_STEPS * k).toLong()
             val echoSend = (send + ECHO_SEND_LIFT).coerceAtMost(1f)
-            notes += NoteEvent(echoAt, voice, hz, echoVel, -pan, echoSend, g, bright, e.from)
+            notes += NoteEvent(echoAt, voice, hz, echoVel, -pan, echoSend, g, bright, e.from, -azimuth)
             echoVel *= ECHO_VEL_DECAY
         }
     }

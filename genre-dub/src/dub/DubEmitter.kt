@@ -174,13 +174,14 @@ internal class DubEmitter(private val nodes: NodeRegistry) {
         val bright = (Ornaments.brightnessFor(e.kind, e.hopsTaken, e.viaMqtt) + PACKET_BRIGHT_LIFT)
             .coerceIn(MIN_BRIGHT, 1f)
         val hz = hz(voice, s, role)
-        notes += NoteEvent(s.at, voice, hz, vel, pan, send, gate, bright, e.from)
+        val azimuth = nodes.azimuthOf(e.from)
+        notes += NoteEvent(s.at, voice, hz, vel, pan, send, gate, bright, e.from, azimuth)
         if (breath) return
         var echoVel = vel * ECHO_VEL_DECAY
         for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
             val echoAt = s.at + (s.stepFrames * ECHO_STEPS * k).toLong()
             val echoSend = (send + ECHO_SEND_LIFT).coerceAtMost(1f)
-            notes += NoteEvent(echoAt, voice, hz, echoVel, -pan, echoSend, gate, bright, e.from)
+            notes += NoteEvent(echoAt, voice, hz, echoVel, -pan, echoSend, gate, bright, e.from, -azimuth)
             echoVel *= ECHO_VEL_DECAY
         }
     }

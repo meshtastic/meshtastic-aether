@@ -1,5 +1,6 @@
 package org.meshtastic.aether.synth
 
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Voice
@@ -166,7 +167,12 @@ private fun normCutoff(hz: Double, sampleRate: Double): Float =
     clamp(hz / sampleRate, MIN_CUTOFF, MAX_CUTOFF).toFloat()
 
 /** One polyphonic slot for [StepSynth]; allocates nothing in [render]. */
-internal class StepVoice(private val sampleRate: Int, seed: Int, private val tuning: StepTuning) {
+internal class StepVoice(
+    private val sampleRate: Int,
+    seed: Int,
+    private val tuning: StepTuning,
+    private val panner: SpeakerPanner = SpeakerPanner(ChannelLayout.Stereo),
+) {
     private val sr = sampleRate.toDouble()
     private val rng = Rng(seed)
     private val env = Adsr(sampleRate)
@@ -192,6 +198,9 @@ internal class StepVoice(private val sampleRate: Int, seed: Int, private val tun
         private set
     var panRight = 1f
         private set
+
+    /** The note's gain on each speaker of the synth's layout, from its azimuth or pan. */
+    val gains = FloatArray(panner.layout.channels)
     var send = 0f
         private set
     var age = 0L
@@ -255,6 +264,7 @@ internal class StepVoice(private val sampleRate: Int, seed: Int, private val tun
         panLeft = cos(angle)
         panRight = sin(angle)
         lateral = (pan / Ornaments.MAX_PAN).coerceIn(-1f, 1f)
+        panner.gains(note.azimuth, pan, gains)
         binaural.reset()
         send = clamp(note.reverbSend, 0f, 1f)
         filter.reset()
