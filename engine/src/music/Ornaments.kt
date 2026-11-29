@@ -4,6 +4,7 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MAX_HOP_LIMIT
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.pow
@@ -16,6 +17,18 @@ private const val SAME_PLACE_DEGREES = 1e-9
 
 /** How much shorter a degree of longitude is than a degree of latitude at [latDegrees]. */
 fun eastWestScale(latDegrees: Double): Double = cos(latDegrees * PI / HALF_TURN_DEGREES)
+
+/**
+ * The bearing of [from] seen from [reference] in radians clockwise from north (-pi..pi: east is pi/2, south is pi),
+ * which surround places in front of, beside and behind the listener; NaN when either is unknown or they are the same
+ * place. [Ornaments.panFor] is `MAX_PAN` times its sine.
+ */
+fun bearingFor(from: GeoPoint?, reference: GeoPoint?): Float {
+    if (from == null || reference == null) return Float.NaN
+    val dx = (from.lon - reference.lon) * eastWestScale(reference.lat)
+    val dy = from.lat - reference.lat
+    return if (hypot(dx, dy) < SAME_PLACE_DEGREES) Float.NaN else atan2(dx, dy).toFloat()
+}
 
 /**
  * Unknown hops are the mesh's mean ([meanHops]), or the middle distance before there is one; MQTT adds one more hop.

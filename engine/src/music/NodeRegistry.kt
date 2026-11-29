@@ -54,6 +54,9 @@ class NodeRegistry {
     /** Where [node] sits in the stereo field, by its bearing from [reference]. */
     fun panOf(node: Long): Float = Ornaments.panFor(nodes[node]?.position, reference())
 
+    /** Where [node] sits around the listener for surround: its bearing from [reference], NaN when unknown. */
+    fun azimuthOf(node: Long): Float = bearingFor(nodes[node]?.position, reference())
+
     fun relayFor(e: MeshEvent.PacketHeard): Long? = resolveRelay(nodes.keys, e.relayByte, e.from, selfNode)
 
     /** Up to [count] nodes heard at least once, most recent first. */
