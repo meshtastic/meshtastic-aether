@@ -29,13 +29,51 @@ class GradientShaderTest {
         return image.toPixelMap()
     }
 
-    private fun shaded(top: Color, bottom: Color, keepBlack: Boolean): PixelMap {
+    private fun shaded(top: Color, bottom: Color, keepBlack: Boolean, haze: Color = Color.Transparent): PixelMap {
         val gradient = assertNotNull(ditheredGradient())
         val paint = Paint()
+        val backdrop = Backdrop().also {
+            it.top = top
+            it.bottom = bottom
+            it.end = Offset(0f, SIDE.toFloat())
+            it.haze = haze
+            it.hazeCenter = HAZE_CENTER
+            it.hazeRadius = HAZE_RADIUS
+            it.keepBlack = keepBlack
+        }
         return render {
-            paint.shader = gradient.shader(top, bottom, Offset(0f, 0f), Offset(0f, size.height), keepBlack)
+            paint.shader = gradient.shader(backdrop)
             drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, paint) }
         }
+    }
+
+    private fun skia(top: Color, bottom: Color, haze: Color = Color.Transparent): PixelMap = render {
+        drawRect(Brush.verticalGradient(listOf(top, bottom)))
+        val brush = Brush.radialGradient(listOf(haze, Color.Transparent), center = HAZE_CENTER, radius = HAZE_RADIUS)
+        drawCircle(brush, radius = HAZE_RADIUS, center = HAZE_CENTER)
+    }
+
+    private fun worstDifference(a: PixelMap, b: PixelMap): Int {
+        var worst = 0
+        for (y in 0 until SIDE) {
+            for (x in 0 until SIDE) {
+                val p = a[x, y]
+                val q = b[x, y]
+                worst = maxOf(worst, abs(code(p) - code(q)), abs(((p.red - q.red) * 255).roundToInt()))
+                worst = maxOf(worst, abs(((p.blue - q.blue) * 255).roundToInt()))
+            }
+        }
+        return worst
+    }
+
+    // The haze moved into the shader because Android dithers its own gradients; it must look as Skia's did.
+    @Test
+    fun `the haze in the shader matches Skia's radial gradient`() {
+        val top = Color(0.10f, 0.05f, 0.20f)
+        val bottom = Color(0.02f, 0.12f, 0.06f)
+        val haze = Color(0.6f, 0.65f, 0.7f, 0.4f)
+        val worst = worstDifference(shaded(top, bottom, keepBlack = true, haze = haze), skia(top, bottom, haze))
+        assertTrue(worst <= 1, "largest difference $worst code values")
     }
 
     private fun code(c: Color) = (c.green * 255).roundToInt()
@@ -45,16 +83,7 @@ class GradientShaderTest {
     fun `the shader's gradient matches Skia's to within its dither`() {
         val top = Color(0.10f, 0.05f, 0.20f)
         val bottom = Color(0.02f, 0.12f, 0.06f)
-        val ours = shaded(top, bottom, keepBlack = false)
-        val skia = render { drawRect(Brush.verticalGradient(listOf(top, bottom))) }
-        var worst = 0
-        for (y in 0 until SIDE) {
-            for (x in 0 until SIDE) {
-                val a = ours[x, y]
-                val b = skia[x, y]
-                worst = maxOf(worst, abs(code(a) - code(b)), abs(((a.red - b.red) * 255).roundToInt()))
-            }
-        }
+        val worst = worstDifference(shaded(top, bottom, keepBlack = false), skia(top, bottom))
         assertTrue(worst <= 2, "largest difference $worst code values")
     }
 
@@ -88,5 +117,7 @@ class GradientShaderTest {
 
     private companion object {
         const val SIDE = 64
+        const val HAZE_RADIUS = 40f
+        val HAZE_CENTER = Offset(30f, 34f)
     }
 }

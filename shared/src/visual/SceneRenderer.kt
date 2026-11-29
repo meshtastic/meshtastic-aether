@@ -95,6 +95,7 @@ internal class SceneRenderer {
     private val gradient = ditheredGradient()
     private val ditherBrush by lazy { ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated)) }
     private val gradientPaint = Paint()
+    private val backdrop = Backdrop()
     private val screen = ScreenProjector()
     private val pa = Projected()
     private val pb = Projected()
@@ -130,10 +131,10 @@ internal class SceneRenderer {
         with(scope) {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
             sat = scene.saturation
-            drawBackground(scene, palette, t)
             screen.begin(scene, size.width, size.height)
+            drawBackground(scene, palette, t)
             dp1 = 1.dp.toPx()
-            drawHaze(scene, palette)
+            if (gradient == null) drawHaze(scene, palette)
             screen.projectOrbs()
             drawEdges(scene, palette)
             drawAnchor(scene, palette)
@@ -153,7 +154,15 @@ internal class SceneRenderer {
         val start = Offset(size.width * (GRADIENT_CENTER + sway), 0f)
         val end = Offset(size.width * (GRADIENT_CENTER - sway), size.height)
         if (gradient != null) {
-            gradientPaint.shader = gradient.shader(top, bottom, start, end, palette.trueBlack)
+            backdrop.top = top
+            backdrop.bottom = bottom
+            backdrop.start = start
+            backdrop.end = end
+            backdrop.haze = if (scene.haze > MIN_HAZE) hazeColor(scene.haze, palette, sat, dim) else Color.Transparent
+            backdrop.hazeCenter = Offset(screen.cx, screen.cy)
+            backdrop.hazeRadius = screen.radius * HAZE_SPREAD
+            backdrop.keepBlack = palette.trueBlack
+            gradientPaint.shader = gradient.shader(backdrop)
             drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradientPaint) }
         } else {
             drawRect(Brush.linearGradient(listOf(top, bottom), start = start, end = end))
@@ -165,7 +174,7 @@ internal class SceneRenderer {
         if (scene.haze > MIN_HAZE) {
             val center = Offset(screen.cx, screen.cy)
             val hazeRadius = screen.radius * HAZE_SPREAD
-            val hazeColor = desaturate(palette.haze, sat).copy(alpha = (scene.haze * HAZE_ALPHA * dim).toFloat())
+            val hazeColor = hazeColor(scene.haze, palette, sat, dim)
             drawCircle(
                 Brush.radialGradient(listOf(hazeColor, Color.Transparent), center = center, radius = hazeRadius),
                 radius = hazeRadius,
@@ -303,6 +312,10 @@ internal class SceneRenderer {
         }
     }
 }
+
+/** The haze's color at its centre: [haze] of the palette's haze at [HAZE_ALPHA], desaturated and dimmed. */
+private fun hazeColor(haze: Double, palette: AmbientPalette, sat: Double, dim: Float): Color =
+    desaturate(palette.haze, sat).copy(alpha = (haze * HAZE_ALPHA * dim).toFloat())
 
 /** The dither tile's pixels as ARGB: half white and half black at a faint alpha, so the gradient does not band. */
 internal fun ditherPixels(): IntArray {

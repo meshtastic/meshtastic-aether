@@ -10,23 +10,45 @@ import androidx.compose.ui.graphics.Shader
  * dither tile laid over it costs a second full-screen pass and lights a true-black look's black pixels.
  */
 internal interface GradientShader {
-    /** The shader for a gradient from [top] at [start] to [bottom] at [end]; [keepBlack] leaves black pixels off. */
-    fun shader(top: Color, bottom: Color, start: Offset, end: Offset, keepBlack: Boolean): Shader
+    /** The shader that paints [backdrop]. */
+    fun shader(backdrop: Backdrop): Shader
+}
+
+/**
+ * What the background shader paints: a gradient from [top] at [start] to [bottom] at [end], under a [haze] that fades
+ * from its color at [hazeCenter] to nothing at [hazeRadius]. [keepBlack] draws it all without noise, so an OLED's black
+ * stays off. One instance is filled each frame, so a frame allocates none.
+ */
+internal class Backdrop {
+    var top = Color.Black
+    var bottom = Color.Black
+    var start = Offset.Zero
+    var end = Offset.Zero
+    var haze = Color.Transparent
+    var hazeCenter = Offset.Zero
+    var hazeRadius = 0f
+    var keepBlack = false
 }
 
 /** The dithered gradient, or null where no runtime shader can run and the renderer falls back to its dither tile. */
 internal expect fun ditheredGradient(): GradientShader?
 
 /**
- * The gradient in AGSL, which Skia's SkSL also reads. The noise is interleaved gradient noise, two samples summed into
- * a triangle of one code value either way, which breaks a band without a visible grain. [keepBlack] turns the noise
- * off: near black, any noise lights pixels an OLED would otherwise leave off, as the old dither tile did.
+ * The backdrop in AGSL, which Skia's SkSL also reads. The haze is laid over the gradient as Skia's radial gradient to
+ * transparent would be, interpolated premultiplied: its alpha fades to none, source over. The noise is interleaved
+ * gradient noise, two samples summed into a triangle of one code value either way, which breaks a band without a
+ * visible grain. [Backdrop.keepBlack] turns the noise off: near black, any noise lights pixels an OLED would otherwise
+ * leave off. The haze is in the shader, not drawn after it, because Android dithers its own gradients, which lit the
+ * true-black look's black pixels too.
  */
 internal const val GRADIENT_SKSL = """
 uniform float4 top;
 uniform float4 bottom;
 uniform float2 start;
 uniform float2 end;
+uniform float4 haze;
+uniform float2 hazeCenter;
+uniform float hazeRadius;
 uniform float keepBlack;
 
 float ign(float2 p) {
@@ -37,6 +59,9 @@ half4 main(float2 p) {
     float2 d = end - start;
     float t = clamp(dot(p - start, d) / max(dot(d, d), 1.0), 0.0, 1.0);
     float4 c = mix(top, bottom, t);
+    float h = clamp(length(p - hazeCenter) / max(hazeRadius, 1.0), 0.0, 1.0);
+    float a = haze.a * (1.0 - h);
+    c.rgb = c.rgb * (1.0 - a) + haze.rgb * a;
     float n = (ign(p) + ign(p + float2(5.588238, 3.316)) - 1.0) / 255.0;
     n *= 1.0 - keepBlack;
     return half4(clamp(c.rgb + n, 0.0, 1.0) * c.a, c.a);

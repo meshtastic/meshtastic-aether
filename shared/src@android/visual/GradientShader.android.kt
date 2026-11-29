@@ -3,8 +3,6 @@ package org.meshtastic.aether.visual
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shader
 
 internal actual fun ditheredGradient(): GradientShader? =
@@ -15,12 +13,17 @@ internal actual fun ditheredGradient(): GradientShader? =
 private class AgslGradient : GradientShader {
     private val shader = RuntimeShader(GRADIENT_SKSL)
 
-    override fun shader(top: Color, bottom: Color, start: Offset, end: Offset, keepBlack: Boolean): Shader {
-        shader.setFloatUniform("top", top.red, top.green, top.blue, top.alpha)
-        shader.setFloatUniform("bottom", bottom.red, bottom.green, bottom.blue, bottom.alpha)
-        shader.setFloatUniform("start", start.x, start.y)
-        shader.setFloatUniform("end", end.x, end.y)
-        shader.setFloatUniform("keepBlack", if (keepBlack) 1f else 0f)
+    override fun shader(backdrop: Backdrop): Shader {
+        with(backdrop) {
+            shader.setFloatUniform("top", top.red, top.green, top.blue, top.alpha)
+            shader.setFloatUniform("bottom", bottom.red, bottom.green, bottom.blue, bottom.alpha)
+            shader.setFloatUniform("start", start.x, start.y)
+            shader.setFloatUniform("end", end.x, end.y)
+            shader.setFloatUniform("haze", haze.red, haze.green, haze.blue, haze.alpha)
+            shader.setFloatUniform("hazeCenter", hazeCenter.x, hazeCenter.y)
+            shader.setFloatUniform("hazeRadius", hazeRadius)
+            shader.setFloatUniform("keepBlack", if (keepBlack) 1f else 0f)
+        }
         return shader
     }
 }
