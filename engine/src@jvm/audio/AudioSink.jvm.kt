@@ -16,14 +16,24 @@ private val PREFERRED_RATES = intArrayOf(48_000, 44_100, 96_000, 32_000, 22_050)
 internal fun negotiateSampleRate(candidates: IntArray, fallback: Int, supports: (Int) -> Boolean): Int =
     candidates.firstOrNull(supports) ?: fallback
 
-private fun format(rate: Int) = AudioFormat(rate.toFloat(), PCM_BITS, 2, true, false)
+private fun format(rate: Int, channels: Int = 2) = AudioFormat(rate.toFloat(), PCM_BITS, channels, true, false)
 
-actual fun createAudioSink(): AudioSink = JvmAudioSink()
+private fun supports(rate: Int, channels: Int) =
+    AudioSystem.isLineSupported(DataLine.Info(SourceDataLine::class.java, format(rate, channels)))
 
-class JvmAudioSink : AudioSink {
-    override val sampleRate: Int = negotiateSampleRate(PREFERRED_RATES, fallback = 48_000) {
-        AudioSystem.isLineSupported(DataLine.Info(SourceDataLine::class.java, format(it)))
-    }
+/**
+ * [requested] when the device takes it at [rate], else stereo: the line is asked, never assumed. A system mixer
+ * (PipeWire, PulseAudio, Core Audio) may accept six or eight channels for a stereo device and fold them down itself.
+ */
+internal fun negotiateLayout(requested: ChannelLayout, rate: Int, supports: (Int, Int) -> Boolean): ChannelLayout =
+    if (requested != ChannelLayout.Stereo && supports(rate, requested.channels)) requested else ChannelLayout.Stereo
+
+actual fun createAudioSink(requested: ChannelLayout): AudioSink = JvmAudioSink(requested)
+
+class JvmAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink {
+    override val sampleRate: Int = negotiateSampleRate(PREFERRED_RATES, fallback = 48_000) { supports(it, 2) }
+
+    override val layout: ChannelLayout = negotiateLayout(requested, sampleRate, ::supports)
 
     @Volatile private var line: SourceDataLine? = null
 
@@ -33,14 +43,14 @@ class JvmAudioSink : AudioSink {
     @Synchronized
     override fun start(renderer: BlockRenderer) {
         if (running) return
-        val fmt = format(sampleRate)
+        val fmt = format(sampleRate, layout.channels)
         val l = AudioSystem.getSourceDataLine(fmt)
         l.open(fmt, sampleRate * LOOKAHEAD_MS / MILLIS_PER_SECOND * fmt.frameSize)
         l.start()
         line = l
         running = true
-        val pump = BlockPump(renderer)
-        val rec = ProcessRecorder.get(sampleRate)
+        val pump = BlockPump(renderer, channels = layout.channels)
+        val rec = ProcessRecorder.get(sampleRate, layout)
         val bytes = ByteArray(PUMP_BLOCK_FRAMES * fmt.frameSize)
         thread = Thread({
             while (running) {

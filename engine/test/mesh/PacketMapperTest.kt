@@ -4,10 +4,13 @@ import org.meshtastic.proto.Neighbor
 import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.RouteDiscovery
+import org.meshtastic.proto.Routing
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class PacketMapperTest {
     @Test
@@ -210,5 +213,26 @@ class PacketMapperTest {
     @Test
     fun `an undecodable traceroute payload gives no route`() {
         assertNull(decodedPacket(1, PortNum.TRACEROUTE_APP, to = 2, payload = byteArrayOf(0x0A, 0x7F)).toRoute(0L))
+    }
+
+    private fun routing(error: Routing.Error) =
+        decodedPacket(1, PortNum.ROUTING_APP, payload = Routing.Builder().error_reason(error).build().encode())
+
+    // Regression: a routing report's error_reason was never decoded, so failed deliveries were indistinguishable
+    // from acks.
+    @Test
+    fun `a routing report of no route a spent retransmit or a timeout is a failed delivery`() {
+        for (error in listOf(Routing.Error.NO_ROUTE, Routing.Error.MAX_RETRANSMIT, Routing.Error.TIMEOUT)) {
+            assertTrue(assertNotNull(PacketMapper.map(routing(error), 0L)).routingFailure, "$error")
+        }
+    }
+
+    @Test
+    fun `an ack a policy refusal and an unreadable routing payload are not failed deliveries`() {
+        assertFalse(assertNotNull(PacketMapper.map(routing(Routing.Error.NONE), 0L)).routingFailure)
+        assertFalse(assertNotNull(PacketMapper.map(routing(Routing.Error.NOT_AUTHORIZED), 0L)).routingFailure)
+        val junk = decodedPacket(1, PortNum.ROUTING_APP, payload = byteArrayOf(0xFF.toByte(), 0xFF.toByte()))
+        assertFalse(assertNotNull(PacketMapper.map(junk, 0L)).routingFailure)
+        assertFalse(assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP), 0L)).routingFailure)
     }
 }

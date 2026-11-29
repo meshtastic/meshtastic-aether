@@ -104,4 +104,20 @@ class BlockPumpTest {
     fun `no supported rate falls back to the given default`() {
         assertEquals(32_000, negotiateSampleRate(intArrayOf(48_000, 44_100), 32_000) { false })
     }
+
+    // Regression: a sink that assumes the device took six channels writes a frame layout the line never agreed to.
+    @Test
+    fun `surround is asked of the line and stereo is the fallback`() {
+        assertEquals(ChannelLayout.Surround51, negotiateLayout(ChannelLayout.Surround51, 48_000) { _, ch -> ch <= 6 })
+        assertEquals(ChannelLayout.Stereo, negotiateLayout(ChannelLayout.Surround71, 48_000) { _, ch -> ch <= 6 })
+        assertEquals(ChannelLayout.Stereo, negotiateLayout(ChannelLayout.Stereo, 48_000) { _, _ -> true })
+    }
+
+    @Test
+    fun `a six channel pump keeps every channel of each frame`() {
+        val renderer = BlockRenderer { out, frames -> for (i in 0 until frames * 6) out[i] = (i % 6) / 10f }
+        val out = ShortArray(6 * 3)
+        BlockPump(renderer, blockFrames = 2, channels = 6).renderPcm16(out, 3)
+        for (i in out.indices) assertEquals(BlockPump.toPcm16((i % 6) / 10f), out[i], "sample $i")
+    }
 }

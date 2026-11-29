@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
@@ -88,6 +89,8 @@ data class LaunchOptions(
     val prompt: LinkChoice? = null,
     /** The `--genre` flag's genre, in place of the saved one for this launch; null plays the saved one. */
     val genre: MusicGenre? = null,
+    /** The `--channels` flag's speakers; null plays stereo. */
+    val channels: ChannelLayout? = null,
 )
 
 /**
@@ -114,6 +117,8 @@ internal class AppEnvironment(
     val platform: Platform,
     val midi: String? = null,
     val genre: MusicGenre? = null,
+    /** The speakers to ask the output for: the `--channels` flag's, else stereo. */
+    val channels: ChannelLayout = ChannelLayout.Stereo,
 ) {
     /** The saved MIDI choices, with a `--midi` launch flag naming the output in place of the saved one. */
     fun midiChoice(): MidiChoice = settings.midi.let { saved -> if (midi != null) saved.copy(output = midi) else saved }
@@ -152,7 +157,9 @@ internal fun AppRoot(
     AmbientTheme(brightness.palette) {
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
-        val env = remember { AppEnvironment(settings, platform, launch.midi, launch.genre) }
+        val env = remember {
+            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels ?: ChannelLayout.Stereo)
+        }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
         val backStack = remember {
@@ -280,7 +287,7 @@ private fun rememberOpening(
         val app = AppSession(
             settings,
             sessions,
-            { createEngine(it, platform, env.midiChoice(), env.startingGenre()) },
+            { createEngine(it, platform, env.midiChoice(), env.startingGenre(), env.channels) },
             failure,
             pending,
         )

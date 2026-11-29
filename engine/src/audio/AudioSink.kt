@@ -1,8 +1,8 @@
 package org.meshtastic.aether.audio
 
 /**
- * Fills [out] with [frames] interleaved float frames, two channels each unless the renderer was made for a surround
- * [ChannelLayout]. Never allocates; runs on a thread the sink owns.
+ * Fills [out] with [frames] interleaved float frames of the sink's [AudioSink.layout] channels. Never allocates; runs
+ * on a thread the sink owns.
  */
 fun interface BlockRenderer {
     fun render(out: FloatArray, frames: Int)
@@ -13,6 +13,12 @@ class FrameTime(val frame: Long, val nanos: Long)
 
 interface AudioSink {
     val sampleRate: Int
+
+    /**
+     * The speakers the sink plays, settled when it is made: the layout asked for when the output takes it, else
+     * stereo. The renderer writes this many channels a frame.
+     */
+    val layout: ChannelLayout get() = ChannelLayout.Stereo
 
     fun start(renderer: BlockRenderer)
 

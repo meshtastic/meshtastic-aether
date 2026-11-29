@@ -131,16 +131,17 @@ internal class SceneRenderer {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
             sat = scene.saturation
             screen.begin(scene, size.width, size.height)
-            drawBackground(scene, palette, t)
+            val background = ScenePasses.on(ScenePasses.BACKGROUND)
+            if (background) drawBackground(scene, palette, t)
             dp1 = 1.dp.toPx()
-            if (gradient == null) drawHaze(scene, palette)
+            if (background && gradient == null) drawHaze(scene, palette)
             screen.projectOrbs()
-            drawEdges(scene, palette)
-            drawAnchor(scene, palette)
-            drawHalos(scene, haloLayer)
-            drawCores()
-            drawPulses(scene)
-            drawRipples(scene, palette)
+            if (ScenePasses.on(ScenePasses.EDGES)) drawEdges(scene, palette)
+            if (ScenePasses.on(ScenePasses.ANCHOR)) drawAnchor(scene, palette)
+            drawHalos(scene, haloLayer, ScenePasses.on(ScenePasses.HALOS))
+            if (ScenePasses.on(ScenePasses.CORES)) drawCores()
+            if (ScenePasses.on(ScenePasses.PULSES)) drawPulses(scene)
+            if (ScenePasses.on(ScenePasses.RIPPLES)) drawRipples(scene, palette)
         }
     }
 
@@ -210,8 +211,11 @@ internal class SceneRenderer {
         )
     }
 
-    /** Every orb's halo, far to near, into [layer] at 1/[HALO_LAYER_SCALE] of the frame, then the layer scaled up. */
-    private fun DrawScope.drawHalos(scene: SceneModel, layer: GraphicsLayer) {
+    /**
+     * Every orb's halo, far to near, into [layer] at 1/[HALO_LAYER_SCALE] of the frame, then the layer scaled up; with
+     * [visible] false only the cores are gathered, for measuring the halos' cost.
+     */
+    private fun DrawScope.drawHalos(scene: SceneModel, layer: GraphicsLayer, visible: Boolean) {
         val radius = screen.radius
         val inv = 1f / HALO_LAYER_SCALE
         val minCore = 1.5.dp.toPx()
@@ -250,7 +254,7 @@ internal class SceneRenderer {
                 val r = radius * look.haloRadius * os * inv
                 val alpha = (look.haloAlpha * dim * haloDetail(r)).coerceIn(0f, 1f)
                 when {
-                    alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
+                    !visible || alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
                     canDrawFans -> haloFans.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
                     else -> halos.draw(this, Offset(x, y), r, look.haloColor, alpha)
                 }
@@ -260,7 +264,7 @@ internal class SceneRenderer {
                 drawFans(haloFans, fanPaint)
             }
         }
-        drawLayer(layer)
+        if (visible) drawLayer(layer)
     }
 
     /** Every orb's crisp core, far to near, over all the halos. */

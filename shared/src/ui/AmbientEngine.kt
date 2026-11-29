@@ -144,7 +144,8 @@ class AmbientEngine(
     private val sampleRate = sink.sampleRate
     private val lookaheadFrames = timing.lookaheadMillis.toLong() * sampleRate / MILLIS_PER_SECOND
     private val tickFrames = tickMillis * sampleRate / MILLIS_PER_SECOND
-    private val deck = GenreDeck(options.genre, seed, sampleRate, ComposerOptions(options.pinFormFull))
+    private val channels = sink.layout.channels
+    private val deck = GenreDeck(options.genre, seed, sampleRate, ComposerOptions(options.pinFormFull), sink.layout)
     private val rendered = AtomicLong(0L)
     private val gainBits = AtomicInt(0f.toRawBits())
     private var smoothedGain = 0f
@@ -190,7 +191,7 @@ class AmbientEngine(
         val target = if (!builtInSynth || builtInSilent) 0f else Float.fromBits(gainBits.load())
         var g = smoothedGain
         if (!builtInSynth || (g == 0f && target == 0f)) {
-            out.fill(0f, 0, 2 * frames)
+            out.fill(0f, 0, channels * frames)
             deck.skip(frames)
             rendered.addAndFetch(frames.toLong())
             return@BlockRenderer
@@ -199,8 +200,7 @@ class AmbientEngine(
         for (i in 0 until frames) {
             g += (target - g) * gainGlide
             if (abs(target - g) < GAIN_SNAP) g = target
-            out[2 * i] *= g
-            out[2 * i + 1] *= g
+            for (c in channels * i until channels * (i + 1)) out[c] *= g
         }
         smoothedGain = g
         rendered.addAndFetch(frames.toLong())

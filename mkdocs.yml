@@ -75,6 +75,7 @@ nav:
       - Connect to a node: docs/connect.md
   - Guides:
       - Controls: docs/controls.md
+      - Spatial view: docs/spatial.md
       - MIDI output: docs/midi.md
       - Headless: docs/headless.md
       - Troubleshooting: docs/troubleshooting.md

@@ -1,0 +1,1 @@
+- Surround sound on desktop: `--channels 5.1` or `--channels 7.1` places each node around the room by its bearing from yours, with the reverb filling the rear speakers. It works in headless mode and over `--stream` too, and falls back to stereo when the sound card has fewer channels. Stereo is unchanged.
