@@ -97,7 +97,7 @@ Each signal is self-normalized to its own rolling 24 h range, with a stated smoo
 
 Landscape mappings: the chord interval runs 480 to 120 s from activity; loop periods stretch from silence (long when quiet); reverb size comes from humidity, reach and silence (renormalized, not additive past 1); reverb wet from silence and humidity; brightness from temperature, link quality and lux; detune from pressure and interference; ensemble depth from wind; echo delay and the visual echo-ring spacing from congestion (one driver for both); echo decay from reach; ornament slot TTL from congestion; pad level from senders; idle floor from silence; flash decay and ripple life from reach; stereo width from the spread of positioned senders; haze from the encrypted share; and background hue from temperature and saturation from humidity within the brand palette.
 
-Built: the signals turn the rotation, phrase speed, mode lean, the pull toward pentatonic and gravity, and the haze follows the encrypted share. The other mappings in the paragraph above are not built; they wait on what the coverage log shows moves.
+Built: the signals turn the rotation, phrase speed, mode lean, the pull toward pentatonic, gravity and the visual clock periods, and the haze follows the encrypted share. The other mappings in the paragraph above are not built; they wait on what the coverage log shows moves.
 
 ## Layer 3: rotation
 
@@ -107,6 +107,7 @@ Angular velocity is integrated state, never a closed-form phase.
 - Angle (axis tilt): tilt comes from the absolute pressure trend (median of per-node deltas over 3 h), 4 to 14 degrees, with wobble amplitude of 1 to 6 degrees from wind, else from the median channel use (0 to 50 percent), else from relative senders (neutral 3). Tilt plus wobble is capped at 20. With no weather data, relative reach drives the tilt.
 - Direction: the first signal with data wins: pressure trend (rising is clockwise), temperature trend (warming is clockwise), battery trend (only nodes whose level moved), then activity trend over 30 minutes. A flip decelerates to a stop and turns within 30 s, with hysteresis and a 30 minute minimum between flips.
 - Breathing, drift, anchor breath and orb breath each keep a phase accumulator, so a driven period never jumps their phase.
+- Their periods are mesh-driven (`VisualClocks`), each a power of two of its signal's distance from neutral, weighted by confidence, so no data holds 1.0: the cloud and orb breathing from relative activity (0.7 octave either way, busy is quicker); the drift from tension, the confidence-weighted mean of busy activity and a poor link (0.6 octave, tense is quicker); the anchor ring from link quality (0.4 octave, a strong link is slower). All of these reach an MQTT listener too. The scene eases each scale over 10 s, inside the clocks' 0.25 to 4 range, and the flat scene, phone AR and the headset read the same clocks.
 
 ## What real meshes send
 
