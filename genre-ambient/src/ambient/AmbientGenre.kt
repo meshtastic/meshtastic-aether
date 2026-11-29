@@ -9,7 +9,7 @@ import org.meshtastic.aether.music.MusicSynth
 object AmbientGenre : MusicGenre {
     override val id: String = "ambient"
     override val name: String = "Ambient"
-    override val description: String = "Slow harmonic bed with mesh-driven ornaments and long reverb tails"
+    override val description: String = "Slow harmony, long tails"
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         Composer(seed, sampleRate, options.pinFormFull)
