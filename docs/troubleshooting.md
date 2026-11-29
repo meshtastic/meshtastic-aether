@@ -25,6 +25,7 @@ On Android, adb reaches a snapshot through broadcasts that only the shell can se
 adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.DUMP          # build, update check, session, link, music and every parameter
 adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.CHECK_UPDATE  # check for an update now
 adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.LOG_LEVEL --es level info
+adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.PASSES --es off halos,background  # skip scene passes to time each one; --es off "" draws all again
 adb logcat -s MeshtasticAether
 ```
 

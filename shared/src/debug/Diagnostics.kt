@@ -14,6 +14,7 @@ import org.meshtastic.aether.ui.appUpdater
 import org.meshtastic.aether.update.BuildInfo
 import org.meshtastic.aether.update.Channel
 import org.meshtastic.aether.update.UpdateState
+import org.meshtastic.aether.visual.ScenePasses
 
 private const val TAG = "diagnostics"
 
@@ -48,6 +49,13 @@ object Diagnostics {
     }
 
     /** Sets the log level from its name; false, and nothing changes, for a name that is not a level. */
+    /** Turns off the flat scene's draw passes named in [names] (comma-separated, empty for none), for measuring. */
+    fun setScenePassesOff(names: String): Boolean {
+        if (!ScenePasses.setOff(names)) return false
+        Log.i(TAG, "scene passes off: ${ScenePasses.describeOff()}")
+        return true
+    }
+
     fun setLogLevel(name: String): Boolean {
         val level = parseLevel(name) ?: return false
         Log.minLevel = level

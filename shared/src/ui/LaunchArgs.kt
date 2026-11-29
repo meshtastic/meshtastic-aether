@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.log.parseLevel
 import org.meshtastic.aether.music.MusicGenre
@@ -18,6 +19,8 @@ data class LaunchArgs(
     val ask: Boolean = false,
     val midi: String? = null,
     val genre: MusicGenre? = null,
+    /** The `--channels` flag's speaker layout; null plays stereo. */
+    val channels: ChannelLayout? = null,
 )
 
 /** The `--log-level` asked for, or null for the build's default or a bad value, which [parseLaunchArgs] reports. */
@@ -49,9 +52,10 @@ fun resolveBrightness(flag: Float?, saved: Float?, fullscreenLaunch: Boolean): F
  * follows) under `--mqtt-topic ROOT` (`msh/US` by default), `--replay` loops the bundled capture, `--fullscreen` opens
  * fullscreen, `--brightness 0-100` sets the starting brightness, `--ask` ignores the saved link and any `--demo`,
  * `--replay`, `--tcp` or `--mqtt` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name
- * is or contains NAME, `--log-level debug|info|warn|error` overrides the build's log level. A bad `--tcp`, `--mqtt`,
- * `--brightness` or `--log-level` value is an error to show, not a choice. A deep link ([parseDeepLink]) among the
- * arguments shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
+ * is or contains NAME, `--log-level debug|info|warn|error` overrides the build's log level, `--channels 2.0|5.1|7.1`
+ * asks for surround output (stereo when the device has fewer channels). A bad `--tcp`, `--mqtt`, `--brightness`,
+ * `--log-level`, `--genre` or `--channels` value is an error to show, not a choice. A deep link ([parseDeepLink])
+ * among the arguments shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val fullscreen = "--fullscreen" in args
@@ -62,6 +66,8 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val logLevel = launchLogLevel(args)
     val genreValue = valueAfter(args, "--genre")
     val genre = genreValue?.let(Genres::byId)
+    val channelsValue = valueAfter(args, "--channels")
+    val channels = channelsValue?.let(ChannelLayout::parse)
     val launch = when {
         brightnessValue != null && brightness == null ->
             LaunchLink(null, "Cannot use --brightness \"$brightnessValue\": expected a level from 0 to 100.")
@@ -69,10 +75,12 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
             LaunchLink(null, "Cannot use --log-level \"$levelValue\": expected debug, info, warn or error.")
         genreValue != null && genre == null ->
             LaunchLink(null, "Cannot use --genre \"$genreValue\": expected ${Genres.idList()}.")
+        channelsValue != null && channels == null ->
+            LaunchLink(null, "Cannot use --channels \"$channelsValue\": expected 2.0, 5.1 or 7.1.")
         else -> launchLink(args)
     }
     val midi = valueAfter(args, "--midi")?.trim()?.takeIf { it.isNotEmpty() }
-    return LaunchArgs(launch.link, launch.error, fullscreen, brightness, ask, midi, genre)
+    return LaunchArgs(launch.link, launch.error, fullscreen, brightness, ask, midi, genre, channels)
 }
 
 /** The link a launch flag asks for, or the error its bad value is; both null when no flag names a link. */

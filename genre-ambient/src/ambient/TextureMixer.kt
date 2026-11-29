@@ -27,7 +27,10 @@ private const val DETUNE_LOW_PRESSURE = 0.5
  */
 private const val DETUNE_NEUTRAL = 0.2
 
-/** Detune from the mesh's median channel use when no node reports pressure: 0.1 idle to 0.5 at 50 percent. */
+/**
+ * Detune when no node reports pressure, from the mesh's median channel use and our node's interference: 0.1 when
+ * both are idle to 0.5 at full.
+ */
 private const val DETUNE_CHANNEL = 0.4
 private const val SHIMMER_LUX = 0.5
 private const val SHIMMER_FORM = 0.5
@@ -56,8 +59,10 @@ private fun unit(x: Double): Float = x.coerceIn(0.0, 1.0).toFloat()
  * weather quantity no node reports adds nothing: wind and lux appear on almost no real mesh, and a placeholder middle
  * reading kept a hiss and an octave shimmer under everything. The hiss belongs to the bed, so it thins with the form
  * and stops in a rest. Most meshes report no sensors at all, so a reported quantity wins and the mesh stands in for
- * it otherwise: the space (reverb) follows reach and the time since the last packet, detune the median channel use,
- * and the shimmer nodes charging their batteries, as in daylight.
+ * it otherwise: the space (reverb) follows reach and the time since the last packet, its wetness also the share of
+ * rebroadcast copies our node hears, detune the median channel use and our node's interference, and the shimmer nodes
+ * charging their batteries, as in daylight. Our node's own counters never reach us over MQTT, so they only ever join a
+ * fallback, never drive one alone.
  */
 internal class TextureMixer(private val score: Score, private val weather: WeatherGestures) {
     fun texture(day: DayState, tSec: Double, nowMs: Long): Texture {
@@ -68,10 +73,19 @@ internal class TextureMixer(private val score: Score, private val weather: Weath
         val decayN = (day.decayScale - 1.0) / Day.DECAY_BOOST
         val humidity = weather.reading(Quantity.Humidity, nowMs)
         val space = humidity ?: trusted(mood.reach, mood.reachConfidence, mood.silence, mood.silenceConfidence)
-        val wetness = humidity ?: trusted(mood.silence, mood.silenceConfidence)
+        val local = mood.local
+        val wetness =
+            humidity ?: trusted(mood.silence, mood.silenceConfidence, local.duplication, local.duplicationConfidence)
         fun reported(q: Quantity, weight: Double): Double = weather.reading(q, nowMs)?.let { weight * it } ?: 0.0
         val bed = min(1f, Form.visible(levels) / FULL_BED)
-        val channelDetune = DETUNE_BASE + DETUNE_CHANNEL * mood.channelUse
+        val roughWeight = mood.channelUseConfidence + local.interferenceConfidence
+        val rough = if (roughWeight <= 0.0) {
+            0.0
+        } else {
+            val sum = mood.channelUse * mood.channelUseConfidence + local.interference * local.interferenceConfidence
+            sum / roughWeight
+        }
+        val roughDetune = DETUNE_BASE + DETUNE_CHANNEL * rough
         val charging = maxOf(0.0, mood.batteryTrend) * mood.batteryTrendConfidence
         return Texture(
             rootHz = score.keyHz,
@@ -83,7 +97,7 @@ internal class TextureMixer(private val score: Score, private val weather: Weath
             reverbWet = unit(REVERB_WET_BASE + REVERB_WET_HUMIDITY * wetness + REVERB_WET_DECAY * decayN),
             detune = weather.reading(Quantity.Pressure, nowMs)
                 ?.let { unit(DETUNE_BASE + DETUNE_LOW_PRESSURE * (1 - it)) }
-                ?: unit(DETUNE_NEUTRAL + (channelDetune - DETUNE_NEUTRAL) * mood.channelUseConfidence),
+                ?: unit(DETUNE_NEUTRAL + (roughDetune - DETUNE_NEUTRAL) * min(1.0, roughWeight)),
             shimmer = unit(
                 (weather.reading(Quantity.Lux, nowMs) ?: charging) * SHIMMER_LUX +
                     SHIMMER_FORM * levels.getValue(Voice.Shimmer),

@@ -136,7 +136,7 @@ Use:
 ## Color
 
 The scheme is the standards' dark scheme (8.3) in `ambientColorScheme()`, and every UI color is a Material role on
-it. `PaletteSourceTest` holds every scene look to the standards palette (7.1 to 7.6).
+it. `PaletteSourceTest` holds every key brightness level to the standards palette (7.1 to 7.6).
 
 - **Green is an event.** `primary` (Meshtastic green) is for the one primary action of a screen, the selected
   transport, and a live state. Not data text, outlines, or glows.

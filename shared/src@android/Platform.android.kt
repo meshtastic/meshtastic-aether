@@ -54,7 +54,7 @@ internal actual suspend fun ensureLocalNetworkPermission(ask: Boolean): Boolean 
     return ask && AndroidLocalNetworkPermission.request?.invoke() == true
 }
 
-/** Set by the host activity before the first composition; the saved link and palette need a [Context]. */
+/** Set by the host activity before the first composition; the saved link and brightness need a [Context]. */
 object AndroidAppContext {
     var context: Context? = null
 }

@@ -93,7 +93,10 @@ Each signal is self-normalized to its own rolling 24 h range, with a stated smoo
 | weather | per-node deltas then median, so a changing reporting set does not shift it | temperature, humidity, pressure, lux, wind; trends over 3 h need 3 h of data, else neutral |
 | windGust | wind_gust and wind_lull from the proto | tau 2 min |
 | congestion | the connected node's channel utilization only | tau 2 min |
-| interference | noise floor and bad-receive delta from LocalStats, using uptime for reset detection | only when the connected node reports LocalStats; not built, `MeshMood` does not read LocalStats yet |
+| interference | noise floor and bad-receive delta from LocalStats, using uptime for reset detection | only when the connected node reports LocalStats (never over MQTT); joins channel use in the detune fallback |
+| duplication | share of received packets that were rebroadcast copies, LocalStats deltas | joins silence in the reverb wet fallback |
+| online | nodes online over the node database, LocalStats | joins senders in density |
+| friction | routing reports of failed deliveries (no route, retransmits spent, timeout) | tau 5 min; adds up to 0.15 to tension, 0 with none |
 
 Landscape mappings: the chord interval runs 480 to 120 s from activity; loop periods stretch from silence (long when quiet); reverb size comes from humidity, reach and silence (renormalized, not additive past 1); reverb wet from silence and humidity; brightness from temperature, link quality and lux; detune from pressure and interference; ensemble depth from wind; echo delay and the visual echo-ring spacing from congestion (one driver for both); echo decay from reach; ornament slot TTL from congestion; pad level from senders; idle floor from silence; flash decay and ripple life from reach; stereo width from the spread of positioned senders; haze from the encrypted share; and background hue from temperature and saturation from humidity within the brand palette.
 

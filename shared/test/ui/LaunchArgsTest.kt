@@ -182,4 +182,18 @@ class LaunchArgsTest {
         assertNotNull(bad.error)
         assertNull(bad.link)
     }
+
+    @Test
+    fun `channels flag asks for a speaker layout and rejects an unknown one`() {
+        val surround = parseLaunchArgs(arrayOf("--demo", "--channels", "5.1"))
+        assertNull(surround.error)
+        assertEquals(org.meshtastic.aether.audio.ChannelLayout.Surround51, surround.channels)
+        assertEquals(LinkChoice.Demo, surround.link)
+
+        assertNull(parseLaunchArgs(arrayOf("--demo")).channels)
+
+        val bad = parseLaunchArgs(arrayOf("--demo", "--channels", "4.0"))
+        assertNotNull(bad.error)
+        assertNull(bad.link)
+    }
 }

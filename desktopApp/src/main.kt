@@ -151,6 +151,7 @@ fun main(args: Array<String>) {
                     midi = launch.midi,
                     prompt = launchPrompt(appArgs.toTypedArray()),
                     genre = launch.genre,
+                    channels = launch.channels,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,
