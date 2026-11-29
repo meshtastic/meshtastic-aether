@@ -118,7 +118,7 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
         }
         val link = LiveLink.webSocket(choice.url)
         Log.i("app", "session websocket ${choice.url}")
-        networkSession(link, choice.url, webSocketHost(choice.url), Transport.WebSocket)
+        networkSession(link, choice.url, webSocketHost(choice.url), Transport.Network)
     }
     is LinkChoice.Mqtt -> {
         mqttChoiceError(choice)?.let { throw IllegalArgumentException(it) }

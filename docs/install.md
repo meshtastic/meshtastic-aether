@@ -4,7 +4,7 @@ Aether runs on desktop (Linux, macOS, and Windows), Android (phones, tablets, An
 
 ## In a browser
 
-Each release's web build is served at [aether.meshtastic.org](https://aether.meshtastic.org), and the latest snapshot's at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). Browsers block audio until a gesture, so tap the start screen. Bluetooth needs a browser with Web Bluetooth (Chrome or Edge); the WebSocket transport works everywhere.
+Each release's web build is served at [aether.meshtastic.org](https://aether.meshtastic.org), and the latest snapshot's at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). Browsers block audio until a gesture, so tap the start screen. Bluetooth needs a browser with Web Bluetooth (Chrome or Edge); a WebSocket address on the Network pane works everywhere.
 
 ## Download
 

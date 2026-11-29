@@ -77,8 +77,8 @@ Meshtastic concept.
 | Debug Panel | Drivers (as a user-facing name) | Android `debug_panel` |
 
 "Link" stays correct where it means a neighbor link in the scene or link quality in the parameter reference.
-"TCP" and "WebSocket" appear where the protocol matters: the WebSocket transport, the `--tcp` flag, and contributor
-docs.
+"TCP" and "WebSocket" appear where the protocol matters: a `ws://` address on the Network pane, the `--tcp` flag, and
+contributor docs.
 
 ## Wordmark
 
@@ -195,13 +195,12 @@ is in `NOTICE`). Transport icons match Meshtastic-Android's transport selector:
 | Network | `wifi` |
 | Bluetooth | `bluetooth` |
 | USB | `usb` |
-| WebSocket | `language` |
 | MQTT | `cloud` (Android's MQTT settings and status icon) |
 | Demo Mode | `play_arrow` |
 
 Brightness in the HUD is `brightness_medium`, and `brightness_empty` while the scene is blacked out.
 
-Disconnect in the HUD follows the session's transport: `wifi_off` for Network and WebSocket, `bluetooth_disabled`,
+Disconnect in the HUD follows the session's transport: `wifi_off` for Network (TCP or WebSocket), `bluetooth_disabled`,
 `usb_off`, `cloud_off` for MQTT, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect"
 on every transport.
 

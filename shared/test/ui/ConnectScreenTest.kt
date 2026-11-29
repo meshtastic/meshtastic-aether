@@ -9,21 +9,21 @@ class ConnectScreenTest {
     @Test
     fun `a port outside one to 65535 is an error and not the default`() {
         for (bad in listOf("0", "65536", "99999", "99999999999")) {
-            assertEquals(TcpEntry.Invalid(PORT_ERROR), tcpEntry("node.local", bad), "port $bad")
+            assertEquals(NetworkEntry.Invalid(PORT_ERROR), networkEntry("node.local", bad), "port $bad")
         }
     }
 
     @Test
     fun `a blank port means 4403 and a good port is kept`() {
-        assertEquals(TcpEntry.Valid(LinkChoice.Tcp("node.local", 4403)), tcpEntry("node.local", ""))
-        assertEquals(TcpEntry.Valid(LinkChoice.Tcp("node.local", 4403)), tcpEntry(" node.local ", "  "))
-        assertEquals(TcpEntry.Valid(LinkChoice.Tcp("h", 1)), tcpEntry("h", "1"))
-        assertEquals(TcpEntry.Valid(LinkChoice.Tcp("h", 65535)), tcpEntry("h", "65535"))
+        assertEquals(NetworkEntry.Valid(LinkChoice.Tcp("node.local", 4403)), networkEntry("node.local", ""))
+        assertEquals(NetworkEntry.Valid(LinkChoice.Tcp("node.local", 4403)), networkEntry(" node.local ", "  "))
+        assertEquals(NetworkEntry.Valid(LinkChoice.Tcp("h", 1)), networkEntry("h", "1"))
+        assertEquals(NetworkEntry.Valid(LinkChoice.Tcp("h", 65535)), networkEntry("h", "65535"))
     }
 
     @Test
     fun `a blank host is invalid`() {
-        assertIs<TcpEntry.Invalid>(tcpEntry("  ", "4403"))
+        assertIs<NetworkEntry.Invalid>(networkEntry("  ", "4403"))
     }
 
     // Regression: the countdown said "Connecting to the demo in 5 s".

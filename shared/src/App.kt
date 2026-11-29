@@ -67,6 +67,8 @@ import org.meshtastic.aether.ui.appUpdater
 import org.meshtastic.aether.ui.autoConnectLink
 import org.meshtastic.aether.ui.resolveBrightness
 import org.meshtastic.aether.ui.startFailureText
+import org.meshtastic.aether.ui.transport
+import org.meshtastic.aether.ui.transportNamed
 import org.meshtastic.aether.visual.SpatialSource
 
 private const val AUTO_CONNECT_SECONDS = 5
@@ -336,9 +338,9 @@ private fun ConnectPane(app: AppSession, settings: Settings, platform: Platform,
             context = ConnectContext(
                 pending = app.pending,
                 failure = app.failure,
-                lastTcp = settings.link as? LinkChoice.Tcp,
+                lastNetwork = settings.link?.takeIf { it.transport() == Transport.Network },
                 lastMqtt = settings.link as? LinkChoice.Mqtt,
-                lastTransport = Transport.entries.firstOrNull { it.name == settings.lastTransport },
+                lastTransport = transportNamed(settings.lastTransport),
             ),
             modifier = Modifier.weight(1f).fillMaxWidth(),
             target = remember { ConnectTarget(focusChooser = platform.isTelevision || platform.hasKeyboard) },

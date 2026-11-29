@@ -69,13 +69,13 @@ internal fun LinkChoice.label(): String = when (this) {
 }
 
 /**
- * The TCP fields read as a link, or the reason they cannot be: a blank port means the default, anything else must be
- * 1..65535.
+ * The Network fields read as a link, or the reason they cannot be: a `ws://` or `wss://` address is a WebSocket link,
+ * anything else a TCP host, where a blank port means the default and anything else must be 1..65535.
  */
-internal sealed interface TcpEntry {
-    data class Valid(val link: LinkChoice.Tcp) : TcpEntry
+internal sealed interface NetworkEntry {
+    data class Valid(val link: LinkChoice) : NetworkEntry
 
-    data class Invalid(val message: String) : TcpEntry
+    data class Invalid(val message: String) : NetworkEntry
 }
 
 internal const val PORT_ERROR = "Port must be a number from 1 to 65535"
@@ -83,15 +83,25 @@ internal const val HOST_ERROR = "Enter the node's address"
 internal const val WS_BLANK_ERROR = "Enter the WebSocket URL"
 internal const val WS_SCHEME_ERROR = "The URL must start with ws:// or wss:// and name a host"
 
-internal fun tcpEntry(host: String, port: String): TcpEntry {
-    val h = host.trim()
+/** Whether [address] is meant as a WebSocket URL, by its scheme in any case. */
+internal fun isWebSocketAddress(address: String): Boolean =
+    address.trim().let { a -> listOf("ws://", "wss://").any { a.startsWith(it, ignoreCase = true) } }
+
+/**
+ * The Network pane's [address] and [port] as a link. [tcp] targets take a host and port or a WebSocket URL; a browser
+ * takes only the URL, since it cannot open a TCP socket.
+ */
+internal fun networkEntry(address: String, port: String, tcp: Boolean = true): NetworkEntry {
+    val h = address.trim()
     val p = port.trim()
     val number = p.toIntOrNull()
     return when {
-        h.isEmpty() -> TcpEntry.Invalid(HOST_ERROR)
-        p.isEmpty() -> TcpEntry.Valid(LinkChoice.Tcp(h, LinkChoice.DEFAULT_TCP_PORT))
-        number == null || number !in 1..MAX_TCP_PORT -> TcpEntry.Invalid(PORT_ERROR)
-        else -> TcpEntry.Valid(LinkChoice.Tcp(h, number))
+        isWebSocketAddress(h) || !tcp ->
+            webSocketError(h)?.let { NetworkEntry.Invalid(it) } ?: NetworkEntry.Valid(LinkChoice.WebSocket(h))
+        h.isEmpty() -> NetworkEntry.Invalid(HOST_ERROR)
+        p.isEmpty() -> NetworkEntry.Valid(LinkChoice.Tcp(h, LinkChoice.DEFAULT_TCP_PORT))
+        number == null || number !in 1..MAX_TCP_PORT -> NetworkEntry.Invalid(PORT_ERROR)
+        else -> NetworkEntry.Valid(LinkChoice.Tcp(h, number))
     }
 }
 
@@ -111,17 +121,10 @@ internal fun webSocketError(url: String): String? {
 /**
  * The link the visible fields describe for [kind], or null while they are invalid or the kind needs a pick (Bluetooth).
  */
-internal fun currentLink(
-    kind: Transport,
-    host: String,
-    port: String,
-    ws: String,
-    mqtt: MqttEntry = MqttEntry(),
-): LinkChoice? = when (kind) {
+internal fun currentLink(kind: Transport, form: ConnectForm): LinkChoice? = when (kind) {
     Transport.Demo -> LinkChoice.Demo
-    Transport.Network -> (tcpEntry(host, port) as? TcpEntry.Valid)?.link
-    Transport.WebSocket -> if (webSocketError(ws) == null) LinkChoice.WebSocket(ws.trim()) else null
-    Transport.Mqtt -> mqtt.link()
+    Transport.Network -> (networkEntry(form.host, form.port, form.tcp) as? NetworkEntry.Valid)?.link
+    Transport.Mqtt -> form.mqtt.link()
     Transport.Bluetooth, Transport.Serial -> null
 }
 
@@ -157,13 +160,14 @@ internal data class MqttEntry(
 
 /**
  * What the connect screen opens with: [pending] is a saved link about to reconnect, [failure] is why the last attempt
- * did not start, [lastTcp] and [lastMqtt] prefill the TCP and MQTT fields, and [lastTransport] picks the pane.
+ * did not start, [lastNetwork] (TCP or WebSocket) and [lastMqtt] prefill the Network and MQTT fields, and
+ * [lastTransport] picks the pane.
  */
 @Stable
 internal data class ConnectContext(
     val pending: PendingConnect?,
     val failure: String?,
-    val lastTcp: LinkChoice.Tcp? = null,
+    val lastNetwork: LinkChoice? = null,
     val lastTransport: Transport? = null,
     val lastMqtt: LinkChoice.Mqtt? = null,
 )
@@ -181,12 +185,20 @@ internal data class ConnectTarget(
     val focusChooser: Boolean = false,
 )
 
-/** The connect screen's edits: the TCP, WebSocket and MQTT fields, the pane shown, and the pane of the last attempt. */
+/**
+ * The connect screen's edits: the Network and MQTT fields, the pane shown, and the pane of the last attempt. [host] is
+ * a TCP host or a WebSocket URL; [tcp] is false in a browser, where it must be the URL.
+ */
 @Stable
-internal class ConnectForm(host: String, port: String, ws: String, kind: Transport, mqtt: MqttEntry = MqttEntry()) {
+internal class ConnectForm(
+    host: String,
+    port: String,
+    kind: Transport,
+    mqtt: MqttEntry = MqttEntry(),
+    val tcp: Boolean = true,
+) {
     var host by mutableStateOf(host)
     var port by mutableStateOf(port)
-    var ws by mutableStateOf(ws)
     var kind by mutableStateOf(kind)
     var mqtt by mutableStateOf(mqtt)
 
@@ -201,32 +213,39 @@ internal class ConnectForm(host: String, port: String, ws: String, kind: Transpo
         val Saver: Saver<ConnectForm, Any> = listSaver(
             save = {
                 val m = it.mqtt
-                listOf(it.host, it.port, it.ws, it.kind.name) +
+                listOf(it.host, it.port, it.tcp.toString(), it.kind.name) +
                     listOf(m.broker, m.rootTopic, m.username, m.password, m.psk, m.browser.toString())
             },
             restore = {
                 val m = it.drop(FORM_FIELDS).iterator()
                 val mqtt = MqttEntry(m.next(), m.next(), m.next(), m.next(), m.next(), m.next().toBoolean())
-                ConnectForm(it[0], it[1], it[2], Transport.valueOf(it[FORM_FIELDS - 1]), mqtt)
+                val kind = transportNamed(it[FORM_FIELDS - 1]) ?: Transport.Network
+                ConnectForm(it[0], it[1], kind, mqtt, tcp = it[2].toBoolean())
             },
         )
     }
 }
 
-/** The saved fields ahead of the MQTT ones: host, port, WebSocket address and pane. */
+/** The saved fields ahead of the MQTT ones: address, port, whether TCP is open and the pane. */
 private const val FORM_FIELDS = 4
 
-private fun connectForm(context: ConnectContext, kinds: List<Transport>, secureWebSocket: Boolean): ConnectForm {
-    val pendingLink = context.pending?.link
-    // A deep link's question fills the fields with its address; a countdown keeps the last typed one.
-    val asked = context.pending?.takeIf { it.confirm }?.link as? LinkChoice.Tcp
-    val tcp = asked ?: context.lastTcp
+private fun connectForm(context: ConnectContext, kinds: List<Transport>, target: ConnectTarget): ConnectForm {
+    val pending = context.pending
+    val pendingLink = pending?.link
+    // A deep link's question or a pending WebSocket fills the address; a countdown keeps the last typed one.
+    val asked = pendingLink?.takeIf { pending.confirm || it is LinkChoice.WebSocket }
+    val last = (asked ?: context.lastNetwork)?.takeIf { target.supportsTcp || it is LinkChoice.WebSocket }
+    val defaultAddress = if (target.supportsTcp) DEFAULT_HOST else defaultWebSocketUrl(target.secureWebSocket)
     return ConnectForm(
-        host = tcp?.host ?: DEFAULT_HOST,
-        port = (tcp?.port ?: LinkChoice.DEFAULT_TCP_PORT).toString(),
-        ws = (pendingLink as? LinkChoice.WebSocket)?.url ?: defaultWebSocketUrl(secureWebSocket),
+        host = when (last) {
+            is LinkChoice.Tcp -> last.host
+            is LinkChoice.WebSocket -> last.url
+            else -> defaultAddress
+        },
+        port = ((last as? LinkChoice.Tcp)?.port ?: LinkChoice.DEFAULT_TCP_PORT).toString(),
         kind = initialTransport(kinds, pendingLink?.transport(), context.lastTransport),
-        mqtt = mqttEntry(context.lastMqtt, browser = secureWebSocket),
+        mqtt = mqttEntry(context.lastMqtt, browser = target.secureWebSocket),
+        tcp = target.supportsTcp,
     )
 }
 
@@ -241,7 +260,8 @@ internal fun mqttEntry(last: LinkChoice.Mqtt?, browser: Boolean): MqttEntry = wh
 }
 
 /**
- * The first screen: the demo first, then a radio over TCP or Bluetooth, or a WebSocket, chosen with [LinkTypeChooser].
+ * The first screen: a node over Network (TCP or WebSocket), Bluetooth, USB or MQTT, or the demo, chosen with
+ * [LinkTypeChooser].
  * A pending reconnect in [context] is cancelled by any edit or chooser change, and Connect now uses what is on screen.
  * [onKind] hears each chooser change, so the next launch opens on it.
  */
@@ -255,8 +275,8 @@ internal fun ConnectScreen(
 ) {
     // Once per visit: a layout change recomposes the chooser and must not pull focus out of a field being typed in.
     var focusChooser by remember { mutableStateOf(target.focusChooser) }
-    val kinds = availableTransports(target.supportsTcp, target.bluetooth, target.serial)
-    val form = rememberSaveable(saver = ConnectForm.Saver) { connectForm(context, kinds, target.secureWebSocket) }
+    val kinds = availableTransports(target.bluetooth, target.serial)
+    val form = rememberSaveable(saver = ConnectForm.Saver) { connectForm(context, kinds, target) }
     val selected = if (form.kind in kinds) form.kind else kinds.first()
     val pending = context.pending
 
@@ -269,7 +289,7 @@ internal fun ConnectScreen(
         onChoose(link)
     }
 
-    val link = currentLink(selected, form.host, form.port, form.ws, form.mqtt)
+    val link = currentLink(selected, form)
     val active = pending?.takeIf { !it.countdown.cancelled }
     val fields: @Composable ColumnScope.(Boolean) -> Unit = { sideBySide ->
         LinkFields(selected, form, sideBySide, ::cancelPending, ::choose)

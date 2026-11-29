@@ -131,9 +131,9 @@ class ConnectScreenUiTest {
         assertEquals(listOf(Transport.Demo), kinds)
     }
 
-    // An HTTPS page can only open wss://, and the native apps would refuse a stock node's self-signed certificate.
+    // An HTTPS page can only open wss://; without TCP the Network address is a WebSocket URL from the start.
     @Test
-    fun `the WebSocket pane prefills wss in the browser and ws in the native apps`() = runComposeUiTest {
+    fun `without TCP the Network pane prefills the WebSocket URL and wss in the browser`() = runComposeUiTest {
         var secure by androidx.compose.runtime.mutableStateOf(true)
         setContent {
             AmbientTheme {
@@ -141,8 +141,8 @@ class ConnectScreenUiTest {
                     androidx.compose.runtime.key(secure) {
                         ConnectScreen(
                             {},
-                            ConnectContext(null, null, lastTransport = Transport.WebSocket),
-                            target = ConnectTarget(supportsTcp = true, bluetooth = false, secureWebSocket = secure),
+                            ConnectContext(null, null),
+                            target = ConnectTarget(supportsTcp = false, bluetooth = false, secureWebSocket = secure),
                         )
                     }
                 }
@@ -153,6 +153,20 @@ class ConnectScreenUiTest {
         secure = false
         waitForIdle()
         onNode(hasSetTextAction() and hasText("ws://meshtastic.local/api/v1/ws")).assertExists()
+        onNode(hasSetTextAction() and hasText("Port")).assertDoesNotExist()
+    }
+
+    // The WebSocket pane folded into Network: a ws:// address there is a WebSocket link and needs no port.
+    @Test
+    fun `a ws address in the Network pane hides the port and connects over WebSocket`() = runComposeUiTest {
+        val chosen = mutableListOf<LinkChoice>()
+        show(chosen = chosen)
+        onNode(hasSetTextAction() and hasText("Port")).assertExists()
+        onNode(hasSetTextAction() and hasText("Address")).performTextReplacement("ws://node.local/api/v1/ws")
+        waitForIdle()
+        onNode(hasSetTextAction() and hasText("Port")).assertDoesNotExist()
+        onNode(hasClickAction() and hasText("Connect")).performClick()
+        assertEquals(listOf<LinkChoice>(LinkChoice.WebSocket("ws://node.local/api/v1/ws")), chosen)
     }
 
     @Test
@@ -214,7 +228,7 @@ class ConnectScreenUiTest {
     fun `changing the link kind cancels the countdown`() = runComposeUiTest {
         val pending = PendingConnect(LinkChoice.Demo, Countdown(5))
         show(pending)
-        onNodeWithContentDescription("WebSocket").performClick()
+        onNodeWithContentDescription("MQTT").performClick()
         assertTrue(pending.countdown.cancelled)
     }
 
@@ -305,7 +319,7 @@ class ConnectScreenUiTest {
     @Test
     fun `no pane needs vertical scrolling at 800 by 600`() = runComposeUiTest {
         show(PendingConnect(LinkChoice.Demo, Countdown(5)), failure = "Could not reach the node")
-        for (label in listOf("Demo", "Network", "WebSocket", "MQTT")) {
+        for (label in listOf("Demo", "Network", "MQTT")) {
             onNodeWithContentDescription(label).performClick()
             waitForIdle()
             onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes().forEach {
@@ -318,7 +332,7 @@ class ConnectScreenUiTest {
     @Test
     fun `at phone width every link type is an icon named by its label`() = runComposeUiTest {
         show(width = 360, height = 720, serial = true)
-        for (label in listOf("Network", "USB", "WebSocket", "MQTT", "Demo")) {
+        for (label in listOf("Network", "USB", "MQTT", "Demo")) {
             onNodeWithText(label).assertDoesNotExist()
             onNode(hasContentDescription(label) and hasClickAction()).assertWidthIsAtLeast(44.dp)
         }
@@ -329,8 +343,8 @@ class ConnectScreenUiTest {
     @Test
     fun `a wide chooser shows each label and names each button once`() = runComposeUiTest {
         show(width = 800, height = 600)
-        onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(4)
-        for (label in listOf("Network", "WebSocket", "MQTT", "Demo")) {
+        onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(3)
+        for (label in listOf("Network", "MQTT", "Demo")) {
             val node = onNode(hasContentDescription(label) and hasClickAction()).fetchSemanticsNode()
             assertEquals(listOf(label), node.config[SemanticsProperties.ContentDescription], "$label is named once")
             assertFalse(node.config.contains(SemanticsProperties.Text), "$label is read twice")
@@ -342,7 +356,7 @@ class ConnectScreenUiTest {
     fun `at double text size the same chooser falls back to icons`() = runComposeUiTest {
         show(width = 800, height = 600, fontScale = 2f)
         onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
-        onNode(hasContentDescription("WebSocket") and hasClickAction()).assertExists()
+        onNode(hasContentDescription("MQTT") and hasClickAction()).assertExists()
     }
 
     // Regression: the heading said only Connect, so with an icon-only chooser nothing on screen named the chosen link.

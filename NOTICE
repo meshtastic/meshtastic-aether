@@ -37,7 +37,7 @@ THE SOFTWARE.
 Material Symbols path data (Apache-2.0), in shared/src/ui/LinkIcons.kt, shared/src/ui/HudIcons.kt
 and webApp/resources/spatial.js
 
-  google/material-design-icons  symbols: wifi, bluetooth, usb, language, cloud, play_arrow, volume_up, volume_off,
+  google/material-design-icons  symbols: wifi, bluetooth, usb, cloud, play_arrow, volume_up, volume_off,
                                 brightness_medium, brightness_empty, headphones, fullscreen,
                                 settings, arrow_back, view_in_ar,
                                 wifi_off, bluetooth_disabled, usb_off, cloud_off,

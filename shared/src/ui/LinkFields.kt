@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 private val PortFieldWidth = 120.dp
 
 /**
- * The pane for [selected]: the demo's note, the TCP, WebSocket or MQTT fields, or the Bluetooth or USB radio list.
+ * The pane for [selected]: the demo's note, the Network or MQTT fields, or the Bluetooth or USB radio list.
  * [onEdit] runs on every edit or pick (it cancels a pending reconnect); [choose] starts the link with the pane it came
  * from.
  */
@@ -40,7 +40,7 @@ internal fun LinkFields(
     onEdit: () -> Unit,
     choose: (Transport, LinkChoice) -> Unit,
 ) {
-    val link = currentLink(selected, form.host, form.port, form.ws, form.mqtt)
+    val link = currentLink(selected, form)
     val submit = { link?.let { choose(selected, it) } ?: Unit }
     when (selected) {
         Transport.Demo -> Text(
@@ -61,18 +61,21 @@ internal fun LinkFields(
             onInteract = onEdit,
         )
 
-        Transport.WebSocket -> WebSocketField(form, onEdit, submit)
-
         Transport.Mqtt -> MqttFields(form, sideBySide, onEdit, submit)
     }
 }
 
-/** Host and port, side by side when there is room; Go on the port submits. */
+/**
+ * The address, a host or a `ws://` or `wss://` URL, and the port beside it when there is room and the address is a
+ * host. A browser takes only the URL, so it never shows the port. Go on the last field submits.
+ */
 @Composable
 private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> Unit, submit: () -> Unit) {
-    val entry = tcpEntry(form.host, form.port)
-    val hostError = if (form.host.isBlank()) HOST_ERROR else null
-    val portError = (entry as? TcpEntry.Invalid)?.message?.takeIf { hostError == null }
+    val entry = networkEntry(form.host, form.port, form.tcp)
+    val message = (entry as? NetworkEntry.Invalid)?.message
+    val showPort = form.tcp && !isWebSocketAddress(form.host)
+    val hostError = message?.takeIf { it != PORT_ERROR }
+    val portError = message?.takeIf { it == PORT_ERROR }
     val hostField: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
             form.host,
@@ -82,10 +85,16 @@ private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> 
             },
             m.errorSemantics(hostError),
             label = { Text("Address") },
+            placeholder = { Text(if (form.tcp) "meshtastic.local or ws://…" else "wss://meshtastic.local/api/v1/ws") },
             singleLine = true,
             isError = hostError != null,
             supportingText = hostError?.let { { Text(it) } },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
+            keyboardOptions = KeyboardOptions(
+                keyboardType = KeyboardType.Uri,
+                imeAction = if (showPort) ImeAction.Next else ImeAction.Go,
+                autoCorrectEnabled = false,
+            ),
+            keyboardActions = KeyboardActions(onGo = { submit() }),
         )
     }
     val portField: @Composable (Modifier) -> Unit = { m ->
@@ -104,36 +113,17 @@ private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> 
             keyboardActions = KeyboardActions(onGo = { submit() }),
         )
     }
-    if (sideBySide) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    when {
+        !showPort -> hostField(Modifier.fillMaxWidth())
+        sideBySide -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             hostField(Modifier.weight(1f))
             portField(Modifier.width(PortFieldWidth))
         }
-    } else {
-        hostField(Modifier.fillMaxWidth())
-        portField(Modifier.fillMaxWidth())
+        else -> {
+            hostField(Modifier.fillMaxWidth())
+            portField(Modifier.fillMaxWidth())
+        }
     }
-}
-
-/** The WebSocket URL; Go submits. */
-@Composable
-private fun WebSocketField(form: ConnectForm, onEdit: () -> Unit, submit: () -> Unit) {
-    val ws = form.ws
-    val wsError = webSocketError(ws).takeIf { ws.isNotBlank() } ?: if (ws.isBlank()) WS_BLANK_ERROR else null
-    OutlinedTextField(
-        ws,
-        {
-            onEdit()
-            form.ws = it
-        },
-        Modifier.fillMaxWidth().errorSemantics(wsError),
-        label = { Text("WebSocket URL") },
-        singleLine = true,
-        isError = wsError != null,
-        supportingText = wsError?.let { { Text(it) } },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
-        keyboardActions = KeyboardActions(onGo = { submit() }),
-    )
 }
 
 /**
