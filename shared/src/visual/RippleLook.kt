@@ -32,17 +32,6 @@ object RippleLook {
         return PAYLOAD_TRIM_MIN + PAYLOAD_TRIM_RANGE * (payloadBytes.toDouble() / MAX_PAYLOAD_BYTES).coerceIn(0.0, 1.0)
     }
 
-    private const val ONE_RING_MAX_CHARS = 40
-    private const val TWO_RINGS_MAX_CHARS = 100
-    private const val MAX_RINGS = 3
-
-    /** Rings of a text ripple from its length: 1 up to 40 characters, 2 up to 100, else 3; always 1 for other kinds. */
-    fun ringCount(kind: PacketKind, textLength: Int?): Int = when {
-        kind != PacketKind.Text || textLength == null || textLength <= ONE_RING_MAX_CHARS -> 1
-        textLength <= TWO_RINGS_MAX_CHARS -> 2
-        else -> MAX_RINGS
-    }
-
     private const val MAX_HUED_CHANNEL = 7
     private const val CHANNEL_HUE_STEP_DEG = 3
 

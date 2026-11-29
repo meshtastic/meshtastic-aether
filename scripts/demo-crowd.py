@@ -124,7 +124,6 @@ def main() -> None:
         kind = KINDS.get(p.decoded.portnum, "O") if decoded else "E"
         hops = -1 if p.hop_start == 0 else max(0, p.hop_start - p.hop_limit)
         size = len(p.decoded.payload) if decoded else len(p.encrypted)
-        text = len(p.decoded.payload.decode("utf-8", "replace")) if kind == "T" else -1
         channel = p.channel if decoded else -1
         snr = round(p.rx_snr * 4) if (p.rx_snr or p.rx_rssi) else "-"
         rssi = p.rx_rssi or "-"
@@ -144,7 +143,7 @@ def main() -> None:
             if heard:
                 extra = " " + ",".join(str(idx(x)) for x in [reporter, *dict.fromkeys(heard)])
         rows.append(
-            f"{round(at)} {idx(frm)} {kind} {snr} {rssi} {hops} {int(p.via_mqtt)} {size} {channel} {text} {relay}"
+            f"{round(at)} {idx(frm)} {kind} {snr} {rssi} {hops} {int(p.via_mqtt)} {size} {channel} -1 {relay}"
             + extra
         )
 
@@ -169,7 +168,7 @@ def main() -> None:
         out.write(")\n\n")
     out.write(
         "/**\n * The crowd's packets in time order, space-separated: offset ms, sender index, kind, SNR in quarter dB, RSSI,\n"
-        " * hops taken, via MQTT, payload bytes, channel, text length, relay byte, then a traceroute's path or a\n"
+        " * hops taken, via MQTT, payload bytes, channel, an unused field, relay byte, then a traceroute's path or a\n"
         " * neighbor report's reporter and neighbors as sender indexes. `-` or -1 is unknown.\n */\n"
     )
     joined = " + ".join(f"PACKETS_{c}" for c in range(len(chunks))) or "emptyList()"

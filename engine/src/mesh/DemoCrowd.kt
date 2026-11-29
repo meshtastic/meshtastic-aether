@@ -33,7 +33,6 @@ internal object DemoCrowd {
     private const val MQTT = 6
     private const val BYTES = 7
     private const val CHANNEL = 8
-    private const val TEXT = 9
     private const val RELAY = 10
     private const val PATH = 11
     private const val QUARTER_DB = 4f
@@ -88,7 +87,6 @@ internal object DemoCrowd {
             atMillis = at,
             relayByte = f[RELAY].toInt().takeIf { it != 0 },
             payloadBytes = f[BYTES].toInt(),
-            textLength = f[TEXT].toInt().takeIf { it >= 0 },
             channel = f[CHANNEL].toInt().takeIf { it >= 0 },
         )
         val path = f.getOrNull(PATH)?.split(',')?.map { nodeNum(it.toInt()) } ?: return listOf(heard)

@@ -255,7 +255,6 @@ internal object DemoScript {
                 to = if (toUs) SELF else null,
                 toUs = toUs,
                 payloadBytes = length,
-                textLength = length,
             )
         }
 

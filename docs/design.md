@@ -72,7 +72,7 @@ One clock: the audio sample counter (a `Long`). The composer schedules every eve
 
 `MeshSource` emits app-level `MeshEvent`s, so the composer never sees protobufs:
 
-- `PacketHeard(from, kind, snr, rssi, hopsTaken?, viaMqtt, ...)` where `hopsTaken` is null when `hop_start == 0` (older firmware), meaning unknown, not direct. It also carries the destination, the relay byte, whether it was addressed to the connected node, the payload size, the text length (never the text) and the channel.
+- `PacketHeard(from, kind, snr, rssi, hopsTaken?, viaMqtt, ...)` where `hopsTaken` is null when `hop_start == 0` (older firmware), meaning unknown, not direct. It also carries the destination, the relay byte, whether it was addressed to the connected node, the payload size and the channel. A text's payload is never decoded.
 - `NodeSeen(node, name, position?, firstThisSession, role, hardware)` and `NodeGone(node)`.
 - `Environment(node, temperature?, humidity?, pressure?, wind?, lux?, wind direction, gust, lull)`.
 - `Health(node, battery, voltage, uptime)` from each node's device metrics, and `Vitals(channelUtilization?, airUtilTx?)` and `Stats` (LocalStats) from the connected node.
@@ -131,9 +131,9 @@ The mesh perturbs the piece:
   - Distance comes from hops taken: direct is dry and close, each hop adds reverb send and lowpass and every third hop an echo repeat, unknown is middle distance, and via MQTT is one step further.
   - Encrypted broadcasts are a pitchless filtered breath, so other channels read as weather, not melody.
   - Variation: small timing jitter, hop echoes, and a motif that develops. Each play may redraw one of its steps (after Marbles' deja vu), the opening note stays the node's role, and the original returns every eighth play. A node keeps its role and band, so there is no octave shift or per-pitch repeat limit.
-  - A text climbs through its sender's motif, an octave per pass, so each sender's messages have their own shape.
+  - A text climbs through its sender's motif, an octave per pass, so each sender's phrases have their own shape. The phrase is four notes in a still mesh and loses one for each third of the way the packet rate climbs to the thinning threshold, where a text is one note like any packet. Nothing in a text sets it: the payload is never decoded.
 - Density control: a fixed number of ornament slots (as in Listen to Wikipedia's 15 slots), each held for a short time. A note that can't get a slot within a short TTL is dropped, never queued indefinitely. Above an activity threshold, per-packet notes thin to a sample and the crowd parameters carry the rest.
-- Human events bend the piece. A text message triggers a phrase and, after a minimum gap, a chord change. A node seen for the first time this session gets a soft swell.
+- Human events bend the piece. A text that ends five minutes without texts triggers, after a minimum gap, a chord change; where texts are constant the chord keeps its own pace. A node seen for the first time this session gets a soft swell.
 - Quiet mesh: recently heard nodes return as soft memory notes on loop periods, and the autonomous piece carries the rest.
 
 Output is `NoteEvent(voice, pitch, velocity, pan, sends, atFrame)` and `ControlEvent`s (chord, mode, texture, layer levels). `NoteSink` is the seam, and the synth is its one implementation.
@@ -185,7 +185,7 @@ A standalone repository with these modules:
 ## Testing
 
 - Listening gate: one-hour WAV renders at three densities (silent, sparse, busy), judged by ear after composer changes.
-- Composer in common tests, with expected values from music theory and this document: ornament pitches are chord tones of the current chord in the node's band; a node keeps its role across chord changes; chord changes voice-lead (held common tones); no Locrian; slots and TTL hold under a burst of 200 packets; warm-up emits no notes for a snapshot flush; `hop_start == 0` maps to unknown distance; weather scales to the rolling range; a text message triggers a chord change.
+- Composer in common tests, with expected values from music theory and this document: ornament pitches are chord tones of the current chord in the node's band; a node keeps its role across chord changes; chord changes voice-lead (held common tones); no Locrian; slots and TTL hold under a burst of 200 packets; warm-up emits no notes for a snapshot flush; `hop_start == 0` maps to unknown distance; weather scales to the rolling range; a text after a lull triggers a chord change, and constant texts do not.
 - Synth: the reverb port's tail length, decay, denormal floor and tank tap are checked; no NaN; nothing past the limiter; silence after release; no allocation in the render loop on JVM.
 - Mesh mapping: hand-built `MeshPacket`s and `FromRadio` frames (from the proto) go through both mappers, including an encrypted frame reaching `PacketHeard` as `Encrypted` and a decoded `FromRadio.packet` being ignored by the raw mapper.
 - Each target makes sound and shows the scene once; iOS runs on a Mac.
