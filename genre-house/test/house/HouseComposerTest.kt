@@ -3,6 +3,7 @@ package org.meshtastic.aether.house
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.ComposerOptions
+import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.NodeKind
 import org.meshtastic.aether.music.NoteEvent
@@ -138,5 +139,26 @@ class HouseComposerTest {
         val status = composer.statusAt(0L, moment(0L))
         assertTrue("BPM" in status.headline, status.headline)
         assertTrue("melody" in status.section, status.section)
+    }
+
+    // MIDI outputs carry the tempo as a tempo meta event and a clock, so it must land on a bar line, once per change.
+    @Test
+    fun `the tempo is sent on a beat when the groove starts and each time it changes`() {
+        val composer = HouseComposer(seed = 1L, sampleRate = sr)
+        val tempos = ArrayList<ControlEvent.SetTempo>()
+        var frame = 0L
+        repeat(1200) {
+            val out = composer.advance(frame, lookahead, moment(frame))
+            tempos += out.controls.filterIsInstance<ControlEvent.SetTempo>()
+            frame += tick
+        }
+        assertTrue(tempos.isNotEmpty())
+        assertTrue(tempos.first().atFrame <= sr, "first tempo at ${tempos.first().atFrame}")
+        for ((a, b) in tempos.zipWithNext()) {
+            assertTrue(a.bpm != b.bpm && b.atFrame > a.atFrame)
+            val bars = (b.atFrame - a.atFrame) / (sr * 240.0 / a.bpm)
+            assertTrue(kotlin.math.abs(bars - kotlin.math.round(bars)) * sr * 240.0 / a.bpm <= 2.0, "$bars bars apart")
+        }
+        assertEquals(composer.currentBpm, tempos.last().bpm)
     }
 }

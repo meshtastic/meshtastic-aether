@@ -151,4 +151,18 @@ class MidiLiveOutputTest {
         assertTrue(port.sounding.isEmpty(), "still sounding: ${port.sounding}")
         assertTrue(port.sent.any { (it.second[0].toInt() and 0xF0) == 0x90 }, "no note was ever sent")
     }
+
+    // A port takes timing clock for a genre's tempo, but never a file's tempo meta event.
+    @Test
+    fun `a live port gets timing clock and no tempo meta event`() {
+        val port = FakeMidiOutput()
+        val live = MidiLiveOutput(port, SR)
+        live.schedule(ComposerOutput(listOf(bell(1.0, 261.6255653005986, 0.5)), listOf(ControlEvent.SetTempo(SR.toLong(), 120.0))))
+        pumpTo(live, 0.0, 2.5, port, deliver = false)
+        assertTrue(port.stamped.none { it.second[0] == 0xFF.toByte() })
+        val clocks = port.stamped.filter { it.second.size == 1 && it.second[0] == 0xF8.toByte() }.map { it.first }
+        assertTrue(clocks.size > 24, "only ${clocks.size} pulses")
+        assertEquals(playsAt(SR.toLong()), clocks.first())
+        live.close()
+    }
 }

@@ -53,4 +53,20 @@ class StandardMidiFileTest {
         assertContentEquals(hex(0, 0, 0, 8, 0x00, 0x92, 70, 90, 0x00, 0xFF, 0x2F, 0x00), bytes.copyOfRange(first + 4, bytes.size))
         assertEquals(first + 16, bytes.size)
     }
+
+    // A genre's tempo re-times the file from its frame, so a DAW's bars fall on the genre's: at 112 bpm a beat is
+    // 25,714 frames at 48 kHz, which must land on tick 960. Timing clock has no place in a file.
+    @Test
+    fun `a tempo meta event re-times the ticks after it and timing clock is left out`() {
+        val smf = StandardMidiFile(48_000, 1)
+        val micros = 535_714 // 60,000,000 / 112
+        smf.add(MidiEvent(0, 0, hex(0xFF, 0x51, 0x03, micros shr 16, (micros shr 8) and 0xFF, micros and 0xFF)))
+        smf.add(MidiEvent(0, 0, hex(0xF8)))
+        smf.add(MidiEvent(25_714, 0, hex(0x91, 60, 100)))
+        val bytes = smf.bytes()
+        val track = bytes.copyOfRange(22, bytes.size)
+        val tail = hex(0x00, 0xFF, 0x51, 0x03, 0x08, 0x2C, 0xA2, 0x87, 0x40, 0x91, 60, 100, 0x00, 0xFF, 0x2F, 0x00)
+        assertContentEquals(tail, track.copyOfRange(track.size - tail.size, track.size))
+        assertEquals(7 + tail.size, track.size)
+    }
 }

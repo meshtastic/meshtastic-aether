@@ -20,6 +20,7 @@ import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.StepGrid
+import org.meshtastic.aether.music.TempoSender
 import org.meshtastic.aether.music.keyNameFor
 import kotlin.concurrent.Volatile
 import kotlin.math.max
@@ -65,6 +66,7 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
     private var barIndex = 0
     private var totalSteps = 0L
     private var bpm = DubPatterns.NEUTRAL_BPM
+    private val tempo = TempoSender()
     private var keySemitones = 0.0
     private var keyHz = 0.0
     private var chord: Chord = harmony.current
@@ -148,6 +150,7 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
                 grid = g
                 stepsOnGrid = 0L
             }
+            tempo.atStep(stepIndex, g.frameOf(stepsOnGrid), bpm, controls)
             val s = stepAt(max(g.frameOf(stepsOnGrid), nowFrame), g, day)
             if (stepIndex == 0) controls += ControlEvent.SetTexture(s.at, emitter.buildTexture(s, snapshot))
             if (newChord) emitter.emitChord(s, DubPatterns.BARS_PER_CHORD, notes)
