@@ -62,9 +62,11 @@ class NodeBudgetTest {
     fun `one slow window leaves it alone`() {
         run(20, orbs = { budget.nodes })
         val grown = budget.nodes
-        run(1, orbs = { grown }, slowEvery = 4)
+        val before = published.size
+        run(3, orbs = { grown }, slowEvery = 4)
         run(10, orbs = { grown })
-        assertTrue(budget.nodes >= grown, "dropped from $grown to ${budget.nodes}")
+        val lowest = published.drop(before).minOrNull() ?: grown
+        assertTrue(lowest >= grown, "dropped from $grown to $lowest")
     }
 
     // A TV that runs every frame on alternate vsyncs is slow, not a 30 Hz screen.

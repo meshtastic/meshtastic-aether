@@ -119,7 +119,11 @@ internal class NodeWindow(
         val known = node in members
         val cap = capacity()
         val room = members.size < cap
-        val idle = if (known || room || members.size > cap) null else idlest(elapsedMillis)
+        // An eviction spends a leave, so none happens once this second's leaves are spent.
+        val idle = when {
+            known || room || members.size > cap -> null
+            else -> idlest(elapsedMillis)?.takeIf { leaves.has(elapsedMillis) }
+        }
         val admitted = known || room || idle != null
         if (!admitted) return emptyList()
         // Taken before the idle member goes back to waiting, which could push this announcement out.
