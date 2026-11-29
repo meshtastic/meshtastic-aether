@@ -227,7 +227,7 @@ internal class XrSpatial(
     private fun exit(ended: SpatialSource, backToHome: Boolean) {
         source = null
         ended.close()
-        bar?.dispose()
+        bar?.parent = null
         bar = null
         root.setEnabled(false)
         val environment = session.scene.spatialEnvironment
@@ -259,7 +259,7 @@ internal class XrSpatial(
         val density = activity.resources.displayMetrics.density
         val pixels = IntSize2d((BAR_WIDTH_DP * density).toInt(), (BAR_HEIGHT_DP * density).toInt())
         val at = Vector3(0f, SpatialLayout.EYE_METERS.toFloat() - BAR_DROP_METERS, -BAR_AHEAD_METERS)
-        bar?.dispose()
+        bar?.parent = null
         bar = PanelEntity.create(session, view, pixels, "aether-bar", Pose(at), root)
     }
 
