@@ -41,8 +41,10 @@ class MainActivity : ComponentActivity() {
     private val screenReaderListener = AccessibilityManager.TouchExplorationStateChangeListener { screenReader.value = it }
     private var bleRequester: (suspend () -> Boolean)? = null
     private var localNetworkRequester: (suspend () -> Boolean)? = null
+    private var displayRate: DisplayRate? = null
 
     override fun onDestroy() {
+        displayRate?.stop()
         accessibility.removeTouchExplorationStateChangeListener(screenReaderListener)
         if (AndroidBlePermissions.request === bleRequester) AndroidBlePermissions.request = null
         if (AndroidLocalNetworkPermission.request === localNetworkRequester) AndroidLocalNetworkPermission.request = null
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
         }
         Diagnostics.install(launchLogLevel(launchArgs))
         val isTelevision = (getSystemService(UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+        displayRate = DisplayRate(this, isTelevision).also { it.start() }
         val spatial = xrSpatialHost(this)?.let { it::enter } ?: phoneArSpatialHost(this, isTelevision)?.let { it::enter }
         setContent {
             App(

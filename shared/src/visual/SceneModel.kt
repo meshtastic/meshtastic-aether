@@ -252,9 +252,11 @@ class SceneModel(internal val sampleRate: Int) {
 
     /**
      * Takes a frame [loop] drew at [nowNanos], for the frame log and the [NodeBudget]; every render loop calls it, the
-     * flat scene with no [loop] and a spatial view with itself ([FrameTiming.record]).
+     * flat scene with no [loop] and a spatial view with itself ([FrameTiming.record]). [refreshHz] is the refresh rate
+     * of the display the loop draws on, or 0 when unknown; the flat scene draws on the window's ([DisplayRefresh]).
      */
-    fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT) = frameTiming.record(nowNanos, loop, orbs.size)
+    fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT, refreshHz: Float = DisplayRefresh.hz) =
+        frameTiming.record(nowNanos, loop, orbs.size, refreshHz)
 
     private val roster = OrbRoster()
     internal val edgeSet = EdgeSet(sampleRate)
