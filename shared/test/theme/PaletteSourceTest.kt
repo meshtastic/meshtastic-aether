@@ -34,31 +34,31 @@ class PaletteSourceTest {
         assertTrue(ok, "$name is ${color.rgb().toString(16)}, not a design standards palette value")
     }
 
-    // Regression: an invented background such as 1F2030 or 07070B drifts the scene off the brand.
+    // Regression: an invented background such as 1F2030 or 07070B drifts the scene off the brand. Only the three key
+    // levels carry colors; every level between blends two of them, so it stays on the neutral ramp they sit on.
     @Test
-    fun `every look draws its colors from the standards palette`() {
-        for (choice in PaletteChoice.entries) {
-            val p = choice.palette
-            val allowBlack = choice == PaletteChoice.OledNight
-            assertOnPalette("${choice.name} backgroundTop", p.backgroundTop, allowBlack)
-            assertOnPalette("${choice.name} backgroundBottom", p.backgroundBottom, allowBlack)
-            assertOnPalette("${choice.name} haze", p.haze)
-            assertOnPalette("${choice.name} edge", p.edge)
-            assertOnPalette("${choice.name} anchor", p.anchor)
-            assertOnPalette("${choice.name} text", p.text)
+    fun `every key brightness level draws its colors from the standards palette`() {
+        for ((name, p) in listOf("dark" to Brightness.DARK, "default" to Brightness.MID, "bright" to Brightness.BRIGHT)) {
+            val allowBlack = p == Brightness.DARK
+            assertOnPalette("$name backgroundTop", p.backgroundTop, allowBlack)
+            assertOnPalette("$name backgroundBottom", p.backgroundBottom, allowBlack)
+            assertOnPalette("$name haze", p.haze)
+            assertOnPalette("$name edge", p.edge)
+            assertOnPalette("$name anchor", p.anchor)
+            assertOnPalette("$name text", p.text)
         }
     }
 
     @Test
-    fun `the standard look fades from Neutral 900 at the top to Neutral 950`() {
-        assertEquals(0x1A1B26, PaletteChoice.Standard.palette.backgroundTop.rgb())
-        assertEquals(0x0F1017, PaletteChoice.Standard.palette.backgroundBottom.rgb())
+    fun `the default level fades from Neutral 900 at the top to Neutral 950`() {
+        assertEquals(0x1A1B26, Brightness.MID.backgroundTop.rgb())
+        assertEquals(0x0F1017, Brightness.MID.backgroundBottom.rgb())
     }
 
     @Test
-    fun `the OLED night look is Neutral 950 over true black`() {
-        assertEquals(0x0F1017, PaletteChoice.OledNight.palette.backgroundTop.rgb())
-        assertEquals(black, PaletteChoice.OledNight.palette.backgroundBottom.rgb())
+    fun `the true-black level is Neutral 950 over true black`() {
+        assertEquals(0x0F1017, Brightness.DARK.backgroundTop.rgb())
+        assertEquals(black, Brightness.DARK.backgroundBottom.rgb())
     }
 
     // Regression: a scheme role changed by hand no longer follows section 8.3.

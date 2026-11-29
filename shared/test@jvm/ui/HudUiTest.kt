@@ -21,7 +21,6 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.Brightness
-import org.meshtastic.aether.theme.PaletteChoice
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -207,16 +206,15 @@ class HudUiTest {
     private fun SemanticsNodeInteraction.stateText() =
         fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
 
-    // Regression: a Look menu of three took a slot for one choice and could not dim a look; one slider does both.
+    // Regression: a menu of three named settings took a slot for one choice and could not dim; one slider does both.
     @Test
-    fun `the brightness slider names the look and steps up from Standard into Projector`() = runComposeUiTest {
+    fun `the brightness slider reads its level and steps up by five percent`() = runComposeUiTest {
         val settings = Settings(MemoryStore())
-        val brightness = BrightnessState(Brightness.preset(PaletteChoice.Standard), settings)
+        val brightness = BrightnessState(Brightness.DEFAULT, settings)
         val controls = Controls().also { it.overlayOpen = true }
         hud(controls, brightness = brightness, isTelevision = true)
         waitForIdle()
-        assertEquals("Standard, 65 percent", onNodeWithContentDescription("Brightness").stateText())
-        assertEquals(0, onAllNodes(hasContentDescription("Look")).fetchSemanticsNodes().size)
+        assertEquals("65 percent", onNodeWithContentDescription("Brightness").stateText())
         onNodeWithContentDescription("Brightness").performClick()
         waitForIdle()
         assertTrue(controls.held)
@@ -224,9 +222,8 @@ class HudUiTest {
         brightnessSlider().performKeyInput { pressKey(Key.DirectionUp) }
         waitForIdle()
         assertEquals(0.7f, brightness.level, 0.001f)
-        assertEquals(PaletteChoice.Projector, Brightness.look(brightness.level))
         assertEquals(0.7f, settings.brightness, 0.001f)
-        assertEquals("Projector, 70 percent", brightnessSlider().stateText())
+        assertEquals("70 percent", brightnessSlider().stateText())
     }
 
     // On a remote the slider has no click, so Select blacks out; moving the slider brings the scene back.
@@ -241,8 +238,8 @@ class HudUiTest {
         brightnessSlider().performKeyInput { pressKey(Key.DirectionCenter) }
         waitForIdle()
         assertTrue(brightness.blackout)
-        assertEquals(0.0, brightness.palette.dim(12 * 60))
-        assertEquals("Standard, 50 percent, blacked out", brightnessSlider().stateText())
+        assertEquals(0.0, brightness.light.dim(12 * 60))
+        assertEquals("50 percent, blacked out", brightnessSlider().stateText())
         brightnessSlider().performKeyInput { pressKey(Key.DirectionDown) }
         waitForIdle()
         assertFalse(brightness.blackout)

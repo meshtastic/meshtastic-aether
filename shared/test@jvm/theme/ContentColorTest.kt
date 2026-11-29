@@ -29,12 +29,12 @@ class ContentColorTest {
     }
 
     @Test
-    fun `every palette keeps the content color readable against its own background`() = runComposeUiTest {
-        for (choice in PaletteChoice.entries) {
+    fun `every brightness keeps the content color readable against its own background`() = runComposeUiTest {
+        for (level in listOf(0f, Brightness.BLACK_UNTIL, Brightness.DEFAULT, 1f)) {
             var seen = Color.Unspecified
-            setContent { AmbientTheme(choice.palette) { seen = LocalContentColor.current } }
+            setContent { AmbientTheme(Brightness.light(level)) { seen = LocalContentColor.current } }
             waitForIdle()
-            assertNotEquals(Color.Black, seen, choice.name)
+            assertNotEquals(Color.Black, seen, "level $level")
         }
     }
 }

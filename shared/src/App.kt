@@ -43,8 +43,7 @@ import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.midiSupported
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.AmbientTheme
-import org.meshtastic.aether.theme.LocalAmbientPalette
-import org.meshtastic.aether.theme.PaletteChoice
+import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.BrightnessState
@@ -72,16 +71,16 @@ import org.meshtastic.aether.visual.SpatialSource
 
 /**
  * How the host launched the app. [link] skips the connect screen; [startupError] is a launch argument the host could
- * not read, shown as a failure on the connect screen. [look] is a launch flag that starts the brightness at that look's
- * place on the slider; with no flag and nothing saved a [launchedFullscreen] start uses the Projector look. [midi]
- * names a MIDI output the music also plays to. [prompt] is a deep link's connection: the connect screen asks before
+ * not read, shown as a failure on the connect screen. [brightness] is a launch flag's slider level, 0 to 1; with no
+ * flag and nothing saved a [launchedFullscreen] start is at the top. [midi] names a MIDI output the music also plays
+ * to. [prompt] is a deep link's connection: the connect screen asks before
  * connecting to it.
  */
 @Immutable
 data class LaunchOptions(
     val link: LinkChoice? = null,
     val startupError: String? = null,
-    val look: PaletteChoice? = null,
+    val brightness: Float? = null,
     val launchedFullscreen: Boolean = false,
     val ask: Boolean = false,
     val midi: String? = null,
@@ -150,9 +149,10 @@ internal fun AppRoot(
 ) {
     val settingsState = rememberSettingsState(settings)
     val brightness = remember {
-        BrightnessState(resolveBrightness(launch.look, settings.savedBrightness, launch.launchedFullscreen), settings)
+        val level = resolveBrightness(launch.brightness, settings.savedBrightness, launch.launchedFullscreen)
+        BrightnessState(level, settings)
     }
-    AmbientTheme(brightness.palette) {
+    AmbientTheme(brightness.light) {
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
         val env = remember {
@@ -179,7 +179,7 @@ internal fun AppRoot(
         val input = paneInput(platform)
         val safeArea = SafeArea
 
-        Box(Modifier.fillMaxSize().background(LocalAmbientPalette.current.backgroundBottom)) {
+        Box(Modifier.fillMaxSize().background(LocalSceneLight.current.backgroundBottom)) {
             AppNavDisplay(backStack, directive) {
                 entry<Screen.TapToStart> {
                     TapToStart {

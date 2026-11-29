@@ -8,12 +8,12 @@ import androidx.compose.ui.graphics.Shader
 /**
  * The background's two-color gradient with its own dither, as one runtime shader: AGSL on Android 13 and up, SkSL
  * through Skia elsewhere. A GPU that ignores Skia's dither flag (a Mali-G31 TV does) bands a dark gradient, and a
- * dither tile laid over it costs a second full-screen pass and lights a true-black look's black pixels.
+ * dither tile laid over it costs a second full-screen pass and lights a true-black level's black pixels.
  */
 internal interface GradientShader {
     /**
      * The paint to draw the shader with. Its own dither is off: the shader brings its own, and the platform's ordered
-     * dither over a gradient whose colors breathe every frame flickers a true-black look by one code value.
+     * dither over a gradient whose colors breathe every frame flickers a true-black level by one code value.
      */
     val paint: Paint
 
@@ -46,7 +46,7 @@ internal expect fun ditheredGradient(): GradientShader?
  * gradient noise, two samples summed into a triangle of one code value either way, which breaks a band without a
  * visible grain. [Backdrop.keepBlack] turns the noise off: near black, any noise lights pixels an OLED would otherwise
  * leave off. The haze is in the shader, not drawn after it, because Android dithers its own gradients, which lit the
- * true-black look's black pixels too.
+ * true-black level's black pixels too.
  */
 internal const val GRADIENT_SKSL = """
 uniform float4 top;

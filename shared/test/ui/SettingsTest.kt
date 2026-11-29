@@ -3,7 +3,6 @@ package org.meshtastic.aether.ui
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
-import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -116,7 +115,7 @@ class SettingsTest {
         }
     }
 
-    // Regression: the Projector default for a fullscreen launch must yield to a brightness the person saved or flagged.
+    // Regression: the bright default for a fullscreen launch must yield to a brightness the person saved or flagged.
     @Test
     fun `the saved brightness is null until one is set`() {
         val store = MemoryStore()
@@ -125,13 +124,21 @@ class SettingsTest {
         assertEquals(0.4f, Settings(store).savedBrightness)
     }
 
-    // A look saved before the slider replaced the Look menu must come back as that look, not as the default.
+    // A named setting saved before the brightness slider must come back as the level that draws the same scene, once.
     @Test
-    fun `a look saved by an older build reads as its place on the slider`() {
-        val store = MemoryStore().also { it.put("palette", "OledNight") }
-        assertEquals(Brightness.preset(PaletteChoice.OledNight), Settings(store).savedBrightness)
-        Settings(store).brightness = 0.9f
-        assertEquals(0.9f, Settings(store).brightness)
+    fun `a setting saved by a build before the slider becomes its level once`() {
+        for ((name, level) in listOf("OledNight" to Brightness.BLACK_UNTIL, "Standard" to Brightness.DEFAULT, "Projector" to 1f)) {
+            val store = MemoryStore().also { it.put("palette", name) }
+            assertEquals(level, Settings(store).savedBrightness, name)
+            assertNull(store.get("palette"), name)
+            assertEquals(level.toString(), store.get("brightness"), name)
+        }
+        val both = MemoryStore().also {
+            it.put("palette", "Projector")
+            it.put("brightness", "0.4")
+        }
+        assertEquals(0.4f, Settings(both).savedBrightness)
+        assertNull(both.get("palette"))
     }
 
     // The MIDI choices come back on the next launch; a hand-edited or older value must not open a bad output or set a
@@ -163,14 +170,14 @@ class SettingsTest {
     }
 
     @Test
-    fun `the brightness defaults to standard and junk reads as the default`() {
+    fun `the brightness defaults and junk reads as the default`() {
         val store = MemoryStore()
-        assertEquals(Brightness.preset(PaletteChoice.Standard), Settings(store).brightness)
+        assertEquals(Brightness.DEFAULT, Settings(store).brightness)
         store.put("palette", "Neon")
-        assertEquals(Brightness.preset(PaletteChoice.Standard), Settings(store).brightness)
+        assertEquals(Brightness.DEFAULT, Settings(store).brightness)
         for (junk in listOf("loud", "NaN", "Infinity")) {
             store.put("brightness", junk)
-            assertEquals(Brightness.preset(PaletteChoice.Standard), Settings(store).brightness, "junk '$junk'")
+            assertEquals(Brightness.DEFAULT, Settings(store).brightness, "junk '$junk'")
         }
         store.put("brightness", "3")
         assertEquals(1f, Settings(store).brightness)
