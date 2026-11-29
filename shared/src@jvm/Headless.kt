@@ -69,8 +69,8 @@ private fun flagRefusal(launch: LaunchArgs, stream: Int?): String? = when {
 
 /** What in the connection and the MIDI output stops a headless run. */
 private fun targetRefusal(link: LinkChoice?, output: String?, outputs: List<String>): String? = when {
-    link == null -> "No connection to open: add --demo, --replay, --tcp host[:port] or --serial PORT."
-    link is LinkChoice.Ble -> "Bluetooth needs the connect screen: use --tcp or --serial with --headless."
+    link == null -> "No connection to open: add --demo, --replay, --tcp host[:port], --serial PORT or --mqtt [BROKER]."
+    link is LinkChoice.Ble -> "Bluetooth needs the connect screen: use --tcp, --serial or --mqtt with --headless."
     output != null && outputs.none { it == output || it.contains(output, ignoreCase = true) } ->
         "No MIDI output matches \"$output\". Outputs: ${outputs.joinToString().ifEmpty { "none" }}."
     else -> null
