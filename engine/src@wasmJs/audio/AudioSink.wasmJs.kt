@@ -47,6 +47,19 @@ private external fun resumeContextQuietly(ctx: AudioContext)
 @JsFun("(ctx) => { const p = ctx.close(); if (p && p.catch) p.catch(() => {}); }")
 private external fun closeContextQuietly(ctx: AudioContext)
 
+@JsFun("(ctx) => ctx.destination.maxChannelCount | 0")
+private external fun maxChannelCount(ctx: AudioContext): Int
+
+/**
+ * Sets the destination to [channels] discrete channels, so each buffer channel reaches one device channel without the
+ * browser's up- or down-mix. False when the browser refuses.
+ */
+@JsFun(
+    "(ctx, n) => { try { const d = ctx.destination; d.channelCount = n; d.channelCountMode = 'explicit';" +
+        " d.channelInterpretation = 'discrete'; return true; } catch (e) { return false; } }",
+)
+private external fun openDiscreteChannels(ctx: AudioContext, channels: Int): Boolean
+
 /** The context made inside the first gesture; the sink adopts it so audio is never created outside one. */
 private var gestureContext: AudioContext? = null
 
@@ -59,23 +72,36 @@ fun resumeAudioFromGesture() {
     resumeContextQuietly(ctx)
 }
 
-/** Stereo for now: this platform's multichannel output comes in its own change, so [requested] is not yet used. */
 actual fun createAudioSink(requested: ChannelLayout): AudioSink =
-    WebAudioSink(gestureContext?.also { gestureContext = null } ?: newAudioContext())
+    WebAudioSink(gestureContext?.also { gestureContext = null } ?: newAudioContext(), requested)
 
-class WebAudioSink internal constructor(private val ctx: AudioContext) : AudioSink {
+/**
+ * Plays through Web Audio. A surround [requested] layout plays when the output device reports that many channels
+ * (`destination.maxChannelCount`, which a browser on a stereo device reports as 2) and the destination takes them as
+ * discrete channels; otherwise stereo.
+ */
+class WebAudioSink internal constructor(
+    private val ctx: AudioContext,
+    requested: ChannelLayout = ChannelLayout.Stereo,
+) : AudioSink {
     override val sampleRate: Int = ctx.sampleRate.toInt()
+
+    override val layout: ChannelLayout = negotiateLayout(requested, sampleRate) { _, channels ->
+        maxChannelCount(ctx) >= channels && openDiscreteChannels(ctx, channels)
+    }
+
+    private val channels = layout.channels
 
     private var timer = -1
     private var pump: BlockPump? = null
-    private val floats = FloatArray(CHUNK_FRAMES * 2)
+    private val floats = FloatArray(CHUNK_FRAMES * channels)
     private val scheduler = ChunkScheduler(sampleRate, CHUNK_FRAMES)
 
     override fun start(renderer: BlockRenderer) {
         if (timer >= 0) return
         activeContext = ctx
         resumeContextQuietly(ctx)
-        pump = BlockPump(renderer)
+        pump = BlockPump(renderer, channels = channels)
         scheduler.begin(ctx.currentTime)
         timer = setIntervalJs({ fill() }, TICK_MS)
         fill()
@@ -85,12 +111,10 @@ class WebAudioSink internal constructor(private val ctx: AudioContext) : AudioSi
         val p = pump ?: return
         while (scheduler.needsChunk(ctx.currentTime, AHEAD_SECONDS)) {
             p.renderFloat(floats, CHUNK_FRAMES)
-            val buf = ctx.createBuffer(2, CHUNK_FRAMES, sampleRate.toDouble())
-            val left = buf.getChannelData(0)
-            val right = buf.getChannelData(1)
-            for (i in 0 until CHUNK_FRAMES) {
-                setSample(left, i, floats[i * 2])
-                setSample(right, i, floats[i * 2 + 1])
+            val buf = ctx.createBuffer(channels, CHUNK_FRAMES, sampleRate.toDouble())
+            for (c in 0 until channels) {
+                val data = buf.getChannelData(c)
+                for (i in 0 until CHUNK_FRAMES) setSample(data, i, floats[i * channels + c])
             }
             val src = ctx.createBufferSource()
             src.buffer = buf
