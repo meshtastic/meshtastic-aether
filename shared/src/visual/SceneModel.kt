@@ -148,7 +148,7 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
 
     /**
      * Eases the drawn place toward the laid-out one by [glide], the depth offset toward signal and altitude by [ease],
-     * and runs the low-battery flicker over [dtSeconds]; [refAltitude] is our own altitude.
+     * and runs the low-battery flicker over [dtSeconds]; [refAltitude] is the mean altitude of the nodes.
      */
     internal fun easeLook(dtSeconds: Double, ease: Double, glide: Double, refAltitude: Int?) {
         shownX += (x - shownX) * glide
@@ -370,9 +370,14 @@ class SceneModel(internal val sampleRate: Int) {
     internal var lastFrame = 0L
         private set
 
-    /** Encrypted traffic as a faint haze, 0..1. */
+    /**
+     * Encrypted traffic as a faint haze, 0..1: the encrypted share of the packets of the last few seconds, faded in by
+     * how many there were, so it follows the mix of traffic and never pins at full on a busy encrypted mesh.
+     */
     var haze = 0.0
         private set
+    private var recentEncrypted = 0.0
+    private var recentPackets = 0.0
 
     val orbs: Collection<Orb> get() = roster.orbs
     val pulses: List<Pulse> get() = pulseQueue.pulses
@@ -444,7 +449,7 @@ class SceneModel(internal val sampleRate: Int) {
         val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.textLength, e.channel)
         add(Pending(dueFrame, e.from, e.kind, strength, 0, traits))
         if (e.from != roster.selfNode) pulseQueue.packet(e, dueFrame, strength, roster)
-        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
+        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, params.meanHops)) {
             val at = dueFrame + (Ornaments.ECHO_DELAY_SECONDS * k * sampleRate).toLong()
             add(Pending(at, e.from, e.kind, strength * ECHO_STRENGTH, k, traits))
         }
@@ -459,7 +464,9 @@ class SceneModel(internal val sampleRate: Int) {
     fun update(playbackFrame: Long) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
-        haze *= exp(-dtSeconds / HAZE_TAU_SECONDS)
+        val hazeDecay = exp(-dtSeconds / HAZE_TAU_SECONDS)
+        recentEncrypted *= hazeDecay
+        recentPackets *= hazeDecay
         hueShift += (hueTarget - hueShift) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
         padLevel += (padTarget - padLevel) * (1 - exp(-dtSeconds / PAD_TAU_SECONDS))
         swayRate += (swayTarget - swayRate) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
@@ -474,7 +481,7 @@ class SceneModel(internal val sampleRate: Int) {
         turning.step(dtSeconds, params)
         val ease = 1 - exp(-dtSeconds / DEPTH_EASE_SECONDS)
         val glide = 1 - exp(-dtSeconds / RELAYOUT_GLIDE_SECONDS)
-        val refAltitude = origin?.altitudeM
+        val refAltitude = roster.meanAltitude
         for (o in roster.orbs) o.easeLook(dtSeconds, ease, glide, refAltitude)
         turning.easeGravity(dtSeconds, params.gravity)
         if (OrbitalField.canStep(dtSeconds)) {
@@ -506,6 +513,7 @@ class SceneModel(internal val sampleRate: Int) {
                 n++
             }
         }
+        haze = if (recentPackets <= 0.0) 0.0 else recentEncrypted / (recentPackets + HAZE_PRESENCE_PACKETS)
         active.removeAll { (playbackFrame - it.startFrame).toDouble() / sampleRate > RIPPLE_LIFE_SECONDS }
         pulseQueue.advance(playbackFrame)
         edgeSet.expire(playbackFrame)
@@ -513,8 +521,9 @@ class SceneModel(internal val sampleRate: Int) {
     }
 
     private fun spawn(p: Pending) {
+        if (p.echo == 0) recentPackets += 1.0
         if (p.kind == PacketKind.Encrypted) {
-            haze = (haze + HAZE_STEP).coerceAtMost(1.0)
+            recentEncrypted += 1.0
             return
         }
         roster.orb(p.node)?.let {
@@ -553,7 +562,12 @@ class SceneModel(internal val sampleRate: Int) {
         private const val RELAYOUT_GLIDE_SECONDS = 2.5
 
         private const val HAZE_TAU_SECONDS = 8.0
-        private const val HAZE_STEP = 0.12
+
+        /**
+         * The haze is the encrypted share times `n / (n + this)`, n the recent packets: one encrypted packet on a quiet
+         * mesh shows a fifth of full, and an all-encrypted packet a second about two thirds.
+         */
+        private const val HAZE_PRESENCE_PACKETS = 4.0
 
         /** A hop echo's ripple is this fraction of the packet's strength. */
         private const val ECHO_STRENGTH = 0.5f
