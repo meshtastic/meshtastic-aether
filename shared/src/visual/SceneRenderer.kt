@@ -100,8 +100,8 @@ internal class SceneRenderer {
     private val pb = Projected()
     private val haloImage = haloSprite()
     private val halos = HaloPainter(haloImage)
-    private val haloQuads = QuadBatch(SPRITE_SIZE.toFloat())
-    private val haloPaint = Paint().apply { shader = ImageShader(haloImage, TileMode.Clamp, TileMode.Clamp) }
+    private val haloFans = FanBatch()
+    private val fanPaint = Paint().apply { color = Color.White }
     private val colors = SceneColors()
     private val look = OrbLook()
 
@@ -223,7 +223,7 @@ internal class SceneRenderer {
             ceil(size.height * inv).toInt().coerceAtLeast(1),
         )
         layer.record(small) {
-            if (canDrawQuads) haloQuads.begin()
+            if (canDrawFans) haloFans.begin()
             for (idx in 0 until screen.orbCount) {
                 val o = screen.orbAt(idx) ?: continue
                 look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
@@ -233,13 +233,13 @@ internal class SceneRenderer {
                 val alpha = (look.haloAlpha * dim * haloDetail(r)).coerceIn(0f, 1f)
                 when {
                     alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
-                    canDrawQuads -> haloQuads.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
+                    canDrawFans -> haloFans.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
                     else -> halos.draw(this, Offset(x, y), r, look.haloColor, alpha)
                 }
             }
-            if (canDrawQuads) {
-                haloQuads.finish()
-                drawQuads(haloQuads, haloPaint)
+            if (canDrawFans) {
+                haloFans.finish()
+                drawFans(haloFans, fanPaint)
             }
         }
         drawLayer(layer)

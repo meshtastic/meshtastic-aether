@@ -4,10 +4,6 @@ import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
-import android.hardware.SensorManager
 import android.hardware.display.DisplayManager
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
@@ -39,7 +35,6 @@ import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Plane
 import com.google.ar.core.Pose
 import com.google.ar.core.Session
-import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.UnavailableException
@@ -52,11 +47,9 @@ import javax.microedition.khronos.opengles.GL10
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
-import kotlin.math.sqrt
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.ui.SpatialHud
 import org.meshtastic.aether.ui.ViewLight
-import org.meshtastic.aether.visual.OrientationHold
 import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialLayout
 import org.meshtastic.aether.visual.SpatialSource
@@ -75,12 +68,6 @@ private const val FLOOR_BELOW_CAMERA_METERS = 0.5f
  * pauses every anchor for seconds while it relocalizes.
  */
 private const val FLOOR_SEARCH_FRAMES = 900
-
-/**
- * While the camera tracks but the anchor waits to be found again, the cloud is held this long before it is anchored
- * afresh where the hold shows it.
- */
-private const val ANCHOR_REGAIN_NANOS = 2_000_000_000L
 
 /** A camera forward with less horizontal reach than this (looking at the floor or the sky) has no usable heading. */
 private const val MIN_HEADING_REACH = 0.2f
@@ -218,7 +205,7 @@ internal class PhoneArView(
     private val root = FrameLayout(activity)
     private var closed = false
     private var resumed = false
-    private var shownState: ArShown? = null
+    private var shownTracking: Boolean? = null
     private val handler = Handler(Looper.getMainLooper())
     private var controls: List<View> = emptyList()
     private var controlsShown = false
@@ -252,18 +239,6 @@ internal class PhoneArView(
 
     private val back = object : OnBackPressedCallback(true) {
         override fun handleOnBackPressed() = source.close()
-    }
-
-    /** The phone's turn, which holds the cloud in view while ARCore can't track (a dark room, a blank wall). */
-    private val sensors = activity.getSystemService(SensorManager::class.java)
-
-    // The game rotation vector leaves out the compass, which speakers and steel nearby would swing.
-    private val rotationSensor = sensors?.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
-
-    private val rotationListener = object : SensorEventListener {
-        override fun onSensorChanged(event: SensorEvent) = renderer.rotation(event.values)
-
-        override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
     }
 
     /** Starts the camera and puts the view on screen; false, with the source closed, when the camera won't start. */
@@ -358,18 +333,11 @@ internal class PhoneArView(
             return source.close()
         }
         renderer.stage(source.frame())
-        val shown = renderer.shown
-        if (shown != shownState) {
-            hint.setText(
-                when (shown) {
-                    ArShown.HELD_DARK -> R.string.ar_hint_dark
-                    ArShown.HELD -> R.string.ar_hint_held
-                    else -> R.string.ar_hint
-                },
-            )
-            // Losing the room brings the help back, since it says what happened and how to find it again.
-            if (shownState != null && shown != ArShown.TRACKED && shown != ArShown.SETTLING) showControls()
-            shownState = shown
+        val tracking = renderer.tracking
+        if (tracking != shownTracking) {
+            // Losing the cloud brings the help back, since it says how to find it again.
+            if (shownTracking == true && !tracking) showControls()
+            shownTracking = tracking
         }
         Choreographer.getInstance().postFrameCallback(this)
     }
@@ -396,9 +364,7 @@ internal class PhoneArView(
             source.close()
             return
         }
-        renderer.forgetRotation()
         surface.onResume()
-        rotationSensor?.let { sensors?.registerListener(rotationListener, it, SensorManager.SENSOR_DELAY_GAME) }
         resumed = true
     }
 
@@ -406,7 +372,6 @@ internal class PhoneArView(
     fun pause() {
         if (!resumed) return
         resumed = false
-        sensors?.unregisterListener(rotationListener)
         surface.onPause()
         session.pause()
         renderer.replace = true
@@ -419,7 +384,6 @@ internal class PhoneArView(
         activity.getSystemService(DisplayManager::class.java)?.unregisterDisplayListener(displays)
         Choreographer.getInstance().removeFrameCallback(this)
         back.remove()
-        sensors?.unregisterListener(rotationListener)
         if (resumed) surface.onPause()
         resumed = false
         session.close()
@@ -431,17 +395,9 @@ internal class PhoneArView(
 }
 
 /**
- * What the AR view draws: the cloud tracked in the room; held on the phone's turn alone while ARCore starts or finds the
- * anchor again ([SETTLING]), because the room is too dark ([HELD_DARK]) or for another reason ([HELD]); or nothing.
- */
-internal enum class ArShown { TRACKED, SETTLING, HELD_DARK, HELD, NONE }
-
-/**
  * Draws the camera image, then the cloud additively with the WebXR view's shaders. The cloud hangs from an ARCore anchor
  * under where the phone was on the first tracked frame, turned so north is where it faced; the floor is assumed
- * [SpatialLayout.EYE_METERS] below until a tracked plane says otherwise. When ARCore can't track, as in a dark room, an
- * [OrientationHold] keeps the cloud in view on the phone's rotation sensor, and the anchor is set again where the hold
- * left the cloud once tracking returns.
+ * [SpatialLayout.EYE_METERS] below until a tracked plane says otherwise.
  */
 internal class PhoneArRenderer(private val session: Session, private val activity: ComponentActivity) : GLSurfaceView.Renderer {
     private val lock = Any()
@@ -464,8 +420,8 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     /** How much of the camera image shows under the cloud, 0 to 1; set from the UI thread. */
     @Volatile var cameraBrightness = DEFAULT_CAMERA_BRIGHTNESS
 
-    /** What this frame drew, read on the UI thread for the hint. */
-    @Volatile var shown = ArShown.NONE
+    /** Whether the cloud is placed and tracked, read on the UI thread for the hint. */
+    @Volatile var tracking = false
         private set
 
     private var anchor: Anchor? = null
@@ -485,24 +441,7 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     private var loggedAnchor: TrackingState? = null
     private var floorLocked = false
     private var floorSearch = 0
-    private var turns = 0
-
-    private val hold = OrientationHold()
-    private val rotationLock = Any()
-    private val rotationVector = FloatArray(4)
-    private var rotationFresh = false
-    private var rotationSeen = false
-    private val device = FloatArray(9)
-
-    /** The camera and the cloud's model matrix last drawn, in one world, so a new anchor can keep the cloud where it was. */
-    private val shownCamera = FloatArray(16)
-    private val shownModel = FloatArray(16)
-    private var hasShown = false
-    private var anchorLostAt = 0L
-    private val scratchA = FloatArray(16)
-    private val scratchB = FloatArray(16)
-    private val scratchC = FloatArray(16)
-    private val sensorOnly = OrientationHold()
+    private val model = FloatArray(16)
     private val view = FloatArray(16)
     private val viewModel = FloatArray(16)
     private val proj = FloatArray(16)
@@ -547,35 +486,6 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             stagedRingCount = frame.ringCount
             staged++
         }
-    }
-
-    /** Takes a rotation vector reading from the sensor thread. */
-    fun rotation(values: FloatArray) {
-        synchronized(rotationLock) {
-            rotationVector[0] = values[0]
-            rotationVector[1] = values[1]
-            rotationVector[2] = values[2]
-            rotationVector[3] = if (values.size > 3) values[3] else sqrt((1f - values[0] * values[0] - values[1] * values[1] - values[2] * values[2]).coerceAtLeast(0f))
-            rotationFresh = true
-        }
-    }
-
-    /** Drops the reading from before a pause, so no frame places the cloud on a stale heading. */
-    fun forgetRotation() {
-        synchronized(rotationLock) {
-            rotationFresh = false
-            rotationSeen = false
-        }
-    }
-
-    /** Turns the latest reading into [device]; false until the sensor has reported. */
-    private fun readRotation(): Boolean = synchronized(rotationLock) {
-        if (rotationFresh) {
-            SensorManager.getRotationMatrixFromVector(device, rotationVector)
-            rotationFresh = false
-            rotationSeen = true
-        }
-        rotationSeen
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -649,15 +559,14 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (displayChanged) {
             displayChanged = false
-            turns = displayRotation()
-            session.setDisplayGeometry(turns, surfaceWidth, surfaceHeight)
+            session.setDisplayGeometry(displayRotation(), surfaceWidth, surfaceHeight)
         }
         val frame = try {
             session.update()
         } catch (e: CameraNotAvailableException) {
             if (!cameraLost) Log.w(TAG, "camera lost: $e")
             cameraLost = true
-            shown = ArShown.NONE
+            tracking = false
             return
         }
         if (frame.hasDisplayGeometryChanged()) {
@@ -677,118 +586,49 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             loggedAnchor = anchorState
             Log.i(TAG, "camera ${camera.trackingState} (${camera.trackingFailureReason}), anchor $anchorState")
         }
-        // After a pause the cloud is placed again around the phone as it is now rather than waiting for the old anchor to
-        // relocalize; when ARCore stops the anchor for good, a new one keeps the cloud where it was.
-        if (replace) {
-            replace = false
-            hold.reset()
-            hasShown = false
-            dropAnchor()
-        } else if (anchorState == TrackingState.STOPPED) {
-            dropAnchor()
-        }
-        val sensed = readRotation()
-        if (camera.trackingState == TrackingState.TRACKING) {
-            val pose = camera.displayOrientedPose
-            if (anchor == null) {
-                pose.toMatrix(scratchA, 0)
-                anchor = session.createAnchor(if (hasShown) carried(scratchA) else placement(scratchA, pose.ty() - SpatialLayout.EYE_METERS.toFloat()))
-            }
-            if (!floorLocked) findFloor(frame, pose)
-            val placed = anchor
-            if (placed != null && placed.trackingState == TrackingState.TRACKING) {
-                anchorLostAt = 0L
-                placed.pose.toMatrix(shownModel, 0)
-                pose.toMatrix(shownCamera, 0)
-                if (sensed) hold.tracked(shownCamera, device, turns)
-                hasShown = true
-                camera.getViewMatrix(view, 0)
-                if (sensed && shown != ArShown.TRACKED) logTilt()
-                present(camera, ArShown.TRACKED)
-                return
-            }
-            // The camera tracks but the anchor waits to be found again: hold the cloud, then anchor it afresh.
-            if (anchorLostAt == 0L) {
-                anchorLostAt = frame.timestamp
-            } else if (hasShown && frame.timestamp - anchorLostAt > ANCHOR_REGAIN_NANOS) {
-                Log.i(TAG, "anchor not found again; placing it where the cloud is held")
-                dropAnchor()
-            }
-        }
-        if (!sensed) {
-            shown = ArShown.NONE
+        if (camera.trackingState != TrackingState.TRACKING) {
+            tracking = false
             return
         }
-        hold.held(device, turns, shownCamera)
-        if (!hasShown) {
-            placement(shownCamera, shownCamera[13] - SpatialLayout.EYE_METERS.toFloat()).toMatrix(shownModel, 0)
-            hasShown = true
+        // After a pause, or when ARCore stops the anchor for good, the cloud is placed again around the phone as it is now
+        // rather than waiting for the old anchor to relocalize.
+        if (replace || anchorState == TrackingState.STOPPED) {
+            replace = false
+            anchor?.detach()
+            anchor = null
+            floorLocked = false
+            floorSearch = 0
         }
-        Matrix.invertM(view, 0, shownCamera, 0)
-        present(
-            camera,
-            when (camera.trackingFailureReason) {
-                TrackingFailureReason.NONE -> ArShown.SETTLING
-                TrackingFailureReason.INSUFFICIENT_LIGHT -> ArShown.HELD_DARK
-                else -> ArShown.HELD
-            },
-        )
-    }
-
-    private fun dropAnchor() {
-        anchor?.detach()
-        anchor = null
-        anchorLostAt = 0L
-        floorLocked = false
-        floorSearch = 0
-    }
-
-    private fun present(camera: com.google.ar.core.Camera, state: ArShown) {
-        shown = state
+        val pose = camera.displayOrientedPose
+        if (anchor == null) anchor = session.createAnchor(placement(pose, pose.ty() - SpatialLayout.EYE_METERS.toFloat()))
+        if (!floorLocked) findFloor(frame, pose)
+        val placed = anchor ?: return
+        if (placed.trackingState != TrackingState.TRACKING) {
+            tracking = false
+            return
+        }
+        tracking = true
+        placed.pose.toMatrix(model, 0)
+        camera.getViewMatrix(view, 0)
         camera.getProjectionMatrix(proj, 0, NEAR_CLIP, FAR_CLIP)
-        Matrix.multiplyMM(viewModel, 0, view, 0, shownModel, 0)
+        Matrix.multiplyMM(viewModel, 0, view, 0, model, 0)
         upload()
         drawCloud()
     }
 
-    /**
-     * An anchor pose for the tracked [camera] (world from camera, column-major) that keeps the cloud where it was last
-     * drawn relative to the phone, kept upright.
-     */
-    private fun carried(camera: FloatArray): Pose {
-        Matrix.invertM(scratchB, 0, shownCamera, 0)
-        Matrix.multiplyMM(scratchC, 0, scratchB, 0, shownModel, 0)
-        Matrix.multiplyMM(scratchB, 0, camera, 0, scratchC, 0)
-        val half = Math.toRadians(SpatialLayout.facingYawDegrees(-scratchB[8], -scratchB[10]).toDouble()) / 2
-        return Pose(floatArrayOf(scratchB[12], scratchB[13], scratchB[14]), floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat()))
-    }
-
-    /** How far the sensor's idea of up strays from ARCore's in the camera's axes, as tracking starts: a check on the hold. */
-    private fun logTilt() {
-        sensorOnly.held(device, turns, scratchC)
-        Log.d(TAG) {
-            val dx = scratchC[1] - shownCamera[1]
-            val dy = scratchC[5] - shownCamera[5]
-            val dz = scratchC[9] - shownCamera[9]
-            "sensor up strays ${"%.3f".format(sqrt(dx * dx + dy * dy + dz * dz))} from tracking (turns $turns)"
-        }
-    }
-
-    /**
-     * Under the [camera] (world from camera, column-major) at [floorY], turned so the frame's -z (north) is where the
-     * phone faces.
-     */
-    private fun placement(camera: FloatArray, floorY: Float): Pose {
-        var fx = -camera[8]
-        var fz = -camera[10]
+    /** Under the phone at [floorY], turned so the frame's -z (north) is where the phone faces. */
+    private fun placement(pose: Pose, floorY: Float): Pose {
+        val z = pose.zAxis
+        var fx = -z[0]
+        var fz = -z[2]
         if (hypot(fx, fz) < MIN_HEADING_REACH) {
             // Pointed at the floor or the sky: the top of the screen points where the person faces.
-            val down = camera[9] < 0f
-            fx = if (down) camera[4] else -camera[4]
-            fz = if (down) camera[6] else -camera[6]
+            val y = pose.yAxis
+            fx = if (z[1] < 0f) y[0] else -y[0]
+            fz = if (z[1] < 0f) y[2] else -y[2]
         }
         val half = Math.toRadians(SpatialLayout.facingYawDegrees(fx, fz).toDouble()) / 2
-        return Pose(floatArrayOf(camera[12], floorY, camera[14]), floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat()))
+        return Pose(floatArrayOf(pose.tx(), floorY, pose.tz()), floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat()))
     }
 
     /** Moves the cloud onto the first tracked floor under the phone, once; gives up after [FLOOR_SEARCH_FRAMES]. */

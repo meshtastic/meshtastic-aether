@@ -1,0 +1,1 @@
+- Halo glow is drawn as triangle fans with the glow fade in the vertex colors, which removes the faint horizontal lines the textured batch left.
