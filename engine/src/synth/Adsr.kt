@@ -4,7 +4,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 
 /** Linear attack, exponential decay and release; the decay and release times are the time to fall 60 dB. */
-internal class Adsr(private val sampleRate: Int) {
+class Adsr(private val sampleRate: Int) {
     var level = 0f
         private set
     private var stage = IDLE

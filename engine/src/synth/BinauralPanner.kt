@@ -19,7 +19,7 @@ import kotlin.math.sin
  * 90 degrees so that a centered source passes flat. State is preallocated and the coefficients are cached per side, so
  * a steady chunk allocates nothing.
  */
-internal class BinauralPanner(private val sampleRate: Int) {
+class BinauralPanner(private val sampleRate: Int) {
     private val ring = FloatArray(RING)
     private var pos = 0
     private var delayPrev = 0.0

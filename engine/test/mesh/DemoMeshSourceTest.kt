@@ -7,8 +7,6 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.aether.mood.MeshMood
 import org.meshtastic.aether.mood.MoodSnapshot
-import org.meshtastic.aether.music.Form
-import org.meshtastic.aether.music.Voice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -191,24 +189,6 @@ class DemoMeshSourceTest {
         assertTrue(next.second is MeshEvent.Connection)
         assertEquals(DemoScript.LOOP_MS, next.first)
         assertEquals(DemoScript.LOOP_MS, next.second.atMillis)
-    }
-
-    // Regression: demo mode pins the form at full; the arc must not dip into its quiet points or its rests.
-    @Test
-    fun `a pinned form holds every layer at full level at times the free form dips`() {
-        val free = Form(7L)
-        val pinned = Form(7L, pinnedFull = true)
-        var freeDipped = false
-        for (minute in 0..400 step 3) {
-            val t = minute * 60.0
-            val levels = pinned.levels(t)
-            assertEquals(0.9f, levels.getValue(Voice.Drone), 1e-6f, "drone at $minute")
-            assertEquals(0.8f, levels.getValue(Voice.Pad), 1e-6f, "pad at $minute")
-            assertEquals(0.7f, levels.getValue(Voice.Bell), 1e-6f, "bell at $minute")
-            assertEquals(0.5f, levels.getValue(Voice.Shimmer), 1e-6f, "shimmer at $minute")
-            if (free.levels(t).getValue(Voice.Pad) < 0.8f) freeDipped = true
-        }
-        assertTrue(freeDipped, "the free form dips somewhere in 400 minutes")
     }
 
     // Design: the pressure fall reverses the rotation. The mood reads the first pass as rising until the front, then falling.

@@ -1,0 +1,20 @@
+# Techno music genre: a mesh-driven 16-step beat sequencer, acid bassline, and analog-modeled synth.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+dependencies:
+  - //engine: exported
+  - $libs.kotlinx.coroutines.core
+
+test-dependencies:
+  - $libs.kotlinx.coroutines.test
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it

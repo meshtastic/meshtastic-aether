@@ -6,7 +6,7 @@ import kotlin.math.sin
  * Port of the Plaits ensemble chorus (Emilie Gillet, MIT): three delay taps per channel, modulated by a slow 0.75 Hz
  * and a fast 6.57 Hz sine each, 120 degrees apart.
  */
-internal class Ensemble(private val sampleRate: Int) {
+class Ensemble(private val sampleRate: Int) {
     private val scale = sampleRate / REF_RATE
     private val lineL = DelayLine((LINE_AT_REF * scale).toInt() + LINE_GUARD)
     private val lineR = DelayLine((LINE_AT_REF * scale).toInt() + LINE_GUARD)

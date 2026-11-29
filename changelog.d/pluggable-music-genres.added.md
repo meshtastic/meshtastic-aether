@@ -1,0 +1,1 @@
+- Modularized music generation into pluggable genre modules (`MusicGenre`, `MusicComposer`, `MusicSynth`), moving Ambient into `genre-ambient` and adding a mesh-driven 16-step Techno beat sequencer (`genre-techno`) selectable via `--genre techno` (and `--genre-list` on desktop) across the app, headless mode, Android launch extras, and offline render tools.

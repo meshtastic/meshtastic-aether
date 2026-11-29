@@ -6,7 +6,7 @@ import kotlin.math.max
 private const val BURST_Q = 0.7f
 
 /** A short low-passed noise burst that strikes a modal bank or plucks a string. */
-internal class NoiseBurst(private val sampleRate: Int, private val rng: Rng) {
+class NoiseBurst(private val sampleRate: Int, private val rng: Rng) {
     private val filter = Svf()
     private var left = 0
     private var length = 1

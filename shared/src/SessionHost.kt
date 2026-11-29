@@ -15,6 +15,7 @@ import kotlinx.coroutines.withContext
 import org.meshtastic.aether.audio.createAudioSink
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.openLiveOutput
+import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
@@ -113,8 +114,13 @@ internal class RunningSession(
     internal var fade = 0f
 }
 
-/** The engine for [session], with [midi]'s output when one is chosen; its link opens once the host runs it. */
-internal fun createEngine(session: Session, platform: Platform, midi: MidiChoice): AmbientEngine =
+/** The engine for [session], with [midi]'s output when one is chosen and [genre] as its music generator. */
+internal fun createEngine(
+    session: Session,
+    platform: Platform,
+    midi: MidiChoice,
+    genre: MusicGenre = Genres.default,
+): AmbientEngine =
     AmbientEngine(
         session.source,
         createAudioSink(),
@@ -125,5 +131,6 @@ internal fun createEngine(session: Session, platform: Platform, midi: MidiChoice
             failureText = session.failureText,
             midi = midi.output?.let { name -> { rate -> openLiveOutput(name, rate, midi) } },
             midiMutesBuiltIn = !midi.playAlongside,
+            genre = genre,
         ),
     ).also { platform.resumeAudio() }

@@ -16,6 +16,8 @@ aliases:
 
 dependencies:
   - //engine: exported
+  - //genre-ambient: exported
+  - //genre-techno: exported
   - $compose.runtime
   - $compose.foundation
   - $libs.compose.material3

@@ -3,6 +3,8 @@ modules:
   - blescan
   - desktopApp
   - engine
+  - genre-ambient
+  - genre-techno
   - iosApp
   - plugins/build-info
   - plugins/detekt

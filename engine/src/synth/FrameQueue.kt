@@ -12,7 +12,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
  * arrived into the [pending] list sorted by frame. Nothing allocates.
  */
 @OptIn(ExperimentalAtomicApi::class)
-internal abstract class FrameQueue<T : Any>(private val ring: Array<T?>, private val pending: Array<T?>) {
+abstract class FrameQueue<T : Any>(private val ring: Array<T?>, private val pending: Array<T?>) {
     private val ringMask = ring.size - 1
     private val head = AtomicInt(0)
     private val tail = AtomicInt(0)
@@ -76,12 +76,12 @@ internal abstract class FrameQueue<T : Any>(private val ring: Array<T?>, private
         if (count > 0) minOf(frames.toLong(), frameOf(pending[0]!!) - now).toInt() else frames
 }
 
-internal class NoteQueue(ringSize: Int, pendingSize: Int) :
+class NoteQueue(ringSize: Int, pendingSize: Int) :
     FrameQueue<NoteEvent>(arrayOfNulls(ringSize), arrayOfNulls(pendingSize)) {
     override fun frameOf(event: NoteEvent): Long = event.atFrame
 }
 
-internal class TextureQueue(ringSize: Int, pendingSize: Int) :
+class TextureQueue(ringSize: Int, pendingSize: Int) :
     FrameQueue<ControlEvent.SetTexture>(arrayOfNulls(ringSize), arrayOfNulls(pendingSize)) {
     override fun frameOf(event: ControlEvent.SetTexture): Long = event.atFrame
 }

@@ -64,7 +64,9 @@ private class Receiver(private val range: Int, private val allowance: Long = sec
             }
             0x90 -> {
                 if (sounding.containsKey(ch to d1)) problems += "second note-on for key $d1 on channel $ch at ${e.frame}"
-                if (!bent[ch]) problems += "note-on on channel $ch whose bend was never set"
+                if (!bent[ch] && !(range == MidiConfig.PLAIN_BEND_RANGE && ch == 9)) {
+                    problems += "note-on on channel $ch whose bend was never set"
+                }
                 val semis = d1 - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
                 val h = Heard(ch, d1, d2, e.frame, -1, 440.0 * 2.0.pow(semis / 12))
                 if (e.frame - lastBendAt[ch] in 0 until sec(0.05) && lastBendAt[ch] > 0) problems += "bend only ${e.frame - lastBendAt[ch]} frames before note-on"
@@ -397,5 +399,38 @@ class MidiMapperTest {
         mapper.schedule(ComposerOutput(listOf(note(0.0, C4_HZ, 2.0)), emptyList()))
         mapper.silence(sec(1.0), rx::take)
         assertTrue(rx.events.isEmpty(), "expected no preamble or note-on: ${rx.events.size}")
+    }
+
+    @Test
+    fun `plain MIDI routes percussion voices to GM drum channel 10 at their drum key`() {
+        val mapper = MidiMapper(SR, MidiConfig(bendRange = MidiConfig.PLAIN_BEND_RANGE))
+        val rx = Receiver(MidiConfig.PLAIN_BEND_RANGE)
+        val notes = listOf(
+            note(1.0, 55.0, 0.2, Voice.Kick, node = null),
+            note(1.25, 200.0, 0.15, Voice.Snare, node = null),
+            note(1.5, 8000.0, 0.1, Voice.HiHatClosed, node = null),
+            note(1.75, 110.0, 0.3, Voice.Acid, node = 42L),
+        )
+        mapper.schedule(ComposerOutput(notes, emptyList()))
+        drainTo(mapper, rx, 0L, sec(3.0))
+        assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
+        assertEquals(0, rx.stillSounding)
+        val drumNotes = rx.heard.filter { it.channel == 9 }
+        assertEquals(listOf(36, 38, 42), drumNotes.map { it.key })
+        val melodic = rx.heard.filter { it.channel != 9 }
+        assertEquals(1, melodic.size)
+    }
+
+    @Test
+    fun `MPE MIDI plays percussion voices at their drum key with centred bend`() {
+        val mapper = MidiMapper(SR, MidiConfig(bendRange = MidiConfig.MPE_BEND_RANGE))
+        val rx = Receiver(MidiConfig.MPE_BEND_RANGE)
+        mapper.schedule(ComposerOutput(listOf(note(1.0, 55.0, 0.2, Voice.Kick, node = null)), emptyList()))
+        drainTo(mapper, rx, 0L, sec(2.0))
+        assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
+        assertEquals(0, rx.stillSounding)
+        assertEquals(1, rx.heard.size)
+        assertEquals(36, rx.heard[0].key)
+        assertEquals(0, mapper.stats.fallbacks)
     }
 }

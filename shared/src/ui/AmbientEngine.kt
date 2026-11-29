@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
+import org.meshtastic.aether.Genres
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.log.Log
@@ -26,13 +27,14 @@ import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.mood.ParamValues
-import org.meshtastic.aether.music.Composer
+import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.ControlEvent
-import org.meshtastic.aether.music.Day
+import org.meshtastic.aether.music.MusicComposer
+import org.meshtastic.aether.music.MusicGenre
+import org.meshtastic.aether.music.MusicStatus
+import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.music.NoteEvent
-import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Texture
-import org.meshtastic.aether.synth.Synth
 import org.meshtastic.aether.visual.SceneModel
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
@@ -41,7 +43,6 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.roundToInt
 
 /** What the hidden overlay shows. */
 data class EngineStatus(
@@ -63,6 +64,12 @@ data class EngineStatus(
      * to the target.
      */
     val turningDirection: Int? = null,
+    /** Active music genre identifier (e.g. `ambient`, `techno`). */
+    val genreId: String = Genres.default.id,
+    /** Active music genre display name (e.g. `Ambient`, `Techno`). */
+    val genreName: String = Genres.default.name,
+    /** Short serif headline for the HUD; when blank, the HUD formats `key` and `mode`. */
+    val headline: String = "",
 )
 
 /** Whether the radio link is up: everything but `Connecting` and `Lost` shows the field in full color. */
@@ -70,15 +77,12 @@ internal fun isLinked(
     state: ConnectionState
 ): Boolean = state != ConnectionState.Connecting && state != ConnectionState.Lost
 
-/** The musical position in words: the key's root, its mode and the form section. */
-private class MusicLabels(val key: String, val mode: String, val section: String)
-
 /** What one composer tick hands the main thread: the notes to show and the state to display. */
 private class TickResult(
     val notes: List<NoteEvent>,
     val texture: Texture?,
     val minuteOfDay: Int,
-    val labels: MusicLabels,
+    val status: MusicStatus,
     val params: ParamValues,
     val batteryMoved: Int,
 )
@@ -95,22 +99,13 @@ class EngineTiming(
 )
 
 /**
- * The composer takes a packet on its next tick and quantizes it to a quarter-second grid; so does this estimate of the
- * frame a packet heard now sounds at, with [rendered] frames rendered and ticks [tickFrames] apart.
- */
-private fun dueFrame(rendered: Long, tickFrames: Long, sampleRate: Int): Long {
-    val earliest = rendered + tickFrames
-    val grid = (Ornaments.GRID_SECONDS * sampleRate).toLong()
-    return -((-earliest).floorDiv(grid)) * grid
-}
-
-/**
  * What an engine does besides playing: [pinFormFull] holds the long form at its full level (demo mode), [failureText]
- * turns a failed link open into the line the person sees (the raw exception goes to the log only), and [midi] opens a
- * MIDI output at the sink's rate that also plays the music: the engine opens it when it starts running and closes it
- * once everything it started has stopped. While that output is open, [midiMutesBuiltIn] silences the built-in synth;
- * an output that fails to open leaves it playing. With [builtInSynth] false the built-in synth is left out entirely:
- * nothing is scheduled on it or rendered, and the sink gets silence, for a sink that only keeps time.
+ * turns a failed link open into the line the person sees (the raw exception goes to the log only), [midi] opens a MIDI
+ * output at the sink's rate that also plays the music: the engine opens it when it starts running and closes it once
+ * everything it started has stopped. While that output is open, [midiMutesBuiltIn] silences the built-in synth; an
+ * output that fails to open leaves it playing. With [builtInSynth] false the built-in synth is left out entirely:
+ * nothing is scheduled on it or rendered, and the sink gets silence, for a sink that only keeps time. [genre] selects
+ * the pluggable composer and synthesizer pair (defaults to [Genres.default]).
  */
 class EngineOptions(
     val pinFormFull: Boolean = false,
@@ -118,6 +113,7 @@ class EngineOptions(
     val midi: ((sampleRate: Int) -> MidiLiveOutput?)? = null,
     val midiMutesBuiltIn: Boolean = true,
     val builtInSynth: Boolean = true,
+    val genre: MusicGenre = Genres.default,
 )
 
 /**
@@ -146,11 +142,12 @@ class AmbientEngine(
     private val tickMillis = timing.tickMillis
     private val now = timing.now
     private val composerContext = timing.composerContext
+    private val genre = options.genre
     private val sampleRate = sink.sampleRate
     private val lookaheadFrames = timing.lookaheadMillis.toLong() * sampleRate / MILLIS_PER_SECOND
     private val tickFrames = tickMillis * sampleRate / MILLIS_PER_SECOND
-    private val composer = Composer(seed, sampleRate, options.pinFormFull)
-    private val synth = Synth(sampleRate)
+    private val composer: MusicComposer = genre.createComposer(seed, sampleRate, ComposerOptions(options.pinFormFull))
+    private val synth: MusicSynth = genre.createSynth(sampleRate)
     private val rendered = AtomicLong(0L)
     private val gainBits = AtomicInt(0f.toRawBits())
     private var smoothedGain = 0f
@@ -169,7 +166,7 @@ class AmbientEngine(
     /** Drawn by [org.meshtastic.aether.visual.AmbientScene]; only the [run] coroutine and the frame loop touch it. */
     val scene = SceneModel(sampleRate).also { it.linked = false }
 
-    var status by mutableStateOf(EngineStatus())
+    var status by mutableStateOf(EngineStatus(genreId = genre.id, genreName = genre.name))
         private set
 
     /** The last texture the composer set; the scene's background drift follows its detune and noise. */
@@ -314,7 +311,12 @@ class AmbientEngine(
     /** Main thread: the scene sees the event now, the composer on its next tick. */
     private fun onEvent(e: MeshEvent) {
         if (e !is MeshEvent.Connection) Log.d(MESH_TAG) { describeEvent(e) }
-        scene.onEvent(e, if (e is MeshEvent.PacketHeard) dueFrame(rendered.load(), tickFrames, sampleRate) else 0L)
+        val due = if (e is MeshEvent.PacketHeard) {
+            genre.estimateDueFrame(rendered.load(), tickFrames, sampleRate)
+        } else {
+            0L
+        }
+        scene.onEvent(e, due)
         inbound.trySend(e)
         if (e is MeshEvent.Connection) {
             if (e.state != status.link) Log.i(TAG, "link ${status.link} -> ${e.state}")
@@ -344,8 +346,13 @@ class AmbientEngine(
             pendingFramesReport = scene.frameStats.takeReport()?.let { " " + it.format() }
         }
         status = status.copy(
-            nodes = nodes, key = r.labels.key, mode = r.labels.mode, section = r.labels.section,
-            params = r.params, turningDirection = scene.rotation.direction,
+            nodes = nodes,
+            key = r.status.key,
+            mode = r.status.mode,
+            section = r.status.section,
+            headline = r.status.headline,
+            params = r.params,
+            turningDirection = scene.rotation.direction,
         )
     }
 
@@ -380,12 +387,7 @@ class AmbientEngine(
         notesThisMinute += out.notes.size
         var texture: Texture? = null
         for (c in out.controls) if (c is ControlEvent.SetTexture) texture = c.texture
-        val day = Day.at(moment)
-        val labels = MusicLabels(
-            key = NOTE_NAMES[day.rootSemitones.roundToInt().mod(NOTE_NAMES.size)],
-            mode = day.mode.name,
-            section = composer.sectionAt(renderedNow.toDouble() / sampleRate),
-        )
+        val labels = composer.statusAt(renderedNow, moment)
         val params = composer.params()
         val batteryMoved = composer.moodSnapshot().batteryMovedNodes
         outbound.trySend(TickResult(out.notes, texture, moment.minuteOfDay, labels, params, batteryMoved))
@@ -393,7 +395,7 @@ class AmbientEngine(
     }
 
     /** One line a minute: what was heard, how much was scheduled, and the key, mode and section in force. */
-    private fun logSummary(ms: Long, labels: MusicLabels) {
+    private fun logSummary(ms: Long, labels: MusicStatus) {
         if (nextSummaryMillis == Long.MIN_VALUE) nextSummaryMillis = ms + SUMMARY_MILLIS
         if (ms < nextSummaryMillis) return
         nextSummaryMillis = ms + SUMMARY_MILLIS
@@ -401,8 +403,9 @@ class AmbientEngine(
         pendingFramesReport = null
         Log.i(
             TAG,
-            "minute heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute nodes=$orbCount " +
-                "link=${link.value} ${labels.key} ${labels.mode} section=${labels.section} volume=$volume$frames",
+            "minute genre=${genre.id} heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute " +
+                "nodes=$orbCount link=${link.value} ${labels.key} ${labels.mode} " +
+                "section=${labels.section} volume=$volume$frames",
         )
         tally.reset()
         notesThisMinute = 0
@@ -421,6 +424,5 @@ class AmbientEngine(
         const val TAG = "engine"
         const val MESH_TAG = "mesh"
         const val SOURCE_FAILED = "The connection stopped. Disconnect and connect again."
-        val NOTE_NAMES = listOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
     }
 }

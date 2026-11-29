@@ -29,6 +29,7 @@ internal fun DebugPanel(status: EngineStatus, modifier: Modifier = Modifier) {
         modifier,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        Text("Genre: ${status.genreName}", style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
         Text("Section: ${status.section}", style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
         for (p in status.params.describe(status.turningDirection)) {
             Column {

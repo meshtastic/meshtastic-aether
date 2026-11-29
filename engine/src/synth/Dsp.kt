@@ -4,22 +4,22 @@ import kotlin.math.PI
 import kotlin.math.pow
 
 /** Amplitude injected into every feedback path so decaying state never reaches the denormal range. */
-internal const val DENORMAL_FLOOR = 1.0e-18f
+const val DENORMAL_FLOOR = 1.0e-18f
 
-internal const val TWO_PI = 2.0 * PI
+const val TWO_PI = 2.0 * PI
 
 private const val SEMITONES_PER_OCTAVE = 12.0
 
-internal fun semitonesToRatio(semitones: Double): Double = 2.0.pow(semitones / SEMITONES_PER_OCTAVE)
+fun semitonesToRatio(semitones: Double): Double = 2.0.pow(semitones / SEMITONES_PER_OCTAVE)
 
-internal fun clamp(x: Float, lo: Float, hi: Float): Float =
+fun clamp(x: Float, lo: Float, hi: Float): Float =
     if (x != x || x < lo) lo else if (x > hi) hi else x
 
-internal fun clamp(x: Double, lo: Double, hi: Double): Double =
+fun clamp(x: Double, lo: Double, hi: Double): Double =
     if (x != x || x < lo) lo else if (x > hi) hi else x
 
 /** xorshift32 white noise; no allocation, deterministic per seed. */
-internal class Rng(seed: Int) {
+class Rng(seed: Int) {
     private var s: Int = if (seed == 0) ZERO_SEED_STAND_IN else seed
 
     /** Uniform in [-1, 1). */
@@ -45,7 +45,7 @@ internal class Rng(seed: Int) {
 }
 
 /** Circular delay line after stmlib's `DelayLine`: `read(1)` is the sample just written. */
-internal class DelayLine(private val size: Int) {
+class DelayLine(private val size: Int) {
     private val line = FloatArray(size)
     private var wp = 0
 
