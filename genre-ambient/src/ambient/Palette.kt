@@ -16,7 +16,10 @@ enum class Family(val voices: List<Voice>) {
     /** Sensor: clear, small timbres. */
     Sensor(listOf(Voice.Glass, Voice.Kalimba, Voice.Bell)),
 
-    /** Client, client-mute, client-base and any unknown role. */
+    /** Client-base, the fixed node that relays for its favorites: held, sung voices. */
+    Base(listOf(Voice.Choir, Voice.Bowed)),
+
+    /** Client, client-mute, client-hidden and any unknown role. */
     Client(listOf(Voice.Marimba, Voice.Bell, Voice.Mallet, Voice.Bowed)),
 }
 
@@ -34,6 +37,7 @@ object Palette {
         "REPEATER" -> Family.Ringing
         "TRACKER", "TAK", "TAK_TRACKER" -> Family.Plucked
         "SENSOR" -> Family.Sensor
+        "CLIENT_BASE" -> Family.Base
         else -> Family.Client
     }
 
