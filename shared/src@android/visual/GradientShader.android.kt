@@ -3,7 +3,9 @@ package org.meshtastic.aether.visual
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shader
+import androidx.compose.ui.graphics.nativePaint
 
 internal actual fun ditheredGradient(): GradientShader? =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) AgslGradient() else null
@@ -12,6 +14,7 @@ internal actual fun ditheredGradient(): GradientShader? =
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 private class AgslGradient : GradientShader {
     private val shader = RuntimeShader(GRADIENT_SKSL)
+    override val paint = Paint().apply { nativePaint.isDither = false }
 
     override fun shader(backdrop: Backdrop): Shader {
         with(backdrop) {

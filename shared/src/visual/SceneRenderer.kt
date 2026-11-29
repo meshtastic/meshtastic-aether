@@ -94,7 +94,6 @@ private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 internal class SceneRenderer {
     private val gradient = ditheredGradient()
     private val ditherBrush by lazy { ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated)) }
-    private val gradientPaint = Paint()
     private val backdrop = Backdrop()
     private val screen = ScreenProjector()
     private val pa = Projected()
@@ -162,8 +161,8 @@ internal class SceneRenderer {
             backdrop.hazeCenter = Offset(screen.cx, screen.cy)
             backdrop.hazeRadius = screen.radius * HAZE_SPREAD
             backdrop.keepBlack = palette.trueBlack
-            gradientPaint.shader = gradient.shader(backdrop)
-            drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradientPaint) }
+            gradient.paint.shader = gradient.shader(backdrop)
+            drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradient.paint) }
         } else {
             drawRect(Brush.linearGradient(listOf(top, bottom), start = start, end = end))
             if (!palette.trueBlack) drawRect(ditherBrush)

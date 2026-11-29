@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shader
 
 /**
@@ -10,6 +11,12 @@ import androidx.compose.ui.graphics.Shader
  * dither tile laid over it costs a second full-screen pass and lights a true-black look's black pixels.
  */
 internal interface GradientShader {
+    /**
+     * The paint to draw the shader with. Its own dither is off: the shader brings its own, and the platform's ordered
+     * dither over a gradient whose colors breathe every frame flickers a true-black look by one code value.
+     */
+    val paint: Paint
+
     /** The shader that paints [backdrop]. */
     fun shader(backdrop: Backdrop): Shader
 }

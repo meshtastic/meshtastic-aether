@@ -1,7 +1,9 @@
 package org.meshtastic.aether.visual
 
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Shader
 import androidx.compose.ui.graphics.asComposeShader
+import androidx.compose.ui.graphics.skiaPaint
 import org.jetbrains.skia.RuntimeEffect
 import org.jetbrains.skia.RuntimeShaderBuilder
 
@@ -12,6 +14,7 @@ internal actual fun ditheredGradient(): GradientShader? = SkslGradient()
 private class SkslGradient : GradientShader {
     private val builder = RuntimeShaderBuilder(RuntimeEffect.makeForShader(GRADIENT_SKSL))
     private var last: org.jetbrains.skia.Shader? = null
+    override val paint = Paint().apply { skiaPaint.isDither = false }
 
     override fun shader(backdrop: Backdrop): Shader {
         with(backdrop) {

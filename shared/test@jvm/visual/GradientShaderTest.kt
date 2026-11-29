@@ -31,7 +31,7 @@ class GradientShaderTest {
 
     private fun shaded(top: Color, bottom: Color, keepBlack: Boolean, haze: Color = Color.Transparent): PixelMap {
         val gradient = assertNotNull(ditheredGradient())
-        val paint = Paint()
+        val paint = gradient.paint
         val backdrop = Backdrop().also {
             it.top = top
             it.bottom = bottom
