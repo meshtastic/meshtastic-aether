@@ -50,6 +50,7 @@ internal class Loops(
     private val rng: Rng,
     private val nodes: NodeRegistry,
     private val motifs: MotifMemory,
+    private val voiceOf: (Long) -> Voice,
 ) {
     private class Loop(var nextFrame: Long, val baseSeconds: Double, val index: Int)
 
@@ -125,7 +126,7 @@ internal class Loops(
             val intended = at + score.sec(if (j == 0) 0.0 else motif.gaps[k])
             score.emit(
                 NoteEvent(
-                    intended, Voice.Bell, Ornaments.pitchHz(motif.roles[k], band, chord, score.keyHz),
+                    intended, voiceOf(id), Ornaments.pitchHz(motif.roles[k], band, chord, score.keyHz),
                     MEMORY_VELOCITY, pan, Score.LOOP_SEND, score.sec(MEMORY_SECONDS), Score.MEMORY_BRIGHTNESS, id,
                 ),
             )

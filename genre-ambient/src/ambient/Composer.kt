@@ -43,7 +43,9 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
     private val nodes = NodeRegistry()
     private val motifs = MotifMemory()
     private val traits = TraitBook()
-    private val loops = Loops(score, rng, nodes, motifs)
+    private val voicing =
+        PacketVoicing(score, traits, nodes) { node, role, hardware -> voicePicker(node, role, hardware) }
+    private val loops = Loops(score, rng, nodes, motifs, voicing::voiceOf)
     private val weather = WeatherGestures(score, mood, nodes)
     private val sessionVoices = SessionVoices(score, mood, nodes)
     private val bed = Bed(score, rng, sessionVoices, TextureMixer(score, weather))
@@ -52,7 +54,7 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         rng,
         nodes,
         motifs,
-        PacketVoicing(score, traits, nodes) { node, role, hardware -> voicePicker(node, role, hardware) },
+        voicing,
     )
     private val meshPhrases = MeshPhrases(score, mood, nodes)
     private val dayEvents = DayEvents(score)

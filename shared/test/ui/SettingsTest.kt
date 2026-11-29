@@ -53,7 +53,7 @@ class SettingsTest {
         assertFalse("large4cats" in LinkChoice.Mqtt("h", password = "large4cats").toString())
     }
 
-    // A serial radio is saved, unlike a Bluetooth pick, so the countdown can reopen it on the next launch.
+    // A serial radio is saved, unlike a Bluetooth pick, so the app can reopen it on the next launch.
     @Test
     fun `a serial port survives a round trip and a missing label falls back to the path`() {
         val store = MemoryStore()

@@ -99,11 +99,8 @@ class DeepLinkTest {
     }
 
     @Test
-    fun `a deep link connection is a question not a countdown`() {
-        val pending = PendingConnect.confirm(LinkChoice.Tcp("node.local", 4403))
-        assertTrue(pending.confirm)
-        assertEquals("Connect to node.local:4403?", pending.text(0))
-        assertEquals("Connect to node.local:4403?", pending.spoken(0))
+    fun `a deep link connection is a question`() {
+        assertEquals("Connect to node.local:4403?", PendingConnect(LinkChoice.Tcp("node.local", 4403)).text())
     }
 
     @Test

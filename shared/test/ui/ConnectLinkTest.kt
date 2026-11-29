@@ -125,12 +125,4 @@ class ConnectLinkTest {
         assertNull(LinkChoice.Replay.transport())
         assertNotNull(LinkChoice.Demo.transport())
     }
-
-    @Test
-    fun `the countdown progress total is what it started with`() {
-        val c = Countdown(5)
-        val p = PendingConnect(LinkChoice.Demo, c)
-        c.tick()
-        assertEquals(5, p.totalSeconds)
-    }
 }

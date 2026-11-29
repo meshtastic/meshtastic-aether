@@ -36,6 +36,12 @@ internal class PacketVoicing(
     private val nodes: NodeRegistry,
     private val voiceOf: (node: Long, role: String?, hardware: String?) -> Voice,
 ) {
+    /** The palette voice [node] plays, from its role and hardware as last reported. */
+    fun voiceOf(node: Long): Voice {
+        val tr = traits[node]
+        return voiceOf(node, tr?.role, tr?.hardware)
+    }
+
     fun soundOf(e: MeshEvent.PacketHeard): PacketSound {
         val tr = traits[e.from]
         val voice = if (e.kind == PacketKind.Encrypted) Voice.Breath else voiceOf(e.from, tr?.role, tr?.hardware)

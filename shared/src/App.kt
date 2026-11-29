@@ -36,7 +36,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
@@ -51,7 +50,6 @@ import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
 import org.meshtastic.aether.ui.ConnectTarget
-import org.meshtastic.aether.ui.Countdown
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
 import org.meshtastic.aether.ui.LinkChoice
@@ -71,9 +69,6 @@ import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.ui.transport
 import org.meshtastic.aether.ui.transportNamed
 import org.meshtastic.aether.visual.SpatialSource
-
-private const val AUTO_CONNECT_SECONDS = 5
-private const val SECOND_MS = 1_000L
 
 /**
  * How the host launched the app. [link] skips the connect screen; [startupError] is a launch argument the host could
@@ -156,7 +151,6 @@ internal fun AppRoot(
         val env = remember { AppEnvironment(settings, platform, launch.midi, launch.genre) }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
-        val saved = opening.saved
         val backStack = remember {
             // The launch link's session starts from an effect: open on its screen rather than flash the connect screen.
             val first = app.session ?: opening.launched
@@ -170,7 +164,6 @@ internal fun AppRoot(
         }
         LaunchedEffect(app.session, started) { if (started) backStack.follow(app.session) }
         IncomingLink(app, started, backStack)
-        AutoConnect(app, started, saved)
         val engine = sessions.running?.engine
         val content = rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine)
         val directive = paneDirective()
@@ -188,7 +181,7 @@ internal fun AppRoot(
                 }
                 entry<Screen.Connect> {
                     ConnectPane(app, settings, platform) {
-                        app.pending?.countdown?.cancel()
+                        app.pending?.cancel()
                         backStack.add(Screen.SettingsHome)
                     }
                 }
@@ -245,12 +238,12 @@ private fun rememberSettingsContent(
     )
 }
 
-/** The app's session state and the saved link it counts down to, or null when none. */
-private class Opening(val app: AppSession, val saved: LinkChoice?, val launched: Session?)
+/** The app's session state and the session the window opens on, from the launch link or the saved one. */
+private class Opening(val app: AppSession, val launched: Session?)
 
 /**
- * Starts the launch link, or picks the saved link to count down to. A window that comes back to a session [sessions]
- * already runs shows it and starts nothing, though its launch extras arrive again.
+ * Starts the launch link, else reconnects to the saved link straight away. A window that comes back to a session
+ * [sessions] already runs shows it and starts nothing, though its launch extras arrive again.
  */
 @Composable
 private fun rememberOpening(
@@ -262,18 +255,22 @@ private fun rememberOpening(
 ): Opening {
     val platform = env.platform
     val resumed = remember { sessions.isRunning }
-    val initialLink = if (launch.ask || resumed) null else launch.link
-    val startup = remember { initialLink?.let { runCatching { sessionFor(it) } } }
-    val opening = remember {
-        val launchError = launch.startupError.takeUnless { resumed }
+    val launchError = launch.startupError.takeUnless { resumed }
+    val initialLink = remember {
+        val launchLink = if (launch.ask || resumed) null else launch.link
+        // A deep link's question at launch waits for its answer rather than reconnecting underneath it.
+        val decided = launchLink != null || launch.prompt != null
         val saved = if (resumed) {
             null
         } else {
-            autoConnectLink(settings.link, launch.ask, platform.autoConnects, initialLink != null, launchError != null)
+            autoConnectLink(settings.link, launch.ask, platform.autoConnects, decided, launchError != null)
         }
+        launchLink ?: saved
+    }
+    val startup = remember { initialLink?.let { runCatching { sessionFor(it) } } }
+    val opening = remember {
         val failure = launchError ?: startup?.exceptionOrNull()?.let(::startFailureText)
-        val asked = launch.prompt?.takeUnless { resumed }?.let(PendingConnect::confirm)
-        val pending = asked ?: saved?.let { PendingConnect(it, Countdown(AUTO_CONNECT_SECONDS)) }
+        val pending = launch.prompt?.takeUnless { resumed }?.let(::PendingConnect)
         val app = AppSession(
             settings,
             sessions,
@@ -281,7 +278,7 @@ private fun rememberOpening(
             failure,
             pending,
         )
-        Opening(app, saved, startup?.getOrNull())
+        Opening(app, startup?.getOrNull())
     }
     // Started from an effect, not while composing, so an abandoned composition leaves no session running; and only
     // once the app has started, so a browser hears nothing before its tap.
@@ -298,22 +295,6 @@ private fun rememberOpening(
 private fun rememberWindowSessions(): SessionHost {
     val scope = rememberCoroutineScope()
     return remember { SessionHost(scope) }
-}
-
-/** Counts a saved link down once the app has started, then starts it, unless the countdown was cancelled. */
-@Composable
-private fun AutoConnect(app: AppSession, started: Boolean, saved: LinkChoice?) {
-    LaunchedEffect(app.pending, started) {
-        val p = app.pending ?: return@LaunchedEffect
-        if (!started || saved == null) return@LaunchedEffect
-        while (!p.countdown.cancelled) {
-            delay(SECOND_MS)
-            if (p.countdown.tick()) {
-                app.start(saved)
-                break
-            }
-        }
-    }
 }
 
 /** The browser needs a gesture before it plays audio: one tap anywhere starts the app. */

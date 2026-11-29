@@ -62,13 +62,14 @@ Every `PacketHeard` carries these, and each drives note and visual parameters di
 
 ## Palettes
 
-Instruments, about 15, are built from the synth blocks (modal, Karplus-Strong, FM, ensemble, polyBLEP, noise): Bell, Marimba, Vibes, Kalimba, Glass chime, Harp, Pluck, Mallet, Gong, Bowed string, Choir pad (built, in no family yet), Pad, Drone, Sub, Shimmer, plus the pitchless Breath. A node's role picks the family and the hardware model hash picks the voice within the family:
+Instruments, about 15, are built from the synth blocks (modal, Karplus-Strong, FM, ensemble, polyBLEP, noise): Bell, Marimba, Vibes, Kalimba, Glass chime, Harp, Pluck, Mallet, Gong, Bowed string, Choir pad, Pad, Drone, Sub, Shimmer, plus the pitchless Breath. A node's role picks the family and the hardware model hash picks the voice within the family:
 
 - Router and router-late: Sub, Drone, Gong.
 - Repeater: Vibes, Glass.
 - Tracker and TAK: Harp, Pluck, Kalimba.
 - Sensor: Glass, Kalimba, Bell.
-- Client, client-mute, client-base and unknown: Marimba, Bell, Mallet, Bowed.
+- Client-base: Choir, Bowed.
+- Client, client-mute, client-hidden and unknown: Marimba, Bell, Mallet, Bowed.
 
 Packet kind stays as articulation.
 

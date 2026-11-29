@@ -1,7 +1,6 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.v2.runComposeUiTest
 import org.meshtastic.aether.AppRoot
@@ -23,20 +22,14 @@ internal class FakePlatform : Platform {
 
 @OptIn(ExperimentalTestApi::class)
 class AskLaunchUiTest {
-    private fun settingsWithSavedLink() = Settings(MemoryStore()).also { it.link = LinkChoice.Tcp("node.local", 4403) }
+    private fun settingsWithSavedLink(link: LinkChoice = LinkChoice.Tcp("node.local", 4403)) =
+        Settings(MemoryStore()).also { it.link = link }
 
-    // Regression: a saved link started its countdown with no way to ask for the connect screen.
+    // Regression: a saved link reconnected with no way to ask for the connect screen.
     @Test
-    fun `ask shows the connect screen without a countdown though a link is saved`() = runComposeUiTest {
+    fun `ask shows the connect screen though a link is saved`() = runComposeUiTest {
         setContent { AppRoot(settingsWithSavedLink(), FakePlatform(), LaunchOptions(ask = true)) }
-        onNodeWithContentDescription("Demo").assertExists()
-        onNodeWithText("Connect now").assertDoesNotExist()
+        onNodeWithText("Connect over Network").assertExists()
     }
 
-    // Control: without the flag the same saved link counts down, so the test above is not passing by accident.
-    @Test
-    fun `without ask a saved link shows the countdown`() = runComposeUiTest {
-        setContent { AppRoot(settingsWithSavedLink(), FakePlatform()) }
-        onNodeWithText("Connect now").assertExists()
-    }
 }
