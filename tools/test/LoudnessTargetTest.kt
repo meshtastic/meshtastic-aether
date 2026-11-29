@@ -16,7 +16,7 @@ private const val BUSY_TOLERANCE_LU = 2.0
 private const val SPARSE_LOUDEST_LUFS = -18.0
 private const val SPARSE_QUIETEST_LUFS = -24.0
 private const val TRUE_PEAK_CEILING_DBTP = -1.0
-private const val RENDER_SECONDS = 120
+private const val RENDER_SECONDS = 300
 
 class TruePeakTest {
     // Regression: a sample-peak meter reads a quarter-rate sine sampled at 45 degrees 3 dB low, missing a DAC's overs.
