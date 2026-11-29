@@ -411,7 +411,7 @@ private val PACKETS_0: List<String> = listOf(
     "90096 259 I - - 0 1 66 0 -1 0",
     "90135 313 E - - 0 1 23 -1 -1 0",
     "90811 321 E - - 0 1 27 -1 -1 0",
-    "91579 214 T - - 0 1 56 2 52 0",
+    "91579 214 T - - 0 1 56 2 -1 0",
     "92528 301 E - - 1 1 36 -1 -1 0",
     "92918 141 I - - 2 1 31 0 -1 0",
     "93081 259 P -52 -114 3 0 26 0 -1 0",
@@ -707,13 +707,13 @@ private val PACKETS_0: List<String> = listOf(
     "178671 229 I - - 3 1 68 0 -1 0",
     "179232 10 P - - 1 1 27 0 -1 0",
     "180297 296 I - - 1 1 70 0 -1 0",
-    "180765 215 T - - 3 1 200 2 190 0",
+    "180765 215 T - - 3 1 200 2 -1 0",
     "181777 3 P 61 -81 4 0 27 0 -1 0",
     "182802 199 P - - 0 1 27 0 -1 0",
     "182979 307 E -20 -107 0 0 34 -1 -1 0",
     "183073 279 M 61 -57 3 0 28 0 -1 0",
-    "183128 10 T 61 -76 3 0 10 2 10 0",
-    "183176 10 T 61 -75 3 0 10 2 10 168",
+    "183128 10 T 61 -76 3 0 10 2 -1 0",
+    "183176 10 T 61 -75 3 0 10 2 -1 168",
     "183521 188 I - - 1 1 66 0 -1 0",
     "183663 229 I - - 1 1 68 0 -1 0",
     "183690 128 I - - 3 1 38 0 -1 0",
@@ -782,7 +782,7 @@ private val PACKETS_1: List<String> = listOf(
 
 /**
  * The crowd's packets in time order, space-separated: offset ms, sender index, kind, SNR in quarter dB, RSSI,
- * hops taken, via MQTT, payload bytes, channel, text length, relay byte, then a traceroute's path or a
+ * hops taken, via MQTT, payload bytes, channel, an unused field, relay byte, then a traceroute's path or a
  * neighbor report's reporter and neighbors as sender indexes. `-` or -1 is unknown.
  */
 internal val DEMO_CROWD_PACKETS: List<String> = PACKETS_0 + PACKETS_1

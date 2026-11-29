@@ -197,9 +197,7 @@ class SpatialFrame internal constructor() {
             val width = (RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()) * SpatialLayout.METERS_PER_DP)
                 .toFloat()
             val dashes = if (rp.style == RingStyle.Dashed) DASH_COUNT else 0
-            for (ri in 0 until rp.ringCount) {
-                ring(maxR * p * (1f - RING_INSET * ri), width, color, fade * (1f - RING_FADE * ri), dashes)
-            }
+            ring(maxR * p, width, color, fade, dashes)
         }
     }
 

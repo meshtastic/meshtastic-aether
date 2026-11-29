@@ -1,7 +1,9 @@
 package org.meshtastic.aether.ambient
+import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Theory
 import kotlin.math.ln
 import kotlin.math.pow
+import kotlin.math.roundToInt
 
 private const val SECONDS_PER_HOUR = 3600.0
 
@@ -120,20 +122,15 @@ object Traits {
         return 1f - PAYLOAD_TRIM_SPAN / 2 + PAYLOAD_TRIM_SPAN * frac
     }
 
-    const val TEXT_NOTES_NEUTRAL = 4
-    const val TEXT_NOTES_MIN = 3
-    const val TEXT_NOTES_MAX = 6
+    const val TEXT_NOTES_QUIET = 4
 
-    /** A text shorter than this plays [TEXT_NOTES_MIN] notes; each further [TEXT_CHARS_PER_NOTE] adds one. */
-    const val TEXT_SHORT_CHARS = 40
-    const val TEXT_CHARS_PER_NOTE = 60
-
-    /** Notes in a text's phrase: 3 under 40 characters, then one more per 60 up to 6; 4 when the length is unknown. */
-    fun textPhraseNotes(textLength: Int?): Int = when {
-        textLength == null -> TEXT_NOTES_NEUTRAL
-        textLength < TEXT_SHORT_CHARS -> TEXT_NOTES_MIN
-        else -> (TEXT_NOTES_MIN + 1 + (textLength - TEXT_SHORT_CHARS) / TEXT_CHARS_PER_NOTE)
-            .coerceAtMost(TEXT_NOTES_MAX)
+    /**
+     * Notes in a text's phrase: [TEXT_NOTES_QUIET] in a still mesh, one fewer for each third of the way the packet
+     * rate ([fastRate], packets a second) climbs to [Ornaments.THIN_RATE], where a text is one note like any packet.
+     */
+    fun textPhraseNotes(fastRate: Double): Int {
+        val quiet = (1.0 - fastRate / Ornaments.THIN_RATE).coerceIn(0.0, 1.0)
+        return 1 + (quiet * (TEXT_NOTES_QUIET - 1)).roundToInt()
     }
 
     const val CHANNEL_PAN_STEP = 0.08f

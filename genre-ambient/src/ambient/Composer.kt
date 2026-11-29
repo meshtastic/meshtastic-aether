@@ -21,6 +21,25 @@ import kotlin.math.max
 /** The composer's own random stream; [Harmony] draws stream 1 and [Form] stream 2. */
 private const val RNG_STREAM = 3
 
+/**
+ * Texts move the harmony only when they are rare: a text asks for a chord change when none was heard in the
+ * [LULL_MS] before it, so a mesh where texts are constant keeps its own chord pace.
+ */
+internal class TextLull {
+    private var lastMillis = Long.MIN_VALUE / 2
+
+    /** Notes a text heard at [atMillis]; true when it ended a lull, which the first text always does. */
+    fun endedBy(atMillis: Long): Boolean {
+        val ended = atMillis - lastMillis >= LULL_MS
+        lastMillis = atMillis
+        return ended
+    }
+
+    companion object {
+        const val LULL_MS = 5 * 60 * 1000L
+    }
+}
+
 private const val SECTION_SILENCE_BELOW = 0.2
 private const val SECTION_GATHERING_BELOW = 0.5
 private const val SECTION_FULL_BELOW = 0.8
@@ -40,6 +59,7 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
     private val mood = MeshMood()
     private var snapshot = MoodSnapshot.NEUTRAL
     private var started = false
+    private val textLull = TextLull()
     private val nodes = NodeRegistry()
     private val motifs = MotifMemory()
     private val traits = TraitBook()
@@ -122,7 +142,7 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         if (mood.warmingUp) return
         nodes.heard(e.from, e.atMillis)
         farewells.forget(e.from)
-        if (e.kind == PacketKind.Text) bed.chordRequested = true
+        if (e.kind == PacketKind.Text && textLull.endedBy(e.atMillis)) bed.chordRequested = true
         packets.enqueue(e, mood.fastRate)
     }
 

@@ -223,12 +223,11 @@ class SimulatedMeshSourceTest {
     }
 
     @Test
-    fun `packets carry payload sizes and channels and only text has a length`() = runTest {
+    fun `packets carry payload sizes and channels`() = runTest {
         val heard = run(SimulatedMeshSource(35L, nodeCount = 60) { currentTime }, 12 * HOUR).filterIsInstance<MeshEvent.PacketHeard>()
         val text = heard.filter { it.kind == PacketKind.Text }
         assertTrue(text.size > 20 && heard.size > 200)
-        assertTrue(text.all { it.textLength!! in 4..200 && it.payloadBytes == it.textLength })
-        assertTrue(heard.filter { it.kind != PacketKind.Text }.all { it.textLength == null })
+        assertTrue(text.all { it.payloadBytes!! in 4..200 })
         assertTrue(heard.all { it.payloadBytes!! in 2..200 })
         assertTrue(heard.filter { it.kind == PacketKind.Encrypted }.all { it.channel == null })
         val channels = heard.filter { it.kind != PacketKind.Encrypted }.map { it.channel }

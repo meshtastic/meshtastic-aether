@@ -16,7 +16,6 @@ class TraitsTest {
         assertEquals(1.0, Traits.uptimeLengthScale(null))
         assertEquals(0f, Traits.powerBrightnessDelta(null, null))
         assertEquals(1f, Traits.payloadVelocityTrim(null))
-        assertEquals(4, Traits.textPhraseNotes(null))
         assertEquals(0f, Traits.channelPanOffset(null))
     }
 
@@ -91,15 +90,14 @@ class TraitsTest {
     }
 
     @Test
-    fun `a text phrase runs three notes under forty characters then one more per sixty up to six`() {
-        assertEquals(3, Traits.textPhraseNotes(0))
-        assertEquals(3, Traits.textPhraseNotes(39))
-        assertEquals(4, Traits.textPhraseNotes(40))
-        assertEquals(4, Traits.textPhraseNotes(99))
-        assertEquals(5, Traits.textPhraseNotes(100))
-        assertEquals(5, Traits.textPhraseNotes(159))
-        assertEquals(6, Traits.textPhraseNotes(160))
-        assertEquals(6, Traits.textPhraseNotes(10_000))
+    fun `a text phrase runs four notes in a still mesh and one fewer per third of the way to the thinning rate`() {
+        // Ornaments thin above 4 packets a second, where a text is one note like any packet.
+        assertEquals(4, Traits.textPhraseNotes(0.0))
+        assertEquals(4, Traits.textPhraseNotes(0.5))
+        assertEquals(3, Traits.textPhraseNotes(4.0 / 3))
+        assertEquals(2, Traits.textPhraseNotes(8.0 / 3))
+        assertEquals(1, Traits.textPhraseNotes(4.0))
+        assertEquals(1, Traits.textPhraseNotes(100.0))
     }
 
     @Test
