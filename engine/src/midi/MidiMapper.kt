@@ -6,14 +6,23 @@ import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.NoteSink
 import org.meshtastic.aether.music.Voice
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 /** How notes spread over output ports: one part for everything, or the bed and the ornaments on two. */
 enum class MidiLayout { OnePart, BedAndOrnaments }
 
 /** One MIDI message for output [part] at [frame] on the audio sample clock. */
-class MidiEvent(val frame: Long, val part: Int, val data: ByteArray)
+class MidiEvent(val frame: Long, val part: Int, val data: ByteArray) {
+    /** A Standard MIDI File meta event (the tempo), which a file keeps and a port never gets. */
+    val isMeta: Boolean get() = data.isNotEmpty() && data[0] == META_STATUS
+}
+
+private const val META_STATUS: Byte = -1
 
 /**
+ * A genre's tempo goes out as a tempo meta event (written by [StandardMidiFile], skipped by a live port) and, with
+ * [clock], as timing clock aligned to its beats.
+ *
  * [bendRange] is 48 semitones for MPE (members on channels 2 to 15, drums on 16) or 2 for a plain multi-channel
  * receiver (channels 1 to 16 without 10, drums on 10). A channel is re-bent only after [releaseAllowanceSeconds] of
  * silence. A note is placed
@@ -25,6 +34,8 @@ class MidiConfig(
     val releaseAllowanceSeconds: Double = 2.0,
     val dispatchAheadSeconds: Double = 0.3,
     val bendLeadSeconds: Double = 0.05,
+    /** Sends MIDI timing clock (24 a beat) while a genre has a tempo, for a live port; a file carries tempo only. */
+    val clock: Boolean = false,
 ) {
     init {
         require(bendRange == MPE_BEND_RANGE || bendRange == PLAIN_BEND_RANGE) { "bend range is 48 (MPE) or 2" }
@@ -127,6 +138,7 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
     private val parts = List(config.parts) { MidiPart(it, config, queue, stats, sampleRate) }
     private val pending = ArrayList<NoteEvent>()
     private val textures = ArrayList<ControlEvent.SetTexture>()
+    private val tempo = TempoTrack(sampleRate, config.clock)
     private val ahead = (config.dispatchAheadSeconds * sampleRate).toLong()
     private val lead = (config.bendLeadSeconds * sampleRate).toLong()
     private val sent = SentNotes()
@@ -136,7 +148,10 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
 
     /** Takes only the texture changes of [output], so a muted output keeps its layer levels and buffers no note. */
     fun scheduleTextures(output: ComposerOutput) {
-        for (c in output.controls) if (c is ControlEvent.SetTexture) insert(textures, c) { it.atFrame }
+        for (c in output.controls) {
+            if (c is ControlEvent.SetTexture) insert(textures, c) { it.atFrame }
+            if (c is ControlEvent.SetTempo) tempo.add(c)
+        }
     }
 
     /** Drops textures a later one has replaced by [upTo]. */
@@ -146,7 +161,10 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
 
     override fun schedule(output: ComposerOutput) {
         for (n in output.notes) insert(pending, n) { it.atFrame }
-        for (c in output.controls) if (c is ControlEvent.SetTexture) insert(textures, c) { it.atFrame }
+        for (c in output.controls) {
+            if (c is ControlEvent.SetTexture) insert(textures, c) { it.atFrame }
+            if (c is ControlEvent.SetTempo) tempo.add(c)
+        }
     }
 
     /**
@@ -160,6 +178,7 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
             open = true
         }
         while (pending.isNotEmpty() && pending[0].atFrame <= upTo + ahead) dispatch(pending.removeAt(0))
+        tempo.place(upTo, upTo + ahead, queue)
         for (p in parts) p.endDue(upTo)
         queue.popUpTo(upTo) { e ->
             if (e.frame < lastFrame) stats.late++
@@ -182,6 +201,7 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
         }
         drain(at, emit)
         queue.dropAfter(at)
+        tempo.skipTo(at)
         pending.clear()
         sent.endAll { part, channel, key -> queue.add(at, part, NOTE_OFF or channel, key, OFF_VELOCITY) }
         for (p in parts) p.close(at)
@@ -196,6 +216,7 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
      */
     fun silence(at: Long, emit: (MidiEvent) -> Unit) {
         pending.clear()
+        tempo.skipTo(at)
         if (!open) return
         queue.dropAfter(Long.MIN_VALUE)
         sent.endAll { part, channel, key -> queue.add(at, part, NOTE_OFF or channel, key, OFF_VELOCITY) }
@@ -246,6 +267,12 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
         partOf(note.voice).play(Strike(note, tuned, velocity.coerceAtMost(MAX_VELOCITY), level))
     }
 
+    /**
+     * Ends the current genre's tempo: no timing clock goes out until the next genre sends one. A genre without a beat
+     * (ambient) sends none, so its clock stops.
+     */
+    fun endTempo() = tempo.end()
+
     private fun partOf(voice: Voice): MidiPart =
         if (config.layout == MidiLayout.OnePart || voice in BED_VOICES) parts[0] else parts[1]
 
@@ -265,5 +292,113 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
             while (i > 0 && frame(list[i - 1]) > frame(item)) i--
             list.add(i, item)
         }
+    }
+}
+
+/**
+ * A genre's tempos, placed as tempo meta events on part 0 and, with [clock], as timing clock aligned to their beats.
+ */
+internal class TempoTrack(sampleRate: Int, private val clock: Boolean) {
+    private val pending = ArrayList<ControlEvent.SetTempo>()
+    private val beats = BeatClock(sampleRate)
+
+    fun add(t: ControlEvent.SetTempo) {
+        var i = pending.size
+        while (i > 0 && pending[i - 1].atFrame > t.atFrame) i--
+        pending.add(i, t)
+    }
+
+    /** Queues each tempo due by [horizon] as a meta event and, with a clock, every pulse due by [upTo]. */
+    fun place(upTo: Long, horizon: Long, queue: EventQueue) {
+        while (pending.isNotEmpty() && pending[0].atFrame <= horizon) {
+            val t = pending.removeAt(0)
+            val micros = (MICROS_PER_MINUTE / t.bpm).roundToLong().coerceIn(1L, MAX_TEMPO_MICROS)
+            val high = (micros shr (2 * Byte.SIZE_BITS)).toInt() and BYTE
+            val middle = (micros shr Byte.SIZE_BITS).toInt() and BYTE
+            queue.add(t.atFrame, 0, META, META_TEMPO, TEMPO_BYTES, high, middle, micros.toInt() and BYTE)
+            if (clock) beats.change(t)
+        }
+        if (clock) beats.pulses(upTo) { queue.add(it, 0, TIMING_CLOCK) }
+    }
+
+    /** See [BeatClock.skipTo]. */
+    fun skipTo(frame: Long) = beats.skipTo(frame)
+
+    /** Drops the tempos to come and stops the clock until the next tempo. */
+    fun end() {
+        pending.clear()
+        beats.stop()
+    }
+
+    private companion object {
+        const val MICROS_PER_MINUTE = 60_000_000.0
+        const val MAX_TEMPO_MICROS = 0xFFFFFFL
+        const val META = 0xFF
+        const val META_TEMPO = 0x51
+        const val TEMPO_BYTES = 3
+        const val BYTE = 0xFF
+        const val TIMING_CLOCK = 0xF8
+    }
+}
+
+/**
+ * MIDI timing clock, 24 pulses a beat, aligned to the beat of the latest tempo: a pulse falls on each tempo's frame. A
+ * tempo takes over at its frame, so the pulses before it keep the old rate.
+ */
+internal class BeatClock(private val sampleRate: Int) {
+    private val changes = ArrayList<ControlEvent.SetTempo>()
+    private var anchor: ControlEvent.SetTempo? = null
+    private var pulse = 0L
+    private var skipped = Long.MIN_VALUE
+
+    /** A tempo placed in frame order: it takes over once the pulses reach its frame. */
+    fun change(t: ControlEvent.SetTempo) {
+        changes += t
+    }
+
+    /** Forgets the tempo in force and those to come, as when the genre changes: no pulse until the next tempo. */
+    fun stop() {
+        changes.clear()
+        anchor = null
+    }
+
+    /** No pulse at or before [frame] is sent, as after a silence; the beat's phase is kept. */
+    fun skipTo(frame: Long) {
+        skipped = maxOf(skipped, frame)
+    }
+
+    /** Hands [emit] the frame of every pulse due by [upTo], in order. */
+    fun pulses(upTo: Long, emit: (Long) -> Unit) {
+        if (anchor == null) adopt(changes.firstOrNull() ?: return)
+        var next = nextFrame()
+        while (next <= upTo) {
+            val change = changes.firstOrNull()
+            if (change != null && change.atFrame <= next) {
+                adopt(change)
+            } else {
+                if (next > skipped) emit(next)
+                pulse++
+            }
+            next = nextFrame()
+        }
+    }
+
+    private fun nextFrame(): Long {
+        val a = checkNotNull(anchor)
+        return a.atFrame + framesOf(a, pulse)
+    }
+
+    private fun adopt(t: ControlEvent.SetTempo) {
+        changes.remove(t)
+        anchor = t
+        pulse = 0
+    }
+
+    private fun framesOf(t: ControlEvent.SetTempo, pulses: Long): Long =
+        (pulses * sampleRate * SECONDS_PER_MINUTE / (t.bpm * PULSES_PER_BEAT)).roundToLong()
+
+    private companion object {
+        const val SECONDS_PER_MINUTE = 60.0
+        const val PULSES_PER_BEAT = 24
     }
 }

@@ -103,6 +103,23 @@ class ComposerTest {
         assertNotEquals(a.notes, go(6L).notes)
     }
 
+    // A sender over its rate limit stays alive and counts toward the mood but must not sound.
+    @Test
+    fun `limited packets play nothing yet move the mood like the same packets played`() {
+        fun go(limited: Boolean): Pair<Run, Double> {
+            val c = malletComposer(4L, sr)
+            val run = c.drive(0, 60)
+            for (i in 0L until 60L) c.onEvent(heard(7L, atMs = t0 + 60_000 + i * 1000).copy(limited = limited))
+            c.drive(60L * sr, 60, run)
+            return run to c.moodSnapshot().activity
+        }
+        val (muted, mutedActivity) = go(true)
+        val (played, playedActivity) = go(false)
+        assertTrue(muted.notes.none { it.node == 7L }, "a limited packet sounded")
+        assertTrue(played.notes.any { it.node == 7L })
+        assertEquals(playedActivity, mutedActivity)
+    }
+
     @Test
     fun `two hundred packets in one second never exceed the slot cap`() {
         val c = malletComposer(3L, sr)
@@ -316,6 +333,25 @@ class ComposerTest {
         // The lull runs from the last text heard, not from the last one that moved the chord.
         assertFalse(lull.endedBy(t0 + 9 * minute))
         assertTrue(lull.endedBy(t0 + 14 * minute))
+    }
+
+    // Regression: a node posting a text every 4.2 s held the text lull open, so nobody else's text moved the chord.
+    @Test
+    fun `limited texts do not hold the text lull open`() {
+        val c = malletComposer(23L, sr)
+        c.drive(0, 20)
+        c.onEvent(heard(9L, PacketKind.Text, atMs = t0 + 20_000))
+        val run = c.drive(20L * sr, 60)
+        var at = 80_000L
+        while (at < 400_000L) {
+            c.onEvent(heard(9L, PacketKind.Text, atMs = t0 + at).copy(limited = true))
+            c.drive(at * sr / 1000, 4, run)
+            at += 4_000L
+        }
+        val before = c.chord
+        c.onEvent(heard(5L, PacketKind.Text, atMs = t0 + 400_000))
+        c.drive(400L * sr, 90, run)
+        assertTrue(c.chord !== before, "the first unlimited text in six minutes moved no chord")
     }
 
     // Regression: every text was kept above the thinning rate, where other packets are sampled.

@@ -22,13 +22,18 @@ import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.log.Tally
 import org.meshtastic.aether.log.describeEvent
+import org.meshtastic.aether.log.nodeId
 import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.LimitedSender
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
+import org.meshtastic.aether.mesh.SenderLimit
+import org.meshtastic.aether.mesh.monotonicMillis
 import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.ControlEvent
+import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicStatus
 import org.meshtastic.aether.music.NoteEvent
@@ -68,6 +73,10 @@ data class EngineStatus(
     val genreName: String = Genres.default.name,
     /** Short serif headline for the HUD; when blank, the HUD formats `key` and `mode`. */
     val headline: String = "",
+    /** Packets held back this session because their sender was over its rate. */
+    val limitedTotal: Long = 0,
+    /** The senders held back most, most first; the Debug Panel lists them. */
+    val limited: List<LimitedSender> = emptyList(),
 )
 
 /** Whether the radio link is up: everything but `Connecting` and `Lost` shows the field in full color. */
@@ -87,13 +96,15 @@ private class TickResult(
 
 /**
  * The engine's clock: the composer fills [lookaheadMillis] ahead every [tickMillis], reading wall time from [now], on
- * [composerContext]. Tests pass a virtual clock and dispatcher.
+ * [composerContext]. [elapsed] is a monotonic clock that paces each sender's rate limit. Tests pass a virtual clock
+ * and dispatcher.
  */
 class EngineTiming(
     val lookaheadMillis: Int,
     val tickMillis: Long = 100,
     val now: () -> Long = ::nowMillis,
     val composerContext: CoroutineContext = Dispatchers.Default,
+    val elapsed: () -> Long = monotonicMillis(),
 )
 
 /**
@@ -135,11 +146,16 @@ class AmbientEngine(
 
     @Volatile private var midi: MidiLiveOutput? = null
 
+    /** The composer whose notes MIDI last took; another means the genre changed and its tempo ends. */
+    private var midiComposer: MusicComposer? = null
+
     @Volatile private var builtInSilent = false
     private val midiMutesBuiltIn = options.midiMutesBuiltIn
     private val builtInSynth = options.builtInSynth
     private val tickMillis = timing.tickMillis
     private val now = timing.now
+    private val elapsed = timing.elapsed
+    private val senderLimit = SenderLimit()
     private val composerContext = timing.composerContext
     private val sampleRate = sink.sampleRate
     private val lookaheadFrames = timing.lookaheadMillis.toLong() * sampleRate / MILLIS_PER_SECOND
@@ -158,6 +174,7 @@ class AmbientEngine(
     private var batteryMoved = 0
     private val coverage = CoverageReporter(write = { Log.i(TAG, it) }, extra = { " batt_moved=$batteryMoved" })
     private var notesThisMinute = 0
+    private var limitedThisMinute = 0
     private var nextSummaryMillis = Long.MIN_VALUE
     private var lastLogged = ""
 
@@ -306,8 +323,15 @@ class AmbientEngine(
         }
     }
 
-    /** Main thread: the scene sees the event now, the composer on its next tick. */
-    private fun onEvent(e: MeshEvent) {
+    /**
+     * Main thread: the scene sees the event now, the composer on its next tick. Both see a packet over its sender's
+     * rate marked limited, so every genre and the scene hold it back alike while the mood still counts it.
+     */
+    private fun onEvent(received: MeshEvent) {
+        val e = senderLimit.pass(received, elapsed())
+        if (e is MeshEvent.PacketHeard && e.limited && senderLimit.limitedOf(e.from) == 1) {
+            Log.i(TAG, "rate limit: holding back ${nodeId(e.from)}")
+        }
         if (e !is MeshEvent.Connection) Log.d(MESH_TAG) { describeEvent(e) }
         val due = if (e is MeshEvent.PacketHeard) {
             deck.composer.estimateDueFrame(rendered.load(), tickFrames, sampleRate)
@@ -338,6 +362,12 @@ class AmbientEngine(
         batteryMoved = r.batteryMoved
         val nodes = scene.orbs.size
         orbCount = nodes
+        // Sorting the senders only when another packet was held back keeps a quiet tick cheap.
+        val limited = if (senderLimit.limitedTotal == status.limitedTotal) {
+            status.limited
+        } else {
+            senderLimit.mostLimited(LIMITED_SHOWN)
+        }
         status = status.copy(
             nodes = nodes,
             key = r.status.key,
@@ -346,6 +376,8 @@ class AmbientEngine(
             headline = r.status.headline,
             params = r.params,
             turningDirection = scene.rotation.direction,
+            limitedTotal = senderLimit.limitedTotal,
+            limited = limited,
         )
     }
 
@@ -364,7 +396,10 @@ class AmbientEngine(
             val e = inbound.tryReceive().getOrNull() ?: break
             deck.onEvent(e)
             coverage.onEvent(e, now())
-            if (e is MeshEvent.PacketHeard) tally.add(e.kind)
+            if (e is MeshEvent.PacketHeard) {
+                tally.add(e.kind)
+                if (e.limited) limitedThisMinute++
+            }
         }
         val ms = now()
         coverage.tick(ms)
@@ -377,6 +412,10 @@ class AmbientEngine(
         if (builtInSynth) deck.schedule(out, leaving)
         midi?.let {
             it.gain = Float.fromBits(gainBits.load())
+            if (composer !== midiComposer) {
+                if (midiComposer != null) it.endTempo()
+                midiComposer = composer
+            }
             it.schedule(out)
             it.pump(renderedNow, sink.playbackTimestamp())
         }
@@ -403,10 +442,11 @@ class AmbientEngine(
             TAG,
             "minute genre=${deck.genre.id} heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute " +
                 "nodes=$orbCount link=${link.value} ${labels.key} ${labels.mode} " +
-                "section=${labels.section} volume=$volume$frames",
+                "section=${labels.section} volume=$volume limited=$limitedThisMinute$frames",
         )
         tally.reset()
         notesThisMinute = 0
+        limitedThisMinute = 0
         val shape = "${labels.key} ${labels.mode}"
         if (shape != lastLogged) {
             if (lastLogged.isNotEmpty()) Log.i(TAG, "key/mode $lastLogged -> $shape")
@@ -419,6 +459,7 @@ class AmbientEngine(
         const val GAIN_SNAP = 1e-6f
         const val MILLIS_PER_SECOND = 1000
         const val SUMMARY_MILLIS = 60_000L
+        const val LIMITED_SHOWN = 5
         const val TAG = "engine"
         const val MESH_TAG = "mesh"
         const val SOURCE_FAILED = "The connection stopped. Disconnect and connect again."

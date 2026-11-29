@@ -71,6 +71,16 @@ sealed interface ControlEvent {
     val atFrame: Long
 
     data class SetTexture(override val atFrame: Long, val texture: Texture) : ControlEvent
+
+    /**
+     * The beat runs at [bpm] from [atFrame], which falls on a beat (a step-sequenced genre sends one when its grid
+     * starts and at each bar its tempo changes); MIDI outputs carry it as a tempo and a clock. Ambient sends none.
+     */
+    data class SetTempo(override val atFrame: Long, val bpm: Double) : ControlEvent {
+        init {
+            require(bpm > 0.0 && bpm.isFinite()) { "a tempo is a positive number of beats a minute: $bpm" }
+        }
+    }
 }
 
 data class ComposerOutput(val notes: List<NoteEvent>, val controls: List<ControlEvent>)

@@ -129,7 +129,13 @@ fun renderFrames(
         val sink = OfflineSink(VIDEO_SAMPLE_RATE)
         val now = { spec.startEpochMs + currentTime }
         val source = SimulatedMeshSource(spec.seed, spec.nodes, spec.speed, now)
-        val timing = EngineTiming(LOOKAHEAD_MS, now = now, composerContext = StandardTestDispatcher(testScheduler))
+        // The rate limit runs on the simulated mesh's own clock, so a sped-up mesh is limited as a real one would be.
+        val timing = EngineTiming(
+            LOOKAHEAD_MS,
+            now = now,
+            composerContext = StandardTestDispatcher(testScheduler),
+            elapsed = { (currentTime * spec.speed).toLong() },
+        )
         val engine = AmbientEngine(source, sink, spec.seed, timing, EngineOptions(genre = spec.genre))
         engine.volume = 1f
         backgroundScope.launch { engine.run() }

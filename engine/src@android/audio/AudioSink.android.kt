@@ -1,9 +1,12 @@
 package org.meshtastic.aether.audio
 
+import android.content.Context
 import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.os.Build
 import android.os.Process
 import org.meshtastic.aether.log.Log
 
@@ -12,11 +15,78 @@ private const val LOOKAHEAD_MS = 250
 private const val RECOVER_WAIT_MS = 200L
 private const val STOP_JOIN_MS = 1000L
 
-/** Stereo for now: this platform's multichannel output comes in its own change, so [requested] is not yet used. */
-actual fun createAudioSink(requested: ChannelLayout): AudioSink = AndroidAudioSink()
+actual fun createAudioSink(requested: ChannelLayout): AudioSink = AndroidAudioSink(requested)
 
-class AndroidAudioSink : AudioSink {
+/** The app's context, set by the host before the first session, so the sink can ask where audio is going. */
+object AndroidAudioRoute {
+    @Volatile var context: Context? = null
+}
+
+private val MEDIA_ATTRIBUTES: AudioAttributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_MEDIA)
+    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+    .build()
+
+/** The AudioTrack channel mask for [layout]; Android interleaves by mask bit, which is the extensible WAV order. */
+private fun channelMask(layout: ChannelLayout): Int = when (layout) {
+    ChannelLayout.Stereo -> AudioFormat.CHANNEL_OUT_STEREO
+    ChannelLayout.Surround51 -> AudioFormat.CHANNEL_OUT_5POINT1
+    ChannelLayout.Surround71 -> AudioFormat.CHANNEL_OUT_7POINT1_SURROUND
+}
+
+private fun floatFormat(rate: Int, mask: Int): AudioFormat = AudioFormat.Builder()
+    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+    .setSampleRate(rate)
+    .setChannelMask(mask)
+    .build()
+
+/** Outputs that carry surround to a receiver or a multichannel interface: HDMI (ARC and eARC) and USB audio. */
+private val MULTICHANNEL_TYPES = buildSet {
+    add(AudioDeviceInfo.TYPE_HDMI)
+    add(AudioDeviceInfo.TYPE_HDMI_ARC)
+    add(AudioDeviceInfo.TYPE_USB_DEVICE)
+    add(AudioDeviceInfo.TYPE_USB_HEADSET)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(AudioDeviceInfo.TYPE_HDMI_EARC)
+}
+
+private val PCM_ENCODINGS = setOf(
+    AudioFormat.ENCODING_PCM_8BIT,
+    AudioFormat.ENCODING_PCM_16BIT,
+    AudioFormat.ENCODING_PCM_24BIT_PACKED,
+    AudioFormat.ENCODING_PCM_32BIT,
+    AudioFormat.ENCODING_PCM_FLOAT,
+)
+
+/**
+ * Whether [layout] reaches the listener as surround rather than as Android's own fold-down to stereo, asked on
+ * Android 13 and later only: the spatializer would render it (head-tracked on supported earbuds), or the output media
+ * is routed to is an HDMI or USB device with a PCM profile of that many channels. An empty mask list is a device that
+ * takes any count. Older versions, and a sink with no context to ask, play stereo.
+ */
+private fun takesLayout(layout: ChannelLayout, rate: Int): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+    val manager = AndroidAudioRoute.context?.getSystemService(AudioManager::class.java) ?: return false
+    val spatializer = manager.spatializer
+    val spatial = spatializer.isAvailable && spatializer.isEnabled
+    if (spatial && spatializer.canBeSpatialized(MEDIA_ATTRIBUTES, floatFormat(rate, channelMask(layout)))) return true
+    // A PCM profile, not only a compressed one such as AC3 over ARC, since the track sends PCM.
+    return manager.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES).any { d ->
+        d.type in MULTICHANNEL_TYPES && d.audioProfiles.any { p ->
+            p.format in PCM_ENCODINGS &&
+                (p.channelMasks.isEmpty() || p.channelMasks.any { Integer.bitCount(it) >= layout.channels })
+        }
+    }
+}
+
+class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink {
     override val sampleRate: Int = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 48_000
+
+    override val layout: ChannelLayout =
+        negotiateLayout(requested, sampleRate) { rate, _ -> takesLayout(requested, rate) }.also {
+            if (it != requested) Log.i(TAG, "${requested.label} not available on this output; playing stereo")
+        }
+
+    private val mask = channelMask(layout)
 
     private val lifecycleLock = Any()
     private val clockLock = Any()
@@ -37,8 +107,8 @@ class AndroidAudioSink : AudioSink {
         track = t
         running = true
         t.play()
-        val pump = BlockPump(renderer)
-        val buf = FloatArray(PUMP_BLOCK_FRAMES * 2)
+        val pump = BlockPump(renderer, channels = layout.channels)
+        val buf = FloatArray(PUMP_BLOCK_FRAMES * layout.channels)
         thread = Thread({
             Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
             var current = t
@@ -65,26 +135,15 @@ class AndroidAudioSink : AudioSink {
     }
 
     private fun openTrack(): AudioTrack? {
-        val minBytes = AudioTrack.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_FLOAT)
+        val minBytes = AudioTrack.getMinBufferSize(sampleRate, mask, AudioFormat.ENCODING_PCM_FLOAT)
         if (minBytes <= 0) {
             Log.e(TAG, "AudioTrack.getMinBufferSize failed ($minBytes) for $sampleRate Hz")
             return null
         }
-        val wantBytes = sampleRate * LOOKAHEAD_MS / 1000 * 2 * 4
+        val wantBytes = sampleRate * LOOKAHEAD_MS / 1000 * layout.channels * Float.SIZE_BYTES
         val t = AudioTrack.Builder()
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                    .build(),
-            )
-            .setAudioFormat(
-                AudioFormat.Builder()
-                    .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-                    .setSampleRate(sampleRate)
-                    .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                    .build(),
-            )
+            .setAudioAttributes(MEDIA_ATTRIBUTES)
+            .setAudioFormat(floatFormat(sampleRate, mask))
             .setBufferSizeInBytes(maxOf(minBytes, wantBytes))
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()

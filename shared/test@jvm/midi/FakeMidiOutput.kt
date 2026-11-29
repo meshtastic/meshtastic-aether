@@ -26,8 +26,8 @@ internal class FakeMidiOutput : MidiOutput {
     fun deliver() = queue.popDue(now) { d ->
         sent += now to d
         val status = d[0].toInt() and 0xF0
-        val key = (d[0].toInt() and 0x0F) to d[1].toInt()
-        if (status == 0x90 && d[2] > 0) sounding += key else if (status == 0x80) sounding -= key
+        val key = (d[0].toInt() and 0x0F) to d.getOrElse(1) { 0 }.toInt()
+        if (status == 0x90 && d.getOrElse(2) { 0 } > 0) sounding += key else if (status == 0x80) sounding -= key
     }
 
     override fun cancel() {

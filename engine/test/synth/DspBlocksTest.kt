@@ -252,7 +252,7 @@ class DspBlocksTest {
     @Test
     fun `the limiter passes a signal under its threshold unchanged apart from the delay`() {
         val lim = PeakLimiter(rate)
-        val input = tone(220.0, rate / 2).map { it * 0.8f }
+        val input = tone(220.0, rate / 2).map { it * PeakLimiter.THRESHOLD * 0.9f }
         val pair = FloatArray(2)
         val out = FloatArray(input.size)
         for (i in input.indices) {
@@ -281,7 +281,10 @@ class DspBlocksTest {
             peak = maxOf(peak, abs(pair[0]), abs(pair[1]))
         }
         assertTrue(peak <= 1.0f, "output peak $peak")
-        assertTrue(peak > 0.8f, "output peak $peak means the limiter squashed the signal instead of holding it")
+        assertTrue(
+            peak > PeakLimiter.THRESHOLD * 0.9f,
+            "output peak $peak means the limiter squashed the signal instead of holding it",
+        )
     }
 
     // Regression: a hard gain step at the onset is itself a click; the gain must ramp down over the look-ahead.
@@ -298,7 +301,8 @@ class DspBlocksTest {
         var maxStep = 0f
         for (i in 1 until gain.size) maxStep = maxOf(maxStep, abs(gain[i] - gain[i - 1]))
         assertTrue(maxStep < 0.05f, "largest gain step per sample $maxStep")
-        assertTrue(gain[3999] > 0.17f && gain[3999] < 0.19f, "settled gain ${gain[3999]} where 0.9 / 5 = 0.18 is expected")
+        val settled = PeakLimiter.THRESHOLD / 5f
+        assertEquals(settled, gain[3999], 0.01f, "settled gain ${gain[3999]} where the threshold over 5 is expected")
     }
 
     @Test

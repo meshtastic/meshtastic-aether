@@ -142,6 +142,8 @@ internal class JvmMidiOutput(
             return@withLock
         }
         val status = byte(data, 0) and STATUS_MASK
+        // A system message (timing clock) names no channel.
+        if (status == STATUS_MASK) return@withLock
         val channel = byte(data, 0) and CHANNEL_MASK
         used += channel
         val id = (channel shl Byte.SIZE_BITS) or byte(data, 1)

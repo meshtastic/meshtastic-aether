@@ -1,8 +1,12 @@
 package org.meshtastic.aether.tools
 
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.log10
+import kotlin.math.max
 import kotlin.math.pow
+import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tan
 
@@ -169,4 +173,50 @@ internal class Envelope(sampleRate: Int) {
     }
 
     fun reset() = steps.clear()
+}
+
+/** True peak oversamples by 4, as BS.1770-4 Annex 2 asks for at 48 kHz. */
+private const val TRUE_PEAK_OVERSAMPLE = 4
+
+/** The Hann window's half height, also the half-sample offset that centres it on each tap. */
+private const val HANN_HALF = 0.5
+
+/** Taps per phase of the interpolating filter: a Hann-windowed sinc this long keeps the error well under 0.1 dB. */
+private const val TRUE_PEAK_TAPS = 32
+
+/**
+ * Peak level between samples (BS.1770-4 Annex 2): each channel is upsampled by 4 through a windowed-sinc polyphase
+ * filter and the largest absolute value kept. [dbtp] is that peak in dBTP, negative infinity for silence.
+ */
+internal class TruePeak {
+    private val phases = Array(TRUE_PEAK_OVERSAMPLE) { p ->
+        val length = TRUE_PEAK_OVERSAMPLE * TRUE_PEAK_TAPS
+        val centre = (length - 1) / 2.0
+        DoubleArray(TRUE_PEAK_TAPS) { k ->
+            val m = TRUE_PEAK_OVERSAMPLE * k + p
+            val t = (m - centre) / TRUE_PEAK_OVERSAMPLE
+            val sinc = if (t == 0.0) 1.0 else sin(PI * t) / (PI * t)
+            val hann = HANN_HALF - HANN_HALF * cos(2 * PI * (m + HANN_HALF) / length)
+            sinc * hann
+        }
+    }
+    private val history = Array(2) { DoubleArray(TRUE_PEAK_TAPS) }
+    private var pos = 0
+    private var peak = 0.0
+
+    fun push(l: Double, r: Double) {
+        history[0][pos] = l
+        history[1][pos] = r
+        for (ch in 0..1) {
+            val h = history[ch]
+            for (taps in phases) {
+                var y = 0.0
+                for (k in 0 until TRUE_PEAK_TAPS) y += taps[k] * h[(pos - k + TRUE_PEAK_TAPS) % TRUE_PEAK_TAPS]
+                peak = max(peak, abs(y))
+            }
+        }
+        pos = (pos + 1) % TRUE_PEAK_TAPS
+    }
+
+    val dbtp: Double get() = if (peak > 0.0) DB_AMPLITUDE * log10(peak) else Double.NEGATIVE_INFINITY
 }

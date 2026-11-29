@@ -72,3 +72,11 @@ enum class ChannelLayout(val label: String, val speakers: List<Speaker>) {
         }
     }
 }
+
+/**
+ * [requested] when the device takes it at [rate], else stereo: the line is asked, never assumed. A system mixer
+ * (PipeWire, PulseAudio, Core Audio, Android's) may accept six or eight channels for a stereo device and fold them down
+ * itself, so each platform asks about the device rather than the mixer where it can.
+ */
+internal fun negotiateLayout(requested: ChannelLayout, rate: Int, supports: (Int, Int) -> Boolean): ChannelLayout =
+    if (requested != ChannelLayout.Stereo && supports(rate, requested.channels)) requested else ChannelLayout.Stereo
