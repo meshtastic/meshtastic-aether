@@ -113,7 +113,8 @@ class SpatialFrameTest {
     /** A scene with one orb due north that sent a [kind] packet at frame 0, seen halfway through the ripple's life. */
     private fun rippling(kind: PacketKind): Pair<SceneModel, SpatialFrame> {
         val s = scene().also { it.onEvent(seen(2, at(1000.0, 0.0)), 0) }
-        s.onEvent(heard(2, kind), 0)
+        // One hop, so the packet draws no hearing edge to our node and the frame holds the ripple alone.
+        s.onEvent(heard(2, kind).copy(hopsTaken = 1), 0)
         s.update(0)
         return s to frame(s, (SceneModel.RIPPLE_LIFE_SECONDS / 2 * sr).toLong())
     }

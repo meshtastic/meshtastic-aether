@@ -143,6 +143,45 @@ class PacketMapperTest {
 
     private fun routePayload(vararg hops: Int) = RouteDiscovery.Builder().also { it.route = hops.toList() }.build().encode()
 
+    private fun routePayload(hops: List<Int>, snrTowards: List<Int>) =
+        RouteDiscovery.Builder().also {
+            it.route = hops
+            it.snr_towards = snrTowards
+        }.build().encode()
+
+    // NeighborInfo's snr is a plain float: 0 is unset and must not read as a 0 dB hearing.
+    @Test
+    fun `a NeighborInfo report keeps each neighbor's snr and leaves out the unset ones`() {
+        val info = NeighborInfo.Builder().also { b ->
+            b.node_id = 7
+            b.neighbors = listOf(
+                Neighbor.Builder().also {
+                    it.node_id = 8
+                    it.snr = 6.5f
+                }.build(),
+                Neighbor.Builder().also { it.node_id = 9 }.build(),
+            )
+        }.build().encode()
+        val e = decodedPacket(5, PortNum.NEIGHBORINFO_APP, payload = info).toNeighbors(0L)
+        assertEquals(mapOf(8L to 6.5f), e?.snrDb)
+        assertEquals(listOf(8L, 9L), e?.neighbors)
+    }
+
+    // snr_towards is in quarter dB with INT8_MIN for a leg the firmware did not measure (mesh.proto RouteDiscovery).
+    @Test
+    fun `a traceroute carries each leg's snr in dB and unknown legs as null`() {
+        val p = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(listOf(0x11), listOf(26, -128)))
+        assertEquals(MeshEvent.Route(listOf(0x10L, 0x11L, 0x20L), 3L, listOf(6.5f, null)), p.toRoute(3L))
+    }
+
+    @Test
+    fun `a dropped broadcast hop leaves the legs around it unknown and no snr list stays empty`() {
+        val p = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(listOf(-1, 0x12), listOf(4, 8, 12)))
+        assertEquals(MeshEvent.Route(listOf(0x10L, 0x12L, 0x20L), 3L, listOf(null, 3f)), p.toRoute(3L))
+        val none = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(0x11))
+        assertEquals(emptyList(), none.toRoute(3L)?.snrDb)
+    }
+
     @Test
     fun `a NeighborInfo payload becomes edges from its reporting node`() {
         val p = decodedPacket(5, PortNum.NEIGHBORINFO_APP, payload = neighborPayload(7, 8, 9))

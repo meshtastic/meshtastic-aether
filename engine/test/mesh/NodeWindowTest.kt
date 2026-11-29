@@ -98,6 +98,11 @@ class NodeWindowTest {
         w.admit(heard(2), 0)
         assertEquals(MeshEvent.Neighbors(1, listOf(2), 0), w.admit(MeshEvent.Neighbors(1, listOf(2, 9), 0), 0).single())
         assertTrue(w.admit(MeshEvent.Route(listOf(1, 9), 0), 0).isEmpty())
+        val withSnr = w.admit(MeshEvent.Neighbors(1, listOf(2, 9), 0, mapOf(2L to 4f, 9L to -3f)), 0).single()
+        assertEquals(mapOf(2L to 4f), (withSnr as MeshEvent.Neighbors).snrDb)
+        assertEquals(1, w.admit(MeshEvent.Hearing(1, 2, 3f, 0), 0).size)
+        assertTrue(w.admit(MeshEvent.Hearing(1, 9, 3f, 0), 0).isEmpty(), "a hearing by a node outside the window")
+        assertTrue(w.admit(MeshEvent.Hearing(9, 2, 3f, 0), 0).isEmpty(), "a hearing of a node outside the window")
         assertEquals(1, w.admit(MeshEvent.Connection(ConnectionState.Connected, 0), 0).size)
     }
 
