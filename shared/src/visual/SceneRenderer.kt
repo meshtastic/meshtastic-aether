@@ -218,9 +218,9 @@ internal class SceneRenderer {
                 val x = o.projX.toFloat() * inv
                 val y = o.projY.toFloat() * inv
                 val r = radius * look.haloRadius * o.projScale.toFloat() * inv
-                val alpha = (look.haloAlpha * dim).coerceIn(0f, 1f)
+                val alpha = (look.haloAlpha * dim * haloDetail(r)).coerceIn(0f, 1f)
                 when {
-                    alpha <= 0f || r <= 0f -> Unit
+                    alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
                     canDrawQuads -> haloQuads.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
                     else -> halos.draw(this, Offset(x, y), r, look.haloColor, alpha)
                 }
@@ -326,6 +326,20 @@ private fun ditherTile(): ImageBitmap {
     }
     return readyToDraw(bmp)
 }
+
+/**
+ * How much of a halo [radius] layer pixels wide to draw: all of it from [HALO_FULL_DETAIL_PX], fading to none at
+ * [HALO_MIN_DETAIL_PX], where it would cover less than a pixel of the quarter-size layer and cost a draw for nothing.
+ */
+internal fun haloDetail(radius: Float): Float =
+    ((radius - HALO_MIN_DETAIL_PX) / (HALO_FULL_DETAIL_PX - HALO_MIN_DETAIL_PX)).coerceIn(0f, 1f)
+
+/** Whether a disc of [r] around [x], [y] misses a layer of [size] entirely. */
+private fun offLayer(x: Float, y: Float, r: Float, size: IntSize): Boolean =
+    x + r < 0f || y + r < 0f || x - r > size.width || y - r > size.height
+
+private const val HALO_MIN_DETAIL_PX = 0.5f
+private const val HALO_FULL_DETAIL_PX = 1f
 
 /** [c] pulled toward a cool blue by [mix] 0..1. */
 internal fun cool(c: Color, mix: Float): Color =

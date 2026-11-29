@@ -23,4 +23,11 @@ class QuadBatchTest {
         assertEquals(listOf(0f, 0f, 64f, 0f, 64f, 64f, 0f, 64f), batch.texCoords.copyOfRange(0, 8).toList())
         assertEquals(listOf(7, 7, 7, 7), batch.colors.copyOfRange(0, 4).toList())
     }
+
+    @Test
+    fun `a halo under a layer pixel fades out instead of popping`() {
+        assertEquals(0f, haloDetail(0.4f))
+        assertEquals(0.5f, haloDetail(0.75f), 1e-6f)
+        assertEquals(1f, haloDetail(3f))
+    }
 }
