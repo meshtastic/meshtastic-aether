@@ -619,4 +619,36 @@ class MeshMoodTest {
         assertTrue(s.linkQualityConfidence < 0.5)
         assertEquals(0.5 + (s.linkQuality - 0.5) * s.linkQualityConfidence, s.brightness, 1e-9)
     }
+
+    // MQTT never delivers LocalStats: everything built on them must sit at neutral there.
+    @Test
+    fun `a mesh heard without LocalStats keeps the local signals neutral`() {
+        assertEquals(LocalSignals.NEUTRAL, Sim().run(60, 6.0).local)
+    }
+
+    @Test
+    fun `LocalStats reach the snapshot`() {
+        val sim = Sim()
+        sim.run(10, 6.0)
+        sim.mood.onEvent(MeshEvent.Stats(10, 40, 0, 0, 0, -105, 100, sim.now))
+        val s = sim.run(1, 6.0)
+        assertEquals(0.25, s.local.online, 1e-9)
+        assertEquals(0.5, s.local.interference, 1e-9)
+    }
+
+    @Test
+    fun `failed deliveries add a little friction to the tension and fade`() {
+        fun after(failed: Boolean): Pair<Sim, MoodSnapshot> {
+            val sim = Sim()
+            sim.run(3 * 60, 6.0)
+            repeat(3) { sim.mood.onEvent(packet(1, sim.now).copy(kind = PacketKind.Routing, routingFailure = failed)) }
+            return sim to sim.mood.advance(sim.now)
+        }
+        val calm = after(false).second
+        val (sim, rough) = after(true)
+        assertEquals(1.0 - exp(-1.0), rough.friction, 1e-6)
+        assertEquals(calm.tension + 0.15 * rough.friction, rough.tension, 1e-9)
+        assertTrue(sim.run(60, 6.0).friction < 0.01)
+        assertEquals(0.0, calm.friction)
+    }
 }
