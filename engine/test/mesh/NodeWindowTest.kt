@@ -23,7 +23,7 @@ class NodeWindowTest {
 
     // The renderer's measured allowance moves the capacity while the window runs.
     @Test
-    fun `a capacity that grows lets more in, and one that shrinks lets no member go`() {
+    fun `a capacity that grows lets more in and one that shrinks lets no member go`() {
         var capacity = 1
         val w = NodeWindow({ capacity }, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
         w.admit(heard(1), 0)
