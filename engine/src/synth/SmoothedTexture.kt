@@ -2,10 +2,14 @@ package org.meshtastic.aether.synth
 
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
+import kotlin.math.abs
 import kotlin.math.exp
 
 /** Time constant of the glide toward each new [Texture]. */
 private const val SMOOTH_SECONDS = 2.0f
+
+/** Distance below which a glide snaps to its target so a fade to zero never stalls in subnormals. */
+private const val SNAP_EPS = 1e-6f
 
 // The texture the synth starts from, before the composer sends one.
 private const val START_BRIGHTNESS = 0.5f
@@ -67,13 +71,18 @@ internal class SmoothedTexture(private val sampleRate: Int) {
     /** Glides [frames] further toward the targets. */
     fun ease(frames: Int) {
         val smooth = 1f - exp(-frames.toFloat() / (sampleRate * SMOOTH_SECONDS))
-        brightness += (tBrightness - brightness) * smooth
-        reverbSize += (tReverbSize - reverbSize) * smooth
-        reverbWet += (tReverbWet - reverbWet) * smooth
-        detune += (tDetune - detune) * smooth
-        shimmer += (tShimmer - shimmer) * smooth
-        noise += (tNoise - noise) * smooth
-        for (i in layer.indices) layer[i] += (tLayer[i] - layer[i]) * smooth
+        brightness = step(brightness, tBrightness, smooth)
+        reverbSize = step(reverbSize, tReverbSize, smooth)
+        reverbWet = step(reverbWet, tReverbWet, smooth)
+        detune = step(detune, tDetune, smooth)
+        shimmer = step(shimmer, tShimmer, smooth)
+        noise = step(noise, tNoise, smooth)
+        for (i in layer.indices) layer[i] = step(layer[i], tLayer[i], smooth)
+    }
+
+    private fun step(current: Float, target: Float, smooth: Float): Float {
+        val next = current + (target - current) * smooth
+        return if (abs(target - next) < SNAP_EPS) target else next
     }
 
     private fun unit(x: Float): Float = if (x != x) 0f else clamp(x, 0f, 1f)

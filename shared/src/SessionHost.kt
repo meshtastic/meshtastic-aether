@@ -5,8 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -41,7 +43,6 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
         private set
 
     private var volume = 0f
-    private var fade = 0f
 
     /**
      * Plays [session] on [engine], fading in from silence, in place of any running session. It never passes through not
@@ -50,14 +51,16 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
     internal fun start(session: Session, engine: AmbientEngine) {
         val previous = running
         paused = false
-        fade = 0f
-        val started = now()
-        val job = scope.launch {
+        var active: RunningSession? = null
+        val job = scope.launch(start = CoroutineStart.LAZY) {
+            previous?.job?.cancelAndJoin()
+            val started = now()
+            val current = checkNotNull(active)
             launch {
-                while (fade < 1f) {
+                while (current.fade < 1f) {
                     delay(FADE_STEP_MS)
-                    fade = fadeIn(now() - started)
-                    apply()
+                    current.fade = fadeIn(now() - started)
+                    if (running === current) apply()
                 }
             }
             try {
@@ -66,9 +69,11 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
                 withContext(NonCancellable) { session.close() }
             }
         }
-        running = RunningSession(session, engine, job, this)
-        previous?.job?.cancel()
+        val next = RunningSession(session, engine, job, this)
+        active = next
+        running = next
         apply()
+        job.start()
     }
 
     /** Ends the session: the link closes and the audio stops. */
@@ -93,12 +98,20 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
     }
 
     private fun apply() {
-        running?.engine?.volume = if (paused) 0f else volume * fade
+        val current = running ?: return
+        current.engine.volume = if (paused) 0f else volume * current.fade
     }
 }
 
 /** A session [sessions] is running, with the engine that plays it. */
-internal class RunningSession(val session: Session, val engine: AmbientEngine, val job: Job, val sessions: SessionHost)
+internal class RunningSession(
+    val session: Session,
+    val engine: AmbientEngine,
+    val job: Job,
+    val sessions: SessionHost,
+) {
+    internal var fade = 0f
+}
 
 /** The engine for [session], with [midi]'s output when one is chosen; its link opens once the host runs it. */
 internal fun createEngine(session: Session, platform: Platform, midi: MidiChoice): AmbientEngine =

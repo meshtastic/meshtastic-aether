@@ -8,6 +8,7 @@ import javax.sound.sampled.SourceDataLine
 private const val LOOKAHEAD_MS = 250
 private const val MILLIS_PER_SECOND = 1000
 private const val STOP_JOIN_MILLIS = 1000L
+private const val ZERO_WRITE_SLEEP_MILLIS = 5L
 private const val PCM_BITS = 16
 private val PREFERRED_RATES = intArrayOf(48_000, 44_100, 96_000, 32_000, 22_050)
 
@@ -47,10 +48,23 @@ class JvmAudioSink : AudioSink {
                 rec?.offer(bytes, bytes.size)
                 var offset = 0
                 while (running && offset < bytes.size) {
-                    offset = advanceWrite(offset, bytes.size, l.write(bytes, offset, bytes.size - offset))
+                    val wrote = l.write(bytes, offset, bytes.size - offset)
+                    offset = advanceWrite(offset, bytes.size, wrote)
                     if (offset == WRITE_FAILED) {
                         running = false
                         return@Thread
+                    }
+                    if (wrote == 0) {
+                        if (!l.isOpen || !l.isRunning) {
+                            running = false
+                            return@Thread
+                        }
+                        try {
+                            Thread.sleep(ZERO_WRITE_SLEEP_MILLIS)
+                        } catch (_: InterruptedException) {
+                            running = false
+                            return@Thread
+                        }
                     }
                 }
             }

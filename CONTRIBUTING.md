@@ -88,7 +88,7 @@ Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` 
 
 ## Changelog
 
-[`CHANGELOG.md`](CHANGELOG.md) is hand-written in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form, and no entry is generated from commits. Add a fragment to [`changelog.d/`](changelog.d/README.md), never `CHANGELOG.md` itself, for anything a listener or operator would notice: a new or changed behavior, a flag, a link type, a fix to something they could hit. Refactors, test-only changes and CI changes get no entry. The release cut folds the fragments in; [`RELEASING.md`](RELEASING.md) has the steps.
+[`CHANGELOG.md`](CHANGELOG.md) is hand-written in [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) form, and no entry is generated from commits. Add a fragment to [`changelog.d/`](changelog.d/README.md), never `CHANGELOG.md` itself, for anything a listener or operator would notice: a new or changed behavior, a flag, a transport, a fix to something they could hit. Refactors, test-only changes and CI changes get no entry. The release cut folds the fragments in; [`RELEASING.md`](RELEASING.md) has the steps.
 
 ## Architecture rules
 
@@ -128,7 +128,7 @@ Aether is GPL-3.0-or-later, so ported code must be MIT, BSD, Apache-2.0, public 
 
 ## Reporting bugs and security issues
 
-Open an issue from the bug template. It asks for the app version, the platform (desktop, Android, iOS or web), the transport (Network, Bluetooth, USB, WebSocket or Demo Mode) and the node's firmware version. Attach the relevant lines of the log; [`docs/troubleshooting.md`](docs/troubleshooting.md#logs) says where it is.
+Open an issue from the bug template. It asks for the app version, the platform (desktop, Android, iOS or web), the transport (Network, Bluetooth, USB, MQTT, WebSocket or Demo Mode) and the node's firmware version. Attach the relevant lines of the log; [`docs/troubleshooting.md`](docs/troubleshooting.md#logs) says where it is.
 
 Don't open a public issue for a security problem. File a private GitHub Security Advisory as [`SECURITY.md`](SECURITY.md) describes.
 

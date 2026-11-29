@@ -23,6 +23,9 @@ class DeepLinkTest {
         assertNull(parseDeepLink("https://aether.meshtastic.org.evil.example/connections"))
         assertNull(parseDeepLink("--tcp"))
         assertNull(parseDeepLink("node.local:4403"))
+        assertNull(parseDeepLink(""))
+        assertNull(parseDeepLink("-"))
+        assertNull(parseDeepLink("a"))
     }
 
     @Test

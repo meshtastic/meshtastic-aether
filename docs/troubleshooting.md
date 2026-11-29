@@ -1,6 +1,6 @@
 # Troubleshooting
 
-- Headless over ssh: the desktop app needs a display, so use the render tool to produce a WAV file instead.
+- Headless over ssh: add `--headless` on desktop (see [Headless](headless.md)) to play to MIDI, the speakers, or a network audio stream without a display, or use the render tool to produce a WAV file.
 - Bluetooth permission: Android asks for Bluetooth scan and connect permission on the first scan, and without it the scan does not start and the log says so. macOS and Linux need Bluetooth enabled and permitted for the terminal or app.
 - Local network permission: Android 17 asks for Nearby devices before the first Network connection, since the system blocks sockets to the local network without it. Without it the connection doesn't open and the status line says what to allow; granting Bluetooth also grants it.
 - Silent on web: browsers block audio until a gesture, so tap the start screen.

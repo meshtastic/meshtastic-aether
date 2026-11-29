@@ -70,6 +70,7 @@ class StreamSchedulingTest {
         s.claim(10.0)
         s.claim(15.0)
         // Two chunks played 10.02 to 10.22, silence to 15.02, then 0.05 s of the third: 9600 + 2400.
+        assertEquals(9_600L, s.playedFrames(15.0), "played frames must not step backward on stall recovery")
         assertEquals(12_000L, s.playedFrames(15.07))
         assertEquals(14_400L, s.playedFrames(15.12))
     }

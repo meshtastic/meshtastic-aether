@@ -12,9 +12,11 @@ private const val SEMITONES_PER_OCTAVE = 12.0
 
 internal fun semitonesToRatio(semitones: Double): Double = 2.0.pow(semitones / SEMITONES_PER_OCTAVE)
 
-internal fun clamp(x: Float, lo: Float, hi: Float): Float = if (x < lo) lo else if (x > hi) hi else x
+internal fun clamp(x: Float, lo: Float, hi: Float): Float =
+    if (x != x || x < lo) lo else if (x > hi) hi else x
 
-internal fun clamp(x: Double, lo: Double, hi: Double): Double = if (x < lo) lo else if (x > hi) hi else x
+internal fun clamp(x: Double, lo: Double, hi: Double): Double =
+    if (x != x || x < lo) lo else if (x > hi) hi else x
 
 /** xorshift32 white noise; no allocation, deterministic per seed. */
 internal class Rng(seed: Int) {
@@ -56,7 +58,10 @@ internal class DelayLine(private val size: Int) {
         wp = if (wp == 0) size - 1 else wp - 1
     }
 
-    private fun at(i: Int): Float = line[(wp + i) % size]
+    private fun at(i: Int): Float {
+        val idx = (wp + i) % size
+        return line[if (idx < 0) idx + size else idx]
+    }
 
     fun read(delay: Float): Float {
         val di = delay.toInt()

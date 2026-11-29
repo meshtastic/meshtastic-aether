@@ -17,12 +17,12 @@ private fun nextBlepSample(t0: Double): Double {
 internal class PolyBlepOsc {
     private var phase = 0.0
     private var nextSample = 0.0
-    private var high = true
+    private var high = false
 
     fun reset(startPhase: Double) {
         phase = startPhase
         nextSample = 0.0
-        high = true
+        high = false
     }
 
     fun saw(frequency: Double): Float {
@@ -79,14 +79,14 @@ internal class SineOsc {
 
     fun next(frequency: Double): Float {
         phase += frequency
-        if (phase >= 1.0) phase -= 1.0
+        if (phase >= 1.0) phase -= phase.toLong()
         return sin(TWO_PI * phase).toFloat()
     }
 
     /** Phase-modulated read for FM; [modulation] is in radians. */
     fun nextPm(frequency: Double, modulation: Double): Float {
         phase += frequency
-        if (phase >= 1.0) phase -= 1.0
+        if (phase >= 1.0) phase -= phase.toLong()
         return sin(TWO_PI * phase + modulation).toFloat()
     }
 }

@@ -10,7 +10,8 @@ import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import org.meshtastic.aether.visual.SceneModel
 
@@ -164,7 +165,7 @@ private val OLED_NIGHT = AmbientPalette(
     trueBlack = true,
 )
 
-val LocalAmbientPalette = staticCompositionLocalOf { PaletteChoice.Standard.palette }
+val LocalAmbientPalette = compositionLocalOf { PaletteChoice.Standard.palette }
 
 /**
  * Expressive Material theme with the standards' dark scheme, the brand type scale, the stock shape scale, the calm
@@ -173,7 +174,7 @@ val LocalAmbientPalette = staticCompositionLocalOf { PaletteChoice.Standard.pale
  */
 @Composable
 fun AmbientTheme(palette: AmbientPalette = PaletteChoice.Standard.palette, content: @Composable () -> Unit) {
-    val scheme = ambientColorScheme()
+    val scheme = remember { ambientColorScheme() }
     CompositionLocalProvider(LocalAmbientPalette provides palette) {
         MaterialExpressiveTheme(
             colorScheme = scheme,

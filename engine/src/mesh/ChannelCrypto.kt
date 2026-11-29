@@ -124,12 +124,20 @@ internal class Aes(key: ByteArray) {
             for (i in s.indices) s[i] = SBOX[s[i]]
         }
 
+        private const val COL_2 = 2
+        private const val COL_3 = 3
+
         /** Row r of the column-major state rotates left by r. */
         fun shiftRows(s: IntArray) {
-            val row = IntArray(WORD_BYTES)
             for (r in 1 until WORD_BYTES) {
-                for (c in 0 until WORD_BYTES) row[c] = s[c * WORD_BYTES + r]
-                for (c in 0 until WORD_BYTES) s[c * WORD_BYTES + r] = row[(c + r) % WORD_BYTES]
+                val c0 = s[r]
+                val c1 = s[WORD_BYTES + r]
+                val c2 = s[COL_2 * WORD_BYTES + r]
+                val c3 = s[COL_3 * WORD_BYTES + r]
+                s[((WORD_BYTES - r) % WORD_BYTES) * WORD_BYTES + r] = c0
+                s[((1 + WORD_BYTES - r) % WORD_BYTES) * WORD_BYTES + r] = c1
+                s[((COL_2 + WORD_BYTES - r) % WORD_BYTES) * WORD_BYTES + r] = c2
+                s[((COL_3 + WORD_BYTES - r) % WORD_BYTES) * WORD_BYTES + r] = c3
             }
         }
 
@@ -137,11 +145,15 @@ internal class Aes(key: ByteArray) {
         fun mixColumns(s: IntArray) {
             for (c in 0 until WORD_BYTES) {
                 val o = c * WORD_BYTES
-                val a = IntArray(WORD_BYTES) { s[o + it] }
-                val all = a.fold(0) { acc, v -> acc xor v }
-                for (r in 0 until WORD_BYTES) {
-                    s[o + r] = a[r] xor all xor xtime(a[r] xor a[(r + 1) % WORD_BYTES])
-                }
+                val a0 = s[o]
+                val a1 = s[o + 1]
+                val a2 = s[o + COL_2]
+                val a3 = s[o + COL_3]
+                val all = a0 xor a1 xor a2 xor a3
+                s[o] = a0 xor all xor xtime(a0 xor a1)
+                s[o + 1] = a1 xor all xor xtime(a1 xor a2)
+                s[o + COL_2] = a2 xor all xor xtime(a2 xor a3)
+                s[o + COL_3] = a3 xor all xor xtime(a3 xor a0)
             }
         }
     }
@@ -151,9 +163,12 @@ internal class Aes(key: ByteArray) {
  * AES-CTR over [data] with the 16-byte initial [counter] block, the counter incremented as one big-endian number.
  * Encryption and decryption are the same operation.
  */
-internal fun aesCtr(key: ByteArray, counter: ByteArray, data: ByteArray): ByteArray {
+internal fun aesCtr(key: ByteArray, counter: ByteArray, data: ByteArray): ByteArray =
+    aesCtr(Aes(key), counter, data)
+
+/** AES-CTR reusing a pre-expanded [aes] schedule. */
+internal fun aesCtr(aes: Aes, counter: ByteArray, data: ByteArray): ByteArray {
     require(counter.size == BLOCK) { "counter block must be 16 bytes" }
-    val aes = Aes(key)
     val ctr = counter.copyOf()
     val stream = ByteArray(BLOCK)
     val out = ByteArray(data.size)

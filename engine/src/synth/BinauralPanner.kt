@@ -27,6 +27,7 @@ internal class BinauralPanner(private val sampleRate: Int) {
     // Filter state per ear: transposed direct form II, one delay each.
     private var zLeft = 0f
     private var zRight = 0f
+    private var floor = DENORMAL_FLOOR
 
     // Coefficients depend only on the source's side, which is fixed for a note: recomputed when it changes.
     private var cachedLateral = Float.NaN
@@ -92,10 +93,11 @@ internal class BinauralPanner(private val sampleRate: Int) {
             val inLeft = if (rightIsNear) delayed else x
             val inRight = if (rightIsNear) x else delayed
 
+            floor = -floor
             val yl = lb0 * inLeft + zLeft
-            zLeft = lb1 * inLeft - la1 * yl
+            zLeft = lb1 * inLeft - la1 * yl + floor
             val yr = rb0 * inRight + zRight
-            zRight = rb1 * inRight - ra1 * yr
+            zRight = rb1 * inRight - ra1 * yr + floor
             left[i] = yl * CENTRE_GAIN
             right[i] = yr * CENTRE_GAIN
             pos = (pos + 1) and MASK

@@ -121,44 +121,51 @@ fun runHeadless(args: Array<String>): Int {
 
 private fun play(plan: HeadlessPlan) {
     val stream = plan.streamPort?.let(::openStream)
-    val sink: AudioSink = when {
-        stream != null -> ClockSink(STREAM_RATE, tap = stream::offer)
-        plan.midiOnly -> ClockSink()
-        else -> createAudioSink()
-    }
-    val midi = plan.midi
-    // Opened here rather than by the engine, so an output that won't open stops the run instead of playing nothing.
-    val output = midi.output?.let { name ->
-        openLiveOutput(name, sink.sampleRate, midi) ?: throw Refusal("Couldn't open the MIDI output \"$name\".")
-    }
-    val session = sessionFor(plan.link)
-    val engine = AmbientEngine(
-        session.source,
-        sink,
-        session.seed,
-        EngineTiming(getPlatform().lookaheadMillis),
-        EngineOptions(
-            pinFormFull = session.demo,
-            failureText = session.failureText,
-            midi = output?.let { o -> { _ -> o } },
-            midiMutesBuiltIn = stream == null && !midi.playAlongside,
-            builtInSynth = !plan.midiOnly,
-        ),
-    )
-    logTargets(output, stream, plan.midiOnly)
-    // One thread runs the engine, as the window's main thread does: the scene is touched by one coroutine at a time.
-    runBlocking {
-        val host = SessionHost(this)
-        host.start(session, engine)
-        host.setVolume(1f)
-        val job = host.running?.job
-        Runtime.getRuntime().addShutdownHook(
-            Thread({
-                host.stop()
-                runBlocking { withTimeoutOrNull(STOP_WAIT_MILLIS) { job?.join() } }
-                stream?.close()
-            }, "aether-headless-exit"),
+    var output: org.meshtastic.aether.midi.MidiLiveOutput? = null
+    try {
+        val sink: AudioSink = when {
+            stream != null -> ClockSink(STREAM_RATE, tap = stream::offer)
+            plan.midiOnly -> ClockSink()
+            else -> createAudioSink()
+        }
+        val midi = plan.midi
+        // Opened here rather than by the engine, so an output that won't open stops the run instead of playing nothing.
+        output = midi.output?.let { name ->
+            openLiveOutput(name, sink.sampleRate, midi) ?: throw Refusal("Couldn't open the MIDI output \"$name\".")
+        }
+        val session = sessionFor(plan.link)
+        val engine = AmbientEngine(
+            session.source,
+            sink,
+            session.seed,
+            EngineTiming(getPlatform().lookaheadMillis),
+            EngineOptions(
+                pinFormFull = session.demo,
+                failureText = session.failureText,
+                midi = output?.let { o -> { _ -> o } },
+                midiMutesBuiltIn = stream == null && !midi.playAlongside,
+                builtInSynth = !plan.midiOnly,
+            ),
         )
+        logTargets(output, stream, plan.midiOnly)
+        // One thread runs the engine, as the window's main thread does: one coroutine touches the scene at a time.
+        runBlocking {
+            val host = SessionHost(this)
+            host.start(session, engine)
+            host.setVolume(1f)
+            val job = host.running?.job
+            Runtime.getRuntime().addShutdownHook(
+                Thread({
+                    job?.cancel()
+                    runBlocking { withTimeoutOrNull(STOP_WAIT_MILLIS) { job?.join() } }
+                    stream?.close()
+                }, "aether-headless-exit"),
+            )
+        }
+    } catch (e: Refusal) {
+        output?.close()
+        stream?.close()
+        throw e
     }
 }
 

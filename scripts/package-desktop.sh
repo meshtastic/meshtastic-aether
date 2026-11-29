@@ -89,7 +89,7 @@ case $type in
     "$jdk/bin/jpackage" --type app-image "${common[@]}" --mac-package-name "$name" --mac-package-identifier "$bundle_id" \
       --mac-app-category utilities
     plist="$work/dist/$name.app/Contents/Info.plist"
-    /usr/libexec/PlistBuddy -c "Add :NSBluetoothAlwaysUsageDescription string Aether uses Bluetooth to listen to a Meshtastic radio." "$plist"
+    /usr/libexec/PlistBuddy -c "Add :NSBluetoothAlwaysUsageDescription string Aether uses Bluetooth to listen to a Meshtastic node." "$plist"
     /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string Aether uses your local network to reach a Meshtastic node over Wi-Fi." "$plist"
     codesign --force --deep --sign - "$work/dist/$name.app"
     "$jdk/bin/jpackage" --type dmg --app-image "$work/dist/$name.app" --name "$name" --app-version "$version" \

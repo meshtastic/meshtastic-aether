@@ -72,6 +72,7 @@ private const val LOOP_LIMIT = 20.0f
  */
 internal class KarplusString(private val sampleRate: Int, private val rng: Rng) {
     private val lineSize = sampleRate / LOWEST_HZ + LINE_GUARD
+    private val maxDelay = (lineSize - HERMITE_MARGIN).toFloat()
     private val string = DelayLine(lineSize)
     private val stretch = DelayLine(lineSize / STRETCH_LINE_DIVISOR + LINE_GUARD)
     private val dampingFilter = Svf()
@@ -104,7 +105,6 @@ internal class KarplusString(private val sampleRate: Int, private val rng: Rng) 
         reset()
         var brightness = brightness0
         val f0 = f0Hz / sampleRate
-        val maxDelay = (lineSize - HERMITE_MARGIN).toFloat()
         delay = clamp((1.0 / f0).toFloat(), MIN_DELAY, maxDelay)
         useDispersion = nonLinearity > 0f
         val nl = abs(nonLinearity)
@@ -125,7 +125,7 @@ internal class KarplusString(private val sampleRate: Int, private val rng: Rng) 
         // period.
         val w = tan(PI * f0) / tan(PI * dampingF.toDouble())
         val lag = atan2(2.0 * w, 1.0 - w * w) / (2.0 * PI)
-        delay *= clamp((1.0 - lag).toFloat(), MIN_LAG_CORRECTION, 1.0f)
+        delay = clamp(delay * clamp((1.0 - lag).toFloat(), MIN_LAG_CORRECTION, 1.0f), MIN_DELAY, maxDelay)
 
         stretchPoint = nl * (2.0f - nl) * STRETCH_POINT_SCALE
         stretchCorrection = clamp((STRETCH_CORRECTION_HZ / sampleRate) * delay, 1.0f, MAX_STRETCH_CORRECTION)
@@ -142,7 +142,7 @@ internal class KarplusString(private val sampleRate: Int, private val rng: Rng) 
         if (useDispersion) {
             val noise = rng.nextSigned() * NOISE_GAIN
             dispersionNoise += noiseFilter * (noise - dispersionNoise)
-            d *= 1.0f + dispersionNoise * noiseAmount
+            d = clamp(d * (1.0f + dispersionNoise * noiseAmount), MIN_DELAY, maxDelay)
             val apDelay = d * stretchPoint
             val mainDelay = d - apDelay * (AP_GROUP_DELAY - stretchPoint * AP_GROUP_DELAY_SLOPE) * stretchCorrection
             s0 = if (apDelay >= MIN_DELAY && mainDelay >= MIN_DELAY) {
@@ -151,7 +151,7 @@ internal class KarplusString(private val sampleRate: Int, private val rng: Rng) 
                 string.readHermite(d)
             }
         } else {
-            d *= 1.0f - curvedBridge * bridgeCurving
+            d = clamp(d * (1.0f - curvedBridge * bridgeCurving), MIN_DELAY, maxDelay)
             s0 = string.readHermite(d)
             val value = abs(s0) - BRIDGE_THRESHOLD
             val sign = if (s0 > 0.0f) 1.0f else BRIDGE_NEGATIVE_SIDE

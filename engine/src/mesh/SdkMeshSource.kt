@@ -14,6 +14,7 @@ import org.meshtastic.proto.Telemetry
 import org.meshtastic.sdk.NodeChange
 import org.meshtastic.sdk.NodeId
 import org.meshtastic.sdk.RadioClient
+import kotlin.concurrent.Volatile
 import org.meshtastic.sdk.ConnectionState as RadioState
 
 /** The slice of [RadioClient] the source reads; [RadioClient] is final, so tests feed this instead. */
@@ -51,14 +52,17 @@ class SdkMeshSource internal constructor(
     constructor(client: RadioClient, warmUpMillis: Long = WARM_UP_MILLIS, nowMillis: () -> Long) :
         this(RadioClientFeed(client), warmUpMillis, nowMillis)
 
-    private val seenThisSession = HashSet<Long>()
+    private class WarmUpGate {
+        @Volatile var warmingUp = true
+    }
 
     override val events: Flow<MeshEvent> = channelFlow {
-        var warmUntil = Long.MAX_VALUE
+        val seenThisSession = HashSet<Long>()
+        val gate = WarmUpGate()
 
         launch {
             feed.packets.collect { p ->
-                if (nowMillis() < warmUntil) return@collect
+                if (gate.warmingUp) return@collect
                 PacketMapper.map(p, nowMillis(), feed.ownNodeNum())?.let { send(it) }
                 p.toNeighbors(nowMillis())?.let { send(it) }
                 p.toRoute(nowMillis())?.let { send(it) }
@@ -66,7 +70,7 @@ class SdkMeshSource internal constructor(
         }
         launch {
             feed.fromRadio.collect { f ->
-                if (nowMillis() >= warmUntil) RawFrameMapper.map(f, nowMillis(), feed.ownNodeNum())?.let { send(it) }
+                if (!gate.warmingUp) RawFrameMapper.map(f, nowMillis(), feed.ownNodeNum())?.let { send(it) }
             }
         }
         launch {
@@ -85,27 +89,32 @@ class SdkMeshSource internal constructor(
         feed.connection.collectLatest { state ->
             when (state) {
                 is RadioState.Connected -> coroutineScope {
-                    warmUntil = nowMillis() + warmUpMillis
+                    gate.warmingUp = warmUpMillis > 0L
                     send(MeshEvent.Connection(ConnectionState.WarmingUp, nowMillis()))
                     launch {
-                        delay(warmUpMillis)
+                        if (warmUpMillis > 0L) delay(warmUpMillis)
+                        gate.warmingUp = false
                         send(MeshEvent.Connection(ConnectionState.Connected, nowMillis()))
                     }
-                    launch { observeNodes(this) { send(it) } }
+                    launch { observeNodes(this, seenThisSession) { send(it) } }
                 }
                 is RadioState.Connecting, is RadioState.Configuring -> {
-                    warmUntil = Long.MAX_VALUE
+                    gate.warmingUp = true
                     send(MeshEvent.Connection(ConnectionState.Connecting, nowMillis()))
                 }
                 else -> {
-                    warmUntil = Long.MAX_VALUE
+                    gate.warmingUp = true
                     send(MeshEvent.Connection(ConnectionState.Lost, nowMillis()))
                 }
             }
         }
     }
 
-    private suspend fun observeNodes(scope: kotlinx.coroutines.CoroutineScope, emit: suspend (MeshEvent) -> Unit) {
+    private suspend fun observeNodes(
+        scope: kotlinx.coroutines.CoroutineScope,
+        seenThisSession: HashSet<Long>,
+        emit: suspend (MeshEvent) -> Unit,
+    ) {
         val watching = HashMap<Long, Job>()
         suspend fun seen(info: NodeInfo) {
             val num = info.num.toNodeNum()

@@ -105,6 +105,13 @@ internal class SceneRenderer {
     private val colors = SceneColors()
     private val look = OrbLook()
 
+    // Core draw data captured during the halo pass so OrbLook.fill() runs once per orb per frame.
+    private var coreX = FloatArray(0)
+    private var coreY = FloatArray(0)
+    private var coreR = FloatArray(0)
+    private var coreColors = IntArray(0)
+    private var coreCount = 0
+
     // This frame's light: the palette's dim for the hour, the core's gentler share of it and the saturation.
     private var dim = 1f
     private var coreDim = 1f
@@ -138,7 +145,7 @@ internal class SceneRenderer {
             drawEdges(scene, palette)
             drawAnchor(scene, palette)
             drawHalos(scene, haloLayer)
-            drawCores(scene)
+            drawCores()
             drawPulses(scene)
             drawRipples(scene, palette)
         }
@@ -214,6 +221,16 @@ internal class SceneRenderer {
     private fun DrawScope.drawHalos(scene: SceneModel, layer: GraphicsLayer) {
         val radius = screen.radius
         val inv = 1f / HALO_LAYER_SCALE
+        val minCore = 1.5.dp.toPx()
+        val n = screen.orbCount
+        if (n > coreX.size) {
+            val cap = maxOf(n, coreX.size * 2)
+            coreX = FloatArray(cap)
+            coreY = FloatArray(cap)
+            coreR = FloatArray(cap)
+            coreColors = IntArray(cap)
+        }
+        coreCount = 0
         layer.compositingStrategy = CompositingStrategy.Offscreen
         layer.pivotOffset = Offset.Zero
         layer.scaleX = HALO_LAYER_SCALE
@@ -224,12 +241,20 @@ internal class SceneRenderer {
         )
         layer.record(small) {
             if (canDrawQuads) haloQuads.begin()
-            for (idx in 0 until screen.orbCount) {
+            for (idx in 0 until n) {
                 val o = screen.orbAt(idx) ?: continue
                 look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
-                val x = o.projX.toFloat() * inv
-                val y = o.projY.toFloat() * inv
-                val r = radius * look.haloRadius * o.projScale.toFloat() * inv
+                val ox = o.projX.toFloat()
+                val oy = o.projY.toFloat()
+                val os = o.projScale.toFloat()
+                val ci = coreCount++
+                coreX[ci] = ox
+                coreY[ci] = oy
+                coreR[ci] = maxOf(minCore, radius * look.coreGlowRadius) * look.coreScale * os
+                coreColors[ci] = look.color.copy(alpha = look.coreAlpha * coreDim).toArgb()
+                val x = ox * inv
+                val y = oy * inv
+                val r = radius * look.haloRadius * os * inv
                 val alpha = (look.haloAlpha * dim * haloDetail(r)).coerceIn(0f, 1f)
                 when {
                     alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
@@ -246,15 +271,9 @@ internal class SceneRenderer {
     }
 
     /** Every orb's crisp core, far to near, over all the halos. */
-    private fun DrawScope.drawCores(scene: SceneModel) {
-        val radius = screen.radius
-        val minCore = 1.5.dp.toPx()
-        for (idx in 0 until screen.orbCount) {
-            val o = screen.orbAt(idx) ?: continue
-            look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
-            val c = Offset(o.projX.toFloat(), o.projY.toFloat())
-            val coreR = maxOf(minCore, radius * look.coreGlowRadius) * look.coreScale * o.projScale.toFloat()
-            drawCircle(look.color.copy(alpha = look.coreAlpha * coreDim), radius = coreR, center = c)
+    private fun DrawScope.drawCores() {
+        for (i in 0 until coreCount) {
+            drawCircle(Color(coreColors[i]), radius = coreR[i], center = Offset(coreX[i], coreY[i]))
         }
     }
 
@@ -298,15 +317,18 @@ internal class SceneRenderer {
 
     private fun DrawScope.drawDashedRing(color: Color, center: Offset, radius: Float, width: Float) {
         val sweep = FULL_CIRCLE_DEG / DASH_COUNT
+        val stroke = Stroke(width = width)
+        val topLeft = Offset(center.x - radius, center.y - radius)
+        val box = Size(radius * 2, radius * 2)
         for (d in 0 until DASH_COUNT) {
             drawArc(
                 color,
                 startAngle = d * sweep,
                 sweepAngle = sweep / 2,
                 useCenter = false,
-                topLeft = Offset(center.x - radius, center.y - radius),
-                size = Size(radius * 2, radius * 2),
-                style = Stroke(width = width),
+                topLeft = topLeft,
+                size = box,
+                style = stroke,
             )
         }
     }

@@ -57,8 +57,11 @@ class CoverageTest {
         c.add(seen(1, "CLIENT", "TBEAM"))
         c.add(seen(1, "ROUTER", "TBEAM"))
         c.add(seen(2, "CLIENT", "TBEAM"))
+        c.add(env(2, temp = 21f))
+        c.add(MeshEvent.Health(2, 90, 4.1f, 100, 0L, 12f))
         c.add(MeshEvent.NodeGone(2, 0L))
-        assertTrue(c.describe().startsWith("coverage nodes=1 "), c.describe())
+        assertTrue(c.describe().startsWith("coverage nodes=1 temp=0 "), c.describe())
+        assertTrue(c.describe().contains("batt=0 volt=0 chutil=0"), c.describe())
         assertTrue(c.describe().contains("roles=ROUTER:1 hw=TBEAM:1"), c.describe())
     }
 

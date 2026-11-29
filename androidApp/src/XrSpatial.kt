@@ -4,9 +4,12 @@ import android.content.Context
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlin.math.hypot
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.runtime.Config
@@ -80,8 +83,9 @@ private const val VERTEX_BYTES = 16
 /** SceneCore's index format is 32-bit (its MeshBuffer.BYTES_PER_INDEX, internal in 1.1.0-alpha02). */
 private const val INDEX_BYTES = 4
 
-/** The cloud reaches no further than this from the viewer, so the mesh is never culled. */
-private const val REACH_METERS = SpatialLayout.FAR_METERS.toFloat() + 1f
+/** The cloud and its haze sprites reach no further than this from the viewer, so the mesh is never culled. */
+private const val REACH_METERS = SpatialLayout.FAR_METERS.toFloat() + 3f
+private const val MIN_HEADING_REACH = 0.2f
 
 /**
  * The Android XR host for the spatial view, or null off a headset, where phones take [phoneArSpatialHost] instead. The
@@ -90,26 +94,54 @@ private const val REACH_METERS = SpatialLayout.FAR_METERS.toFloat() + 1f
 internal fun xrSpatialHost(activity: ComponentActivity): XrSpatialHost? =
     if (activity.packageManager.hasSystemFeature(XR_SPATIAL_FEATURE, MIN_SPATIAL_API)) XrSpatialHost(activity) else null
 
-internal class XrSpatialHost(private val activity: ComponentActivity) {
+internal class XrSpatialHost(private val activity: ComponentActivity) : DefaultLifecycleObserver {
     private var view: XrSpatial? = null
     private var starting = false
 
     /** The latest view asked for while the session starts; a press for a new connection replaces an older one. */
     private var pending: SpatialSource? = null
 
+    init {
+        activity.lifecycle.addObserver(this)
+    }
+
+    override fun onPause(owner: LifecycleOwner) {
+        view?.pause()
+    }
+
+    override fun onResume(owner: LifecycleOwner) {
+        view?.resume()
+    }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        pending?.close()
+        pending = null
+        view?.destroy()
+        view = null
+    }
+
     fun enter(source: SpatialSource) {
         view?.let {
             it.enter(source)
             return
         }
+        pending?.takeIf { it !== source }?.close()
         pending = source
         if (starting) return
         starting = true
         activity.lifecycleScope.launch {
             try {
-                view = start()?.also { started -> pending?.takeUnless { it.closed }?.let(started::enter) }
-            } catch (e: IllegalStateException) {
+                val started = start()
+                view = started
+                val waiting = pending
+                if (started != null) {
+                    waiting?.takeUnless { it.closed }?.let(started::enter)
+                } else {
+                    waiting?.close()
+                }
+            } catch (e: RuntimeException) {
                 Log.w(TAG, "spatial view failed to start: $e")
+                pending?.close()
             } finally {
                 pending = null
                 starting = false
@@ -155,9 +187,12 @@ internal class XrSpatial(
 
     /** The shared spatial bar on its own panel while a view shows; the main panel keeps the app. */
     private var bar: PanelEntity? = null
+    private var barView: ComposeView? = null
     private var wasFull = false
     private var sawFull = false
     private var waited = 0
+    private var paused = false
+    private var uploadedIndices = 0
 
     init {
         val layout = VertexLayout.Builder()
@@ -169,7 +204,7 @@ internal class XrSpatial(
             .addSubset(MeshSubsetTopology.TRIANGLES, 0, mesh.maxIndices)
             .setBounds(
                 BoundingBox.fromMinMax(
-                    Vector3(-REACH_METERS, 0f, -REACH_METERS),
+                    Vector3(-REACH_METERS, -REACH_METERS, -REACH_METERS),
                     Vector3(REACH_METERS, REACH_METERS, REACH_METERS),
                 ),
             )
@@ -179,6 +214,23 @@ internal class XrSpatial(
         root.setEnabled(false)
     }
 
+    fun pause() {
+        paused = true
+        Choreographer.getInstance().removeFrameCallback(this)
+    }
+
+    fun resume() {
+        if (!paused) return
+        paused = false
+        if (source != null) Choreographer.getInstance().postFrameCallback(this)
+    }
+
+    fun destroy() {
+        Choreographer.getInstance().removeFrameCallback(this)
+        source?.let { exit(it, backToHome = false) }
+        disposeBar()
+    }
+
     fun enter(next: SpatialSource) {
         val showing = source != null
         source?.takeIf { it !== next }?.close()
@@ -186,12 +238,14 @@ internal class XrSpatial(
         wasFull = false
         sawFull = false
         waited = 0
+        uploadedIndices = mesh.maxIndices
         session.scene.requestFullSpace()
-        if (!showing) Choreographer.getInstance().postFrameCallback(this)
+        if (!showing && !paused) Choreographer.getInstance().postFrameCallback(this)
     }
 
     override fun doFrame(frameTimeNanos: Long) {
         val current = source ?: return
+        if (paused) return
         // Full Space arrives a few frames after the request; leaving it later ends the view, placed or not yet.
         val full = SpatialCapability.SPATIAL_3D_CONTENT in session.scene.spatialCapabilities
         if (full) sawFull = true
@@ -206,6 +260,7 @@ internal class XrSpatial(
         if (full && !wasFull && (tracked || waited > TRACKING_WAIT_FRAMES)) {
             if (!tracked) Log.w(TAG, "head not tracked; placing the view at the last pose")
             wasFull = true
+            session.scene.mainPanelEntity.setEnabled(false)
             root.setPose(rootPose())
             root.setEnabled(true)
             showBar(current)
@@ -225,16 +280,24 @@ internal class XrSpatial(
 
     /** Hides the cloud and restores the environment; [backToHome] when the view ended with the app still in Full Space. */
     private fun exit(ended: SpatialSource, backToHome: Boolean) {
+        Choreographer.getInstance().removeFrameCallback(this)
         source = null
         ended.close()
-        bar?.parent = null
-        bar = null
+        disposeBar()
         root.setEnabled(false)
+        session.scene.mainPanelEntity.setEnabled(true)
         val environment = session.scene.spatialEnvironment
         environment.preferredPassthroughOpacity = SpatialEnvironment.NO_PASSTHROUGH_OPACITY_PREFERENCE
         environment.preferredSpatialEnvironment = null
         if (backToHome) session.scene.requestHomeSpace()
         Log.i(TAG, "view closed")
+    }
+
+    private fun disposeBar() {
+        bar?.parent = null
+        bar = null
+        barView?.disposeComposition()
+        barView = null
     }
 
     /**
@@ -259,7 +322,8 @@ internal class XrSpatial(
         val density = activity.resources.displayMetrics.density
         val pixels = IntSize2d((BAR_WIDTH_DP * density).toInt(), (BAR_HEIGHT_DP * density).toInt())
         val at = Vector3(0f, SpatialLayout.EYE_METERS.toFloat() - BAR_DROP_METERS, -BAR_AHEAD_METERS)
-        bar?.parent = null
+        disposeBar()
+        barView = view
         bar = PanelEntity.create(session, view, pixels, "aether-bar", Pose(at), root)
     }
 
@@ -268,26 +332,30 @@ internal class XrSpatial(
         val device = ArDevice.getInstance(session).state.value.devicePose
         val head = session.scene.perceptionSpace.transformPoseTo(device, session.scene.activitySpace)
         val forward = head.forward
+        val heading = if (hypot(forward.x, forward.z) >= MIN_HEADING_REACH) forward else head.up
         val at = head.translation
         return Pose(
             Vector3(at.x, at.y - SpatialLayout.EYE_METERS.toFloat(), at.z),
-            Quaternion.fromAxisAngle(Vector3.Up, SpatialLayout.facingYawDegrees(forward.x, forward.z)),
+            Quaternion.fromAxisAngle(Vector3.Up, SpatialLayout.facingYawDegrees(heading.x, heading.z)),
         )
     }
 
     private fun upload() {
+        val activeVerts = mesh.vertexCount.coerceAtLeast(1)
         vertices.clear()
         val p = mesh.positions
         val c = mesh.colors
-        for (v in 0 until mesh.maxVertices) {
+        for (v in 0 until activeVerts) {
             vertices.putFloat(p[v * 3]).putFloat(p[v * 3 + 1]).putFloat(p[v * 3 + 2])
             vertices.putInt(if (littleEndian) c[v] else Integer.reverseBytes(c[v]))
         }
         vertices.flip()
+        val indexSpan = maxOf(mesh.indexCount, uploadedIndices).coerceAtMost(mesh.maxIndices)
         indices.clear()
-        for (i in mesh.indices) indices.putInt(i)
-        indices.flip()
+        indices.asIntBuffer().put(mesh.indices, 0, indexSpan)
+        indices.limit(indexSpan * INDEX_BYTES)
+        uploadedIndices = mesh.indexCount
         buffer.updateVertexData(0, ByteBufferRegion(vertices, 0, vertices.limit()))
-        buffer.updateIndexData(ByteBufferRegion(indices, 0, indices.limit()))
+        if (indexSpan > 0) buffer.updateIndexData(ByteBufferRegion(indices, 0, indices.limit()))
     }
 }

@@ -66,7 +66,7 @@ internal class MidiChannel(val number: Int) {
 
 /** A bed note at a key a bed note holds: neither stands for a node, whose notes are struck on their own. */
 private fun bedUnison(s: Strike, held: Sounding): Boolean =
-    s.note.voice in BED_VOICES && s.note.node == null && held.note.node == null
+    s.note.voice in BED_VOICES && held.note.voice in BED_VOICES && s.note.node == null && held.note.node == null
 
 private fun memberChannels(config: MidiConfig): List<Int> =
     if (config.mpe) (1..MPE_MEMBERS).toList() else (0 until CHANNELS).filter { it != GM_DRUMS }

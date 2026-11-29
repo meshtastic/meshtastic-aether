@@ -21,6 +21,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import org.meshtastic.aether.ble.AndroidBlePermissions
 import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.log.Log
@@ -37,9 +39,13 @@ class MainActivity : ComponentActivity() {
     // TalkBack's touch exploration, kept current so the HUD stays open while a screen reader is reading it.
     private val screenReader = mutableStateOf(false)
     private val screenReaderListener = AccessibilityManager.TouchExplorationStateChangeListener { screenReader.value = it }
+    private var bleRequester: (suspend () -> Boolean)? = null
+    private var localNetworkRequester: (suspend () -> Boolean)? = null
 
     override fun onDestroy() {
         accessibility.removeTouchExplorationStateChangeListener(screenReaderListener)
+        if (AndroidBlePermissions.request === bleRequester) AndroidBlePermissions.request = null
+        if (AndroidLocalNetworkPermission.request === localNetworkRequester) AndroidLocalNetworkPermission.request = null
         super.onDestroy()
     }
 
@@ -48,18 +54,27 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         screenReader.value = accessibility.isTouchExplorationEnabled
         accessibility.addTouchExplorationStateChangeListener(screenReaderListener)
+        val permissionMutex = Mutex()
         var pending: CompletableDeferred<Boolean>? = null
         val launcher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
             pending?.complete(granted.isNotEmpty() && granted.values.all { it })
         }
         val ask: suspend (Array<String>) -> Boolean = { permissions ->
-            val result = CompletableDeferred<Boolean>()
-            pending = result
-            launcher.launch(permissions)
-            result.await()
+            permissionMutex.withLock {
+                val result = CompletableDeferred<Boolean>()
+                pending = result
+                try {
+                    launcher.launch(permissions)
+                    result.await()
+                } finally {
+                    pending = null
+                }
+            }
         }
-        AndroidBlePermissions.request = { ask(BLE_PERMISSIONS) }
-        AndroidLocalNetworkPermission.request = { ask(arrayOf(LOCAL_NETWORK_PERMISSION)) }
+        bleRequester = { ask(BLE_PERMISSIONS) }
+        localNetworkRequester = { ask(arrayOf(LOCAL_NETWORK_PERMISSION)) }
+        AndroidBlePermissions.request = bleRequester
+        AndroidLocalNetworkPermission.request = localNetworkRequester
         AndroidAppContext.context = applicationContext
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         Log.i("keepawake", "screen-on flag set")
@@ -67,10 +82,15 @@ class MainActivity : ComponentActivity() {
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         controller.hide(WindowInsetsCompat.Type.systemBars())
-        val launchArgs = launchArgsFrom(intent)
+        val launchArgs = if (savedInstanceState == null) launchArgsFrom(intent) else emptyArray()
         val launch = parseLaunchArgs(launchArgs)
         // A link that reopens the window over a running session is acted on like one sent to the open window.
-        if (Playback.sessions.isRunning) deepLinkFrom(intent)?.let(IncomingLinks::post)
+        if (savedInstanceState == null && Playback.sessions.isRunning) {
+            deepLinkFrom(intent)?.let {
+                IncomingLinks.post(it)
+                intent.data = null
+            }
+        }
         Diagnostics.install(launchLogLevel(launchArgs))
         val isTelevision = (getSystemService(UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
         val spatial = xrSpatialHost(this)?.let { it::enter } ?: phoneArSpatialHost(this, isTelevision)?.let { it::enter }

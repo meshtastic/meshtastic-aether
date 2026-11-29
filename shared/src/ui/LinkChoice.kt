@@ -52,14 +52,28 @@ sealed interface LinkChoice {
         const val DEFAULT_ROOT_TOPIC = "msh/US"
         private const val MAX_PORT = 65_535
 
-        /** `host` or `host:port`; null for a blank host, a non-numeric port or a port outside 1..65535. */
+        /** `host`, `host:port`, `[ipv6]` or `[ipv6]:port`; null for a blank host or invalid port. */
         fun parseTcp(text: String): Tcp? {
             val value = text.trim()
-            val colon = value.lastIndexOf(':')
+            val first = value.indexOf(':')
+            val last = value.lastIndexOf(':')
             return when {
                 value.isEmpty() -> null
-                colon < 0 -> Tcp(value, DEFAULT_TCP_PORT)
-                else -> tcpOrNull(value.substring(0, colon).trim(), value.substring(colon + 1).toIntOrNull())
+                value.startsWith("[") -> parseBracketedTcp(value)
+                first < 0 || first != last -> Tcp(value, DEFAULT_TCP_PORT)
+                else -> tcpOrNull(value.substring(0, last).trim(), value.substring(last + 1).toIntOrNull())
+            }
+        }
+
+        private fun parseBracketedTcp(value: String): Tcp? {
+            val close = value.indexOf(']')
+            val host = if (close > 1) value.substring(1, close).trim() else ""
+            val rest = if (close > 1) value.substring(close + 1) else ""
+            return when {
+                host.isEmpty() -> null
+                rest.isEmpty() -> tcpOrNull(host, DEFAULT_TCP_PORT)
+                rest.startsWith(":") -> tcpOrNull(host, rest.substring(1).toIntOrNull())
+                else -> null
             }
         }
 

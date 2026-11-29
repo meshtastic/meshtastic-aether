@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -115,6 +116,8 @@ internal fun Running(
     CursorAutoHide(input)
     val cursorIcon = if (!input.cursorVisible && host.hiddenCursor != null) host.hiddenCursor else PointerIcon.Default
 
+    val (link, error) = remember(engine) { derivedStateOf { engine.status.link to engine.status.error } }.value
+
     Box(
         Modifier.fillMaxSize()
             .pointerHoverIcon(cursorIcon)
@@ -123,9 +126,8 @@ internal fun Running(
             .sceneKeys(controls, input, perform, LocalFocusManager.current)
             .scenePointer(controls, input),
     ) {
-        val status = statusLineText(engine.status.link, engine.status.error)
-        AmbientScene(engine, Modifier.fillMaxSize().sceneSemantics(controls, status))
-        StatusLine(engine.status.link, engine.status.error, Modifier.align(Alignment.TopCenter))
+        AmbientScene(engine, Modifier.fillMaxSize().sceneSemantics(controls, statusLineText(link, error)))
+        StatusLine(link, error, Modifier.align(Alignment.TopCenter))
         ControlsHint(platform.hasKeyboard, platform.isTelevision, Modifier.align(Alignment.BottomCenter))
         if (controls.overlayOpen) {
             val openSpatial = { spatial.open(engine, brightness::palette, controls) }

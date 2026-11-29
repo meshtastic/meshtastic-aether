@@ -79,12 +79,16 @@ data class PublishedBuild(
             return PublishedBuild(label, code, tag, assets(label, files), hasNotes = NOTES_NAME in names)
         }
 
-        private fun assets(label: String, files: List<Map<*, *>>): Map<String, Asset> = files.mapNotNull { file ->
-            val name = file["name"] as? String ?: return@mapNotNull null
-            val key = PLATFORM_FILES[name.removePrefix("aether-$label-")]
-            val sha = (file["digest"] as? String)?.let { SHA256_DIGEST.matchEntire(it) }?.groupValues?.get(1)
-            if (key != null && sha != null) key to Asset(name, sha.lowercase()) else null
-        }.toMap()
+        private fun assets(label: String, files: List<Map<*, *>>): Map<String, Asset> {
+            val prefix = "aether-$label-"
+            return files.mapNotNull { file ->
+                val name = file["name"] as? String ?: return@mapNotNull null
+                if (!name.startsWith(prefix)) return@mapNotNull null
+                val key = PLATFORM_FILES[name.removePrefix(prefix)]
+                val sha = (file["digest"] as? String)?.let { SHA256_DIGEST.matchEntire(it) }?.groupValues?.get(1)
+                if (key != null && sha != null) key to Asset(name, sha.lowercase()) else null
+            }.toMap()
+        }
     }
 }
 

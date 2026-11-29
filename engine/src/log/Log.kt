@@ -1,5 +1,6 @@
 package org.meshtastic.aether.log
 
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 enum class Level { Debug, Info, Warn, Error }
@@ -10,9 +11,11 @@ fun interface LogSink {
 
 /** Dependency-free logging: one formatted line per call to every sink the platform installs. */
 object Log {
+    @Volatile
     var minLevel: Level = Level.Info
 
     /** Replaced in tests; the platform's sinks by default. */
+    @Volatile
     var sinks: List<LogSink> = platformLogSinks()
 
     fun d(tag: String, message: String) = emit(Level.Debug, tag, message, null)

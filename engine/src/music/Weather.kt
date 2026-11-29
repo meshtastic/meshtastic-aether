@@ -24,10 +24,11 @@ class WeatherScaler(private val windowMillis: Long = WEEK_MS) {
 
     fun observe(q: Quantity, value: Float, atMillis: Long) {
         if (!value.isFinite()) return
-        latest = maxOf(latest, atMillis)
         val deque = buckets.getValue(q)
         val minute = atMillis / MS_PER_MINUTE
         val last = deque.lastOrNull()
+        if (last != null && minute < last.minute) return
+        latest = maxOf(latest, atMillis)
         if (last != null && last.minute == minute) {
             last.lo = minOf(last.lo, value)
             last.hi = maxOf(last.hi, value)

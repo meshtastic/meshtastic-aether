@@ -42,7 +42,8 @@ fun parseDeepLink(uri: String): DeepLink? = linkTarget(uri)?.let { target ->
 private fun linkTarget(uri: String): String? {
     val text = uri.trim()
     val schemeEnd = text.indexOf(SCHEME_SEPARATOR)
-    val scheme = if (schemeEnd > 0) text.substring(0, schemeEnd).lowercase() else ""
+    if (schemeEnd <= 0) return null
+    val scheme = text.substring(0, schemeEnd).lowercase()
     val rest = text.substring(schemeEnd + SCHEME_SEPARATOR.length)
     val authorityEnd = rest.indexOfAny(charArrayOf('/', '?', '#')).let { if (it < 0) rest.length else it }
     val host = rest.substring(0, authorityEnd).lowercase()
