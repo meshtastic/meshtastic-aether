@@ -387,7 +387,18 @@ class SpatialSource internal constructor(
      * in place of the flat scene's frames: a host passes its frame callback's time, else the time of the call is used.
      */
     fun frame(nowNanos: Long = opened.elapsedNow().inWholeNanoseconds): SpatialFrame {
-        engine.scene.recordFrame(nowNanos, this)
+        recordFrame(nowNanos)
+        return advance()
+    }
+
+    /**
+     * Times a frame the host drew at [nowNanos], on the app's UI thread; a host that draws on its own thread hands
+     * those frames over here, so the budget follows what reached the screen, and stages with [advance].
+     */
+    fun recordFrame(nowNanos: Long) = engine.scene.recordFrame(nowNanos, this)
+
+    /** Advances the scene and returns this frame of it without timing it, for a host that times with [recordFrame]. */
+    fun advance(): SpatialFrame {
         engine.scene.update(engine.playbackFrame())
         out.fill(engine.scene, palette(), engine.playbackSeconds())
         return out

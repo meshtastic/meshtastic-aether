@@ -89,6 +89,9 @@ private const val MIN_HEADING_REACH = 0.2f
 private const val DEFAULT_CAMERA_BRIGHTNESS = 0.55f
 private const val PREFS = "phone_ar"
 private const val PREF_BRIGHTNESS = "camera_brightness"
+
+/** GL frames kept between two UI frames for the node budget: a 120 Hz surface draws two or three. */
+private const val DRAWN_CAPACITY = 16
 private const val NEAR_CLIP = 0.05f
 private const val FAR_CLIP = 30f
 private const val HINT_ALPHA = 0.8f
@@ -214,6 +217,7 @@ internal class PhoneArView(
     private val onClosed: (PhoneArView) -> Unit,
 ) : Choreographer.FrameCallback {
     private val renderer = PhoneArRenderer(session, activity)
+    private val drawnTimes = LongArray(DRAWN_CAPACITY)
     private val surface = GLSurfaceView(activity)
     private val hint = TextView(activity)
     private val root = FrameLayout(activity)
@@ -357,7 +361,10 @@ internal class PhoneArView(
             Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
             return source.close()
         }
-        renderer.stage(source.frame(frameTimeNanos))
+        // The GL thread draws on its own cadence, which is what the node budget must follow, not this staging.
+        val drawn = renderer.takeDrawn(drawnTimes)
+        for (i in 0 until drawn) source.recordFrame(drawnTimes[i])
+        renderer.stage(source.advance())
         val shown = renderer.shown
         if (shown != shownState) {
             hint.setText(
@@ -460,6 +467,8 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     private var stagedRingCount = 0
     private var staged = 0L
     private var uploaded = -1L
+    private val drawn = LongArray(DRAWN_CAPACITY)
+    private var drawnCount = 0
 
     private var spriteData: FloatBuffer = floats(0)
     private var lineData: FloatBuffer = floats(0)
@@ -536,6 +545,14 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     private var lineProj = 0
     private var ringView = 0
     private var ringProj = 0
+
+    /** Copies the times of the frames drawn since the last call into [into], oldest first, and returns how many. */
+    fun takeDrawn(into: LongArray): Int = synchronized(lock) {
+        val n = minOf(drawnCount, into.size)
+        System.arraycopy(drawn, 0, into, 0, n)
+        drawnCount = 0
+        n
+    }
 
     /** Copies this frame's arrays for the GL thread; grows the copies only when a frame outgrows them. */
     fun stage(frame: SpatialFrame) {
@@ -668,6 +685,7 @@ internal class PhoneArRenderer(private val session: Session, private val activit
 
     override fun onDrawFrame(gl: GL10?) {
         if (cameraLost) return
+        synchronized(lock) { if (drawnCount < DRAWN_CAPACITY) drawn[drawnCount++] = System.nanoTime() }
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (displayChanged) {
