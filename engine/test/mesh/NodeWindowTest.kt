@@ -60,6 +60,30 @@ class NodeWindowTest {
         assertEquals(setOf(1L, 2L), gone)
     }
 
+    // Regression: a burst of packets after an MQTT reconnect shrank a phone's allowance and 1056 orbs left in seconds.
+    @Test
+    fun `a large drop in capacity lets idle members go a few a second`() {
+        var capacity = 100
+        val w = NodeWindow({ capacity }, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        for (n in 1L..100L) w.admit(heard(n, 0), 0)
+        capacity = 10
+        val first = w.admit(heard(1, 60_000), 60_000).filterIsInstance<MeshEvent.NodeGone>()
+        assertEquals(NodeWindow.LEAVES_PER_SECOND.toInt(), first.size)
+        val later = w.admit(heard(1, 61_000), 61_000).filterIsInstance<MeshEvent.NodeGone>()
+        assertEquals(NodeWindow.LEAVES_PER_SECOND.toInt(), later.size, "a second later the next few go")
+    }
+
+    // Regression: the backlog after a reconnect brought hundreds of new talkers, each evicting an established node.
+    @Test
+    fun `a rush of new talkers evicts idle members a few a second`() {
+        val w = NodeWindow(capacity = 10, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        for (n in 1L..10L) w.admit(heard(n, 0), 0)
+        val gone = (100L..149L).flatMap { w.admit(heard(it, 60_000), 60_000) }.filterIsInstance<MeshEvent.NodeGone>()
+        assertEquals(NodeWindow.LEAVES_PER_SECOND.toInt(), gone.size)
+        val next = (100L..149L).flatMap { w.admit(heard(it, 61_000), 61_000) }.filterIsInstance<MeshEvent.NodeGone>()
+        assertEquals(NodeWindow.LEAVES_PER_SECOND.toInt(), next.size, "a second later the next few get in")
+    }
+
     @Test
     fun `a silent member makes room and leaves with NodeGone`() {
         val w = NodeWindow(capacity = 1, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)

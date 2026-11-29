@@ -1,6 +1,9 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.log.LogSink
 import org.meshtastic.aether.mesh.NodeAllowance
+import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -9,6 +12,16 @@ class NodeBudgetTest {
     private var now = 0L
     private val published = ArrayList<Int>()
     private val budget = NodeBudget { published += it }
+
+    private val logged = ArrayList<String>()
+
+    // Android's Log is a stub in local unit tests, so lines go to a list instead.
+    private val savedSinks = Log.sinks.also { Log.sinks = listOf(LogSink { _, line -> logged += line }) }
+
+    @AfterTest
+    fun restoreSinks() {
+        Log.sinks = savedSinks
+    }
 
     /** [seconds] of frames, every [slowEvery]th one taking [slowNanos] instead of a 60 Hz frame. */
     private fun run(seconds: Int, orbs: () -> Int, slowEvery: Int = 0, slowNanos: Long = 50_000_000L) {
@@ -39,8 +52,21 @@ class NodeBudgetTest {
     fun `slipping frames drop it to just under the orbs on screen`() {
         run(20, orbs = { budget.nodes })
         val grown = budget.nodes
-        run(4, orbs = { grown }, slowEvery = 4)
+        run(6, orbs = { grown }, slowEvery = 4)
         assertEquals((grown * 0.9).toInt(), budget.nodes)
+        assertTrue(logged.last().contains("-> ${budget.nodes} "), "logged the shrink")
+    }
+
+    // Regression: one burst of packets after an MQTT reconnect slowed one window and shed hundreds of orbs.
+    @Test
+    fun `one slow window leaves it alone`() {
+        run(20, orbs = { budget.nodes })
+        val grown = budget.nodes
+        val before = published.size
+        run(3, orbs = { grown }, slowEvery = 4)
+        run(10, orbs = { grown })
+        val lowest = published.drop(before).minOrNull() ?: grown
+        assertTrue(lowest >= grown, "dropped from $grown to $lowest")
     }
 
     // A TV that runs every frame on alternate vsyncs is slow, not a 30 Hz screen.

@@ -5,7 +5,9 @@ package org.meshtastic.aether.mesh
  * new node, and at most [packetsPerSecond] heard packets a second, with bursts up to [burst]. A node is let go, with a
  * `NodeGone`, once it has been silent [idleMillis] and a new node needs its place; until then a new node's events are
  * dropped, and the latest `NodeSeen` for it is kept so its name and position arrive with it when it is let in. A
- * capacity that shrinks lets no member go early; new nodes wait until idle ones make room.
+ * capacity that shrinks lets no active member go. Members leave at most [leavesPerSecond] a second, whether to make
+ * room for a new node or because the allowance shrank, so a backlog of new talkers or a smaller allowance thins the
+ * scene through turnover instead of emptying most of it at once.
  *
  * Not thread-safe: one collector feeds it.
  */
@@ -14,6 +16,7 @@ internal class NodeWindow(
     private val idleMillis: Long = IDLE_MILLIS,
     private val packetsPerSecond: Double = PACKETS_PER_SECOND,
     private val burst: Double = BURST,
+    private val leavesPerSecond: Double = LEAVES_PER_SECOND,
 ) {
     /** Members by node number, valued by when each was last heard. */
     private val members = LinkedHashMap<Long, Long>()
@@ -28,8 +31,8 @@ internal class NodeWindow(
     constructor(capacity: Int, idleMillis: Long, packetsPerSecond: Double, burst: Double) :
         this({ capacity }, idleMillis, packetsPerSecond, burst)
 
-    private var tokens = burst
-    private var refilledAt = Long.MIN_VALUE
+    private val packets = TokenBucket(packetsPerSecond, burst)
+    private val leaves = TokenBucket(leavesPerSecond, leavesPerSecond)
 
     /**
      * The events to pass on for [e]: none, [e] itself, or [e] after the evictions and announcement that admit it.
@@ -57,7 +60,7 @@ internal class NodeWindow(
             waiting.remove(e.from)?.let { waiting[e.from] = it }
         }
         val shed = shedExcessIdle(nowMillis, elapsedMillis)
-        val admitted = if (hasRoom(e.from, elapsedMillis) && takeToken(elapsedMillis)) {
+        val admitted = if (hasRoom(e.from, elapsedMillis) && packets.take(elapsedMillis)) {
             gate(e.from, e, nowMillis, elapsedMillis)
         } else {
             emptyList()
@@ -65,15 +68,19 @@ internal class NodeWindow(
         return if (shed.isEmpty()) admitted else shed + admitted
     }
 
-    /** Drops idle members above the current capacity so a shrinking allowance reduces the window as nodes go silent. */
+    /**
+     * Drops idle members above the current capacity, within the leave rate, so a shrinking allowance reduces the
+     * window as nodes go silent without a mass exit when it drops far at once.
+     */
     private fun shedExcessIdle(nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
         val cap = capacity()
         if (members.size <= cap) return emptyList()
         var out: ArrayList<MeshEvent>? = null
-        while (members.size > cap) {
+        while (members.size > cap && leaves.has(elapsedMillis)) {
             val idle = idlest(elapsedMillis) ?: break
             members.remove(idle)
             announced.remove(idle)?.let(::wait)
+            leaves.spend()
             (out ?: ArrayList<MeshEvent>().also { out = it }) += MeshEvent.NodeGone(idle, nowMillis)
         }
         return out ?: emptyList()
@@ -112,13 +119,18 @@ internal class NodeWindow(
         val known = node in members
         val cap = capacity()
         val room = members.size < cap
-        val idle = if (known || room || members.size > cap) null else idlest(elapsedMillis)
+        // An eviction spends a leave, so none happens once this second's leaves are spent.
+        val idle = when {
+            known || room || members.size > cap -> null
+            else -> idlest(elapsedMillis)?.takeIf { leaves.has(elapsedMillis) }
+        }
         val admitted = known || room || idle != null
         if (!admitted) return emptyList()
         // Taken before the idle member goes back to waiting, which could push this announcement out.
         val announcement = if (known) null else waiting.remove(node)
         val out = ArrayList<MeshEvent>()
         if (idle != null) {
+            leaves.spend()
             members.remove(idle)
             announced.remove(idle)?.let(::wait)
             out += MeshEvent.NodeGone(idle, nowMillis)
@@ -140,18 +152,7 @@ internal class NodeWindow(
     private fun hasRoom(node: Long, elapsedMillis: Long): Boolean {
         if (node in members) return true
         val cap = capacity()
-        return members.size < cap || (members.size == cap && idlest(elapsedMillis) != null)
-    }
-
-    private fun takeToken(elapsedMillis: Long): Boolean {
-        if (refilledAt != Long.MIN_VALUE) {
-            val since = (elapsedMillis - refilledAt).coerceAtLeast(0)
-            tokens = minOf(burst, tokens + since * packetsPerSecond / MILLIS_PER_SECOND)
-        }
-        refilledAt = elapsedMillis
-        if (tokens < 1.0) return false
-        tokens -= 1.0
-        return true
+        return members.size < cap || (members.size == cap && idlest(elapsedMillis) != null && leaves.has(elapsedMillis))
     }
 
     internal companion object {
@@ -167,12 +168,43 @@ internal class NodeWindow(
         const val PACKETS_PER_SECOND = 100.0
         const val BURST = 200.0
 
+        /**
+         * How many members a second may leave, to make room or because the allowance dropped: a few times the one or
+         * two a second a busy region turns over on its own, so a burst of a thousand takes minutes, not seconds.
+         */
+        const val LEAVES_PER_SECOND = 5.0
+
         const val WAITING = 4096
-        private const val MILLIS_PER_SECOND = 1000.0
     }
 }
 
 private fun LinkedHashMap<Long, Long>.touch(node: Long, elapsedMillis: Long) {
     remove(node)
     put(node, elapsedMillis)
+}
+
+/** [rate] tokens a second up to [capacity], refilled from a monotonic clock in milliseconds; starts full. */
+private class TokenBucket(private val rate: Double, private val capacity: Double) {
+    private var tokens = capacity
+    private var refilledAt = Long.MIN_VALUE
+
+    /** Whether a whole token is there at [elapsedMillis], after refilling for the time since last asked. */
+    fun has(elapsedMillis: Long): Boolean {
+        if (refilledAt != Long.MIN_VALUE) {
+            val since = (elapsedMillis - refilledAt).coerceAtLeast(0)
+            tokens = minOf(capacity, tokens + since * rate / MILLIS_PER_SECOND)
+        }
+        refilledAt = elapsedMillis
+        return tokens >= 1.0
+    }
+
+    fun spend() {
+        tokens -= 1.0
+    }
+
+    fun take(elapsedMillis: Long): Boolean = has(elapsedMillis).also { if (it) spend() }
+
+    private companion object {
+        const val MILLIS_PER_SECOND = 1000.0
+    }
 }
