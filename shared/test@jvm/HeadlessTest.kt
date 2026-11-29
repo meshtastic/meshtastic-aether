@@ -48,6 +48,14 @@ class HeadlessTest {
         assertFalse(plan.midiOnly)
     }
 
+    // A server listening to a broker had to save the connection from the window app first.
+    @Test
+    fun `an mqtt flag opens the broker headless`() {
+        val plan = ready("--mqtt", "--stream", saved = LinkChoice.Tcp("10.0.0.5", 4403))
+        assertEquals(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats"), plan.link)
+        assertTrue("--mqtt" in refused("--mqtt", "http://x"))
+    }
+
     @Test
     fun `the saved connection opens when no flag names one`() {
         assertEquals(LinkChoice.Tcp("10.0.0.5", 4403), ready(saved = LinkChoice.Tcp("10.0.0.5", 4403)).link)
