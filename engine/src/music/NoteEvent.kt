@@ -2,7 +2,8 @@ package org.meshtastic.aether.music
 
 /**
  * The timbres synths build: the ambient voice palette followed by drum and electronic synth voices for rhythmic genres.
- * Percussion voices carry a General MIDI drum key ([gmDrumKey]) so MIDI outputs can route them to channel 10.
+ * Percussion voices carry a General MIDI drum key ([gmDrumKey]) so MIDI outputs can route them to a drum channel
+ * (10 in plain mode, 16 outside the MPE zone).
  */
 enum class Voice(val gmDrumKey: Int? = null) {
     Bell,

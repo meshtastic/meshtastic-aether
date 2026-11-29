@@ -11,6 +11,7 @@ object HouseGenre : MusicGenre {
     override val id: String = "house"
     override val name: String = "Melodic House"
     override val description: String = "A warm, steady groove under a looping melody"
+    override val experimental: Boolean = true
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         HouseComposer(seed, sampleRate, options.pinFormFull)

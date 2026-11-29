@@ -88,8 +88,14 @@ interface MusicGenre {
     /** Human-readable genre name (e.g. `Ambient`). */
     val name: String
 
-    /** Short one-line description of the genre's sound. */
+    /**
+     * One short line on the genre's sound, shown under its name in the genre list: what it sounds like, never what
+     * moves it.
+     */
     val description: String
+
+    /** True while the genre is still being tuned: a release build leaves it out of the genre list. */
+    val experimental: Boolean get() = false
 
     /** Creates a fresh composer for a session with [seed] at [sampleRate]. */
     fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions = ComposerOptions()): MusicComposer

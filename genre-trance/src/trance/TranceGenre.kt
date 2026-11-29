@@ -11,6 +11,7 @@ object TranceGenre : MusicGenre {
     override val id: String = "trance"
     override val name: String = "Trance"
     override val description: String = "A four-on-the-floor drive, a rising arpeggio and breakdowns"
+    override val experimental: Boolean = true
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         TranceComposer(seed, sampleRate, options.pinFormFull)

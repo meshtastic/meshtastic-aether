@@ -86,7 +86,8 @@ data class LaunchOptions(
     val ask: Boolean = false,
     val midi: String? = null,
     val prompt: LinkChoice? = null,
-    val genre: MusicGenre = Genres.default,
+    /** The `--genre` flag's genre, in place of the saved one for this launch; null plays the saved one. */
+    val genre: MusicGenre? = null,
 )
 
 /**
@@ -112,10 +113,13 @@ internal class AppEnvironment(
     val settings: Settings,
     val platform: Platform,
     val midi: String? = null,
-    val genre: MusicGenre = Genres.default,
+    val genre: MusicGenre? = null,
 ) {
     /** The saved MIDI choices, with a `--midi` launch flag naming the output in place of the saved one. */
     fun midiChoice(): MidiChoice = settings.midi.let { saved -> if (midi != null) saved.copy(output = midi) else saved }
+
+    /** The genre a session starts on: the `--genre` flag's, else the one last chosen in the HUD. */
+    fun startingGenre(): MusicGenre = Genres.starting(genre, settings.genre)
 }
 
 /** The app: a tap-to-start screen where the browser needs a gesture, then the connect screen, then the scene. */
@@ -274,7 +278,7 @@ private fun rememberOpening(
         val app = AppSession(
             settings,
             sessions,
-            { createEngine(it, platform, env.midiChoice(), env.genre) },
+            { createEngine(it, platform, env.midiChoice(), env.startingGenre()) },
             failure,
             pending,
         )
