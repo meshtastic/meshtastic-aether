@@ -439,4 +439,38 @@ class MidiMapperTest {
         assertTrue(rx.heard.single { it.channel != 15 }.channel in 1..14)
         assertEquals(0, mapper.stats.fallbacks)
     }
+
+    // A plain receiver plays every channel with one patch unless told otherwise; each voice sets its own program.
+    @Test
+    fun `plain MIDI sets each voice's program on its channel before the note`() {
+        val mapper = MidiMapper(SR, MidiConfig(bendRange = MidiConfig.PLAIN_BEND_RANGE))
+        val rx = Receiver(MidiConfig.PLAIN_BEND_RANGE)
+        val notes = listOf(
+            note(1.0, C4_HZ, 1.0, Voice.Sub, node = null),
+            note(1.0, C4_HZ, 1.0, Voice.Choir, node = 3L),
+            note(1.5, C4_HZ * 3 / 2, 1.0, Voice.Sub, node = null),
+        )
+        mapper.schedule(ComposerOutput(notes, emptyList()))
+        drainTo(mapper, rx, 0L, sec(4.0))
+        assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
+        assertEquals(0, mapper.stats.fallbacks)
+        val programs = HashMap<Int, Int>()
+        val heardWith = ArrayList<Int>()
+        for (e in rx.events) {
+            val status = e.data[0].toInt() and 0xF0
+            val ch = e.data[0].toInt() and 0x0F
+            if (status == 0xC0) programs[ch] = e.data[1].toInt()
+            if (status == 0x90 && e.data[2] > 0) heardWith += programs.getValue(ch)
+        }
+        assertEquals(listOf(38, 52, 38), heardWith)
+        val subChannels = rx.heard.filterIndexed { i, _ -> heardWith[i] == 38 }.map { it.channel }
+        assertTrue(rx.heard[1].channel !in subChannels)
+    }
+
+    // An MPE zone is one instrument: a program change on a member would retune nothing and confuse the zone.
+    @Test
+    fun `MPE MIDI sends no program change`() {
+        val (_, rx) = run(listOf(note(1.0, C4_HZ, 1.0, Voice.Sub), note(1.2, C4_HZ, 1.0, Voice.Choir)), until = 4.0)
+        assertTrue(rx.events.none { (it.data[0].toInt() and 0xF0) == 0xC0 })
+    }
 }

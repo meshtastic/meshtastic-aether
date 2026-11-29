@@ -55,6 +55,9 @@ class MidiStats {
     var held = 0
     var retriggered = 0
     var fallbacks = 0
+
+    /** Plain mode: a note played in tune on a channel set to another voice's program, none of its own being free. */
+    var otherProgram = 0
     var maxFallbackCents = 0.0
 }
 
