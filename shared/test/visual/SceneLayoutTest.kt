@@ -30,6 +30,34 @@ class SceneLayoutTest {
     }
 
     @Test
+    fun theSpacingHoldsUntilACrowdWouldFillTheDisc() {
+        assertEquals(SceneModel.MIN_SEPARATION, separationFor(0, 1.78))
+        assertEquals(SceneModel.MIN_SEPARATION, separationFor(1000, 1.78))
+        val tighter = separationFor(2000, 1.78)
+        assertTrue(tighter < SceneModel.MIN_SEPARATION, "2000 orbs at $tighter")
+        assertTrue(separationFor(8000, 1.78) < tighter)
+    }
+
+    // Before the spacing adapted, a crowd past what the disc holds left hundreds of orbs piled where they landed.
+    @Test
+    fun aCrowdPastTheDiscsRoomStillGetsApart() {
+        val orbs = crowd(2500, 11)
+        val aspect = 1.78
+        SceneLayout().layout(orbs, GeoPoint(41.8, -87.6), aspect)
+        val sep = separationFor(orbs.size, aspect)
+        var crowded = 0
+        for (i in orbs.indices) {
+            val near = orbs.indices.any { j ->
+                val dx = (orbs[j].x - orbs[i].x) * aspect
+                val dy = orbs[j].y - orbs[i].y
+                j != i && dx * dx + dy * dy < sep * sep
+            }
+            if (near) crowded++
+        }
+        assertTrue(crowded < orbs.size / 100, "$crowded of ${orbs.size} orbs still crowd a neighbour")
+    }
+
+    @Test
     fun aRegionsWorthOfNodesLaysOutQuickly() {
         val orbs = crowd(3000, 3)
         val layout = SceneLayout()
