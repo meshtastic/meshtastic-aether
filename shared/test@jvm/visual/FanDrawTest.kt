@@ -67,6 +67,20 @@ class FanDrawTest {
         assertTrue(pixels[80, 80].alpha == 0f)
     }
 
+    @Test
+    fun `a frame past one chunk draws the discs of every chunk`() {
+        val batch = FanBatch()
+        batch.begin()
+        repeat(FanBatch.CHUNK) { batch.add(20f, 20f, 15f, Color.White.toArgb()) }
+        batch.add(80f, 80f, 15f, Color.White.toArgb())
+        batch.finish()
+        val paint = Paint().apply { color = Color.White }
+        val pixels = render { drawFans(batch, paint) }.toPixelMap()
+        assertTrue(pixels[20, 20].alpha > 0.5f)
+        assertTrue(pixels[80, 80].alpha > 0.5f)
+        assertTrue(pixels[50, 50].alpha == 0f)
+    }
+
     private companion object {
         const val SIDE = 100
     }
