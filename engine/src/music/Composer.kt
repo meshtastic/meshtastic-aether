@@ -139,13 +139,7 @@ class Composer(seed: Long, sampleRate: Int, pinFormFull: Boolean = false) {
 
     /** Label of the form section at [tSeconds], for example `2 - gathering`. */
     fun sectionAt(tSeconds: Double): String {
-        var end = 0.0
-        var index = 0
-        for (minutes in score.form.sectionMinutes(tSeconds)) {
-            end += minutes * Form.SECONDS_PER_MINUTE
-            if (tSeconds < end) break
-            index++
-        }
+        val index = score.form.sectionIndex(tSeconds)
         val energy = score.form.energy(tSeconds)
         val word = when {
             energy < SECTION_SILENCE_BELOW -> "near silence"

@@ -187,6 +187,26 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
     }
 
     /**
+     * Silences every part immediately at [at] without dispatching new pending notes or opening a preamble: drops all
+     * queued messages and pending notes, ends every note already sent, then sends sustain off and centred bends.
+     */
+    fun silence(at: Long, emit: (MidiEvent) -> Unit) {
+        pending.clear()
+        if (!open) return
+        queue.dropAfter(Long.MIN_VALUE)
+        sent.endAll { part, channel, key -> queue.add(at, part, NOTE_OFF or channel, key, OFF_VELOCITY) }
+        for (p in parts) p.close(at)
+        queue.popUpTo(at) { e ->
+            val frame = maxOf(e.frame, lastFrame)
+            lastFrame = frame
+            sent.track(e)
+            emit(if (frame == e.frame) e else MidiEvent(frame, e.part, e.data))
+        }
+        placedUpTo = Long.MIN_VALUE
+        open = false
+    }
+
+    /**
      * Places [arrived]. A note that sounds before one already placed arrived inside the dispatch horizon; placing it
      * at its own frame could strike over or re-bend under the later note, so it starts at that note's frame instead.
      */
@@ -206,8 +226,9 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
         val hz = if (note.voice == Voice.Shimmer) note.pitchHz * 2 else note.pitchHz
         val tuned = if (note.voice == Voice.Breath) null else MidiPitch.tune(hz, config.bendRange)
         val meshBed = note.node != null && (note.voice == Voice.Drone || note.voice == Voice.Shimmer)
-        val level = if (meshBed) 1f else levelAt(note.voice, note.atFrame)
-        val velocity = (note.velocity * level * gain * MAX_VELOCITY).roundToInt()
+        val level = (if (meshBed) 1f else levelAt(note.voice, note.atFrame)) * gain
+        val rawVelocity = note.velocity * level * MAX_VELOCITY
+        val velocity = if (rawVelocity.isFinite()) rawVelocity.roundToInt() else 0
         if (tuned == null || velocity < 1) {
             stats.skipped++
             return

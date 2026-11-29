@@ -113,6 +113,7 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
      */
     private fun lead(prev: List<Int>, root: Int, n: Int): List<Int> {
         val scale = n / DIATONIC_NOTES.toDouble()
+        val reach = n / 2
         val targets = IntArray(VOICES) { (root + 2 * it).mod(n) }
         var best: List<Int> = prev
         var bestCost = Double.MAX_VALUE
@@ -124,7 +125,7 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
             val out = ArrayList<Int>(VOICES)
             for (i in 0 until VOICES) {
                 val t = targets[perm[i]]
-                val step = (-REACH..REACH).map { prev[i] + it }.first { it.mod(n) == t }
+                val step = (-reach..reach).map { prev[i] + it }.first { it.mod(n) == t }
                 val move = kotlin.math.abs(step - prev[i])
                 if (move > 1) stepwise = false
                 cost += move
@@ -148,9 +149,6 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
         const val DIATONIC_NOTES = 7
         const val FIFTH_STEPS = 4
         const val PERFECT_FIFTH_SEMITONES = 7
-
-        /** How far, in scale steps, a voice looks for its next chord tone: every pitch class is within 3 steps. */
-        const val REACH = 3
 
         /** The first chord: the tonic seventh an octave above the key root, scale steps 7, 9, 11 and 13. */
         val INITIAL_VOICING = listOf(7, 9, 11, 13)

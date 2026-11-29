@@ -41,13 +41,22 @@ private external fun setIntervalJs(f: () -> Unit, ms: Int): Int
 @JsFun("(id) => clearInterval(id)")
 private external fun clearIntervalJs(id: Int)
 
+@JsFun("(ctx) => { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); }")
+private external fun resumeContextQuietly(ctx: AudioContext)
+
+@JsFun("(ctx) => { const p = ctx.close(); if (p && p.catch) p.catch(() => {}); }")
+private external fun closeContextQuietly(ctx: AudioContext)
+
 /** The context made inside the first gesture; the sink adopts it so audio is never created outside one. */
 private var gestureContext: AudioContext? = null
 
+/** The currently running sink's context, so a later user gesture can unlock it if it started suspended. */
+private var activeContext: AudioContext? = null
+
 /** Browsers keep the context suspended until a gesture; call this from a click or key handler. */
 fun resumeAudioFromGesture() {
-    val ctx = gestureContext ?: newAudioContext().also { gestureContext = it }
-    ctx.resume()
+    val ctx = activeContext ?: gestureContext ?: newAudioContext().also { gestureContext = it }
+    resumeContextQuietly(ctx)
 }
 
 actual fun createAudioSink(): AudioSink = WebAudioSink(gestureContext?.also { gestureContext = null } ?: newAudioContext())
@@ -62,7 +71,8 @@ class WebAudioSink internal constructor(private val ctx: AudioContext) : AudioSi
 
     override fun start(renderer: BlockRenderer) {
         if (timer >= 0) return
-        ctx.resume()
+        activeContext = ctx
+        resumeContextQuietly(ctx)
         pump = BlockPump(renderer)
         scheduler.begin(ctx.currentTime)
         timer = setIntervalJs({ fill() }, TICK_MS)
@@ -91,7 +101,8 @@ class WebAudioSink internal constructor(private val ctx: AudioContext) : AudioSi
         if (timer >= 0) clearIntervalJs(timer)
         timer = -1
         pump = null
-        ctx.close()
+        if (activeContext === ctx) activeContext = null
+        closeContextQuietly(ctx)
     }
 
     override fun playbackFrame(): Long = if (timer < 0) 0L else scheduler.playedFrames(ctx.currentTime)

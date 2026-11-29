@@ -46,7 +46,7 @@ class MidiLiveOutput(
         drained = renderedTo - behind
         val send = { e: MidiEvent -> output.send(e.data, clock.nanosAt(e.frame) + latencyNanos) }
         if (gain <= 0f) {
-            if (!silent) mapper.close(drained, send)
+            if (!silent) mapper.silence(drained, send)
             silent = true
             mapper.trimTextures(drained)
             return
@@ -59,7 +59,7 @@ class MidiLiveOutput(
     /** Drops what is queued, ends every note the port was sent, centres the bends and releases the port. */
     fun close() {
         output.cancel()
-        if (drained != Long.MIN_VALUE) mapper.close(drained) { e -> output.send(e.data, Long.MIN_VALUE) }
+        if (drained != Long.MIN_VALUE) mapper.silence(drained) { e -> output.send(e.data, Long.MIN_VALUE) }
         output.close()
     }
 }

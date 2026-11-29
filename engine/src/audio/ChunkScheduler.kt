@@ -13,15 +13,15 @@ class ChunkScheduler(
     private val marginSeconds: Double = 0.02,
 ) {
     private var nextStart = 0.0
-    private var origin = 0.0
-    private var scheduledFrames = 0L
-    private var skippedFrames = 0L
+    private var epochStart = 0.0
+    private var epochFrames = 0L
+    private var priorFrames = 0L
 
     fun begin(now: Double) {
-        origin = now + marginSeconds
-        nextStart = origin
-        scheduledFrames = 0L
-        skippedFrames = 0L
+        epochStart = now + marginSeconds
+        nextStart = epochStart
+        epochFrames = 0L
+        priorFrames = 0L
     }
 
     fun needsChunk(now: Double, aheadSeconds: Double): Boolean = nextStart < now + aheadSeconds
@@ -30,18 +30,20 @@ class ChunkScheduler(
     fun claim(now: Double): Double {
         val earliest = now + marginSeconds
         if (nextStart < earliest) {
-            skippedFrames += ((earliest - nextStart) * sampleRate).roundToLong()
+            priorFrames += epochFrames
+            epochStart = earliest
+            epochFrames = 0L
             nextStart = earliest
         }
         val start = nextStart
-        nextStart += chunkFrames.toDouble() / sampleRate
-        scheduledFrames += chunkFrames
+        epochFrames += chunkFrames
+        nextStart = epochStart + epochFrames.toDouble() / sampleRate
         return start
     }
 
     /** Frames of scheduled audio that have actually played by [now]; silent gaps are not counted. */
     fun playedFrames(now: Double): Long {
-        val byClock = ((now - origin) * sampleRate).roundToLong() - skippedFrames
-        return byClock.coerceIn(0L, scheduledFrames)
+        val inEpoch = ((now - epochStart) * sampleRate).roundToLong().coerceIn(0L, epochFrames)
+        return priorFrames + inEpoch
     }
 }

@@ -78,6 +78,25 @@ class DspBlocksTest {
         val x = FloatArray(rate) { osc.square(500.0 / rate, 0.25) }
         val high = x.count { it > 0f }.toDouble() / x.size
         assertEquals(0.75, high, 0.01)
+        assertTrue(amplitude(x, 0) < 1.2, "first-sample spike: peak ${amplitude(x, 0)}")
+    }
+
+    @Test
+    fun `clamp turns NaN into the lower bound and DelayLine handles negative offsets safely`() {
+        assertEquals(0f, clamp(Float.NaN, 0f, 1f))
+        assertEquals(0.0, clamp(Double.NaN, 0.0, 1.0))
+        val line = DelayLine(16)
+        line.write(0.5f)
+        assertTrue(line.readHermite(0.5f).isFinite())
+    }
+
+    @Test
+    fun `smoothed texture snaps cleanly to zero without lingering in subnormals`() {
+        val t = SmoothedTexture(rate)
+        t.setTargets(org.meshtastic.aether.music.Texture(130.8, 0f, 0f, 0f, 0f, 0f, 0f, emptyMap()))
+        repeat(rate) { t.ease(64) }
+        assertEquals(0f, t.brightness)
+        assertEquals(0f, t.noise)
     }
 
     @Test

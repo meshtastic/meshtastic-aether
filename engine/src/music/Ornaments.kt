@@ -104,9 +104,9 @@ object Ornaments {
     fun pitchHz(role: Int, band: Int, chord: Chord, rootHz: Double): Double =
         rootHz * chord.ratio(chord.roleSemitone(role)) * 2.0.pow(band)
 
-    /** SNR -20..10 dB maps to 0.25..0.6 (under 9 dB of loudness); null (unknown) is the middle of the range. */
+    /** SNR -20..10 dB maps to 0.25..0.6 (under 9 dB of loudness); null or non-finite is the middle of the range. */
     fun velocityFor(snr: Float?): Float {
-        val frac = if (snr == null) {
+        val frac = if (snr == null || !snr.isFinite()) {
             UNKNOWN_SNR_FRACTION
         } else {
             ((snr - SNR_LOW_DB) / (SNR_HIGH_DB - SNR_LOW_DB)).coerceIn(0.0, 1.0)

@@ -37,15 +37,7 @@ internal class NodeWindow(
      * decides who is idle, so a wall-clock step neither stalls packets nor evicts an active member.
      */
     fun admit(e: MeshEvent, nowMillis: Long, elapsedMillis: Long = nowMillis): List<MeshEvent> = when (e) {
-        is MeshEvent.PacketHeard -> {
-            // A member heard is not idle, even when the rate limit drops the packet.
-            if (e.from in members) members[e.from] = elapsedMillis
-            if (hasRoom(e.from, elapsedMillis) && takeToken(elapsedMillis)) {
-                gate(e.from, e, nowMillis, elapsedMillis)
-            } else {
-                emptyList()
-            }
-        }
+        is MeshEvent.PacketHeard -> admitHeard(e, nowMillis, elapsedMillis)
         is MeshEvent.NodeSeen -> seen(e)
         // Telemetry rides on a packet, which admits its sender first; a sender whose packet was dropped stays out.
         is MeshEvent.Environment -> if (e.node in members) listOf(e) else emptyList()
@@ -53,6 +45,37 @@ internal class NodeWindow(
         is MeshEvent.Neighbors -> neighbors(e)
         is MeshEvent.Route -> if (e.nodes.all { it in members }) listOf(e) else emptyList()
         else -> listOf(e)
+    }
+
+    private fun admitHeard(e: MeshEvent.PacketHeard, nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
+        // A member heard is not idle, even when the rate limit drops the packet.
+        if (e.from in members) {
+            members.touch(e.from, elapsedMillis)
+        } else {
+            // Keep active waiting nodes fresh in LRU order so their stored metadata is not evicted.
+            waiting.remove(e.from)?.let { waiting[e.from] = it }
+        }
+        val shed = shedExcessIdle(nowMillis, elapsedMillis)
+        val admitted = if (hasRoom(e.from, elapsedMillis) && takeToken(elapsedMillis)) {
+            gate(e.from, e, nowMillis, elapsedMillis)
+        } else {
+            emptyList()
+        }
+        return if (shed.isEmpty()) admitted else shed + admitted
+    }
+
+    /** Drops idle members above the current capacity so a shrinking allowance reduces the window as nodes go silent. */
+    private fun shedExcessIdle(nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
+        val cap = capacity()
+        if (members.size <= cap) return emptyList()
+        var out: ArrayList<MeshEvent>? = null
+        while (members.size > cap) {
+            val idle = idlest(elapsedMillis) ?: break
+            members.remove(idle)
+            announced.remove(idle)?.let(::wait)
+            (out ?: ArrayList<MeshEvent>().also { out = it }) += MeshEvent.NodeGone(idle, nowMillis)
+        }
+        return out ?: emptyList()
     }
 
     /**
@@ -85,9 +108,9 @@ internal class NodeWindow(
      */
     private fun gate(node: Long, e: MeshEvent, nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
         val known = node in members
-        // The key, not the entry: an entry may not be read once its map has changed.
-        val room = members.size < capacity()
-        val idle = if (known || room) null else idlest(elapsedMillis)
+        val cap = capacity()
+        val room = members.size < cap
+        val idle = if (known || room || members.size > cap) null else idlest(elapsedMillis)
         val admitted = known || room || idle != null
         if (!admitted) return emptyList()
         // Taken before the idle member goes back to waiting, which could push this announcement out.
@@ -98,7 +121,7 @@ internal class NodeWindow(
             announced.remove(idle)?.let(::wait)
             out += MeshEvent.NodeGone(idle, nowMillis)
         }
-        members[node] = elapsedMillis
+        members.touch(node, elapsedMillis)
         announcement?.let {
             announced[node] = it
             out += it.copy(firstThisSession = true, atMillis = nowMillis)
@@ -109,11 +132,14 @@ internal class NodeWindow(
 
     /** The member silent longest, when it has been silent at least [idleMillis]. */
     private fun idlest(elapsedMillis: Long): Long? =
-        members.entries.minByOrNull { it.value }?.takeIf { elapsedMillis - it.value >= idleMillis }?.key
+        members.entries.firstOrNull()?.takeIf { elapsedMillis - it.value >= idleMillis }?.key
 
     /** Whether [node] is a member or could become one now. */
-    private fun hasRoom(node: Long, elapsedMillis: Long): Boolean =
-        node in members || members.size < capacity() || idlest(elapsedMillis) != null
+    private fun hasRoom(node: Long, elapsedMillis: Long): Boolean {
+        if (node in members) return true
+        val cap = capacity()
+        return members.size < cap || (members.size == cap && idlest(elapsedMillis) != null)
+    }
 
     private fun takeToken(elapsedMillis: Long): Boolean {
         if (refilledAt != Long.MIN_VALUE) {
@@ -142,4 +168,9 @@ internal class NodeWindow(
         const val WAITING = 4096
         private const val MILLIS_PER_SECOND = 1000.0
     }
+}
+
+private fun LinkedHashMap<Long, Long>.touch(node: Long, elapsedMillis: Long) {
+    remove(node)
+    put(node, elapsedMillis)
 }
