@@ -18,6 +18,8 @@ internal data class PacketSound(
     val send: Float,
     val brightness: Float,
     val pan: Float,
+    /** Bearing for surround, radians clockwise from north turned by the channel's offset; NaN when unknown. */
+    val azimuth: Float,
     /** Register band 0..2 after the altitude offset. */
     val band: Int,
     /** Detune of the low-battery twin note; under one cent there is no twin. */
@@ -47,7 +49,10 @@ internal class PacketVoicing(
         val voice = if (e.kind == PacketKind.Encrypted) Voice.Breath else voiceOf(e.from, tr?.role, tr?.hardware)
         val callScale = if (e.toUs) Ornaments.CALL_LENGTH_SCALE else 1.0
         val seconds = Ornaments.articulation(e.kind).seconds * Traits.uptimeLengthScale(tr?.uptimeSeconds) * callScale
-        val pan = nodes.panOf(e.from) + Traits.channelPanOffset(e.channel)
+        val offset = Traits.channelPanOffset(e.channel)
+        val pan = nodes.panOf(e.from) + offset
+        // The channel's pan step, as a turn of the bearing: a full MAX_PAN is a quarter turn.
+        val azimuth = nodes.azimuthOf(e.from) + offset / Ornaments.MAX_PAN * QUARTER_TURN
         val band = Ornaments.band(e.from) + Traits.registerOffset(tr?.altitudeM, traits.meanAltitude())
         return PacketSound(
             node = e.from,
@@ -57,6 +62,7 @@ internal class PacketVoicing(
             send = sendOf(e),
             brightness = brightnessOf(e, tr),
             pan = pan.coerceIn(-Ornaments.MAX_PAN, Ornaments.MAX_PAN),
+            azimuth = azimuth,
             band = band.coerceIn(0, MAX_BAND),
             twinCents = Traits.batteryDetuneCents(tr?.batteryPct),
             viaMqtt = e.viaMqtt,
@@ -84,5 +90,9 @@ internal class PacketVoicing(
         val lifted = if (e.toUs) min(1f, base + Ornaments.CALL_BRIGHTNESS_LIFT) else base
         val power = Traits.powerBrightnessDelta(tr?.voltage, tr?.batteryPct)
         return (lifted + Traits.rssiBrightnessDelta(e.rssi) + power).coerceIn(0f, 1f)
+    }
+
+    private companion object {
+        const val QUARTER_TURN = (kotlin.math.PI / 2).toFloat()
     }
 }
