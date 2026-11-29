@@ -70,14 +70,14 @@ internal const val POPOUT_STEPS = 19
 internal const val POPOUT_IDLE_MILLIS = 4_000L
 
 /** A press on the button within this long of an outside tap closing the popout only closes it. */
-private const val REOPEN_GUARD_MILLIS = 300L
+internal const val REOPEN_GUARD_MILLIS = 300L
 
 /** The M3 Expressive medium slider's track. */
 private val TRACK_WIDTH = 40.dp
 private val TRACK_LENGTH = 176.dp
 private val THUMB_LENGTH = 52.dp
 private val THUMB_THICKNESS = 4.dp
-private val POPOUT_GAP = 8.dp
+internal val POPOUT_GAP = 8.dp
 private val POPOUT_PADDING = 12.dp
 private val ICON_SIZE = 24.dp
 private const val OFF_TRACK_ALPHA = 0.38f
@@ -181,7 +181,7 @@ private fun SliderPopout(slider: PopoutSlider, onClose: () -> Unit) {
 }
 
 /** Esc closes the popout; every other key only counts as a touch. */
-private fun closesPopout(event: KeyEvent, onClose: () -> Unit): Boolean {
+internal fun closesPopout(event: KeyEvent, onClose: () -> Unit): Boolean {
     val esc = event.key == Key.Escape
     if (esc && event.type == KeyEventType.KeyDown) onClose()
     return esc
@@ -306,7 +306,7 @@ private fun selectToggles(event: KeyEvent, toggle: () -> Unit): Boolean {
 }
 
 /** Centers the popout above its anchor, kept inside the window. */
-private class AboveAnchor(private val gap: Int) : PopupPositionProvider {
+internal class AboveAnchor(private val gap: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,

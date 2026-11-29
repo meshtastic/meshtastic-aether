@@ -174,7 +174,6 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
 internal data class PacketTraits(
     val viaMqtt: Boolean = false,
     val payloadBytes: Int? = null,
-    val textLength: Int? = null,
     val channel: Int? = null,
 ) {
     companion object {
@@ -196,32 +195,9 @@ class Ripple internal constructor(
 ) {
     val viaMqtt: Boolean = traits.viaMqtt
     val widthTrim: Double = RippleLook.payloadWidthTrim(traits.payloadBytes)
-    val ringCount: Int = RippleLook.ringCount(kind, traits.textLength)
     val hueDegrees: Int = RippleLook.channelHueDegrees(traits.channel)
     val style: RingStyle = RippleLook.ringStyle(kind)
     val coolMix: Float = RippleLook.mqttMix(viaMqtt)
-}
-
-/**
- * A clock that advances by `dt / scale`: changing [scale] changes the rate and never moves the value, so no phase read
- * from it jumps.
- */
-internal class PhaseClock {
-    var scale = 1.0
-        set(value) {
-            field = if (value.isFinite()) value.coerceIn(MIN_SCALE, MAX_SCALE) else 1.0
-        }
-    var seconds = 0.0
-        private set
-
-    fun advance(dtSeconds: Double) {
-        seconds += dtSeconds / scale
-    }
-
-    companion object {
-        const val MIN_SCALE = 0.25
-        const val MAX_SCALE = 4.0
-    }
 }
 
 /** Our own node: fixed at the scene centre, never an orb, and never named on screen. */
@@ -319,7 +295,6 @@ class SceneModel(internal val sampleRate: Int) {
 
     private var hueTarget = 0.0
     private var padTarget = 0.0
-    private var anchorPhase = 0.0
 
     /** The mesh-driven parameters the scene is easing toward; the engine sets them with [onParams]. */
     var params: ParamValues = ParamValues.NEUTRAL
@@ -337,29 +312,20 @@ class SceneModel(internal val sampleRate: Int) {
     /** The gradient's horizontal sway, -[SWAY_WIDTH]..[SWAY_WIDTH] of the screen width. */
     val sway: Double get() = sin(swayPhase) * SWAY_WIDTH
 
-    private val cloudClock = PhaseClock()
-    internal val driftClock = PhaseClock()
-    internal val orbBreathClock = PhaseClock()
+    private val clocks = SceneClocks()
+    internal val driftClock: PhaseClock get() = clocks.drift
+    internal val orbBreathClock: PhaseClock get() = clocks.orbBreath
 
     /**
-     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath; 1.0 is neutral. Changing one
-     * never jumps its phase.
+     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath, easing toward the mood's
+     * ([ParamValues.breathPeriodScale], [ParamValues.driftPeriodScale]); 1.0 is neutral. A change never jumps a phase.
      */
-    var cloudBreathPeriodScale: Double
-        get() = cloudClock.scale
-        set(value) { cloudClock.scale = value }
-    var driftPeriodScale: Double
-        get() = driftClock.scale
-        set(value) { driftClock.scale = value }
-    var orbBreathPeriodScale: Double
-        get() = orbBreathClock.scale
-        set(value) { orbBreathClock.scale = value }
+    val cloudBreathPeriodScale: Double get() = clocks.cloud.scale
+    val driftPeriodScale: Double get() = clocks.drift.scale
+    val orbBreathPeriodScale: Double get() = clocks.orbBreath.scale
 
-    /** Anchor ring breath period scale; the linked and unlinked periods are multiplied by it. */
-    var anchorPeriodScale = 1.0
-        set(value) {
-            field = if (value.isFinite()) value.coerceIn(PhaseClock.MIN_SCALE, PhaseClock.MAX_SCALE) else 1.0
-        }
+    /** Anchor ring breath period scale, easing toward [ParamValues.anchorPeriodScale]; it multiplies both periods. */
+    val anchorPeriodScale: Double get() = clocks.anchorScale
 
     private val pending = ArrayList<Pending>()
     private val active = ArrayList<Ripple>()
@@ -444,7 +410,7 @@ class SceneModel(internal val sampleRate: Int) {
         }
         roster.ensure(e.from, lastFrame)
         e.rssi?.let { r -> roster.orb(e.from)?.hear(r) }
-        val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.textLength, e.channel)
+        val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.channel)
         add(Pending(dueFrame, e.from, e.kind, strength, 0, traits))
         if (e.from != roster.selfNode) pulseQueue.packet(e, dueFrame, strength, roster)
         for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, params.meanHops)) {
@@ -469,11 +435,7 @@ class SceneModel(internal val sampleRate: Int) {
         swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(2 * PI)
         val satTarget = if (linked) 1.0 else UNLINKED_SATURATION
         saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
-        val anchorPeriod = if (linked) ANCHOR_PERIOD_SECONDS else UNLINKED_ANCHOR_PERIOD_SECONDS
-        anchorPhase = (anchorPhase + 2 * PI * dtSeconds / (anchorPeriod * anchorPeriodScale)).mod(2 * PI)
-        cloudClock.advance(dtSeconds)
-        driftClock.advance(dtSeconds)
-        orbBreathClock.advance(dtSeconds)
+        clocks.step(dtSeconds, params, linked)
         turning.step(dtSeconds, params)
         val ease = 1 - exp(-dtSeconds / DEPTH_EASE_SECONDS)
         val glide = 1 - exp(-dtSeconds / RELAYOUT_GLIDE_SECONDS)
@@ -531,10 +493,10 @@ class SceneModel(internal val sampleRate: Int) {
      * Multiplier near 1.0 for every coordinate of the cloud: 3 percent over a minute, from its own phase accumulator.
      */
     val cloudBreath: Double
-        get() = CloudMotion.breathing(2 * PI * cloudClock.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
+        get() = CloudMotion.breathing(2 * PI * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
 
     /** The anchor ring's breath 0..1: a calm 8 s cycle while linked, a slower, longer one while not. */
-    val anchorBreath: Double get() = (1 + sin(anchorPhase)) / 2
+    val anchorBreath: Double get() = (1 + sin(clocks.anchorPhase)) / 2
 
     companion object {
         const val RIPPLE_LIFE_SECONDS = 6.0
@@ -568,8 +530,6 @@ class SceneModel(internal val sampleRate: Int) {
         /** The least [nightDim] returns, from 00:00 to 05:00. */
         const val NIGHT_DIM_MIN = 0.65
 
-        private const val ANCHOR_PERIOD_SECONDS = 8.0
-        private const val UNLINKED_ANCHOR_PERIOD_SECONDS = 16.0
         private const val UNLINKED_SATURATION = 0.2
         private const val SATURATION_TAU_SECONDS = 3.0
         private const val HUE_TAU_SECONDS = 40.0

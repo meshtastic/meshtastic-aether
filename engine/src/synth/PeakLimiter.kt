@@ -7,14 +7,15 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Look-ahead stereo peak limiter. The audio is delayed by [lookahead] - 1 frames; the gain needed to hold the window's
- * largest peak at [THRESHOLD] is found by a sliding minimum, released slowly, then smoothed by a boxcar of
- * [lookahead] frames so it is already down when the peak arrives. Below the threshold the gain is exactly 1.
+ * Look-ahead peak limiter over [channels] linked channels (stereo by default). The audio is delayed by [lookahead] - 1
+ * frames; the gain needed to hold the window's largest peak on any channel at [THRESHOLD] is found by a sliding
+ * minimum, released slowly, then smoothed by a boxcar of [lookahead] frames so it is already down when the peak
+ * arrives. Every channel takes the same gain, so a peak on one speaker never moves the image. Below the threshold the
+ * gain is exactly 1.
  */
-class PeakLimiter(sampleRate: Int) {
+class PeakLimiter(sampleRate: Int, val channels: Int = 2) {
     private val lookahead = max(2, (sampleRate * ATTACK_SECONDS).roundToInt())
-    private val delayL = FloatArray(lookahead)
-    private val delayR = FloatArray(lookahead)
+    private val delay = FloatArray(lookahead * channels)
     private val target = FloatArray(lookahead)
     private val released = FloatArray(lookahead)
     private var pos = 0
@@ -42,12 +43,40 @@ class PeakLimiter(sampleRate: Int) {
         return x
     }
 
-    /** Limits one stereo frame; the delayed, limited frame lands in [out] (0 left, 1 right). */
+    /** Limits one frame of a two-channel limiter; the delayed, limited frame lands in [out] (0 left, 1 right). */
     fun process(l: Float, r: Float, out: FloatArray) {
         val inL = sanitize(l)
         val inR = sanitize(r)
-        val peak = max(abs(inL), abs(inR))
+        val g = advance(max(abs(inL), abs(inR)))
+        val at = pos * channels
+        val oldest = ((pos + 1) % lookahead) * channels
+        delay[at] = inL
+        delay[at + 1] = inR
+        out[0] = clampUnit(delay[oldest] * g)
+        out[1] = clampUnit(delay[oldest + 1] * g)
+        pos = (pos + 1) % lookahead
+    }
 
+    /**
+     * Limits the frame of [channels] samples at [input]`[inOffset]`; the delayed, limited frame lands in [out] from
+     * [outOffset]. For two channels it is the same arithmetic as [process].
+     */
+    fun processFrame(input: FloatArray, inOffset: Int, out: FloatArray, outOffset: Int) {
+        val at = pos * channels
+        var peak = 0f
+        for (c in 0 until channels) {
+            val x = sanitize(input[inOffset + c])
+            delay[at + c] = x
+            peak = max(peak, abs(x))
+        }
+        val g = advance(peak)
+        val oldest = ((pos + 1) % lookahead) * channels
+        for (c in 0 until channels) out[outOffset + c] = clampUnit(delay[oldest + c] * g)
+        pos = (pos + 1) % lookahead
+    }
+
+    /** Takes this frame's [peak] into the window and returns the gain for the frame leaving the delay. */
+    private fun advance(peak: Float): Float {
         target[pos] = if (peak > THRESHOLD) THRESHOLD / peak else 1f
         var windowMin = 1f
         for (i in 0 until lookahead) windowMin = min(windowMin, target[i])
@@ -65,14 +94,8 @@ class PeakLimiter(sampleRate: Int) {
             for (i in 0 until lookahead) sum += released[i].toDouble()
             boxSum = sum
         }
-        // delay[next] is the oldest stored frame: written lookahead - 1 frames ago.
-        val g = min(1f, (boxSum / lookahead).toFloat())
-        delayL[pos] = inL
-        delayR[pos] = inR
-        val oldest = next
-        out[0] = clampUnit(delayL[oldest] * g)
-        out[1] = clampUnit(delayR[oldest] * g)
-        pos = next
+        // The frame at next is the oldest stored: written lookahead - 1 frames ago.
+        return min(1f, (boxSum / lookahead).toFloat())
     }
 
     private fun clampUnit(x: Float): Float = if (x > 1f) 1f else if (x < -1f) -1f else x
