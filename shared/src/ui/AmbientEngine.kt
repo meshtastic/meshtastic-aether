@@ -199,11 +199,6 @@ class AmbientEngine(
     @Volatile
     private var orbCount = 0
 
-    @Volatile
-    private var pendingFramesReport: String? = null
-
-    private var lastSummaryAppliedMs = Long.MIN_VALUE
-
     private val renderer = BlockRenderer { out, frames ->
         val target = if (!builtInSynth || builtInSilent) 0f else Float.fromBits(gainBits.load())
         var g = smoothedGain
@@ -363,13 +358,6 @@ class AmbientEngine(
         batteryMoved = r.batteryMoved
         val nodes = scene.orbs.size
         orbCount = nodes
-        val nowMs = now()
-        if (lastSummaryAppliedMs == Long.MIN_VALUE) {
-            lastSummaryAppliedMs = nowMs
-        } else if (nowMs - lastSummaryAppliedMs >= SUMMARY_MILLIS) {
-            lastSummaryAppliedMs = nowMs
-            pendingFramesReport = scene.frameStats.takeReport()?.let { " " + it.format() }
-        }
         // Sorting the senders only when another packet was held back keeps a quiet tick cheap.
         val limited = if (senderLimit.limitedTotal == status.limitedTotal) {
             status.limited
@@ -439,8 +427,9 @@ class AmbientEngine(
         if (nextSummaryMillis == Long.MIN_VALUE) nextSummaryMillis = ms + SUMMARY_MILLIS
         if (ms < nextSummaryMillis) return
         nextSummaryMillis = ms + SUMMARY_MILLIS
-        val frames = pendingFramesReport.orEmpty()
-        pendingFramesReport = null
+        // Taken here rather than on the main thread's own minute, so the frames are the same minute as the rest of the
+        // line; FrameStats allows a report from another thread, at worst a frame off.
+        val frames = scene.frameStats.takeReport()?.let { " " + it.format() }.orEmpty()
         Log.i(
             TAG,
             "minute genre=${deck.genre.id} heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute " +

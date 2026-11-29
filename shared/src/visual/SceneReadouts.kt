@@ -70,8 +70,8 @@ fun SceneModel.progress(r: Ripple): Double =
 fun SceneModel.progress(p: Pulse): Double =
     ((lastFrame - p.startFrame).toDouble() / (p.endFrame - p.startFrame).coerceAtLeast(1L)).coerceIn(0.0, 1.0)
 
-/** 1.0 when reported now, fading linearly to 0 over [SceneModel.EDGE_FADE_SECONDS]. */
-fun SceneModel.edgeFade(edge: Edge): Double = edgeSet.fade(edge, lastFrame)
+/** The edge's weight when heard now, fading linearly to 0 over [SceneModel.EDGE_FADE_SECONDS]. */
+fun SceneModel.edgeStrength(edge: Edge): Double = edgeSet.glow(edge, lastFrame)
 
 /** Slow drift of an orb around its laid-out place, in unit-disc units; the whole field wanders against burn-in. */
 fun SceneModel.driftX(node: Long): Double =

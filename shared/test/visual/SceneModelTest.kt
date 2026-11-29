@@ -12,6 +12,7 @@ import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class SceneModelTest {
@@ -429,18 +430,120 @@ class SceneModelTest {
     }
 
     @Test
-    fun `neighbor edges fade within a minute and refresh when reported again`() {
+    fun `neighbor edges fade within five minutes and refresh when reported again`() {
         val s = withSelf()
         s.onEvent(seen(1, at(100.0, 0.0)), 0)
         s.onEvent(seen(2, at(100.0, 90.0)), 0)
         s.onEvent(MeshEvent.Neighbors(1, listOf(2), 0), 0)
-        s.update(sr * 59)
+        s.update(sr * 150)
+        assertEquals(0.5 * EdgeLook.UNKNOWN_WEIGHT, s.edgeStrength(s.edges.single()), 1e-9, "half faded at 150 s")
+        s.update(sr * 299)
         assertEquals(1, s.edges.size)
         s.onEvent(MeshEvent.Neighbors(2, listOf(1), 0), 0)
-        s.update(sr * 100)
-        assertEquals(1, s.edges.size, "refreshed at 59 s so alive at 100 s")
-        s.update(sr * 120)
+        s.update(sr * 500)
+        assertEquals(1, s.edges.size, "refreshed at 299 s so alive at 500 s")
+        s.update(sr * 600)
         assertTrue(s.edges.isEmpty())
+    }
+
+    private fun relayed(from: Long, relay: Int?, hops: Int? = 1, viaMqtt: Boolean = false, snr: Float? = 5f) =
+        MeshEvent.PacketHeard(from, PacketKind.Position, snr, -80, hops, viaMqtt, 0, relayByte = relay)
+
+    private fun SceneModel.edgeBetween(a: Long, b: Long): Edge? = edges.firstOrNull { (it.a == a && it.b == b) || (it.a == b && it.b == a) }
+
+    // Our node heard a hop-0 packet straight from its origin: that hearing is a line to the anchor.
+    @Test
+    fun `a packet our node heard at hop 0 draws an edge from its origin to the anchor`() {
+        val s = withSelf()
+        s.onEvent(relayed(0x11, null, hops = 0, snr = 10f), 0)
+        s.update(0)
+        val e = assertNotNull(s.edgeBetween(0x11, me), "edge ${s.edges.map { it.a to it.b }}")
+        assertEquals(1.0, e.weight, 1e-9, "10 dB is the clearest hearing")
+    }
+
+    @Test
+    fun `a relayed packet draws an edge from the relay its byte names and none when it names nobody`() {
+        val s = withSelf()
+        s.onEvent(seen(0x1205, at(100.0, 0.0)), 0)
+        s.onEvent(relayed(0x11, 0x05, snr = -20f), 0)
+        s.update(0)
+        assertEquals(EdgeLook.MIN_WEIGHT, s.edgeBetween(0x1205, me)?.weight ?: -1.0, 1e-9)
+        assertTrue(s.edgeBetween(0x11, me) == null, "the origin was not heard directly")
+        val t = withSelf()
+        t.onEvent(relayed(0x11, 0x77), 0)
+        t.onEvent(relayed(0x12, null, hops = null), 0)
+        t.update(0)
+        assertTrue(t.edges.isEmpty(), "unknown relay and unknown hops: ${t.edges.map { it.a to it.b }}")
+    }
+
+    // via_mqtt: our node took the packet from MQTT, so nobody here heard it over the air.
+    @Test
+    fun `a packet that reached our node over MQTT draws no edge and neither does any packet before Self`() {
+        val s = withSelf()
+        s.onEvent(relayed(0x11, null, hops = 0, viaMqtt = true), 0)
+        s.update(0)
+        assertTrue(s.edges.isEmpty())
+        val noSelf = scene()
+        noSelf.onEvent(relayed(0x11, null, hops = 0), 0)
+        noSelf.update(0)
+        assertTrue(noSelf.edges.isEmpty())
+    }
+
+    @Test
+    fun `a gateway's hearing draws an edge between two known nodes with its snr weight`() {
+        val s = scene()
+        s.onEvent(seen(1, at(100.0, 0.0)), 0)
+        s.onEvent(seen(2, at(100.0, 90.0)), 0)
+        s.onEvent(MeshEvent.Hearing(1, 2, -5f, 0), 0)
+        s.onEvent(MeshEvent.Hearing(1, 9, -5f, 0), 0)
+        s.update(0)
+        assertEquals(0.65, s.edges.single().weight, 1e-9, "-5 dB is halfway from -20 to 10")
+    }
+
+    // A refresh moves the weight halfway, and one without an SNR keeps it: one weak reading never blanks a strong line.
+    @Test
+    fun `a new reading moves an edge's weight halfway and a reading without snr keeps it`() {
+        val s = scene()
+        s.onEvent(seen(1, at(100.0, 0.0)), 0)
+        s.onEvent(seen(2, at(100.0, 90.0)), 0)
+        s.onEvent(MeshEvent.Hearing(1, 2, 10f, 0), 0)
+        s.onEvent(MeshEvent.Hearing(2, 1, -20f, 0), 0)
+        s.update(0)
+        assertEquals((1.0 + EdgeLook.MIN_WEIGHT) / 2, s.edges.single().weight, 1e-9)
+        s.onEvent(MeshEvent.Hearing(1, 2, null, 0), 0)
+        assertEquals((1.0 + EdgeLook.MIN_WEIGHT) / 2, s.edges.single().weight, 1e-9)
+    }
+
+    @Test
+    fun `traceroute legs draw edges with their snr`() {
+        val s = withSelf()
+        s.onEvent(seen(1, at(100.0, 0.0)), 0)
+        s.onEvent(seen(3, at(200.0, 90.0)), 0)
+        s.onEvent(MeshEvent.Route(listOf(1, 3, me), 0, listOf(10f, null)), 0)
+        s.update(0)
+        assertEquals(1.0, s.edgeBetween(1, 3)?.weight ?: -1.0, 1e-9)
+        assertEquals(EdgeLook.UNKNOWN_WEIGHT, s.edgeBetween(3, me)?.weight ?: -1.0, 1e-9)
+    }
+
+    // Regression: the cap dropped the first edge ever added, even one heard a moment ago, instead of the stalest.
+    @Test
+    fun `past the cap the least recently heard edge goes first`() {
+        val s = scene()
+        for (n in 1L..(SceneModel.MAX_EDGES + 2)) s.onEvent(seen(n, null), 0)
+        for (n in 2L..(SceneModel.MAX_EDGES + 1)) s.onEvent(MeshEvent.Hearing(1, n, null, 0), 0)
+        s.onEvent(MeshEvent.Hearing(2, 1, null, 0), 0)
+        s.onEvent(MeshEvent.Hearing(1, SceneModel.MAX_EDGES + 2L, null, 0), 0)
+        assertEquals(SceneModel.MAX_EDGES, s.edges.size)
+        assertTrue(s.edgeBetween(1, 2) != null, "refreshed just now")
+        assertTrue(s.edgeBetween(1, 3) == null, "the stalest")
+    }
+
+    @Test
+    fun `an edge's weight stays between the faintest and the clearest for any snr`() {
+        for (snr in listOf(-1000f, -20f, -5f, 10f, 1000f, Float.NaN, Float.POSITIVE_INFINITY)) {
+            assertTrue(EdgeLook.weight(snr) in EdgeLook.MIN_WEIGHT..1.0, "$snr")
+        }
+        assertEquals(EdgeLook.UNKNOWN_WEIGHT, EdgeLook.weight(null))
     }
 
     @Test

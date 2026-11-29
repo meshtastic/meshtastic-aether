@@ -74,7 +74,52 @@ class NodeBudgetTest {
         assertTrue(budget.nodes > after120, "dropped from $after120 to ${budget.nodes} at steady 60 Hz")
     }
 
+    /** [seconds] of frames [frameNanos] apart on a display that reports [hz]. */
+    private fun runAt(seconds: Int, frameNanos: Long, hz: Float) {
+        val end = now + seconds * 1_000_000_000L
+        while (now < end) {
+            now += frameNanos
+            budget.record(now, budget.nodes, hz)
+        }
+    }
+
+    @Test
+    fun `a 120 Hz display holding 120 fps grows the allowance`() {
+        runAt(30, FAST, 120f)
+        assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
+    }
+
+    // The case a guessed period missed: every frame on alternate vsyncs looks like a smooth 60 Hz screen.
+    @Test
+    fun `a 120 Hz display drawn at 60 fps does not grow it`() {
+        runAt(30, FRAME, 120f)
+        assertEquals(NodeAllowance.FLOOR, budget.nodes)
+    }
+
+    @Test
+    fun `falling from 120 to 60 fps on a 120 Hz display shrinks it`() {
+        runAt(20, FAST, 120f)
+        runAt(6, FRAME, 120f)
+        val peak = published.max()
+        assertTrue(budget.nodes < peak, "stayed at ${budget.nodes} from a peak of $peak")
+    }
+
+    @Test
+    fun `a display that steps down to 60 Hz and says so keeps growing`() {
+        runAt(4, FAST, 120f)
+        val after120 = budget.nodes
+        runAt(10, FRAME, 60f)
+        assertTrue(budget.nodes > after120, "dropped from $after120 to ${budget.nodes} at a reported 60 Hz")
+    }
+
+    @Test
+    fun `a nonsense reported rate falls back to the guess`() {
+        runAt(30, FRAME, 1f)
+        assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
+    }
+
     private companion object {
         const val FRAME = 16_666_667L
+        const val FAST = 8_333_333L
     }
 }
