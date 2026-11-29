@@ -1,0 +1,1 @@
+- The background gradient no longer bands on TVs and projectors whose GPU ignores dithering, and it is drawn in one pass instead of two.

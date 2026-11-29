@@ -1,0 +1,82 @@
+package org.meshtastic.aether.visual
+
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class GradientShaderTest {
+    private fun render(content: DrawScope.() -> Unit): PixelMap {
+        val image = ImageBitmap(SIDE, SIDE)
+        val size = Size(SIDE.toFloat(), SIDE.toFloat())
+        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), size, content)
+        return image.toPixelMap()
+    }
+
+    private fun shaded(top: Color, bottom: Color, keepBlack: Boolean): PixelMap {
+        val gradient = assertNotNull(ditheredGradient())
+        val paint = Paint()
+        return render {
+            paint.shader = gradient.shader(top, bottom, Offset(0f, 0f), Offset(0f, size.height), keepBlack)
+            drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, paint) }
+        }
+    }
+
+    private fun code(c: Color) = (c.green * 255).roundToInt()
+
+    // The shader replaces Skia's own gradient; past its noise it must be the same gradient.
+    @Test
+    fun `the shader's gradient matches Skia's to within its dither`() {
+        val top = Color(0.10f, 0.05f, 0.20f)
+        val bottom = Color(0.02f, 0.12f, 0.06f)
+        val ours = shaded(top, bottom, keepBlack = false)
+        val skia = render { drawRect(Brush.verticalGradient(listOf(top, bottom))) }
+        var worst = 0
+        for (y in 0 until SIDE) {
+            for (x in 0 until SIDE) {
+                val a = ours[x, y]
+                val b = skia[x, y]
+                worst = maxOf(worst, abs(code(a) - code(b)), abs(((a.red - b.red) * 255).roundToInt()))
+            }
+        }
+        assertTrue(worst <= 2, "largest difference $worst code values")
+    }
+
+    // A row of a band one code value wide must hold both neighbouring values, which is what hides the band.
+    @Test
+    fun `a gradient too shallow for eight bits is dithered`() {
+        val ours = shaded(Color(0f, 10f / 255, 0f), Color(0f, 12f / 255, 0f), keepBlack = false)
+        val values = (0 until SIDE).map { code(ours[it, SIDE / 2]) }.toSet()
+        assertTrue(values.size >= 2, "one row holds $values")
+        val mean = (0 until SIDE).sumOf { code(ours[it, SIDE / 2]) } / SIDE.toDouble()
+        assertTrue(abs(mean - 11.0) < 0.5, "mean $mean")
+    }
+
+    @Test
+    fun `a true black look keeps black pixels off`() {
+        val ours = shaded(Color.Black, Color.Black, keepBlack = true)
+        for (y in 0 until SIDE) {
+            for (x in 0 until SIDE) assertEquals(0, code(ours[x, y]) + (ours[x, y].red * 255).roundToInt())
+        }
+    }
+
+    private companion object {
+        const val SIDE = 64
+    }
+}

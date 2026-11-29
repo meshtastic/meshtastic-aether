@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
@@ -91,7 +92,9 @@ private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
 /** Draws one frame of the scene. Holds every buffer a frame needs, so a steady frame allocates nothing new. */
 internal class SceneRenderer {
-    private val ditherBrush = ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated))
+    private val gradient = ditheredGradient()
+    private val ditherBrush by lazy { ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated)) }
+    private val gradientPaint = Paint()
     private val screen = ScreenProjector()
     private val pa = Projected()
     private val pb = Projected()
@@ -128,7 +131,6 @@ internal class SceneRenderer {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
             sat = scene.saturation
             drawBackground(scene, palette, t)
-            if (!palette.trueBlack) drawRect(ditherBrush)
             screen.begin(scene, size.width, size.height)
             dp1 = 1.dp.toPx()
             drawHaze(scene, palette)
@@ -148,13 +150,15 @@ internal class SceneRenderer {
         val sway = scene.sway.toFloat()
         val top = shiftColor(palette.backgroundTop, hueDeg, sat, dim * breathe)
         val bottom = shiftColor(palette.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, dim * breathe)
-        drawRect(
-            Brush.linearGradient(
-                listOf(top, bottom),
-                start = Offset(size.width * (GRADIENT_CENTER + sway), 0f),
-                end = Offset(size.width * (GRADIENT_CENTER - sway), size.height),
-            ),
-        )
+        val start = Offset(size.width * (GRADIENT_CENTER + sway), 0f)
+        val end = Offset(size.width * (GRADIENT_CENTER - sway), size.height)
+        if (gradient != null) {
+            gradientPaint.shader = gradient.shader(top, bottom, start, end, palette.trueBlack)
+            drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradientPaint) }
+        } else {
+            drawRect(Brush.linearGradient(listOf(top, bottom), start = start, end = end))
+            if (!palette.trueBlack) drawRect(ditherBrush)
+        }
     }
 
     private fun DrawScope.drawHaze(scene: SceneModel, palette: AmbientPalette) {
