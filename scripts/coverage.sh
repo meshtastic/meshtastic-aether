@@ -17,11 +17,19 @@ agent_sha=37ae2f374ad77e85c59c6e5b46565226c3ac3cb460ac19de0bcb844ac2f43e33
 cli_sha=1f2a806225623fbd9f53d1ee0e42a6975323de0adebe01c12fc464ed147d756a
 min="${COVERAGE_MIN:-85}"
 
+check_sha256() { # <sha256> <file>
+  if command -v sha256sum >/dev/null 2>&1; then
+    echo "$1  $2" | sha256sum -c --status
+  else
+    echo "$1  $2" | shasum -a 256 -c --status
+  fi
+}
+
 fetch() { # <artifact> <classifier> <sha256>
   local jar="$out/$1-$version-$2.jar"
-  if [ ! -f "$jar" ] || ! echo "$3  $jar" | sha256sum -c --status; then
+  if [ ! -f "$jar" ] || ! check_sha256 "$3" "$jar"; then
     curl -sSfL --retry 5 --retry-delay 5 -o "$jar" "https://repo1.maven.org/maven2/org/jacoco/$1/$version/$1-$version-$2.jar"
-    echo "$3  $jar" | sha256sum -c --status || { echo "coverage.sh: checksum mismatch for $jar" >&2; exit 1; }
+    check_sha256 "$3" "$jar" || { echo "coverage.sh: checksum mismatch for $jar" >&2; exit 1; }
   fi
   echo "$jar"
 }
