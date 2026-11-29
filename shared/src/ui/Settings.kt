@@ -53,6 +53,17 @@ internal class Settings(private val store: KeyValueStore) {
         set(value) = store.put(KEY_RECONNECTS, if (value) "1" else "0")
 
     /**
+     * Saves [choice] as the connection to reconnect to at launch. A choice that cannot be saved (Bluetooth, the
+     * replay) changes neither the saved connection nor [reconnects], so it never turns reconnecting back on for a
+     * different connection than the one chosen.
+     */
+    fun remember(choice: LinkChoice) {
+        if (encodeLink(choice) == null) return
+        link = choice
+        reconnects = true
+    }
+
+    /**
      * The brightness the person set, 0..1, or null when none was ever saved. A look saved before the slider replaced
      * the Look menu reads as that look's place on the slider.
      */

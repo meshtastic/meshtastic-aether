@@ -267,7 +267,9 @@ private fun rememberOpening(
         val saved = if (resumed) {
             null
         } else {
-            autoConnectLink(settings.link?.takeIf { settings.reconnects }, launch.ask, platform.autoConnects, decided, launchError != null)
+            // After Disconnect the saved connection waits on the connect screen instead of reconnecting.
+            val reconnectTo = settings.link?.takeIf { settings.reconnects }
+            autoConnectLink(reconnectTo, launch.ask, platform.autoConnects, decided, launchError != null)
         }
         launchLink ?: saved
     }

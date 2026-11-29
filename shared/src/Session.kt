@@ -150,8 +150,7 @@ internal class AppSession(
             begin(sessionFor(choice))
             failure = null
             pending = null
-            settings.link = choice
-            settings.reconnects = true
+            settings.remember(choice)
         } catch (e: IllegalArgumentException) {
             failStart(e) // an address the endpoint parsers reject (sessionFor's and the SDK's require())
         } catch (e: IllegalStateException) {
