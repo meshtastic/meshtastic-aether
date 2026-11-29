@@ -217,8 +217,14 @@ class Pulse internal constructor(
     val strength: Float,
 )
 
-/** A faint line between two nodes that fades unless it is reported again. */
-class Edge internal constructor(val a: Long, val b: Long, internal var refreshedFrame: Long)
+/**
+ * A faint line between two nodes that heard each other, fading unless heard again. [weight] is how clearly, from the
+ * SNR, [EdgeLook.MIN_WEIGHT]..1: it scales the line's light and its pull.
+ */
+class Edge internal constructor(val a: Long, val b: Long, internal var refreshedFrame: Long, weight: Double = 1.0) {
+    var weight = weight
+        internal set
+}
 
 private class PendingNote(val dueFrame: Long, val node: Long, val strength: Float)
 
@@ -369,8 +375,12 @@ class SceneModel(internal val sampleRate: Int) {
                 anchor = Anchor(e.node)
                 e.position?.let { origin = it }
             }
-            is MeshEvent.Neighbors -> for (n in e.neighbors) edgeSet.add(e.node, n, lastFrame, roster)
-            is MeshEvent.Route -> pulseQueue.route(e, dueFrame, lastFrame, roster)
+            is MeshEvent.Neighbors -> edgeSet.neighbors(e, lastFrame, roster)
+            is MeshEvent.Route -> {
+                pulseQueue.route(e, dueFrame, lastFrame, roster)
+                edgeSet.route(e, lastFrame, roster)
+            }
+            is MeshEvent.Hearing -> edgeSet.add(e.from, e.by, lastFrame, roster, e.snrDb)
         }
     }
 
@@ -406,9 +416,11 @@ class SceneModel(internal val sampleRate: Int) {
         val strength = Ornaments.velocityFor(e.snr)
         if (e.kind == PacketKind.Encrypted) {
             add(Pending(dueFrame, e.from, e.kind, strength, 0))
+            edgeSet.heardHere(e, lastFrame, roster)
             return
         }
         roster.ensure(e.from, lastFrame)
+        edgeSet.heardHere(e, lastFrame, roster)
         e.rssi?.let { r -> roster.orb(e.from)?.hear(r) }
         val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.channel)
         add(Pending(dueFrame, e.from, e.kind, strength, 0, traits))
@@ -444,7 +456,7 @@ class SceneModel(internal val sampleRate: Int) {
         turning.easeGravity(dtSeconds, params.gravity)
         if (OrbitalField.canStep(dtSeconds)) {
             val g = turning.gravity
-            OrbitalField.pullAlongEdges(edgeSet.values, { edgeSet.fade(it, lastFrame) }, roster::orb, anchor?.node, g)
+            OrbitalField.pullAlongEdges(edgeSet.values, { edgeSet.glow(it, lastFrame) }, roster::orb, anchor?.node, g)
             OrbitalField.advance(dtSeconds, roster.orbs, rotation.direction, g)
         }
 
@@ -504,7 +516,9 @@ class SceneModel(internal val sampleRate: Int) {
         const val MAX_RIPPLES = 96
         const val MAX_PULSES = 96
         const val MAX_EDGES = 256
-        const val EDGE_FADE_SECONDS = 60.0
+
+        /** An edge heard once fades over this; a gateway or our node hearing the same node again keeps it lit. */
+        const val EDGE_FADE_SECONDS = 300.0
         const val HOP_SECONDS = 0.4
         const val TRAVEL_SECONDS = 0.8
 
