@@ -1,16 +1,16 @@
 package org.meshtastic.aether.mesh
 
 /**
- * Holds a broker's firehose to the size of a busy local mesh: at most [capacity] nodes, the first heard, and at most
- * [packetsPerSecond] heard packets a second, with bursts up to [burst]. A node is let go, with a `NodeGone`, once it
- * has been silent [idleMillis] and a new node needs its place; until then a new node's events are dropped, and the
- * latest `NodeSeen` for it is kept so its name and position arrive with it when it is let in. The scene lays out
- * every orb, so a whole region's thousands of nodes would stall it.
+ * Holds a broker's firehose to what the scene can draw: at most [capacity] nodes, the first heard, read again for each
+ * new node, and at most [packetsPerSecond] heard packets a second, with bursts up to [burst]. A node is let go, with a
+ * `NodeGone`, once it has been silent [idleMillis] and a new node needs its place; until then a new node's events are
+ * dropped, and the latest `NodeSeen` for it is kept so its name and position arrive with it when it is let in. A
+ * capacity that shrinks lets no member go early; new nodes wait until idle ones make room.
  *
  * Not thread-safe: one collector feeds it.
  */
 internal class NodeWindow(
-    private val capacity: Int = NODE_CAPACITY,
+    private val capacity: () -> Int = { NodeAllowance.nodes },
     private val idleMillis: Long = IDLE_MILLIS,
     private val packetsPerSecond: Double = PACKETS_PER_SECOND,
     private val burst: Double = BURST,
@@ -23,6 +23,10 @@ internal class NodeWindow(
 
     /** The latest NodeSeen of each member, kept so a member let go goes back to [waiting] with its name and place. */
     private val announced = HashMap<Long, MeshEvent.NodeSeen>()
+
+    /** A window of a fixed size. */
+    constructor(capacity: Int, idleMillis: Long, packetsPerSecond: Double, burst: Double) :
+        this({ capacity }, idleMillis, packetsPerSecond, burst)
 
     private var tokens = burst
     private var refilledAt = Long.MIN_VALUE
@@ -82,8 +86,9 @@ internal class NodeWindow(
     private fun gate(node: Long, e: MeshEvent, nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
         val known = node in members
         // The key, not the entry: an entry may not be read once its map has changed.
-        val idle = if (known || members.size < capacity) null else idlest(elapsedMillis)
-        val admitted = known || members.size < capacity || idle != null
+        val room = members.size < capacity()
+        val idle = if (known || room) null else idlest(elapsedMillis)
+        val admitted = known || room || idle != null
         if (!admitted) return emptyList()
         // Taken before the idle member goes back to waiting, which could push this announcement out.
         val announcement = if (known) null else waiting.remove(node)
@@ -108,7 +113,7 @@ internal class NodeWindow(
 
     /** Whether [node] is a member or could become one now. */
     private fun hasRoom(node: Long, elapsedMillis: Long): Boolean =
-        node in members || members.size < capacity || idlest(elapsedMillis) != null
+        node in members || members.size < capacity() || idlest(elapsedMillis) != null
 
     private fun takeToken(elapsedMillis: Long): Boolean {
         if (refilledAt != Long.MIN_VALUE) {
@@ -122,15 +127,17 @@ internal class NodeWindow(
     }
 
     internal companion object {
-        /** A busy local mesh; the scene lays out each orb, and a few thousand stall it. */
-        const val NODE_CAPACITY = 200
-
         /** How long a member may stay silent before a new node may take its place. */
         const val IDLE_MILLIS = 15 * 60_000L
 
-        /** Several times a busy local mesh's rate, under the composer's ornament caps. */
-        const val PACKETS_PER_SECOND = 4.0
-        const val BURST = 12.0
+        /**
+         * A region's rate, well past a local mesh's: past the composer's thinning rate it
+         * plays a sample of the packets and every text, its ornament slots cap the voices, and the scene's pulses and
+         * ripples are capped too, so more packets thicken the texture without crowding it. The limit only guards the
+         * decoder and the event channel against a flood.
+         */
+        const val PACKETS_PER_SECOND = 100.0
+        const val BURST = 200.0
 
         const val WAITING = 4096
         private const val MILLIS_PER_SECOND = 1000.0
