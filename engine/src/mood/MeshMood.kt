@@ -58,6 +58,10 @@ data class MoodSnapshot(
     /** Time since the last packet, log 10 s (0) to 10 min (1); trusted as far as the packet signals are. */
     val silence: Double = MoodSignal.NEUTRAL.value,
     val silenceConfidence: Double = 0.0,
+    /** What our own node's LocalStats say; neutral at zero confidence without them, as always over MQTT. */
+    val local: LocalSignals = LocalSignals.NEUTRAL,
+    /** 0..1 from recent routing reports of failed deliveries; 0 with none. */
+    val friction: Double = 0.0,
 ) {
     companion object {
         val NEUTRAL = MoodSnapshot(
@@ -98,6 +102,8 @@ class MeshMood {
     private val lastHeard = HashMap<Long, Long>()
     private var warming = false
     private var util: Double? = null
+    private val failures = Decay(FRICTION_TAU)
+    private val localStats = LocalStatsReader()
 
     private val activityRange = RollingRange(
         minSpan = 0.5,
@@ -151,6 +157,10 @@ class MeshMood {
                 sync(e.atMillis)
                 onVitals(e)
             }
+            is MeshEvent.Stats -> {
+                sync(e.atMillis)
+                localStats.onStats(e)
+            }
             is MeshEvent.Connection -> {
                 sync(e.atMillis)
                 warming = e.state == ConnectionState.WarmingUp
@@ -167,6 +177,7 @@ class MeshMood {
         fast.add(1.0 / FAST_TAU)
         slow.add(1.0 / SLOW_TAU)
         lastHeard[e.from] = e.atMillis
+        if (e.routingFailure) failures.add(1.0)
         e.hopsTaken?.let {
             hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
             hopsWeight.add(1.0)
@@ -194,6 +205,7 @@ class MeshMood {
         hopsWeight.advance(ms)
         snrSum.advance(ms)
         snrWeight.advance(ms)
+        failures.advance(ms)
     }
 
     /**
@@ -207,23 +219,7 @@ class MeshMood {
 
         val choice =
             RotationTargets.chooseDirection(s.pressureTrend, s.temperatureTrend, s.batteryTrend, s.activityTrend)
-        val tilt = RotationTargets.cappedTilt(
-            RotationTargets.tiltDegrees(
-                s.pressureTrend.value,
-                s.pressureTrend.confidence,
-                s.reach.value,
-                s.reach.confidence,
-            ),
-        )
-        val wobble = RotationTargets.cappedWobble(tilt, RotationTargets.wobbleDegrees(s.wind, s.senders, s.channel))
-        val rotation = RotationTarget(
-            targetPeriodSeconds = RotationTargets.periodSeconds(s.activity.value, s.activity.confidence),
-            direction = choice.direction,
-            tiltDegrees = tilt,
-            wobbleDegrees = wobble,
-            impulse = 0.0,
-            directionStrength = choice.strength,
-        )
+        val rotation = rotationFor(s, choice)
 
         // The 5 minute activity is too slow to tell a burst from a lull: the 60 s pace, on the same self-normalized
         // scale, drives quiet and density.
@@ -238,7 +234,11 @@ class MeshMood {
         val untrustedUtil = (1.0 - utilConfidence) * s.activity.confidence
         val brightness = lerp(MoodSignal.NEUTRAL.value, s.link.value, s.link.confidence)
         val silence = if (packets <= 0) MoodSignal.NEUTRAL else silenceSignal(lastPacketMs, now, dataConfidence(now))
-        val sendersN = s.senders.value * s.senders.confidence
+        val local = localStats.read(now)
+        // Our node's share of its node database heard lately joins the senders when LocalStats report it.
+        val sendersN = (s.senders.value * s.senders.confidence + local.online * local.onlineConfidence) /
+            maxOf(1.0, s.senders.confidence + local.onlineConfidence)
+        val friction = 1.0 - exp(-failures.value / FRICTION_FAILURES)
         return MoodSnapshot(
             now, s.activity.value, s.activity.confidence, s.reach.value, s.reach.confidence,
             s.link.value, s.link.confidence, s.senders.value, s.senders.confidence,
@@ -255,7 +255,7 @@ class MeshMood {
             brightness = brightness,
             tension = clamp01(
                 (TENSION_PACE * rateN + TENSION_UTIL * utilN + TENSION_DARK * (1.0 - brightness)) /
-                    (1.0 - TENSION_UTIL * untrustedUtil),
+                    (1.0 - TENSION_UTIL * untrustedUtil) + TENSION_FRICTION * friction,
             ),
             rotation = rotation,
             params = paramsFor(s, choice, rotation),
@@ -263,6 +263,8 @@ class MeshMood {
             channelUseConfidence = s.channel.confidence,
             silence = silence.value,
             silenceConfidence = silence.confidence,
+            local = local,
+            friction = friction,
         )
     }
 
@@ -395,6 +397,13 @@ class MeshMood {
         const val TENSION_PACE = 0.4
         const val TENSION_UTIL = 0.3
         const val TENSION_DARK = 0.3
+
+        /** Failed deliveries add up to this much tension on top of the blend: a little friction, never the driver. */
+        const val TENSION_FRICTION = 0.15
+
+        /** Failed deliveries fade over 5 minutes; this many recent ones read about two thirds of full friction. */
+        const val FRICTION_TAU = 300.0
+        const val FRICTION_FAILURES = 3.0
     }
 }
 
@@ -403,6 +412,26 @@ private const val MIN_WEIGHT = 1e-6
 /** A decayed packet weight past this moves the reach and link ranges. */
 private const val RANGE_MIN_WEIGHT = 0.5
 private const val FULL_CONFIDENCE_WEIGHT = 3.0
+
+/** The rotation target the signals ask for, turning the way [choice] says. */
+private fun rotationFor(s: MoodSignals, choice: RotationTargets.DirectionChoice): RotationTarget {
+    val tilt = RotationTargets.cappedTilt(
+        RotationTargets.tiltDegrees(
+            s.pressureTrend.value,
+            s.pressureTrend.confidence,
+            s.reach.value,
+            s.reach.confidence,
+        ),
+    )
+    return RotationTarget(
+        targetPeriodSeconds = RotationTargets.periodSeconds(s.activity.value, s.activity.confidence),
+        direction = choice.direction,
+        tiltDegrees = tilt,
+        wobbleDegrees = RotationTargets.cappedWobble(tilt, RotationTargets.wobbleDegrees(s.wind, s.senders, s.channel)),
+        impulse = 0.0,
+        directionStrength = choice.strength,
+    )
+}
 
 /** Time since [lastPacketMs] on a log scale, 10 s (0) to 10 min (1), at [confidence]. */
 private fun silenceSignal(lastPacketMs: Long, now: Long, confidence: Double): MoodSignal {

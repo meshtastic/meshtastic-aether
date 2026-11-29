@@ -3,6 +3,7 @@ package org.meshtastic.aether.mesh
 import org.meshtastic.proto.FromRadio
 import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.PortNum
+import org.meshtastic.proto.Routing
 
 private fun MeshPacket.fromNode(): Long = from.toNodeNum()
 
@@ -33,7 +34,20 @@ private fun MeshPacket.heard(kind: PacketKind, nowMillis: Long, ownNode: Long?) 
     toUs = ownNode != null && toNode() == ownNode,
     payloadBytes = decoded?.payload?.size ?: encrypted?.size,
     channel = if (decoded != null) channel else null,
+    routingFailure = routingFailed(),
 )
+
+/** The routing errors that mean a delivery failed on the air; acks and policy refusals are not friction. */
+private val DELIVERY_FAILURES = setOf(Routing.Error.NO_ROUTE, Routing.Error.MAX_RETRANSMIT, Routing.Error.TIMEOUT)
+
+private fun MeshPacket.routingFailed(): Boolean {
+    val data = decoded?.takeIf { it.portnum == PortNum.ROUTING_APP } ?: return false
+    return try {
+        Routing.ADAPTER.decode(data.payload).error_reason in DELIVERY_FAILURES
+    } catch (_: Exception) {
+        false
+    }
+}
 
 /** Maps packets that carry a decoded payload; an undecoded packet belongs to [RawFrameMapper]. */
 internal object PacketMapper {
