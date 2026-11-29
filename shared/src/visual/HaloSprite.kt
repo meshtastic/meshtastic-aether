@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.IntSize
 import org.meshtastic.aether.readyToDraw
 import kotlin.math.roundToInt
 
-private const val SPRITE_SIZE = 64
+/** The halo sprite's width and height in pixels. */
+internal const val SPRITE_SIZE = 64
 private val SPRITE_FULL = IntSize(SPRITE_SIZE, SPRITE_SIZE)
 
 /** A pixel is sampled at its centre. */
