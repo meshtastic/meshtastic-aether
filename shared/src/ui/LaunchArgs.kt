@@ -108,7 +108,7 @@ private fun tcpLink(value: String): LaunchLink {
 }
 
 /**
- * The saved link the countdown reconnects to: none with `--ask`, a launch link, a launch error or where a tap comes
+ * The saved link to reconnect to at launch: none with `--ask`, a launch link, a launch error or where a tap comes
  * first.
  */
 internal fun autoConnectLink(
@@ -119,6 +119,6 @@ internal fun autoConnectLink(
     hasLaunchError: Boolean,
 ): LinkChoice? {
     val launchDecides = hasLaunchLink || hasLaunchError
-    val countdownAllowed = autoConnects && !ask
-    return if (countdownAllowed && !launchDecides) saved else null
+    val reconnects = autoConnects && !ask
+    return if (reconnects && !launchDecides) saved else null
 }

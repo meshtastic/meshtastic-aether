@@ -92,7 +92,7 @@ class LaunchArgsTest {
     }
 
     @Test
-    fun `the countdown link is dropped by ask a launch link an error or a tap first platform`() {
+    fun `the reconnect link is dropped by ask a launch link an error or a tap first platform`() {
         val saved = LinkChoice.Tcp("node.local", 4403)
         assertEquals(saved, autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false))
         assertNull(autoConnectLink(saved, ask = true, autoConnects = true, hasLaunchLink = false, hasLaunchError = false))

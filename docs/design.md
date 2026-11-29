@@ -102,7 +102,7 @@ Links per target, picked on the connect screen:
 | Web | WebSocket, Bluetooth (Chrome and Edge) |
 | All | Demo, replay |
 
-Desktop, Android (including TV) and iOS are the unattended install targets: the last demo, TCP, USB or WebSocket link is remembered and reconnects after a cancelable countdown, and audio starts on launch. Web is a demo and development target: it opens on a "tap to start" screen.
+Desktop, Android (including TV) and iOS are the unattended install targets: the last demo, TCP, USB or WebSocket link is remembered and reconnects on launch, and audio starts with it. Web is a demo and development target: it opens on a "tap to start" screen.
 
 ### Composer
 
