@@ -396,6 +396,7 @@ internal class PhoneArView(
             source.close()
             return
         }
+        renderer.forgetRotation()
         surface.onResume()
         rotationSensor?.let { sensors?.registerListener(rotationListener, it, SensorManager.SENSOR_DELAY_GAME) }
         resumed = true
@@ -556,6 +557,14 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             rotationVector[2] = values[2]
             rotationVector[3] = if (values.size > 3) values[3] else sqrt((1f - values[0] * values[0] - values[1] * values[1] - values[2] * values[2]).coerceAtLeast(0f))
             rotationFresh = true
+        }
+    }
+
+    /** Drops the reading from before a pause, so no frame places the cloud on a stale heading. */
+    fun forgetRotation() {
+        synchronized(rotationLock) {
+            rotationFresh = false
+            rotationSeen = false
         }
     }
 
