@@ -1,8 +1,12 @@
 package org.meshtastic.aether
 
+import android.content.Context
 import android.view.Choreographer
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.platform.ComposeView
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.runtime.Config
@@ -10,6 +14,7 @@ import androidx.xr.runtime.DeviceTrackingMode
 import androidx.xr.runtime.Session
 import androidx.xr.runtime.SessionCreateSuccess
 import androidx.xr.runtime.math.BoundingBox
+import androidx.xr.runtime.math.IntSize2d
 import androidx.xr.runtime.math.Pose
 import androidx.xr.runtime.math.Quaternion
 import androidx.xr.runtime.math.Vector3
@@ -22,8 +27,10 @@ import androidx.xr.scenecore.KhronosUnlitMaterial
 import androidx.xr.scenecore.MeshBuffer
 import androidx.xr.scenecore.MeshEntity
 import androidx.xr.scenecore.MeshSubsetTopology
+import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.SpatialCapability
+import androidx.xr.scenecore.SpatialEnvironment
 import androidx.xr.scenecore.SpatialEnvironment.SpatialEnvironmentPreference
 import androidx.xr.scenecore.VertexAttribute
 import androidx.xr.scenecore.VertexAttributeType
@@ -32,6 +39,8 @@ import androidx.xr.scenecore.scene
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.ui.SpatialHudPanel
+import org.meshtastic.aether.ui.ViewLight
 import org.meshtastic.aether.visual.SpatialLayout
 import org.meshtastic.aether.visual.SpatialMesh
 import org.meshtastic.aether.visual.SpatialSource
@@ -40,6 +49,16 @@ import java.nio.ByteOrder
 
 private const val TAG = "xr"
 private const val XR_SPATIAL_FEATURE = "android.software.xr.api.spatial"
+private const val PREFS = "xr"
+private const val PREF_PASSTHROUGH = "passthrough_opacity"
+
+/** The bar's panel, in dp: wide enough for the bar and tall enough for a popout's slider above it. */
+private const val BAR_WIDTH_DP = 320
+private const val BAR_HEIGHT_DP = 360
+
+/** The bar hangs this far in front of the viewer and this far below their eyes, where a glance down finds it. */
+private const val BAR_AHEAD_METERS = 0.7f
+private const val BAR_DROP_METERS = 0.45f
 
 /**
  * The XR system's spatial API version that takes MeshBuffer updates; an API 1 system aborts the process on the first
@@ -109,7 +128,7 @@ internal class XrSpatialHost(private val activity: ComponentActivity) {
         Log.i(TAG, "session created, device tracking ${session.configure(tracking)}")
         val material = KhronosUnlitMaterial.create(session, AlphaMode.BLEND)
         material.setBaseColorFactor(Vector4(1f, 1f, 1f, 1f))
-        return XrSpatial(session, material)
+        return XrSpatial(activity, session, material)
     }
 }
 
@@ -118,7 +137,11 @@ internal class XrSpatialHost(private val activity: ComponentActivity) {
  * closes or the app leaves Full Space. The mesh and its entities live as long as the session and are hidden between
  * views, since SceneCore aborts the process when a mesh is released while an entity still holds it.
  */
-internal class XrSpatial(private val session: Session, material: KhronosUnlitMaterial) : Choreographer.FrameCallback {
+internal class XrSpatial(
+    private val activity: ComponentActivity,
+    private val session: Session,
+    material: KhronosUnlitMaterial,
+) : Choreographer.FrameCallback {
     private val mesh = SpatialMesh(SPRITE_CAPACITY, LINE_CAPACITY, RING_CAPACITY)
     private val vertices = ByteBuffer.allocateDirect(mesh.maxVertices * VERTEX_BYTES).order(ByteOrder.nativeOrder())
     private val indices = ByteBuffer.allocateDirect(mesh.maxIndices * INDEX_BYTES).order(ByteOrder.nativeOrder())
@@ -129,6 +152,9 @@ internal class XrSpatial(private val session: Session, material: KhronosUnlitMat
     private val littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN
 
     private var source: SpatialSource? = null
+
+    /** The shared spatial bar on its own panel while a view shows; the main panel keeps the app. */
+    private var bar: PanelEntity? = null
     private var wasFull = false
     private var sawFull = false
     private var waited = 0
@@ -182,6 +208,7 @@ internal class XrSpatial(private val session: Session, material: KhronosUnlitMat
             wasFull = true
             root.setPose(rootPose())
             root.setEnabled(true)
+            showBar(current)
             // No skybox or geometry is a dark void: the glows are alpha blended, so they only read on a dark field.
             session.scene.spatialEnvironment.preferredSpatialEnvironment = SpatialEnvironmentPreference(null, null)
             Log.i(TAG, "view open, root at ${root.getPose(Space.ACTIVITY)}")
@@ -200,10 +227,40 @@ internal class XrSpatial(private val session: Session, material: KhronosUnlitMat
     private fun exit(ended: SpatialSource, backToHome: Boolean) {
         source = null
         ended.close()
+        bar?.parent = null
+        bar = null
         root.setEnabled(false)
-        session.scene.spatialEnvironment.preferredSpatialEnvironment = null
+        val environment = session.scene.spatialEnvironment
+        environment.preferredPassthroughOpacity = SpatialEnvironment.NO_PASSTHROUGH_OPACITY_PREFERENCE
+        environment.preferredSpatialEnvironment = null
         if (backToHome) session.scene.requestHomeSpace()
         Log.i(TAG, "view closed")
+    }
+
+    /**
+     * The phone AR view's bar on a panel under the viewer's gaze, its brightness slider on the passthrough's
+     * opacity: at 0 the room is the dark field the glows need, and a blackout hides the room without forgetting it.
+     */
+    private fun showBar(current: SpatialSource) {
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val environment = session.scene.spatialEnvironment
+        val light = ViewLight(
+            prefs.getFloat(PREF_PASSTHROUGH, 0f),
+            apply = { environment.preferredPassthroughOpacity = it },
+            save = { prefs.edit().putFloat(PREF_PASSTHROUGH, it).apply() },
+        )
+        environment.preferredPassthroughOpacity = light.level
+        // A panel's view sits outside the activity's window, so it takes the activity's owners itself.
+        val view = ComposeView(activity).apply {
+            setViewTreeLifecycleOwner(activity)
+            setViewTreeSavedStateRegistryOwner(activity)
+            setContent { SpatialHudPanel(current, light, onExit = current::close) }
+        }
+        val density = activity.resources.displayMetrics.density
+        val pixels = IntSize2d((BAR_WIDTH_DP * density).toInt(), (BAR_HEIGHT_DP * density).toInt())
+        val at = Vector3(0f, SpatialLayout.EYE_METERS.toFloat() - BAR_DROP_METERS, -BAR_AHEAD_METERS)
+        bar?.parent = null
+        bar = PanelEntity.create(session, view, pixels, "aether-bar", Pose(at), root)
     }
 
     /** Under the viewer's head at floor height, turned so the frame's -z (north) is where they face now. */

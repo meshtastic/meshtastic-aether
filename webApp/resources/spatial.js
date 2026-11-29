@@ -116,8 +116,12 @@ void main() {
   const DEFAULT_CAMERA_BRIGHTNESS = 0.55;
   const BRIGHTNESS_KEY = 'aether.arCameraBrightness';
   const CONTROLS_IDLE_MS = 15000;
-  // Material Symbols Rounded brightness_6 (Apache-2.0, see NOTICE), in its 0 -960 960 960 box.
+  // Material Symbols Rounded brightness_medium and brightness_empty (Apache-2.0, see NOTICE), in their 0 -960 960 960
+  // box: the HUD's Brightness and BrightnessOff icons.
   const BRIGHTNESS_ICON = 'M346-160H240q-33 0-56.5-23.5T160-240v-106l-77-78q-11-12-17-26.5T60-480q0-15 6-29.5T83-536l77-78v-106q0-33 23.5-56.5T240-800h106l78-77q12-11 26.5-17t29.5-6q15 0 29.5 6t26.5 17l78 77h106q33 0 56.5 23.5T800-720v106l77 78q11 12 17 26.5t6 29.5q0 15-6 29.5T877-424l-77 78v106q0 33-23.5 56.5T720-160H614l-78 77q-12 11-26.5 17T480-60q-15 0-29.5-6T424-83l-78-77Zm34-80 100 100 100-100h140v-140l100-100-100-100v-140H580L480-820 380-720H240v140L140-480l100 100v140h140Zm100-40q83 0 141.5-58.5T680-480q0-83-58.5-141.5T480-680v400Z';
+  const BRIGHTNESS_OFF_ICON = BRIGHTNESS_ICON.replace(/Zm100-40q.*$/, 'Zm100-240Z');
+  // The HUD's brightness slider moves in 5% steps (POPOUT_STEPS in SliderPopout.kt).
+  const BRIGHTNESS_STEP = 5;
   let session = null;
   let starting = false;
   let stopAsked = false;
@@ -227,14 +231,18 @@ void main() {
   function savedBrightness() {
     try {
       const v = parseFloat(localStorage.getItem(BRIGHTNESS_KEY));
-      return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_CAMERA_BRIGHTNESS;
+      if (!Number.isFinite(v)) return DEFAULT_CAMERA_BRIGHTNESS;
+      // A level saved before the slider had steps lands on the nearest step, as the slider shows it.
+      return Math.round(Math.min(1, Math.max(0, v)) * 100 / BRIGHTNESS_STEP) * BRIGHTNESS_STEP / 100;
     } catch (e) {
       return DEFAULT_CAMERA_BRIGHTNESS;
     }
   }
 
   // The DOM overlay a phone shows over its AR session: the hint at the top and the camera brightness slider at the
-  // bottom. Like the HUD, a tap shows or hides them, and they hide themselves after a while untouched.
+  // bottom. Like the HUD, a tap shows or hides them, and they hide themselves after a while untouched. The slider works
+  // as the spatial bar's does (ViewLight in SpatialHud.kt): the icon blacks the camera out and back without losing the
+  // level, moving the slider lifts a blackout, and only the level is remembered.
   function controls() {
     const root = document.createElement('div');
     root.style.cssText = 'position:fixed;inset:0;font:14px system-ui,sans-serif;color:#fff;' +
@@ -252,26 +260,41 @@ void main() {
     hint.textContent = 'Move the phone slowly to look around · Back to close';
     const bottom = panel('bottom:0;display:flex;align-items:center;gap:16px;' +
       'padding:16px calc(32px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(32px + env(safe-area-inset-left))');
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.style.cssText = 'flex:none;width:48px;height:48px;padding:12px;border:0;border-radius:24px;' +
+      'background:none;color:inherit;cursor:pointer';
     const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     icon.setAttribute('viewBox', '0 -960 960 960');
     icon.setAttribute('width', '24');
     icon.setAttribute('height', '24');
     icon.setAttribute('aria-hidden', 'true');
-    icon.style.flex = 'none';
+    icon.style.display = 'block';
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', BRIGHTNESS_ICON);
     path.setAttribute('fill', '#fff');
     icon.appendChild(path);
+    toggle.appendChild(icon);
     const slider = document.createElement('input');
     slider.type = 'range';
     slider.min = '0';
     slider.max = '100';
-    slider.setAttribute('aria-label', 'Camera brightness');
+    slider.step = String(BRIGHTNESS_STEP);
+    slider.setAttribute('aria-label', 'Brightness');
     slider.style.cssText = 'flex:1;min-width:0;height:48px;accent-color:#fff';
-    bottom.append(icon, slider);
+    bottom.append(toggle, slider);
 
-    const hud = { root, brightness: savedBrightness(), open: false };
+    const hud = { root, brightness: savedBrightness(), off: false, open: false };
     slider.value = String(Math.round(hud.brightness * 100));
+    // The light the camera shows: the level, or none while blacked out.
+    hud.light = () => (hud.off ? 0 : hud.brightness);
+    const showState = () => {
+      const text = `${Math.round(hud.brightness * 100)} percent`;
+      slider.setAttribute('aria-valuetext', hud.off ? `${text}, blacked out` : text);
+      toggle.setAttribute('aria-label', hud.off ? 'Restore' : 'Black out');
+      path.setAttribute('d', hud.off ? BRIGHTNESS_OFF_ICON : BRIGHTNESS_ICON);
+    };
+    showState();
     let timer = 0;
     const hide = () => {
       clearTimeout(timer);
@@ -303,7 +326,16 @@ void main() {
       if (hud.open) hide(); else hud.show();
     });
     slider.addEventListener('pointerdown', () => clearTimeout(timer));
-    slider.addEventListener('input', () => { hud.brightness = slider.value / 100; });
+    slider.addEventListener('input', () => {
+      hud.brightness = slider.value / 100;
+      hud.off = false;
+      showState();
+    });
+    toggle.addEventListener('click', () => {
+      hud.off = !hud.off;
+      showState();
+      hud.show();
+    });
     slider.addEventListener('change', () => {
       try { localStorage.setItem(BRIGHTNESS_KEY, String(hud.brightness)); } catch (e) { /* private mode */ }
       hud.show();
@@ -384,7 +416,7 @@ void main() {
       if (!pose) return;
       const layer = xr.renderState.baseLayer;
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
-      if (passthrough) gl.clearColor(0, 0, 0, hud ? 1 - hud.brightness : 0); else gl.clearColor(background[0], background[1], background[2], 1);
+      if (passthrough) gl.clearColor(0, 0, 0, hud ? 1 - hud.light() : 0); else gl.clearColor(background[0], background[1], background[2], 1);
       gl.clear(gl.COLOR_BUFFER_BIT);
       scene.upload();
       for (const view of pose.views) {
