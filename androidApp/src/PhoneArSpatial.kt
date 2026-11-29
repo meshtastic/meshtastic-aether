@@ -56,6 +56,7 @@ import kotlin.math.sqrt
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.ui.SpatialHud
 import org.meshtastic.aether.ui.ViewLight
+import org.meshtastic.aether.visual.DisplayRefresh
 import org.meshtastic.aether.visual.OrientationHold
 import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialLayout
@@ -363,7 +364,7 @@ internal class PhoneArView(
         }
         // The GL thread draws on its own cadence, which is what the node budget must follow, not this staging.
         val drawn = renderer.takeDrawn(drawnTimes)
-        for (i in 0 until drawn) source.recordFrame(drawnTimes[i])
+        for (i in 0 until drawn) source.recordFrame(drawnTimes[i], DisplayRefresh.hz)
         renderer.stage(source.advance())
         val shown = renderer.shown
         if (shown != shownState) {
