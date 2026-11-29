@@ -204,7 +204,7 @@ class SpatialFrame internal constructor() {
     private fun addEdges(scene: SceneModel, palette: AmbientPalette) {
         for (e in scene.edges) {
             if (!SpatialLayout.resolve(scene, e.a, a) || !SpatialLayout.resolve(scene, e.b, b)) continue
-            val alpha = (EDGE_ALPHA * scene.edgeFade(e) * dim).toFloat()
+            val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
             line(a, b, palette.edge, alpha)
         }
     }

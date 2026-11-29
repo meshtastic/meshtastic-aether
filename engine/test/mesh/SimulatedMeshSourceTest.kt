@@ -270,6 +270,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.Self -> copy(atMillis = atMillis + by)
         is MeshEvent.Neighbors -> copy(atMillis = atMillis + by)
         is MeshEvent.Route -> copy(atMillis = atMillis + by)
+        is MeshEvent.Hearing -> copy(atMillis = atMillis + by)
         is MeshEvent.Health -> copy(atMillis = atMillis + by)
         is MeshEvent.Stats -> copy(atMillis = atMillis + by)
     }
@@ -284,6 +285,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.Self -> "S$node"
         is MeshEvent.Neighbors -> "B$node"
         is MeshEvent.Route -> "R${nodes.joinToString(",")}"
+        is MeshEvent.Hearing -> "H$from>$by"
         is MeshEvent.Health -> "H$node"
         is MeshEvent.Stats -> "T"
     }
