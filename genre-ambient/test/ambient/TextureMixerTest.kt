@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ambient
 
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mood.LocalSignals
 import org.meshtastic.aether.mood.MeshMood
 import org.meshtastic.aether.mood.MoodSnapshot
 import org.meshtastic.aether.music.DayState
@@ -99,5 +100,27 @@ class TextureMixerTest {
         val draws = (1..400).map { chordSeconds(1.0, 0.0, rng) }
         assertTrue(draws.all { it in 120.0..480.0 })
         assertTrue(draws.min() < 140.0 && draws.max() > 460.0, "${draws.min()}..${draws.max()}")
+    }
+
+    @Test
+    fun `our node's interference joins the channel use in the detune`() {
+        val mood = neutral.copy(
+            channelUse = 0.0,
+            channelUseConfidence = 1.0,
+            local = LocalSignals(interference = 1.0, interferenceConfidence = 1.0),
+        )
+        assertEquals(0.1f + 0.4f * 0.5f, texture(mood).detune, 1e-6f)
+        val alone = neutral.copy(local = LocalSignals(interference = 1.0, interferenceConfidence = 1.0))
+        assertEquals(0.5f, texture(alone).detune, 1e-6f)
+    }
+
+    @Test
+    fun `rebroadcast copies our node hears join the silence in the reverb wetness`() {
+        val mood = neutral.copy(
+            silence = 0.0,
+            silenceConfidence = 1.0,
+            local = LocalSignals(duplication = 1.0, duplicationConfidence = 1.0),
+        )
+        assertEquals(0.3f + 0.4f * 0.5f, texture(mood).reverbWet, 1e-6f)
     }
 }
