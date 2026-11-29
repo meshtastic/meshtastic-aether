@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
@@ -101,7 +102,10 @@ internal class SceneRenderer {
     private val haloImage = haloSprite()
     private val halos = HaloPainter(haloImage)
     private val haloQuads = QuadBatch(SPRITE_SIZE.toFloat())
-    private val haloPaint = Paint().apply { shader = ImageShader(haloImage, TileMode.Clamp, TileMode.Clamp) }
+    private val haloPaint = Paint().apply {
+        shader = ImageShader(haloImage, TileMode.Clamp, TileMode.Clamp)
+        filterQuality = FilterQuality.Low
+    }
     private val colors = SceneColors()
     private val look = OrbLook()
 
