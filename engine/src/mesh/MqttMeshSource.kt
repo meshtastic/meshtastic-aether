@@ -66,7 +66,7 @@ class MqttMeshSource(
 }
 
 /** Milliseconds since this was called, from a clock that wall-clock changes do not move. */
-private fun monotonicMillis(): () -> Long {
+fun monotonicMillis(): () -> Long {
     val start = TimeSource.Monotonic.markNow()
     return { start.elapsedNow().inWholeMilliseconds }
 }

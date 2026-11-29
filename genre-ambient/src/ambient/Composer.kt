@@ -122,6 +122,8 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         if (mood.warmingUp) return
         nodes.heard(e.from, e.atMillis)
         farewells.forget(e.from)
+        // The mood took it already; a sender over its rate is still alive but plays nothing.
+        if (e.limited) return
         if (e.kind == PacketKind.Text) bed.chordRequested = true
         packets.enqueue(e, mood.fastRate)
     }

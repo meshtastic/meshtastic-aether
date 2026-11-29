@@ -102,6 +102,23 @@ class ComposerTest {
         assertNotEquals(a.notes, go(6L).notes)
     }
 
+    // A sender over its rate limit stays alive and counts toward the mood but must not sound.
+    @Test
+    fun `limited packets play nothing yet move the mood like the same packets played`() {
+        fun go(limited: Boolean): Pair<Run, Double> {
+            val c = malletComposer(4L, sr)
+            val run = c.drive(0, 60)
+            for (i in 0L until 60L) c.onEvent(heard(7L, atMs = t0 + 60_000 + i * 1000).copy(limited = limited))
+            c.drive(60L * sr, 60, run)
+            return run to c.moodSnapshot().activity
+        }
+        val (muted, mutedActivity) = go(true)
+        val (played, playedActivity) = go(false)
+        assertTrue(muted.notes.none { it.node == 7L }, "a limited packet sounded")
+        assertTrue(played.notes.any { it.node == 7L })
+        assertEquals(playedActivity, mutedActivity)
+    }
+
     @Test
     fun `two hundred packets in one second never exceed the slot cap`() {
         val c = malletComposer(3L, sr)

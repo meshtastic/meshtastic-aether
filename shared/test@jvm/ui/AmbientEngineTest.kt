@@ -80,6 +80,7 @@ class AmbientEngineTest {
             lookaheadMillis = 400,
             now = { base + currentTime },
             composerContext = StandardTestDispatcher(testScheduler),
+            elapsed = { currentTime },
         ),
     )
 
@@ -226,6 +227,42 @@ class AmbientEngineTest {
         runCurrent()
         assertTrue(e.scene.linked, "the demo link is a link")
         job.cancel()
+    }
+
+    // Regression: one node posting a text every 4.2 s on the public broker took over the sound and the scene.
+    @Test
+    fun `a node every four seconds is held back while a node every thirty seconds is not`() = runTest {
+        val spammer = 0x9EE710CCL
+        val quiet = 0x0A000101L
+        val source = flow {
+            emit(MeshEvent.Connection(ConnectionState.Connected, base))
+            for (t in 0L until 600_000L step 100L) {
+                if (t % 4_200L == 0L) emit(MeshEvent.PacketHeard(spammer, PacketKind.Text, 3f, -90, 3, true, base + t))
+                if (t % 30_000L == 0L) emit(MeshEvent.PacketHeard(quiet, PacketKind.Position, 3f, -90, 1, false, base + t))
+                delay(100)
+            }
+            awaitCancellation()
+        }
+        val sink = FakeSink()
+        val e = engine(sink, source)
+        val job = launch { e.run() }
+        val block = FloatArray(2 * 4_800)
+        val driver = launch {
+            while (true) {
+                delay(100)
+                sink.renderer?.render(block, 4_800)
+                sink.frame += 4_800
+                e.scene.update(sink.frame)
+            }
+        }
+        advanceTimeBy(600_000)
+        driver.cancel()
+        job.cancelAndJoin()
+        // 143 texts in ten minutes; a burst of 4 and at most one per 20 s after it may sound.
+        val limited = e.status.limited.single()
+        assertEquals(spammer, limited.node)
+        assertTrue(limited.limited >= 143 - 4 - 600 / 20, "${limited.limited} held back")
+        assertEquals(limited.limited.toLong(), e.status.limitedTotal)
     }
 
     // Regression: notes the composer scheduled never reached the scene, so only packets drew.
