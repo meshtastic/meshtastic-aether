@@ -58,6 +58,11 @@ data class ParamValues(
     val directionStrength: Double = 0.0,
     /** 0 (loose) to 1 (tight): how hard fresh links pull their nodes together and how small the orbits are. */
     val gravity: Double = NEUTRAL_GRAVITY,
+    /**
+     * The mesh's recent mean hop count, which a packet without a hop count is taken to have travelled; null until
+     * enough packets carried one, when such a packet sits at the middle distance.
+     */
+    val meanHops: Double? = null,
 ) {
     /**
      * The overlay table: one row per parameter. [turningDirection] is the way the cloud is actually turning now

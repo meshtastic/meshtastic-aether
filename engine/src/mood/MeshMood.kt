@@ -1,6 +1,7 @@
 package org.meshtastic.aether.mood
 
 import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.MAX_HOP_LIMIT
 import org.meshtastic.aether.mesh.MeshEvent
 import kotlin.math.exp
 import kotlin.math.ln
@@ -83,6 +84,7 @@ class MeshMood {
     private val snrSum = Decay(LINK_TAU)
     private val snrWeight = Decay(LINK_TAU)
     private var packets = 0L
+    private var firstPacketMs = Long.MIN_VALUE
     private var lastPacketMs = Long.MIN_VALUE
     private val lastHeard = HashMap<Long, Long>()
     private var warming = false
@@ -93,7 +95,7 @@ class MeshMood {
         defaultLo = 0.0,
         defaultHi = ln(1.0 + BUSY_PACKETS_PER_MINUTE),
     )
-    private val reachRange = RollingRange(minSpan = 1.0, defaultLo = 0.0, defaultHi = MAX_HOPS.toDouble())
+    private val reachRange = RollingRange(minSpan = 1.0, defaultLo = 0.0, defaultHi = MAX_HOP_LIMIT.toDouble())
     private val snrRange = RollingRange(minSpan = 4.0, defaultLo = -20.0, defaultHi = 10.0)
     private val sendersRange = RollingRange(minSpan = 0.7, defaultLo = 0.0, defaultHi = ln(1.0 + BUSY_SENDERS))
 
@@ -150,13 +152,14 @@ class MeshMood {
 
     private fun onPacket(e: MeshEvent.PacketHeard) {
         packets++
+        if (firstPacketMs == Long.MIN_VALUE) firstPacketMs = e.atMillis
         lastPacketMs = maxOf(lastPacketMs, e.atMillis)
         rate.add(1.0 / ACTIVITY_TAU)
         fast.add(1.0 / FAST_TAU)
         slow.add(1.0 / SLOW_TAU)
         lastHeard[e.from] = e.atMillis
         e.hopsTaken?.let {
-            hopsSum.add(it.coerceIn(0, MAX_HOPS).toDouble())
+            hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
             hopsWeight.add(1.0)
         }
         e.snr?.let {
@@ -244,7 +247,9 @@ class MeshMood {
         val confidence = dataConfidence(now)
         var activity = MoodSignal.NEUTRAL.value
         if (hasPackets) {
-            activityRange.observe(x, now)
+            // The decayed rate climbs from zero for a few time constants after the first packet; that climb is not
+            // the mesh's history, so it stays out of the range.
+            if (settled(firstPacketMs, now, ACTIVITY_SETTLE_MS)) activityRange.observe(x, now)
             activity = activityRange.normalize(x)
         }
         val before = if (hasPackets) activityTrend.record(now, x) else null
@@ -289,7 +294,8 @@ class MeshMood {
         val confidence = ramp(sendersCount.toDouble(), FULL_CONFIDENCE_NODES)
         if (sendersCount <= 0) return MoodSignal(MoodSignal.NEUTRAL.value, confidence)
         val sx = ln(1.0 + sendersCount)
-        sendersRange.observe(sx, now)
+        // The count fills over one window after the first packet; only a full window is the mesh's history.
+        if (settled(firstPacketMs, now, SENDERS_WINDOW_MS)) sendersRange.observe(sx, now)
         return MoodSignal(sendersRange.normalize(sx), confidence)
     }
 
@@ -298,10 +304,15 @@ class MeshMood {
         choice: RotationTargets.DirectionChoice,
         rotation: RotationTarget,
     ): ParamValues {
-        val lean = ((centered(s.link.value) * s.link.confidence + centered(s.warmth.value) * s.warmth.confidence) / 2.0)
-            .coerceIn(-1.0, 1.0)
+        // A confidence-weighted mean: one fully trusted source reaches the full lean, two average, and a source that is
+        // barely trusted moves it only that far.
+        val leanWeight = maxOf(1.0, s.link.confidence + s.warmth.confidence)
+        val leanSum = centered(s.link.value) * s.link.confidence + centered(s.warmth.value) * s.warmth.confidence
+        val lean = (leanSum / leanWeight).coerceIn(-1.0, 1.0)
         val activityEff = lerp(MoodSignal.NEUTRAL.value, s.activity.value, s.activity.confidence)
-        val penta = s.senders.confidence * s.senders.value * (1.0 - activityEff)
+        // Many senders on a calm mesh: how far relative senders run ahead of relative activity. Both sit near the
+        // middle of their own ranges most of the time, so their product almost never reached the pentatonic threshold.
+        val penta = s.senders.confidence * clamp01(PENTA_GAIN * (s.senders.value - activityEff))
         val gravity = ParamValues.NEUTRAL_GRAVITY + (s.link.value - MoodSignal.NEUTRAL.value) * s.link.confidence
         return ParamValues(
             rotationPeriodSeconds = rotation.targetPeriodSeconds,
@@ -314,6 +325,7 @@ class MeshMood {
             drivers = driversFor(s, choice),
             directionStrength = choice.strength,
             gravity = gravity.coerceIn(0.0, 1.0),
+            meanHops = decayedMean(hopsSum, hopsWeight),
         )
     }
 
@@ -328,6 +340,12 @@ class MeshMood {
         const val STALE_TAU_S = 6.0 * 3600
         const val SENDERS_WINDOW_MS = 45L * 60_000
         const val SENDERS_REFRESH_MS = 5_000L
+
+        /** Three activity time constants: the decayed rate is within 5 percent of steady by then. */
+        const val ACTIVITY_SETTLE_MS = (3 * ACTIVITY_TAU * 1000).toLong()
+
+        /** Senders leading activity by this much of their ranges opens the scale fully. */
+        const val PENTA_GAIN = 2.0
         const val MS_PER_SECOND = 1000.0
         const val SECONDS_PER_MINUTE = 60.0
 
@@ -335,8 +353,6 @@ class MeshMood {
         const val BUSY_PACKETS_PER_MINUTE = 20.0
         const val BUSY_SENDERS = 30.0
 
-        /** Firmware's hop limit ceiling. */
-        const val MAX_HOPS = 7
         const val SNR_FLOOR_DB = -30.0
         const val SNR_CEILING_DB = 20.0
 
@@ -359,6 +375,14 @@ private const val MIN_WEIGHT = 1e-6
 /** A decayed packet weight past this moves the reach and link ranges. */
 private const val RANGE_MIN_WEIGHT = 0.5
 private const val FULL_CONFIDENCE_WEIGHT = 3.0
+
+/** True once [settleMs] have passed since [firstMs], the first packet; false before any. */
+private fun settled(firstMs: Long, now: Long, settleMs: Long): Boolean =
+    firstMs != Long.MIN_VALUE && now - firstMs >= settleMs
+
+/** The decayed mean [sum] / [weight]; null until the weight moves the ranges. */
+private fun decayedMean(sum: Decay, weight: Decay): Double? =
+    if (weight.value < RANGE_MIN_WEIGHT) null else sum.value / weight.value
 
 /** The decayed mean [sum] / [weight] against [range]; neutral while the weight is negligible. */
 private fun relativeMean(sum: Decay, weight: Decay, range: RollingRange, now: Long): MoodSignal {
