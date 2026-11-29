@@ -38,16 +38,18 @@ internal class Farewells(private val score: Score, private val mood: MeshMood, p
         var low = Ornaments.pitchHz(below, Ornaments.band(id), chord, score.keyHz)
         while (low >= high) low /= 2
         val pan = nodes.panOf(id)
+        val azimuth = nodes.azimuthOf(id)
         val duration = score.sec(FAREWELL_SECONDS)
         score.emit(
             NoteEvent(
                 nowFrame, Voice.Bell, high, FAREWELL_VELOCITY, pan, FAREWELL_SEND, duration, FAREWELL_BRIGHTNESS, id,
+                azimuth,
             ),
         )
         score.emit(
             NoteEvent(
                 nowFrame + score.sec(FAREWELL_STEP_SECONDS), Voice.Bell, low, FAREWELL_VELOCITY, pan, FAREWELL_SEND,
-                duration, FAREWELL_BRIGHTNESS, id,
+                duration, FAREWELL_BRIGHTNESS, id, azimuth,
             ),
         )
     }

@@ -12,6 +12,7 @@ import org.meshtastic.aether.synth.NoiseBurst
 import org.meshtastic.aether.synth.PolyBlepOsc
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.SineOsc
+import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
 import org.meshtastic.aether.synth.clamp
 import org.meshtastic.aether.synth.semitonesToRatio
@@ -142,7 +143,11 @@ private fun noteShare(
 private fun cutoff(hz: Double, sampleRate: Double): Float = clamp(hz / sampleRate, MIN_CUTOFF, MAX_CUTOFF).toFloat()
 
 /** One polyphony slot. Renders a mono block per call; [Synth] pans, sends and mixes it. */
-internal class SynthVoice(private val sampleRate: Int, seed: Int) {
+internal class SynthVoice(
+    private val sampleRate: Int,
+    seed: Int,
+    private val panner: SpeakerPanner = SpeakerPanner(org.meshtastic.aether.audio.ChannelLayout.Stereo),
+) {
     private val sr = sampleRate.toDouble()
     private val rng = Rng(seed)
     private val env = Adsr(sampleRate)
@@ -177,6 +182,9 @@ internal class SynthVoice(private val sampleRate: Int, seed: Int) {
         private set
     var send = 0f
         private set
+
+    /** The note's gain on each speaker of the synth's layout, from its azimuth or pan. */
+    val gains = FloatArray(panner.layout.channels)
 
     /** True when the note stands for a mesh node (an ornament), false for the bed. */
     var fromNode = false
@@ -255,6 +263,7 @@ internal class SynthVoice(private val sampleRate: Int, seed: Int) {
         panLeft = cos(angle)
         panRight = sin(angle)
         lateral = (pan / Ornaments.MAX_PAN).coerceIn(-1f, 1f)
+        panner.gains(note.azimuth, pan, gains)
         binaural.reset()
         send = clamp(note.reverbSend, 0f, 1f)
         fromNode = note.node != null

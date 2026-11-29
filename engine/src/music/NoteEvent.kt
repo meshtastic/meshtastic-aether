@@ -47,6 +47,12 @@ data class NoteEvent(
     val brightness: Float,
     /** The mesh node this note stands for (ornaments, echoes, memory notes), null for the bed. */
     val node: Long? = null,
+    /**
+     * Where the note sits around the listener for surround output: radians clockwise from north (front), so east is
+     * pi/2 and south pi. NaN, as for the bed and for nodes with no position, places it by [pan] on the front stage.
+     * Stereo ignores it: [pan] is already the east-west part of the same bearing.
+     */
+    val azimuth: Float = Float.NaN,
 )
 
 /** Global sound character, changed slowly. All fields 0..1 except [rootHz]. */

@@ -109,13 +109,14 @@ internal class PacketPhrases(
         val at = score.slots.allocate(intended, sound.durationFrames, deadline) ?: return null
         score.notes += NoteEvent(
             at, sound.voice, hz, velocity, sound.pan, sound.send, sound.durationFrames, sound.brightness, sound.node,
+            sound.azimuth,
         )
         if (sound.twinCents >= MIN_TWIN_CENTS) {
             score.slots.allocate(at, sound.durationFrames, at)?.let {
                 val twinHz = hz * Traits.centsRatio(twinCents(sound.twinCents, hz))
                 score.notes += NoteEvent(
                     it, sound.voice, twinHz, velocity * Traits.TWIN_GAIN, sound.pan, sound.send, sound.durationFrames,
-                    sound.brightness, sound.node,
+                    sound.brightness, sound.node, sound.azimuth,
                 )
             }
         }
@@ -196,7 +197,7 @@ internal class PacketPhrases(
                 at, sound.voice, if (viaRelay) Ornaments.pitchHz(relay, chord, score.keyHz) else pitch,
                 sound.velocity * ECHO_DECAY.pow(k), if (viaRelay) nodes.panOf(relay) else sound.pan,
                 min(1f, sound.send + ECHO_SEND_STEP * k), sound.durationFrames, sound.brightness * ECHO_BRIGHTNESS,
-                if (viaRelay) relay else sound.node,
+                if (viaRelay) relay else sound.node, if (viaRelay) nodes.azimuthOf(relay) else sound.azimuth,
             )
         }
     }
@@ -208,7 +209,7 @@ internal class PacketPhrases(
         val slot = score.slots.allocate(at, length, at) ?: return
         score.notes += NoteEvent(
             slot, Voice.Shimmer, pitch, sound.velocity * Traits.MQTT_SHIMMER_GAIN, 0f, MQTT_SHIMMER_SEND, length,
-            MQTT_SHIMMER_BRIGHTNESS, sound.node,
+            MQTT_SHIMMER_BRIGHTNESS, sound.node, sound.azimuth,
         )
     }
 
@@ -228,7 +229,7 @@ internal class PacketPhrases(
         while (hz <= base) hz *= 2
         val note = NoteEvent(
             intended, voicing.voiceOf(who), hz, ANSWER_VELOCITY, nodes.panOf(who), ANSWER_SEND,
-            score.sec(ANSWER_SECONDS), ANSWER_BRIGHTNESS, who,
+            score.sec(ANSWER_SECONDS), ANSWER_BRIGHTNESS, who, nodes.azimuthOf(who),
         )
         if (score.emit(note)) lastAnswerFrame = intended
     }
