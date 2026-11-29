@@ -12,7 +12,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -22,7 +21,10 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isPopup
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -53,7 +55,6 @@ class ConnectScreenUiTest {
         width: Int = 800,
         height: Int = 600,
         chosen: MutableList<LinkChoice> = mutableListOf(),
-        focusChooser: Boolean = false,
         lastTransport: Transport? = null,
         onKind: (Transport) -> Unit = {},
         secureWebSocket: Boolean = false,
@@ -72,7 +73,6 @@ class ConnectScreenUiTest {
                             bluetooth = false,
                             serial = serial,
                             secureWebSocket = secureWebSocket,
-                            focusChooser = focusChooser,
                         ),
                         onKind = onKind,
                     )
@@ -81,21 +81,25 @@ class ConnectScreenUiTest {
         }
     }
 
-    // A D-pad or keyboard user starts on the link chooser, on the current choice, and moves to the fields and button from there.
+    // Regression: the chooser took focus on entry, and an icon-only segment's tooltip, which Material 3 shows for as
+    // long as its anchor has focus, stayed up on a television from the moment the screen opened.
     @Test
-    fun `with the focus flag the selected link type starts focused and the connect button does not`() = runComposeUiTest {
-        show(focusChooser = true)
+    fun `nothing takes focus on entry so no tooltip shows until the viewer moves`() = runComposeUiTest {
+        show(width = 360, height = 720, serial = true)
         waitForIdle()
-        onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsFocused()
-        onNode(hasClickAction() and hasText("Connect")).assertIsNotFocused()
+        onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
+        onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsNotFocused()
+        onAllNodes(isPopup()).assertCountEquals(0)
     }
 
     @Test
-    fun `without the focus flag nothing on the connect screen takes focus`() = runComposeUiTest {
+    fun `the first Tab press focuses a control with no focus code of our own`() = runComposeUiTest {
         show()
         waitForIdle()
-        onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsNotFocused()
-        onNode(hasClickAction() and hasText("Connect")).assertIsNotFocused()
+        onAllNodes(isFocused()).assertCountEquals(0)
+        onRoot().performKeyInput { pressKey(Key.Tab) }
+        waitForIdle()
+        onAllNodes(isFocused()).assertCountEquals(1)
     }
 
     @Test

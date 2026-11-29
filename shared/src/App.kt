@@ -50,7 +50,6 @@ import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
-import org.meshtastic.aether.ui.ConnectTarget
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
 import org.meshtastic.aether.ui.LinkChoice
@@ -135,9 +134,8 @@ fun App(launch: LaunchOptions = LaunchOptions(), host: HostWindow = HostWindow()
     AppRoot(settings, platform, launch, host)
 }
 
-/** How [platform] drives Settings: focus on Back for a remote or keyboard, tooltips where there is a keyboard. */
-private fun paneInput(platform: Platform) =
-    PaneInput(focusBack = platform.isTelevision || platform.hasKeyboard, tooltips = platform.hasKeyboard)
+/** How [platform] drives Settings: tooltips where there is a keyboard. */
+private fun paneInput(platform: Platform) = PaneInput(tooltips = platform.hasKeyboard)
 
 /** The safe drawing area a settings pane keeps inside. */
 private val SafeArea: Modifier @Composable get() = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
@@ -352,7 +350,6 @@ private fun ConnectPane(app: AppSession, settings: Settings, platform: Platform,
                 lastTransport = transportNamed(settings.lastTransport),
             ),
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            target = remember { ConnectTarget(focusChooser = platform.isTelevision || platform.hasKeyboard) },
             onKind = { settings.lastTransport = it.name },
         )
     }

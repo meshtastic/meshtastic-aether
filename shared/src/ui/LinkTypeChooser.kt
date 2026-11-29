@@ -25,11 +25,7 @@ import androidx.compose.material3.TooltipBox
 import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -73,8 +69,8 @@ private fun labeledContentWidth(labels: List<String>): Dp {
 /**
  * A connected single-select group of toggle buttons. Each shows its icon and label when every segment has room, and
  * only its icon otherwise, named by the label for a screen reader and in a tooltip. The selected one
- * reports `selected`; while [onStartFocus] is set it takes focus and then calls it, so a D-pad or keyboard user starts
- * on the current choice.
+ * reports `selected`. Nothing here takes focus on its own: the first D-pad or arrow press does, so a tooltip only shows
+ * once the viewer moves to a segment.
  */
 @Composable
 internal fun LinkTypeChooser(
@@ -82,15 +78,7 @@ internal fun LinkTypeChooser(
     selected: Transport,
     onSelect: (Transport) -> Unit,
     modifier: Modifier = Modifier,
-    onStartFocus: (() -> Unit)? = null,
 ) {
-    val selectedFocus = remember { FocusRequester() }
-    if (onStartFocus != null) {
-        LaunchedEffect(Unit) {
-            selectedFocus.requestFocus()
-            onStartFocus()
-        }
-    }
     val content = labeledContentWidth(kinds.map { it.label })
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val labeled = segmentsFitLabels(maxWidth, kinds.size, content)
@@ -109,13 +97,11 @@ internal fun LinkTypeChooser(
                     ToggleButton(
                         checked = checked,
                         onCheckedChange = { onSelect(kind) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = ChooserHeight)
-                            .then(if (checked) Modifier.focusRequester(selectedFocus) else Modifier)
-                            .semantics {
-                                role = Role.RadioButton
-                                this.selected = checked
-                                contentDescription = kind.label
-                            },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = ChooserHeight).semantics {
+                            role = Role.RadioButton
+                            this.selected = checked
+                            contentDescription = kind.label
+                        },
                         shapes = shapes,
                         // The default unchecked container is surfaceContainer, the same as the form's pane.
                         colors = ToggleButtonDefaults.toggleButtonColors(

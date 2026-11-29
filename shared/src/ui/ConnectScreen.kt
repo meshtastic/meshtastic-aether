@@ -161,8 +161,7 @@ internal data class ConnectContext(
 )
 
 /**
- * What this target can connect over, by default the platform's capabilities. [secureWebSocket] prefills `wss://`;
- * [focusChooser] starts a D-pad or keyboard user on the link chooser.
+ * What this target can connect over, by default the platform's capabilities. [secureWebSocket] prefills `wss://`.
  */
 @Stable
 internal data class ConnectTarget(
@@ -170,7 +169,6 @@ internal data class ConnectTarget(
     val bluetooth: Boolean = bleSupported(),
     val serial: Boolean = serialSupported(),
     val secureWebSocket: Boolean = getPlatform().isBrowser,
-    val focusChooser: Boolean = false,
 )
 
 /**
@@ -259,8 +257,6 @@ internal fun ConnectScreen(
     target: ConnectTarget = remember { ConnectTarget() },
     onKind: (Transport) -> Unit = {},
 ) {
-    // Once per visit: a layout change recomposes the chooser and must not pull focus out of a field being typed in.
-    var focusChooser by remember { mutableStateOf(target.focusChooser) }
     val kinds = availableTransports(target.bluetooth, target.serial)
     val form = rememberSaveable(saver = ConnectForm.Saver) { connectForm(context, kinds, target) }
     val selected = if (form.kind in kinds) form.kind else kinds.first()
@@ -293,7 +289,7 @@ internal fun ConnectScreen(
                 cancelPending()
                 form.kind = it
                 onKind(it)
-            }, onStartFocus = if (focusChooser) { { focusChooser = false } } else null)
+            })
         },
         fields = fields,
         primary = if (selected.picksFromList) null else { { PrimaryButton(selected, link) { choose(selected, it) } } },
