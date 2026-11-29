@@ -7,6 +7,7 @@ import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
+import org.meshtastic.aether.music.StepGrid
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
 

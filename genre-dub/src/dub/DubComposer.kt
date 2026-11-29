@@ -19,6 +19,7 @@ import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
+import org.meshtastic.aether.music.StepGrid
 import org.meshtastic.aether.music.keyNameFor
 import kotlin.concurrent.Volatile
 import kotlin.math.max

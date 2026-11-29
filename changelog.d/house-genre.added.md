@@ -1,0 +1,1 @@
+- An experimental Melodic House genre (`--genre house`): a warm, steady groove under a looping melody the mesh writes one packet at a time. It is only reachable from the command line for now.

@@ -1,4 +1,4 @@
-package org.meshtastic.aether.dub
+package org.meshtastic.aether.music
 
 import kotlin.math.ceil
 
@@ -7,7 +7,7 @@ import kotlin.math.ceil
  * odd steps swung late by [swing] of a step. [previous] is the grid in force before [anchor], for frames a tempo change
  * has not reached yet. Immutable, so the composer can publish it to the main thread for the ripple estimate.
  */
-internal class StepGrid(
+class StepGrid(
     val anchor: Double,
     val stepFrames: Double,
     val swing: Double,

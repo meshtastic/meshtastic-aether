@@ -1,4 +1,4 @@
-package org.meshtastic.aether.dub
+package org.meshtastic.aether.music
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

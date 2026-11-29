@@ -18,6 +18,8 @@ dependencies:
   - //engine: exported
   - //genre-ambient: exported
   - //genre-dub: exported
+  - //genre-trance: exported
+  - //genre-house: exported
   - $compose.runtime
   - $compose.foundation
   - $libs.compose.material3

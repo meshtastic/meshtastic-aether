@@ -1,0 +1,1 @@
+- An experimental Trance genre (`--genre trance`): a four-on-the-floor drive with an arpeggio the mesh writes one node at a time, and breakdowns when the mesh goes quiet. It is only reachable from the command line for now.
