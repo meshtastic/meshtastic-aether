@@ -41,14 +41,23 @@ data class MoodSnapshot(
     /** True when the mesh is quiet against its own history (or nothing is known yet) and the link is not warming up. */
     val quiet: Boolean,
     val warmingUp: Boolean,
-    /** 0..1 busyness: relative activity, relative sender count and our channel utilization. */
+    /**
+     * 0..1 busyness: relative activity, relative sender count and channel utilization (our node's, else the median of
+     * the nodes reporting it; without either its weight goes to the others once packets are trusted).
+     */
     val density: Double,
-    /** 0..1 from relative link quality; 0.5 with no data. */
+    /** 0..1 from relative link quality, as far as it is trusted; 0.5 with no data. */
     val brightness: Double,
     /** 0..1 from relative activity, channel utilization and a poor link. */
     val tension: Double,
     val rotation: RotationTarget,
     val params: ParamValues,
+    /** Median channel utilization over the nodes reporting it, as a fraction of 50 percent. */
+    val channelUse: Double = 0.0,
+    val channelUseConfidence: Double = 0.0,
+    /** Time since the last packet, log 10 s (0) to 10 min (1); trusted as far as the packet signals are. */
+    val silence: Double = MoodSignal.NEUTRAL.value,
+    val silenceConfidence: Double = 0.0,
 ) {
     companion object {
         val NEUTRAL = MoodSnapshot(
@@ -220,8 +229,16 @@ class MeshMood {
         // scale, drives quiet and density.
         val pace = if (packets > 0) activityRange.normalize(ln(1.0 + slow.value * SECONDS_PER_MINUTE)) else 0.0
         val rateN = pace * s.activity.confidence
-        val utilN = ((util ?: 0.0) / UTIL_FULL_PCT).coerceIn(0.0, 1.0)
-        val brightness = s.link.value
+        // Our own node's channel utilization when it reports one (never over MQTT), else the mesh's median.
+        val ownUtil = util
+        val utilN = if (ownUtil != null) clamp01(ownUtil / UTIL_FULL_PCT) else s.channel.value * s.channel.confidence
+        val utilConfidence = if (ownUtil != null) 1.0 else s.channel.confidence
+        // With no channel use at all its share of the blend goes to the other terms, but only as far as the packet
+        // signals are trusted, so a mood with no data keeps its neutral values.
+        val untrustedUtil = (1.0 - utilConfidence) * s.activity.confidence
+        val brightness = lerp(MoodSignal.NEUTRAL.value, s.link.value, s.link.confidence)
+        val silence = if (packets <= 0) MoodSignal.NEUTRAL else silenceSignal(lastPacketMs, now, dataConfidence(now))
+        val sendersN = s.senders.value * s.senders.confidence
         return MoodSnapshot(
             now, s.activity.value, s.activity.confidence, s.reach.value, s.reach.confidence,
             s.link.value, s.link.confidence, s.senders.value, s.senders.confidence,
@@ -232,12 +249,20 @@ class MeshMood {
             quiet = !warming && (s.activity.confidence <= 0.0 || pace < QUIET_ACTIVITY),
             warmingUp = warming,
             density = clamp01(
-                DENSITY_PACE * rateN + DENSITY_SENDERS * s.senders.value * s.senders.confidence + DENSITY_UTIL * utilN,
+                (DENSITY_PACE * rateN + DENSITY_SENDERS * sendersN + DENSITY_UTIL * utilN) /
+                    (1.0 - DENSITY_UTIL * untrustedUtil),
             ),
             brightness = brightness,
-            tension = clamp01(TENSION_PACE * rateN + TENSION_UTIL * utilN + TENSION_DARK * (1.0 - brightness)),
+            tension = clamp01(
+                (TENSION_PACE * rateN + TENSION_UTIL * utilN + TENSION_DARK * (1.0 - brightness)) /
+                    (1.0 - TENSION_UTIL * untrustedUtil),
+            ),
             rotation = rotation,
             params = paramsFor(s, choice, rotation),
+            channelUse = s.channel.value,
+            channelUseConfidence = s.channel.confidence,
+            silence = silence.value,
+            silenceConfidence = silence.confidence,
         )
     }
 
@@ -375,6 +400,17 @@ private const val MIN_WEIGHT = 1e-6
 /** A decayed packet weight past this moves the reach and link ranges. */
 private const val RANGE_MIN_WEIGHT = 0.5
 private const val FULL_CONFIDENCE_WEIGHT = 3.0
+
+/** Time since [lastPacketMs] on a log scale, 10 s (0) to 10 min (1), at [confidence]. */
+private fun silenceSignal(lastPacketMs: Long, now: Long, confidence: Double): MoodSignal {
+    val since = ((now - lastPacketMs).coerceAtLeast(0L) / MS_PER_SECOND_D).coerceIn(SILENCE_MIN_S, SILENCE_MAX_S)
+    return MoodSignal(ln(since / SILENCE_MIN_S) / ln(SILENCE_MAX_S / SILENCE_MIN_S), confidence)
+}
+
+/** The silence signal's log span: 10 s since the last packet reads 0, 10 minutes reads 1. */
+private const val SILENCE_MIN_S = 10.0
+private const val SILENCE_MAX_S = 600.0
+private const val MS_PER_SECOND_D = 1000.0
 
 /** True once [settleMs] have passed since [firstMs], the first packet; false before any. */
 private fun settled(firstMs: Long, now: Long, settleMs: Long): Boolean =
