@@ -14,7 +14,7 @@ class BrightnessTest {
     // The three key levels draw exactly the scenes the three named settings before this slider drew, so a saved level
     // or a migrated setting looks the same as it did.
     @Test
-    fun `the key levels draw the dark, default and bright colors at full light`() {
+    fun `the key levels draw the dark and default and bright colors at full light`() {
         assertEquals(Brightness.DARK.copy(gain = 1.0), Brightness.light(Brightness.BLACK_UNTIL))
         assertEquals(Brightness.MID, Brightness.light(Brightness.DEFAULT))
         assertEquals(Brightness.BRIGHT, Brightness.light(1f))
