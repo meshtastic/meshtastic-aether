@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import kotlinx.coroutines.channels.Channel
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
@@ -30,10 +31,11 @@ internal class SynthPair(val active: MusicSynth, val fading: MusicSynth?)
 /**
  * An equal-power cross-fade from [SynthPair.fading] to [SynthPair.active] over [fadeFrames], on the render thread
  * only. A new pair restarts the fade; [finished] names the pair whose fade has ended, for the composer thread to drop
- * the outgoing synth. Allocates nothing while rendering.
+ * the outgoing synth. Both synths write [channels] interleaved channels, and every channel takes the same gains.
+ * Allocates nothing while rendering.
  */
-internal class GenreFade(private val fadeFrames: Long) {
-    private val scratch = FloatArray(2 * FADE_CHUNK_FRAMES)
+internal class GenreFade(private val fadeFrames: Long, private val channels: Int = 2) {
+    private val scratch = FloatArray(channels * FADE_CHUNK_FRAMES)
     private var pair: SynthPair? = null
     private var position = 0L
     private val stepSin = sin(PI / 2 / fadeFrames)
@@ -85,7 +87,8 @@ internal class GenreFade(private val fadeFrames: Long) {
         var gIn = sin(angle)
         var gOut = cos(angle)
         for (i in 0 until n) {
-            val o = 2 * (offset + i)
+            val o = channels * (offset + i)
+            val s = channels * i
             val a: Float
             val b: Float
             if (position + i >= fadeFrames) {
@@ -95,8 +98,7 @@ internal class GenreFade(private val fadeFrames: Long) {
                 a = gIn.toFloat()
                 b = gOut.toFloat()
             }
-            out[o] = out[o] * a + scratch[2 * i] * b
-            out[o + 1] = out[o + 1] * a + scratch[2 * i + 1] * b
+            for (c in 0 until channels) out[o + c] = out[o + c] * a + scratch[s + c] * b
             val nextIn = gIn * stepCos + gOut * stepSin
             gOut = gOut * stepCos - gIn * stepSin
             gIn = nextIn
@@ -116,6 +118,8 @@ internal class GenreDeck(
     private val seed: Long,
     private val sampleRate: Int,
     private val options: ComposerOptions,
+    /** The speakers every synth this deck makes writes, so two genres cross-fading share one output. */
+    private val layout: ChannelLayout = ChannelLayout.Stereo,
 ) {
     /** The genre playing, or fading in. */
     @Volatile
@@ -130,8 +134,8 @@ internal class GenreDeck(
     private var leaving: MusicComposer? = null
 
     @Volatile
-    private var synths = SynthPair(start.createSynth(sampleRate), null)
-    private val fade = GenreFade((GENRE_FADE_SECONDS * sampleRate).toLong())
+    private var synths = SynthPair(start.createSynth(sampleRate, layout), null)
+    private val fade = GenreFade((GENRE_FADE_SECONDS * sampleRate).toLong(), layout.channels)
     private val requests = Channel<MusicGenre>(Channel.CONFLATED)
     private val recall = MeshRecall()
 
@@ -194,7 +198,7 @@ internal class GenreDeck(
         val incoming = next.createComposer(seed, sampleRate, options)
         incoming.origin = composer.origin
         recall.replayInto(incoming, nowMillis)
-        val synth = next.createSynth(sampleRate).also { it.headphones = headphones }
+        val synth = next.createSynth(sampleRate, layout).also { it.headphones = headphones }
         Log.i(TAG, "genre ${genre.id} -> ${next.id}")
         leaving = composer
         composer = incoming

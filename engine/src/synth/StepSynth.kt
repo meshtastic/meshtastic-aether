@@ -1,5 +1,6 @@
 package org.meshtastic.aether.synth
 
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.MusicSynth
@@ -15,15 +16,26 @@ import kotlin.math.tanh
  *
  * A 24-voice pool of drums, bass, plucks, bells, stabs and supersaw pads with a hi-hat choke group, kick sidechain on
  * the pads and echo bus, a stereo ping-pong delay, a reverb, and bus limiting; [tuning] sets each genre's sound.
+ * It writes [layout]'s channels through a [SpeakerBus]: in surround the voices are placed by bearing, the ping-pong
+ * delay and the reverb fill the front and rear, and the bus drive saturates each speaker on its own.
  * [render] allocates nothing and injects [DENORMAL_FLOOR] into delay feedback paths.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynth {
-    private val voices = Array(VOICE_COUNT) { StepVoice(sampleRate, tuning.voiceSeed + it * VOICE_SEED_STRIDE, tuning) }
+class StepSynth(
+    val sampleRate: Int,
+    private val tuning: StepTuning,
+    override val layout: ChannelLayout = ChannelLayout.Stereo,
+) : MusicSynth {
+    private val channels = layout.channels
+    private val bus = SpeakerBus(sampleRate, layout, MAX_CHUNK)
+    private val panner = SpeakerPanner(layout)
+    private val voices = Array(VOICE_COUNT) {
+        StepVoice(sampleRate, tuning.voiceSeed + it * VOICE_SEED_STRIDE, tuning, panner)
+    }
     private val notes = NoteQueue(NOTE_RING, PENDING_NOTES)
     private val controls = TextureQueue(CONTROL_RING, PENDING_CONTROLS)
     private val texture = SmoothedTexture(sampleRate)
-    private val limiter = PeakLimiter(sampleRate)
+    private val limiter = PeakLimiter(sampleRate, channels)
     private val reverb = Reverb(sampleRate)
 
     // Stereo dotted-8th / quarter-note ping-pong delay with filtered feedback.
@@ -35,8 +47,13 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
     private val delayFilterR = Svf()
 
     private val mono = FloatArray(MAX_CHUNK)
-    private val dryL = FloatArray(MAX_CHUNK)
-    private val dryR = FloatArray(MAX_CHUNK)
+    private val dryL = bus.dry[0]
+    private val dryR = bus.dry[1]
+
+    // In surround the ducked voices keep a bus per speaker too, so the sidechain can pump them after placement.
+    private val duckBus = Array(if (bus.isSurround) channels else 0) { FloatArray(MAX_CHUNK) }
+    private val rearWet = if (bus.isSurround) FloatArray(2 * MAX_CHUNK) else null
+    private val beds = SpeakerBus.Beds()
     private val duckL = FloatArray(MAX_CHUNK)
     private val duckR = FloatArray(MAX_CHUNK)
     private val sendBus = FloatArray(MAX_CHUNK)
@@ -44,7 +61,7 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
     private val wetR = FloatArray(MAX_CHUNK)
     private val earL = FloatArray(MAX_CHUNK)
     private val earR = FloatArray(MAX_CHUNK)
-    private val limited = FloatArray(2)
+    private val frame = FloatArray(channels)
 
     private var nowFrame = 0L
     private val dropped = AtomicInt(0)
@@ -66,6 +83,7 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
         delayFilterL.setFq((tuning.delayLpHz / sampleRate).toFloat(), DELAY_LP_Q)
         delayFilterR.setFq((tuning.delayLpHz / sampleRate).toFloat(), DELAY_LP_Q)
         texture.applyNow()
+        reverb.rear = rearWet
     }
 
     override fun schedule(output: ComposerOutput) {
@@ -134,8 +152,8 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
         texture.ease(n)
         easeOutputMode(n)
 
-        dryL.fill(0f, 0, n)
-        dryR.fill(0f, 0, n)
+        bus.clear(n)
+        for (d in duckBus) d.fill(0f, 0, n)
         duckL.fill(0f, 0, n)
         duckR.fill(0f, 0, n)
         sendBus.fill(0f, 0, n)
@@ -160,7 +178,10 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
         val sg = v.send * g
         val outL = if (v.isDuckTarget) duckL else dryL
         val outR = if (v.isDuckTarget) duckR else dryR
-        if (binauralMix > 0f && v.kind != Voice.Kick && v.kind != Voice.Sub) {
+        if (bus.isSurround) {
+            bus.addPlaced(mono, n, v.gains, g, if (v.isDuckTarget) duckBus else bus.dry)
+            for (i in 0 until n) sendBus[i] += mono[i] * sg
+        } else if (binauralMix > 0f && v.kind != Voice.Kick && v.kind != Voice.Sub) {
             v.binaural.process(mono, n, v.lateral, earL, earR)
             val m = binauralMix
             for (i in 0 until n) {
@@ -202,16 +223,25 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
             sidechainEnv *= sidechainDecay
             if (sidechainEnv < MIX_SNAP) sidechainEnv = 0f
 
-            val l = dryL[i] + (duckL[i] + wetL[i] * wet + tapL * delayReturn) * duckGain
-            val r = dryR[i] + (duckR[i] + wetR[i] * wet + tapR * delayReturn) * duckGain
-            val satL = tanh((l * tuning.busDrive).toDouble()).toFloat() * tuning.masterGain
-            val satR = tanh((r * tuning.busDrive).toDouble()).toFloat() * tuning.masterGain
-            limiter.process(satL, satR, limited)
-            val o = (offset + i) * 2
-            out[o] = limited[0]
-            out[o + 1] = limited[1]
+            if (rearWet == null) {
+                val l = dryL[i] + (duckL[i] + wetL[i] * wet + tapL * delayReturn) * duckGain
+                val r = dryR[i] + (duckR[i] + wetR[i] * wet + tapR * delayReturn) * duckGain
+                frame[0] = saturate(l)
+                frame[1] = saturate(r)
+            } else {
+                for (c in 0 until channels) bus.dry[c][i] += duckBus[c][i] * duckGain
+                beds.wetLeft = (wetL[i] * wet + tapL * delayReturn) * duckGain
+                beds.wetRight = (wetR[i] * wet + tapR * delayReturn) * duckGain
+                beds.rearLeft = (rearWet[2 * i] * wet + tapL * delayReturn) * duckGain
+                beds.rearRight = (rearWet[2 * i + 1] * wet + tapR * delayReturn) * duckGain
+                bus.surround(i, frame, beds, 1f)
+                for (c in 0 until channels) frame[c] = saturate(frame[c])
+            }
+            limiter.processFrame(frame, 0, out, (offset + i) * channels)
         }
     }
+
+    private fun saturate(x: Float): Float = tanh((x * tuning.busDrive).toDouble()).toFloat() * tuning.masterGain
 
     companion object {
         const val VOICE_COUNT = 24

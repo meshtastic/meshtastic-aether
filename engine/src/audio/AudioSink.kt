@@ -1,6 +1,9 @@
 package org.meshtastic.aether.audio
 
-/** Fills [out] with [frames] interleaved stereo float frames. Never allocates; runs on a thread the sink owns. */
+/**
+ * Fills [out] with [frames] interleaved float frames, two channels each unless the renderer was made for a surround
+ * [ChannelLayout]. Never allocates; runs on a thread the sink owns.
+ */
 fun interface BlockRenderer {
     fun render(out: FloatArray, frames: Int)
 }
