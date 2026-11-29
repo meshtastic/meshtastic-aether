@@ -1,5 +1,6 @@
 package org.meshtastic.aether.dub
 
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Voice
@@ -9,6 +10,7 @@ import org.meshtastic.aether.synth.FmPair
 import org.meshtastic.aether.synth.PolyBlepOsc
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.SineOsc
+import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
 import org.meshtastic.aether.synth.clamp
 import org.meshtastic.aether.synth.semitonesToRatio
@@ -141,7 +143,11 @@ private fun normCutoff(hz: Double, sampleRate: Double): Float =
     clamp(hz / sampleRate, MIN_CUTOFF, MAX_CUTOFF).toFloat()
 
 /** One polyphonic slot for [DubSynth]; allocates nothing in [render]. */
-internal class DubVoice(private val sampleRate: Int, seed: Int) {
+internal class DubVoice(
+    private val sampleRate: Int,
+    seed: Int,
+    private val panner: SpeakerPanner = SpeakerPanner(ChannelLayout.Stereo),
+) {
     private val sr = sampleRate.toDouble()
     private val rng = Rng(seed)
     private val env = Adsr(sampleRate)
@@ -165,6 +171,9 @@ internal class DubVoice(private val sampleRate: Int, seed: Int) {
         private set
     var panRight = 1f
         private set
+
+    /** The note's gain on each speaker of the synth's layout, from its azimuth or pan. */
+    val gains = FloatArray(panner.layout.channels)
     var send = 0f
         private set
     var age = 0L
@@ -226,6 +235,7 @@ internal class DubVoice(private val sampleRate: Int, seed: Int) {
         panLeft = cos(angle)
         panRight = sin(angle)
         lateral = (pan / Ornaments.MAX_PAN).coerceIn(-1f, 1f)
+        panner.gains(note.azimuth, pan, gains)
         binaural.reset()
         send = clamp(note.reverbSend, 0f, 1f)
         filter.reset()

@@ -147,7 +147,7 @@ internal class WeatherGestures(private val score: Score, private val mood: MeshM
             val velocity = min(GUST_MAX_VELOCITY, GUST_VELOCITY + GUST_VELOCITY_PER_MPS * delta)
             val gust = NoteEvent(
                 nowFrame, Voice.Breath, Ornaments.BREATH_HZ, velocity, nodes.panOf(node), GUST_SEND,
-                score.sec(GUST_SECONDS), GUST_BRIGHTNESS, node,
+                score.sec(GUST_SECONDS), GUST_BRIGHTNESS, node, nodes.azimuthOf(node),
             )
             if (score.emit(gust)) lastGustMs = ms
         }

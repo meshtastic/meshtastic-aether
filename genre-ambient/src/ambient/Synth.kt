@@ -1,4 +1,5 @@
 package org.meshtastic.aether.ambient
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.MusicSynth
@@ -11,6 +12,8 @@ import org.meshtastic.aether.synth.PitchShifter
 import org.meshtastic.aether.synth.Reverb
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.SmoothedTexture
+import org.meshtastic.aether.synth.SpeakerBus
+import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
 import org.meshtastic.aether.synth.TextureQueue
 import kotlin.concurrent.atomics.AtomicInt
@@ -25,8 +28,12 @@ import kotlin.math.exp
  * a full ring drops the event. The render path allocates nothing. Time is the count of frames rendered so far.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class Synth(val sampleRate: Int) : MusicSynth {
-    private val voices = Array(VOICE_COUNT) { SynthVoice(sampleRate, VOICE_SEED + it * VOICE_SEED_STRIDE) }
+class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLayout.Stereo) : MusicSynth {
+    private val bus = SpeakerBus(sampleRate, layout, MAX_CHUNK)
+    private val channels = layout.channels
+    private val voices = Array(VOICE_COUNT) {
+        SynthVoice(sampleRate, VOICE_SEED + it * VOICE_SEED_STRIDE, SpeakerPanner(layout))
+    }
 
     private val notes = NoteQueue(NOTE_RING, PENDING_NOTES)
     private val controls = TextureQueue(CONTROL_RING, PENDING_CONTROLS)
@@ -43,7 +50,7 @@ class Synth(val sampleRate: Int) : MusicSynth {
 
     private val texture = SmoothedTexture(sampleRate)
 
-    private val limiter = PeakLimiter(sampleRate)
+    private val limiter = PeakLimiter(sampleRate, layout.channels)
     private val reverb = Reverb(sampleRate)
     private val ensemble = Ensemble(sampleRate)
     private val shifter = PitchShifter(sampleRate)
@@ -51,15 +58,17 @@ class Synth(val sampleRate: Int) : MusicSynth {
     private val noiseFilter = Svf()
 
     private val mono = FloatArray(MAX_CHUNK)
-    private val dryL = FloatArray(MAX_CHUNK)
-    private val dryR = FloatArray(MAX_CHUNK)
+    private val dryL = bus.dry[0]
+    private val dryR = bus.dry[1]
     private val padL = FloatArray(MAX_CHUNK)
     private val padR = FloatArray(MAX_CHUNK)
     private val sendBus = FloatArray(MAX_CHUNK)
     private val wetL = FloatArray(MAX_CHUNK)
     private val wetR = FloatArray(MAX_CHUNK)
     private val shifted = FloatArray(2)
-    private val limited = FloatArray(2)
+    private val rearWet = if (bus.isSurround) FloatArray(2 * MAX_CHUNK) else null
+    private val frame = FloatArray(channels)
+    private val beds = SpeakerBus.Beds()
     private val earL = FloatArray(MAX_CHUNK)
     private val earR = FloatArray(MAX_CHUNK)
 
@@ -84,6 +93,7 @@ class Synth(val sampleRate: Int) : MusicSynth {
         voices.filter { it.active && !it.isFading }.map { it.pitchHz }.toDoubleArray()
 
     init {
+        reverb.rear = rearWet
         noiseFilter.setFq((NOISE_CUTOFF_HZ / sampleRate).toFloat(), NOISE_Q)
         reverb.inputGain = INPUT_GAIN
         texture.applyNow()
@@ -153,8 +163,7 @@ class Synth(val sampleRate: Int) : MusicSynth {
         texture.ease(n)
         easeOutputMode(n)
 
-        dryL.fill(0f, 0, n)
-        dryR.fill(0f, 0, n)
+        bus.clear(n)
         padL.fill(0f, 0, n)
         padR.fill(0f, 0, n)
         sendBus.fill(0f, 0, n)
@@ -188,6 +197,9 @@ class Synth(val sampleRate: Int) : MusicSynth {
                 padR[i] += mono[i] * gr
                 sendBus[i] += mono[i] * sg
             }
+        } else if (bus.isSurround) {
+            bus.addPlaced(mono, n, v.gains, g)
+            for (i in 0 until n) sendBus[i] += mono[i] * sg
         } else if (binauralMix > 0f) {
             v.binaural.process(mono, n, v.lateral, earL, earR)
             val m = binauralMix
@@ -231,10 +243,19 @@ class Synth(val sampleRate: Int) : MusicSynth {
             shifter.process(wetL[i], wetR[i], shifted)
             val l = dryL[i] + padL[i] + wetL[i] * wet + shifted[0] * sh
             val r = dryR[i] + padR[i] + wetR[i] * wet + shifted[1] * sh
-            limiter.process(l * MASTER_GAIN, r * MASTER_GAIN, limited)
-            val o = (offset + i) * 2
-            out[o] = limited[0]
-            out[o + 1] = limited[1]
+            if (rearWet == null) {
+                frame[0] = l * MASTER_GAIN
+                frame[1] = r * MASTER_GAIN
+            } else {
+                beds.bedLeft = padL[i]
+                beds.bedRight = padR[i]
+                beds.wetLeft = wetL[i] * wet + shifted[0] * sh
+                beds.wetRight = wetR[i] * wet + shifted[1] * sh
+                beds.rearLeft = rearWet[2 * i] * wet
+                beds.rearRight = rearWet[2 * i + 1] * wet
+                bus.surround(i, frame, beds, MASTER_GAIN)
+            }
+            limiter.processFrame(frame, 0, out, (offset + i) * channels)
         }
     }
 

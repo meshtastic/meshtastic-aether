@@ -1,5 +1,6 @@
 package org.meshtastic.aether.house
 
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
@@ -16,5 +17,6 @@ object HouseGenre : MusicGenre {
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         HouseComposer(seed, sampleRate, options.pinFormFull)
 
-    override fun createSynth(sampleRate: Int): MusicSynth = StepSynth(sampleRate, HouseTuning)
+    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth =
+        StepSynth(sampleRate, HouseTuning, layout)
 }

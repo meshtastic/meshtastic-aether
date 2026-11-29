@@ -12,6 +12,7 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.FrameTime
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.GeoPoint
@@ -34,8 +35,11 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** A synth that renders a constant [level] on both channels. */
-private class LevelSynth(private val level: Float) : MusicSynth {
+/** A synth that renders a constant [level] on every channel of [layout]. */
+private class LevelSynth(
+    private val level: Float,
+    override val layout: ChannelLayout = ChannelLayout.Stereo,
+) : MusicSynth {
     override var headphones = false
     override val droppedNotes = 0
     var rendered = 0L
@@ -43,7 +47,7 @@ private class LevelSynth(private val level: Float) : MusicSynth {
     override fun schedule(output: ComposerOutput) = Unit
 
     override fun render(out: FloatArray, frames: Int) {
-        out.fill(level, 0, 2 * frames)
+        out.fill(level, 0, layout.channels * frames)
         rendered += frames
     }
 }
@@ -77,7 +81,8 @@ private class LevelGenre(override val id: String, private val level: Float) : Mu
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         RecordingComposer().also { composers += it }
 
-    override fun createSynth(sampleRate: Int): MusicSynth = LevelSynth(level).also { synths += it }
+    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth =
+        LevelSynth(level, layout).also { synths += it }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -124,6 +129,22 @@ class GenreSwitchTest {
             block.copyInto(pieces, 2 * 1_000 * k)
         }
         for (i in whole.indices) assertTrue(abs(whole[i] - pieces[i]) < 1e-3f, "differs at $i")
+    }
+
+    // Regression: a fade written for two channels would mix only the front pair of a surround frame and smear the rest.
+    @Test
+    fun `a surround fade takes every channel through the same gains`() {
+        val layout = ChannelLayout.Surround71
+        val n = 2_000
+        val out = FloatArray(layout.channels * n)
+        GenreFade(n.toLong(), layout.channels).render(SynthPair(LevelSynth(0.25f, layout), LevelSynth(1f, layout)), out, n)
+        val stereo = FloatArray(2 * n)
+        GenreFade(n.toLong()).render(SynthPair(LevelSynth(0.25f), LevelSynth(1f)), stereo, n)
+        for (i in 0 until n) {
+            for (c in 0 until layout.channels) {
+                assertEquals(stereo[2 * i], out[layout.channels * i + c], 1e-6f, "frame $i channel $c")
+            }
+        }
     }
 
     @Test

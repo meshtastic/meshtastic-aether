@@ -69,7 +69,7 @@ internal class MeshPhrases(private val score: Score, private val mood: MeshMood,
                     NoteEvent(
                         nowFrame + score.sec(ROUTE_STEP_SECONDS * i), Voice.Bell,
                         Ornaments.pitchHz(node, chord, score.keyHz), ROUTE_VELOCITY, nodes.panOf(node), ROUTE_SEND,
-                        duration, ROUTE_BRIGHTNESS, node,
+                        duration, ROUTE_BRIGHTNESS, node, nodes.azimuthOf(node),
                     ),
                 )
             }
