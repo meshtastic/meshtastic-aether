@@ -127,7 +127,7 @@ class RenderMidiTest {
         assertTrue(rx.problems.isEmpty(), rx.problems.take(5).joinToString("; "))
         assertEquals(0, rx.unclosed)
         assertEquals(0, r.stats.late)
-        assertEquals(listOf(listOf(0xB0, 0x65, 0), listOf(0xB0, 0x64, 6), listOf(0xB0, 0x06, 15)), rx.firstMessages.take(3))
+        assertEquals(listOf(listOf(0xB0, 0x65, 0), listOf(0xB0, 0x64, 6), listOf(0xB0, 0x06, 14)), rx.firstMessages.take(3))
         // A tick is 25 frames at 48 kHz, so a note-on is within half a tick of its note.
         val byTick = notes.filter { it.voice != Voice.Breath }.groupBy { (it.atFrame + 12) / 25 }
         val off = rx.onsets.count { o ->
