@@ -19,8 +19,8 @@ internal expect fun ditheredGradient(): GradientShader?
 
 /**
  * The gradient in AGSL, which Skia's SkSL also reads. The noise is interleaved gradient noise, two samples summed into
- * a triangle of one code value either way, which breaks a band without a visible grain. [keepBlack] fades the noise
- * out over the darkest few code values so an OLED's black stays off.
+ * a triangle of one code value either way, which breaks a band without a visible grain. [keepBlack] turns the noise
+ * off: near black, any noise lights pixels an OLED would otherwise leave off, as the old dither tile did.
  */
 internal const val GRADIENT_SKSL = """
 uniform float4 top;
@@ -38,8 +38,7 @@ half4 main(float2 p) {
     float t = clamp(dot(p - start, d) / max(dot(d, d), 1.0), 0.0, 1.0);
     float4 c = mix(top, bottom, t);
     float n = (ign(p) + ign(p + float2(5.588238, 3.316)) - 1.0) / 255.0;
-    float lit = max(c.r, max(c.g, c.b));
-    n *= mix(1.0, smoothstep(0.0, 3.0 / 255.0, lit), keepBlack);
+    n *= 1.0 - keepBlack;
     return half4(clamp(c.rgb + n, 0.0, 1.0) * c.a, c.a);
 }
 """

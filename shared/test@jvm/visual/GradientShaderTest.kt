@@ -68,12 +68,22 @@ class GradientShaderTest {
         assertTrue(abs(mean - 11.0) < 0.5, "mean $mean")
     }
 
+    // The true-black look fades to black; dither near the bottom lit 73% of the pixels an OLED should leave off.
     @Test
-    fun `a true black look keeps black pixels off`() {
-        val ours = shaded(Color.Black, Color.Black, keepBlack = true)
+    fun `a true black look gets no dither, so its black stays off`() {
+        val top = Color(0.04f, 0.04f, 0.05f)
+        val ours = shaded(top, Color.Black, keepBlack = true)
+        val skia = render { drawRect(Brush.verticalGradient(listOf(top, Color.Black))) }
         for (y in 0 until SIDE) {
-            for (x in 0 until SIDE) assertEquals(0, code(ours[x, y]) + (ours[x, y].red * 255).roundToInt())
+            for (x in 0 until SIDE) {
+                val a = ours[x, y]
+                val b = skia[x, y]
+                assertTrue(abs(code(a) - code(b)) <= 1, "($x, $y) is ${code(a)}, Skia ${code(b)}")
+            }
         }
+        for (x in 0 until SIDE) assertEquals(0, code(ours[x, SIDE - 1]) + (ours[x, SIDE - 1].red * 255).roundToInt())
+        val row = SIDE * 3 / 4
+        assertEquals(1, (0 until SIDE).map { code(ours[it, row]) }.toSet().size, "a row without dither is one value")
     }
 
     private companion object {
