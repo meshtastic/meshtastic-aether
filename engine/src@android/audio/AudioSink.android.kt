@@ -52,15 +52,11 @@ private val MULTICHANNEL_TYPES = buildSet {
 /**
  * Whether [layout] reaches the listener as surround rather than as Android's own fold-down to stereo. True when the
  * spatializer would render it (Android 13 and later, head-tracked on supported earbuds), when an HDMI or USB output
- * reports that many channels, or, with no context to ask, when the device plays the format directly.
+ * reports that many channels. With no context to ask where audio goes, it plays stereo.
  */
 private fun takesLayout(layout: ChannelLayout, rate: Int): Boolean {
     val format = floatFormat(rate, channelMask(layout))
-    val manager = AndroidAudioRoute.context?.getSystemService(AudioManager::class.java)
-    if (manager == null) {
-        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
-            AudioTrack.isDirectPlaybackSupported(format, MEDIA_ATTRIBUTES)
-    }
+    val manager = AndroidAudioRoute.context?.getSystemService(AudioManager::class.java) ?: return false
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         val spatializer = manager.spatializer
         val spatial = spatializer.isAvailable && spatializer.isEnabled
