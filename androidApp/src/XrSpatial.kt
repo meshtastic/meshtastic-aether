@@ -269,7 +269,7 @@ internal class XrSpatial(
             Log.i(TAG, "view open, root at ${root.getPose(Space.ACTIVITY)}")
         }
         if (wasFull) {
-            val frame = current.frame()
+            val frame = current.frame(frameTimeNanos)
             val head = ArDevice.getInstance(session).state.value.devicePose
             val eye = session.scene.perceptionSpace.transformPositionTo(head.translation, root)
             mesh.build(frame, eye.x, eye.y, eye.z)

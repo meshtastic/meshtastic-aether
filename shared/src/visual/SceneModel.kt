@@ -262,15 +262,17 @@ private class Pending(
  * (glow, breath, drift, progress) is read through the functions in `SceneReadouts.kt`.
  */
 class SceneModel(internal val sampleRate: Int) {
-    /** Frame timing from the render loop; the engine reads and resets it once a minute. */
-    val frameStats = FrameStats()
-    internal val nodeBudget = NodeBudget()
+    /** Which render loop is timed, and its frames; a spatial view hands its own loop back through [FrameTiming.end]. */
+    val frameTiming = FrameTiming()
 
-    /** Takes a frame drawn at [nowNanos], for the frame log and the [NodeBudget]; every render loop calls it. */
-    fun recordFrame(nowNanos: Long) {
-        frameStats.record(nowNanos)
-        nodeBudget.record(nowNanos, orbs.size)
-    }
+    /** Frame timing from the render loop; the engine reads and resets it once a minute. */
+    val frameStats: FrameStats get() = frameTiming.stats
+
+    /**
+     * Takes a frame [loop] drew at [nowNanos], for the frame log and the [NodeBudget]; every render loop calls it, the
+     * flat scene with no [loop] and a spatial view with itself ([FrameTiming.record]).
+     */
+    fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT) = frameTiming.record(nowNanos, loop, orbs.size)
 
     private val roster = OrbRoster()
     internal val edgeSet = EdgeSet(sampleRate)

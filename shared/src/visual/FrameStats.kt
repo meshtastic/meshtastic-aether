@@ -20,8 +20,9 @@ class FrameReport(val frames: Int, val fps: Double, val p95Ms: Double, val worst
  * Frame timing for one window, recorded from the render loop without allocating. [record] takes a frame's timestamp
  * in nanoseconds; [takeReport] summarises the window and starts a new one.
  *
- * With n timestamps there are n-1 frame times. fps is (n-1) divided by the span from first to last timestamp. p95 is
- * the nearest-rank percentile: sort the frame times ascending and take the one at 1-based rank ceil(0.95 * count).
+ * With n timestamps there are n-1 frame times, fewer across a [restart]. fps is the frame times divided by their
+ * summed span, which is the span from first to last timestamp when nothing restarted. p95 is the nearest-rank
+ * percentile: sort the frame times ascending and take the one at 1-based rank ceil(0.95 * count).
  * Worst is the largest frame time. At most [CAPACITY] frame times are kept; beyond that the oldest are overwritten.
  *
  * [record] runs on the render thread and [takeReport] on another; a report taken mid-frame can be off by one frame,
@@ -30,36 +31,48 @@ class FrameReport(val frames: Int, val fps: Double, val p95Ms: Double, val worst
 class FrameStats {
     private val deltas = LongArray(CAPACITY)
     private var count = 0
-    private var firstNanos = 0L
+    private var intervals = 0
+    private var spanNanos = 0L
     private var lastNanos = 0L
+    private var running = false
     private var frames = 0
 
     fun record(nowNanos: Long) {
-        val seen = frames
-        if (seen == 0) {
-            firstNanos = nowNanos
-        } else {
-            deltas[(seen - 1) % CAPACITY] = nowNanos - lastNanos
+        if (running) {
+            val delta = nowNanos - lastNanos
+            deltas[intervals % CAPACITY] = delta
+            intervals++
+            spanNanos += delta
             if (count < CAPACITY) count++
         }
         lastNanos = nowNanos
-        frames = seen + 1
+        running = true
+        frames++
+    }
+
+    /** The next timestamp starts a new run, with no frame time back to one another clock may have read. */
+    fun restart() {
+        running = false
     }
 
     /** The window since the last call, then a reset; null when fewer than two frames were recorded. */
     fun takeReport(): FrameReport? {
         val n = count
         val total = frames
-        val span = lastNanos - firstNanos
+        val timed = intervals
+        val span = spanNanos
         frames = 0
         count = 0
+        intervals = 0
+        spanNanos = 0L
+        running = false
         if (n < 1 || span <= 0L) return null
         val sorted = deltas.copyOf(n)
         sorted.sort()
         val rank = ceil(P95 * n).toInt().coerceIn(1, n)
         return FrameReport(
             frames = total,
-            fps = (total - 1) * NANOS_PER_SECOND / span,
+            fps = timed * NANOS_PER_SECOND / span,
             p95Ms = sorted[rank - 1] / NANOS_PER_MS,
             worstMs = sorted[n - 1] / NANOS_PER_MS,
         )
