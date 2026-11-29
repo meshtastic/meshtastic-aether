@@ -1,5 +1,6 @@
 package org.meshtastic.aether.ui
 
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 
@@ -109,6 +110,11 @@ internal class Settings(private val store: KeyValueStore) {
         get() = store.get(KEY_GENRE)?.takeIf { it.isNotBlank() }
         set(value) = if (value == null) store.remove(KEY_GENRE) else store.put(KEY_GENRE, value)
 
+    /** The speakers the output is asked for when a session starts; stereo when nothing valid is saved. */
+    var speakers: ChannelLayout
+        get() = store.get(KEY_SPEAKERS)?.let(ChannelLayout::parse) ?: ChannelLayout.Stereo
+        set(value) = store.put(KEY_SPEAKERS, value.label)
+
     /** The MIDI choices; a saved value out of range reads as the nearest valid one. */
     var midi: MidiChoice
         get() = MidiChoice(
@@ -134,6 +140,7 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_MIDI_LATENCY = "midi_latency"
         const val KEY_HEADPHONES = "headphones"
         const val KEY_GENRE = "genre"
+        const val KEY_SPEAKERS = "speakers"
 
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"

@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import org.meshtastic.aether.Genres
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.log.Tally
 import org.meshtastic.aether.log.describeEvent
@@ -231,6 +232,9 @@ class AmbientEngine(
     var genre: MusicGenre
         get() = deck.genre
         set(next) = deck.request(next)
+
+    /** The speakers the output took: the ones asked for when it has them, else stereo. */
+    val layout: ChannelLayout get() = sink.layout
 
     /** The sink's playback frame: the clock the scene is drawn on. */
     fun playbackFrame(): Long = sink.playbackFrame()
