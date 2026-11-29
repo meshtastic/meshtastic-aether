@@ -487,4 +487,17 @@ class MeshDrivenSceneTest {
         assertEquals(EventLook.altitudeLift(1300, 1150), s.orb(2)!!.zOffset, 1e-6)
         assertTrue(s.orb(1)!!.zOffset > 0.0 && s.orb(2)!!.zOffset < 0.0)
     }
+
+    // Regression: the haze counted only packets that survived the capped ripple queue, so a burst that evicted plain
+    // packets read as more encrypted than it was.
+    @Test
+    fun `a burst that overflows the ripple queue still counts every packet toward the haze share`() {
+        val s = scene()
+        repeat(SceneModel.MAX_PENDING) { s.onEvent(heard(30L + it % 5), 1) }
+        repeat(SceneModel.MAX_PENDING) { s.onEvent(encrypted(10L), 1) }
+        s.update(1)
+        val share = 0.5
+        val n = 2.0 * SceneModel.MAX_PENDING
+        assertEquals(share * n / (n + 4.0), s.haze, 1e-6)
+    }
 }

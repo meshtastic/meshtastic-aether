@@ -5,4 +5,4 @@
   busy mesh or broker.
 - Distant packets echo on a mesh with the default hop limit, and a packet of unknown distance sounds at the mesh's usual
   distance.
-- An orb's height in the cloud is measured from the mesh's mean altitude, as the music's register already was.
+- An orb's place in the cloud now agrees with where the music places its node.

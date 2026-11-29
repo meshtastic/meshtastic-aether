@@ -457,7 +457,14 @@ class SceneModel(internal val sampleRate: Int) {
 
     private fun add(p: Pending) {
         pending += p
-        if (pending.size > MAX_PENDING) pending.removeAt(0)
+        if (pending.size > MAX_PENDING) countForHaze(pending.removeAt(0))
+    }
+
+    /** Counts a packet's first ripple toward the haze's share; echoes never count. */
+    private fun countForHaze(p: Pending) {
+        if (p.echo != 0) return
+        recentPackets += 1.0
+        if (p.kind == PacketKind.Encrypted) recentEncrypted += 1.0
     }
 
     /** Advances to [playbackFrame]: spawns the ripples whose frame has arrived, then ages the rest. */
@@ -521,11 +528,8 @@ class SceneModel(internal val sampleRate: Int) {
     }
 
     private fun spawn(p: Pending) {
-        if (p.echo == 0) recentPackets += 1.0
-        if (p.kind == PacketKind.Encrypted) {
-            recentEncrypted += 1.0
-            return
-        }
+        countForHaze(p)
+        if (p.kind == PacketKind.Encrypted) return
         roster.orb(p.node)?.let {
             it.lastActiveFrame = p.dueFrame
             if (p.echo == 0) OrbitalField.kick(it, p.strength)
