@@ -6,11 +6,14 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.SimulatedMeshSource
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.synth.wavBytes
+import org.meshtastic.aether.synth.wavHeader
+import org.meshtastic.aether.synth.wavHeaderBytes
 import java.io.BufferedInputStream
 import java.io.File
 import java.io.RandomAccessFile
@@ -30,6 +33,7 @@ sealed interface Command {
         val seed: Long,
         val startEpochMs: Long = START_EPOCH_MS,
         val genre: MusicGenre = Genres.default,
+        val layout: ChannelLayout = ChannelLayout.Stereo,
     ) : Command
 
     data class Analyze(val wav: String) : Command
@@ -40,13 +44,15 @@ sealed interface Command {
 }
 
 const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed] [--at <UTC instant>] " +
-    "[--genre <id>]  |  RenderWav analyze <wav>  |  RenderWav video <seconds> <out.mp4> [--nodes N] [--speed X] " +
+    "[--genre <id>] [--channels 2.0|5.1|7.1]  |  RenderWav analyze <wav>  |  " +
+    "RenderWav video <seconds> <out.mp4> [--nodes N] [--speed X] " +
     "[--seed N] [--at <UTC instant>] [--warmup S] [--fps N] [--size WxH] [--brightness 0-100] " +
     "[--genre <id>]  |  RenderWav midi <seconds> <out.mid> [--nodes N] [--speed X] [--seed N] [--at <UTC instant>] " +
     "[--range 48|2] [--layout one|two, where two needs an output per track] [--allowance S] [--genre <id>]"
 
 private const val AT_FLAG = "--at"
 private const val GENRE_FLAG = "--genre"
+private const val CHANNELS_FLAG = "--channels"
 
 /** A render takes density, hours and the output path; an optional seed follows them. */
 private const val RENDER_ARGS = 3
@@ -81,20 +87,13 @@ private fun parseRenderOrAnalyze(all: List<String>): Command {
         null
     }
     val genre = parseGenreFlag(genreValue)
-    val skip = buildSet {
-        if (at >= 0) {
-            add(at)
-            add(at + 1)
-        }
-        if (genreAt >= 0) {
-            add(genreAt)
-            add(genreAt + 1)
-        }
-    }
+    val channelsAt = all.indexOf(CHANNELS_FLAG)
+    val layout = parseChannelsFlag(if (channelsAt >= 0) all.getOrNull(channelsAt + 1) ?: "" else null)
+    val skip = listOf(at, genreAt, channelsAt).filter { it >= 0 }.flatMap { listOf(it, it + 1) }.toSet()
     val args = all.filterIndexed { i, _ -> i !in skip }
     require(args.isNotEmpty()) { USAGE }
     if (args[0] == "analyze") {
-        require(args.size == 2 && at < 0 && genreAt < 0) { USAGE }
+        require(args.size == 2 && at < 0 && genreAt < 0 && channelsAt < 0) { USAGE }
         return Command.Analyze(args[1])
     }
     require(args.size in RENDER_ARGS..RENDER_ARGS + 1) { USAGE }
@@ -108,7 +107,7 @@ private fun parseRenderOrAnalyze(all: List<String>): Command {
     } else {
         DEFAULT_SEED
     }
-    return Command.Render(density, hours, args[2], seed, startEpochMs, genre)
+    return Command.Render(density, hours, args[2], seed, startEpochMs, genre, layout)
 }
 
 private const val SAMPLE_RATE = 48_000
@@ -160,17 +159,15 @@ class RenderSummary(val frames: Long, val events: Int, val notes: Long, val nonF
 
 // The canonical 44-byte RIFF/WAVE header that wavBytes writes: 16-bit little-endian stereo PCM.
 private const val WAV_HEADER_BYTES = 44
-private const val RIFF_SIZE_OFFSET = 4L
 private const val WAVE_TAG_OFFSET = 8
 private const val TAG_LENGTH = 4
 private const val FORMAT_OFFSET = 20
 private const val CHANNELS_OFFSET = 22
 private const val SAMPLE_RATE_OFFSET = 24
 private const val BITS_OFFSET = 34
-private const val DATA_SIZE_OFFSET = 40L
 
-/** The RIFF size field counts the header after its own first 8 bytes, plus the data. */
-private const val RIFF_SIZE_HEADER_PART = 36
+/** A RIFF size is 32 bits; a longer render keeps its samples and caps the header there. */
+private const val MAX_DATA_BYTES = Int.MAX_VALUE.toLong() - 128
 private const val PCM_FORMAT = 1
 private const val BITS_PER_SAMPLE = 16
 private const val BYTES_PER_SAMPLE = 2
@@ -190,20 +187,23 @@ private class SampleHealth {
 }
 
 /** Appends samples to the WAV data chunk, converting and writing one second of audio at a time. */
-private class PcmChunkWriter(private val raf: RandomAccessFile) {
-    private val chunk = FloatArray(SAMPLE_RATE * STEREO)
+private class PcmChunkWriter(private val raf: RandomAccessFile, private val layout: ChannelLayout) {
+    private val chunk = FloatArray(SAMPLE_RATE * layout.channels)
+    private val headerBytes = wavHeaderBytes(layout)
     private var fill = 0
 
     fun add(x: Float) {
         chunk[fill++] = x
         if (fill == chunk.size) {
-            raf.write(wavBytes(chunk, SAMPLE_RATE), WAV_HEADER_BYTES, chunk.size * BYTES_PER_SAMPLE)
+            raf.write(wavBytes(chunk, SAMPLE_RATE, layout), headerBytes, chunk.size * BYTES_PER_SAMPLE)
             fill = 0
         }
     }
 
     fun flush() {
-        if (fill > 0) raf.write(wavBytes(chunk.copyOf(fill), SAMPLE_RATE), WAV_HEADER_BYTES, fill * BYTES_PER_SAMPLE)
+        if (fill > 0) {
+            raf.write(wavBytes(chunk.copyOf(fill), SAMPLE_RATE, layout), headerBytes, fill * BYTES_PER_SAMPLE)
+        }
     }
 }
 
@@ -212,16 +212,16 @@ fun render(cmd: Command.Render): RenderSummary {
     val durationMs = (cmd.hours * MILLIS_PER_HOUR).toLong()
     val events = generateEvents(cmd.density.nodes, cmd.density.speed, cmd.seed, durationMs, cmd.startEpochMs)
     val composer = cmd.genre.createComposer(cmd.seed, SAMPLE_RATE)
-    val synth = cmd.genre.createSynth(SAMPLE_RATE)
-    val header = wavBytes(FloatArray(0), SAMPLE_RATE)
-    val buf = FloatArray(BLOCK * STEREO)
+    val synth = cmd.genre.createSynth(SAMPLE_RATE, cmd.layout)
+    val channels = cmd.layout.channels
+    val buf = FloatArray(BLOCK * channels)
     var next = 0
     var notes = 0L
     val health = SampleHealth()
     RandomAccessFile(cmd.out, "rw").use { raf ->
         raf.setLength(0)
-        raf.write(header)
-        val writer = PcmChunkWriter(raf)
+        raf.write(wavHeader(0, SAMPLE_RATE, cmd.layout))
+        val writer = PcmChunkWriter(raf, cmd.layout)
         var done = 0L
         while (done < frames) {
             val n = minOf(BLOCK.toLong(), frames - done).toInt()
@@ -231,23 +231,19 @@ fun render(cmd: Command.Render): RenderSummary {
             notes += out.notes.size
             synth.schedule(out)
             synth.render(buf, n)
-            for (i in 0 until n * STEREO) {
+            for (i in 0 until n * channels) {
                 health.check(buf[i])
                 writer.add(buf[i])
             }
             done += n
         }
         writer.flush()
-        val dataBytes = frames * BYTES_PER_FRAME
-        raf.seek(RIFF_SIZE_OFFSET)
-        raf.write(le32(RIFF_SIZE_HEADER_PART + dataBytes))
-        raf.seek(DATA_SIZE_OFFSET)
-        raf.write(le32(dataBytes))
+        val dataBytes = (frames * channels * BYTES_PER_SAMPLE).coerceAtMost(MAX_DATA_BYTES).toInt()
+        raf.seek(0)
+        raf.write(wavHeader(dataBytes, SAMPLE_RATE, cmd.layout))
     }
     return RenderSummary(frames, events.size, notes, health.nonFinite, health.clipped)
 }
-
-private fun le32(v: Long): ByteArray = ByteArray(Int.SIZE_BYTES) { (v ushr (Byte.SIZE_BITS * it)).toByte() }
 
 private fun ByteArray.u8(offset: Int): Int = this[offset].toUByte().toInt()
 

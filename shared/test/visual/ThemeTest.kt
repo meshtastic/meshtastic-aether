@@ -25,7 +25,7 @@ class ThemeTest {
 
     // Regression: a 24 h cosine left 0.65 at 21:00 and 0.53 at 05:00, so evenings read as night.
     @Test
-    fun `the standard look is at full light from seven to twenty two and never leaves its floor`() {
+    fun `the default level is at full light from seven to twenty two and never leaves its floor`() {
         val std = Brightness.light(Brightness.DEFAULT)
         for (m in 7 * 60..22 * 60) assertEquals(1.0, std.dim(m), 1e-9, "minute $m")
         for (m in 0 until 1440) assertTrue(std.dim(m) >= 0.65 - 1e-9 && std.dim(m) <= 1.0 + 1e-9, "minute $m")

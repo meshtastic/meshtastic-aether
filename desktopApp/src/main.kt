@@ -150,7 +150,7 @@ fun main(args: Array<String>) {
                     ask = launch.ask,
                     midi = launch.midi,
                     prompt = launchPrompt(appArgs.toTypedArray()),
-                    genre = launch.genre ?: Genres.default,
+                    genre = launch.genre,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,

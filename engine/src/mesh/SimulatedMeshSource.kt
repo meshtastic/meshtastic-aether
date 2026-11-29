@@ -240,7 +240,7 @@ private fun snrForRssi(rssiDbm: Double): Double =
     SNR_MIN_DB + (SNR_MAX_DB - SNR_MIN_DB) * (rssiDbm - RSSI_MIN_DBM) / (RSSI_MAX_DBM - RSSI_MIN_DBM)
 private const val TEXT_DM_CHANCE = 0.25
 
-/** Text lengths: at least the minimum, plus an exponential tail with this mean, capped at the firmware's 200. */
+/** Text payload sizes: at least the minimum, plus an exponential tail with this mean, capped at the firmware's 200. */
 private const val TEXT_MIN_CHARS = 4
 private const val TEXT_MAX_CHARS = 200
 private const val TEXT_MEAN_EXTRA_CHARS = 40.0
@@ -249,8 +249,8 @@ private const val TEXT_MEAN_EXTRA_CHARS = 40.0
 private const val PRIMARY_CHANNEL_UNTIL = 0.7
 private const val SECONDARY_CHANNEL_UNTIL = 0.9
 
-/** A text's length in characters. */
-private fun textLength(rnd: Rng): Int =
+/** A text's payload size in bytes. */
+private fun textBytes(rnd: Rng): Int =
     TEXT_MIN_CHARS +
         (-ln(1.0 - rnd.nextDouble()) * TEXT_MEAN_EXTRA_CHARS).toInt().coerceAtMost(TEXT_MAX_CHARS - TEXT_MIN_CHARS)
 
@@ -458,8 +458,8 @@ class SimulatedMeshSource(
         val taken = if (!knowsHops || relays.isEmpty()) 0 else hopsTaken(link, rnd)
         val relay = if (knowsHops && taken > 0) relays[rnd.nextInt(relays.size)] else null
         val toUs = kind == PacketKind.Traceroute || (kind == PacketKind.Text && rnd.nextDouble() < TEXT_DM_CHANCE)
-        val textLength = if (kind == PacketKind.Text) textLength(rnd) else null
-        val payloadBytes = textLength ?: payloadSize(kind).let { it.min + rnd.nextInt(it.spread) }
+        val payloadBytes =
+            if (kind == PacketKind.Text) textBytes(rnd) else payloadSize(kind).let { it.min + rnd.nextInt(it.spread) }
         val channel = channelIndex(rnd)
         return MeshEvent.PacketHeard(
             from = n.num,
@@ -473,7 +473,6 @@ class SimulatedMeshSource(
             relayByte = relay?.num?.lowByte(),
             toUs = toUs,
             payloadBytes = payloadBytes,
-            textLength = textLength,
             channel = if (kind == PacketKind.Encrypted) null else channel,
         )
     }

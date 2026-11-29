@@ -1,6 +1,7 @@
 package org.meshtastic.aether.music
 
 import org.meshtastic.aether.audio.BlockRenderer
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mood.MoodSnapshot
@@ -65,12 +66,15 @@ interface MusicComposer {
 }
 
 /**
- * A sample-accurate synthesizer rendering [ComposerOutput] to interleaved stereo float blocks.
+ * A sample-accurate synthesizer rendering [ComposerOutput] to interleaved float blocks of [layout]'s channels.
  * [schedule] may be called from the composer thread while [render] runs on the audio thread; [render] allocates
  * nothing.
  */
 interface MusicSynth : NoteSink, BlockRenderer {
-    /** Places dry voices to the side of the head for headphones when true; stereo pan when false. */
+    /** The speakers [render] writes, fixed for the synth's life: stereo unless it was made for surround. */
+    val layout: ChannelLayout
+
+    /** Places dry voices to the side of the head for headphones when true; stereo pan when false. Stereo only. */
     var headphones: Boolean
 
     /** Notes dropped because a ring was full or no voice could be taken. */
@@ -88,12 +92,18 @@ interface MusicGenre {
     /** Human-readable genre name (e.g. `Ambient`). */
     val name: String
 
-    /** Short one-line description of the genre's sound. */
+    /**
+     * One short line on the genre's sound, shown under its name in the genre list: what it sounds like, never what
+     * moves it.
+     */
     val description: String
+
+    /** True while the genre is still being tuned: a release build leaves it out of the genre list. */
+    val experimental: Boolean get() = false
 
     /** Creates a fresh composer for a session with [seed] at [sampleRate]. */
     fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions = ComposerOptions()): MusicComposer
 
-    /** Creates a matching synthesizer running at [sampleRate]. */
-    fun createSynth(sampleRate: Int): MusicSynth
+    /** Creates a matching synthesizer running at [sampleRate] that writes [layout]'s channels. */
+    fun createSynth(sampleRate: Int, layout: ChannelLayout = ChannelLayout.Stereo): MusicSynth
 }

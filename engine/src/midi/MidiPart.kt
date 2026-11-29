@@ -21,11 +21,15 @@ private const val RPN_BEND_RANGE = 0x00
 private const val RPN_MPE_CONFIG = 0x06
 private const val SUSTAIN = 0x40
 
-/** MPE's lower zone: the master is channel 1 and the members are channels 2 to 16. */
+/**
+ * MPE's lower zone: the master is channel 1 and the members are channels 2 to 15. Channel 16 stays outside the zone
+ * for drums, which a zone member would play as pitched notes on the melodic patch.
+ */
 private const val MPE_MASTER = 0
-private const val MPE_MEMBERS = 15
+private const val MPE_MEMBERS = 14
+private const val MPE_DRUMS = 15
 
-/** General MIDI plays channel 10 as drums, so a plain layout leaves it out. */
+/** General MIDI plays channel 10 as drums, so a plain layout keeps it for drums and leaves it out of the members. */
 private const val GM_DRUMS = 9
 private const val CHANNELS = 16
 
@@ -97,7 +101,7 @@ internal class MidiPart(
     private val allowance = (config.releaseAllowanceSeconds * sampleRate).toLong()
     private val lead = (config.bendLeadSeconds * sampleRate).toLong()
     val channels: List<MidiChannel> = memberChannels(config).map { MidiChannel(it) }
-    private val drumChannel = MidiChannel(GM_DRUMS)
+    private val drumChannel = MidiChannel(if (config.mpe) MPE_DRUMS else GM_DRUMS)
 
     /**
      * MPE configuration on the master channel, each channel's bend range, then each bend centred: a receiver keeps the
@@ -114,7 +118,7 @@ internal class MidiPart(
     }
 
     fun play(s: Strike) {
-        if (s.note.voice.isPercussion && !config.mpe) {
+        if (s.note.voice.isPercussion) {
             start(drumChannel, s)
         } else if (!carry(s)) {
             val holder = channels.firstOrNull { it.bend == s.tuned.bend && it.sounding(s.key, s.at) != null }
