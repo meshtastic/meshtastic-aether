@@ -6,12 +6,11 @@ import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.synth.StepSynth
 
-/** A four-on-the-floor trance drive with an arpeggio the mesh writes, and breakdowns when the mesh goes quiet. */
+/** A four-on-the-floor trance drive, an arpeggio that fills in as nodes are heard, and breakdowns. */
 object TranceGenre : MusicGenre {
     override val id: String = "trance"
     override val name: String = "Trance"
-    override val description: String =
-        "A four-on-the-floor drive with an arpeggio the mesh writes, and breakdowns when it goes quiet"
+    override val description: String = "A four-on-the-floor drive, a rising arpeggio and breakdowns"
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         TranceComposer(seed, sampleRate, options.pinFormFull)

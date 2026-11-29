@@ -35,6 +35,7 @@ internal object HousePatterns {
         NodeKind.Repeater -> listOf(Voice.Bell, Voice.Glass)
         NodeKind.Tracker -> listOf(Voice.Pluck, Voice.Stab)
         NodeKind.Sensor -> listOf(Voice.Glass, Voice.Pluck)
+        NodeKind.Base -> listOf(Voice.Stab, Voice.Glass)
         NodeKind.Client -> listOf(Voice.Pluck, Voice.Bell)
     }
 

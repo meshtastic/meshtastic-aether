@@ -443,4 +443,61 @@ class MeshDrivenSceneTest {
         assertTrue(s.rotation.yawRadians.isFinite() && s.rotation.angularVelocity.isFinite())
         assertTrue((s.rotation.tiltRadians + s.rotation.wobbleRadians).isFinite())
     }
+
+    private fun encrypted(node: Long) = MeshEvent.PacketHeard(node, PacketKind.Encrypted, 5f, -80, 0, true, 0)
+
+    /** Feeds [encryptedPerSecond] encrypted and [plainPerSecond] other packets each second for [seconds]. */
+    private fun SceneModel.traffic(seconds: Int, encryptedPerSecond: Int, plainPerSecond: Int) {
+        for (t in 1..seconds) {
+            val frame = t.toLong() * sr
+            repeat(encryptedPerSecond) { onEvent(encrypted(10L + it), frame) }
+            repeat(plainPerSecond) { onEvent(heard(20L + it), frame) }
+            update(frame)
+        }
+    }
+
+    // Regression: each encrypted packet added 0.12 to a haze that decays over 8 s, so one encrypted packet a second
+    // (any busy MQTT broker) pinned it at full for good.
+    @Test
+    fun `a steady encrypted packet a second leaves the haze short of full`() {
+        val s = scene()
+        s.traffic(120, encryptedPerSecond = 1, plainPerSecond = 0)
+        assertTrue(s.haze in 0.3..0.9, "haze ${s.haze}")
+    }
+
+    @Test
+    fun `the haze follows the encrypted share of the traffic`() {
+        val all = scene().also { it.traffic(120, encryptedPerSecond = 2, plainPerSecond = 0) }
+        val half = scene().also { it.traffic(120, encryptedPerSecond = 1, plainPerSecond = 1) }
+        val none = scene().also { it.traffic(120, encryptedPerSecond = 0, plainPerSecond = 2) }
+        assertEquals(all.haze / 2, half.haze, 1e-9)
+        assertEquals(0.0, none.haze, 1e-12)
+    }
+
+    // Regression: altitude lift was measured from our own altitude, or sea level without one, so every orb on a high
+    // plateau sat at the full lift while the music measured register from the mean altitude.
+    @Test
+    fun `altitude lift is measured from the mean altitude of the nodes`() {
+        val s = scene()
+        s.onEvent(MeshEvent.NodeSeen(1, null, GeoPoint(45.001, -93.0, 1000), true, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(2, null, GeoPoint(45.002, -93.0, 1300), true, 0), 0)
+        s.at(0.0)
+        s.run(0.0, 200.0)
+        assertEquals(-EventLook.altitudeLift(1300, 1000) / 2, s.orb(1)!!.zOffset, 1e-6)
+        assertEquals(EventLook.altitudeLift(1300, 1150), s.orb(2)!!.zOffset, 1e-6)
+        assertTrue(s.orb(1)!!.zOffset > 0.0 && s.orb(2)!!.zOffset < 0.0)
+    }
+
+    // Regression: the haze counted only packets that survived the capped ripple queue, so a burst that evicted plain
+    // packets read as more encrypted than it was.
+    @Test
+    fun `a burst that overflows the ripple queue still counts every packet toward the haze share`() {
+        val s = scene()
+        repeat(SceneModel.MAX_PENDING) { s.onEvent(heard(30L + it % 5), 1) }
+        repeat(SceneModel.MAX_PENDING) { s.onEvent(encrypted(10L), 1) }
+        s.update(1)
+        val share = 0.5
+        val n = 2.0 * SceneModel.MAX_PENDING
+        assertEquals(share * n / (n + 4.0), s.haze, 1e-6)
+    }
 }

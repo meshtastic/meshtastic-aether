@@ -34,6 +34,7 @@ internal object DubPatterns {
         NodeKind.Repeater -> listOf(Voice.Stab, Voice.HiHatOpen)
         NodeKind.Tracker -> listOf(Voice.Perc, Voice.Acid)
         NodeKind.Sensor -> listOf(Voice.HiHatClosed, Voice.Perc)
+        NodeKind.Base -> listOf(Voice.Stab, Voice.Sub)
         NodeKind.Client -> listOf(Voice.Perc, Voice.HiHatClosed, Voice.Stab)
     }
 

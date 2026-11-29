@@ -14,7 +14,10 @@ enum class NodeKind {
     /** Sensor. */
     Sensor,
 
-    /** Client, client-mute, client-base and any unknown role. */
+    /** Client-base, the fixed node that relays for its favorites. */
+    Base,
+
+    /** Client, client-mute, client-hidden and any unknown role. */
     Client,
 }
 
@@ -32,6 +35,7 @@ object NodeTimbre {
         "REPEATER" -> NodeKind.Repeater
         "TRACKER", "TAK", "TAK_TRACKER" -> NodeKind.Tracker
         "SENSOR" -> NodeKind.Sensor
+        "CLIENT_BASE" -> NodeKind.Base
         else -> NodeKind.Client
     }
 

@@ -10,6 +10,7 @@ class NodeTimbreTest {
         assertEquals(NodeKind.Repeater, NodeTimbre.kindOf("REPEATER"))
         assertEquals(NodeKind.Tracker, NodeTimbre.kindOf(" tak "))
         assertEquals(NodeKind.Sensor, NodeTimbre.kindOf("SENSOR"))
+        assertEquals(NodeKind.Base, NodeTimbre.kindOf("client_base"))
         assertEquals(NodeKind.Client, NodeTimbre.kindOf(null))
         assertEquals(NodeKind.Client, NodeTimbre.kindOf("CLIENT_MUTE"))
     }

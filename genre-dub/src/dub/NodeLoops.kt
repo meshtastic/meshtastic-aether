@@ -33,7 +33,7 @@ internal class NodeLoop(val node: Long, val voice: Voice, var energy: Float) {
     }
 }
 
-/** The mesh as the drummer: every node that speaks gets a loop of its own length, and quiet loops fade away. */
+/** Node loops: every node that speaks gets a loop of its own length, and quiet loops fade away. */
 internal class NodeLoops {
     private val loops = LinkedHashMap<Long, NodeLoop>()
 

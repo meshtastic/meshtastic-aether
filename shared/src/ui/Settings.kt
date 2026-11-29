@@ -1,9 +1,5 @@
 package org.meshtastic.aether.ui
 
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
@@ -175,26 +171,4 @@ private const val MQTT_PARTS = 6
 private fun decodeSerial(parts: List<String>): LinkChoice.Serial? {
     val path = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: return null
     return LinkChoice.Serial(path, parts.getOrNull(2)?.takeIf { it.isNotBlank() } ?: path)
-}
-
-/**
- * A cancelable countdown in whole seconds. [tick] is called once a second; it returns true exactly once, on the
- * tick that reaches zero, and never after [cancel].
- */
-internal class Countdown(private val total: Int) {
-    var secondsLeft by mutableIntStateOf(total)
-        private set
-
-    var cancelled by mutableStateOf(false)
-        private set
-
-    fun cancel() {
-        cancelled = true
-    }
-
-    fun tick(): Boolean {
-        if (cancelled || secondsLeft <= 0) return false
-        secondsLeft--
-        return secondsLeft == 0
-    }
 }

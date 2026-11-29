@@ -348,14 +348,13 @@ class ComposerTest {
     }
 
     @Test
-    fun `a quiet mesh brings recent nodes back as soft bell notes`() {
-        val c = malletComposer(13L, sr)
+    fun `a quiet mesh brings recent nodes back as soft notes`() {
+        val c = voicedComposer(13L, sr, (1L..3L).associateWith { Voice.Glass })
         c.advance(0, lookahead, moment(0))
         for (i in 1L..3L) c.onEvent(heard(i, atMs = t0 + i * 100))
         val run = c.drive(sr / 4L, 20 * 60)
-        val bells = run.notes.filter { it.voice == Voice.Bell }
-        assertTrue(bells.isNotEmpty(), "no memory notes in twenty quiet minutes")
-        assertTrue(bells.all { it.velocity <= 0.3f })
+        val memory = run.notes.filter { it.voice == Voice.Glass && it.node in 1L..3L && it.velocity == 0.15f }
+        assertTrue(memory.isNotEmpty(), "no memory notes in twenty quiet minutes")
     }
 
     @Test
@@ -363,8 +362,8 @@ class ComposerTest {
         val c = malletComposer(13L, sr)
         c.advance(0, lookahead, moment(0))
         for (s in 0 until 600) for (k in 0 until 3) c.onEvent(heard(1L + k, atMs = t0 + s * 1000L + k * 300))
-        val bells = c.drive(sr / 4L, 600).notes.filter { it.voice == Voice.Bell }
-        assertTrue(bells.isEmpty())
+        val memory = c.drive(sr / 4L, 600).notes.filter { it.node in 1L..3L && it.velocity == 0.15f }
+        assertTrue(memory.isEmpty())
     }
 
     @Test
@@ -562,7 +561,8 @@ class ComposerTest {
     fun `an echo after a resolved relay plays the relay's pitch and the later echo the source's`() {
         val source = 1000L
         val relay = (2000L..2255L).first { hzOf(it, malletComposer(24L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) != hzOf(source, malletComposer(24L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) }
-        val c = malletComposer(24L, sr)
+        // The relay sings, so its answer stays out of the Mallet echoes.
+        val c = voicedComposer(24L, sr, mapOf(relay to Voice.Choir))
         c.advance(0, lookahead, moment(0))
         c.know(source, relay)
         c.onEvent(link(source, relay = (relay and 0xFF).toInt()))

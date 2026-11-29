@@ -32,8 +32,8 @@ internal fun transportNamed(name: String?): Transport? =
 private const val LEGACY_WEBSOCKET = "WebSocket"
 
 /**
- * The kind the connect screen opens on: the pending link's while its countdown runs, else the one last chosen, else the
- * first real link the platform offers, Network.
+ * The kind the connect screen opens on: a deep link's while it asks, else the one last chosen, else the first real
+ * link the platform offers, Network.
  */
 internal fun initialTransport(kinds: List<Transport>, pending: Transport?, lastChosen: Transport?): Transport =
     pending?.takeIf { it in kinds } ?: lastChosen?.takeIf { it in kinds } ?: kinds.first()

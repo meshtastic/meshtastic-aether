@@ -34,9 +34,21 @@ class PaletteTest {
     }
 
     @Test
+    fun `a client base sings in choir or bowed`() {
+        assertEquals(setOf(Voice.Choir, Voice.Bowed), voices("CLIENT_BASE"))
+    }
+
+    // Regression: the Choir was built but no family held it, so no node ever sang.
+    @Test
+    fun `the choir sits in a family`() {
+        val held = Family.entries.flatMap { it.voices }.toSet()
+        assertTrue(Voice.Choir in held)
+    }
+
+    @Test
     fun `client roles and an unknown role play marimba bell mallet or bowed`() {
         val client = setOf(Voice.Marimba, Voice.Bell, Voice.Mallet, Voice.Bowed)
-        for (role in listOf("CLIENT", "CLIENT_MUTE", "CLIENT_BASE", "CLIENT_HIDDEN", null, "", "SOMETHING_NEW")) {
+        for (role in listOf("CLIENT", "CLIENT_MUTE", "CLIENT_HIDDEN", null, "", "SOMETHING_NEW")) {
             assertEquals(client, voices(role), "role $role")
         }
     }

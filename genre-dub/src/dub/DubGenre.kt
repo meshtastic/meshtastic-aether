@@ -5,11 +5,11 @@ import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicSynth
 
-/** A slow dub pulse the mesh drums on: packet hits, phasing node loops and long echoes. */
+/** A slow dub pulse with packet hits, phasing node loops and long echoes. */
 object DubGenre : MusicGenre {
     override val id: String = "dub"
     override val name: String = "Dub"
-    override val description: String = "A slow pulse the mesh drums on, with phasing node loops and long echoes"
+    override val description: String = "A slow pulse, phasing loops and long echoes"
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         DubComposer(seed, sampleRate, options.pinFormFull)

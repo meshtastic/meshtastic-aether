@@ -36,7 +36,7 @@ private fun stepFramesAt(sampleRate: Int, bpm: Double): Double =
     sampleRate.toDouble() * SECONDS_PER_MINUTE / (bpm * HousePatterns.STEPS_PER_BEAT)
 
 /**
- * Pure, deterministic melodic house: a warm, steady groove under a melody the mesh writes.
+ * Pure, deterministic melodic house: a warm, steady groove under a melody packets write.
  *
  * The groove is fixed: a round kick on every beat, closed hats and a shaker, a clap on two and four and a rolling
  * bassline, at 118 to 124 BPM with a light shuffle, under warm pads on the shared [Harmony]'s chords, which change
@@ -78,7 +78,7 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
     /** Current tempo in beats per minute. */
     val currentBpm: Double get() = bpm
 
-    /** The melody the mesh has written so far. */
+    /** The melody packets have written so far. */
     internal val melody: HouseMelody get() = cast.melody
 
     override fun moodSnapshot(): MoodSnapshot = snapshot

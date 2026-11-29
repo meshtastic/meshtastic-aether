@@ -22,7 +22,13 @@ internal class SceneRotation {
     private var easedPeriod = RotationTargets.NEUTRAL_PERIOD_SECONDS
     private var easedTilt = RotationTargets.NEUTRAL_TILT_DEGREES
     private var easedWobble = RotationTargets.NEUTRAL_WOBBLE_DEGREES
-    private var impulse = 0.0
+
+    /** The 0..1 packet impulse as of the last [kick] or [step]. */
+    var impulse = 0.0
+        private set
+
+    /** Packets that kicked, decayed by the impulse's own time constant: the recent rate the next kick is scaled by. */
+    private var recentKicks = 0.0
 
     /** The eased gravity, 0..1 once eased; see [easeGravity]. */
     var gravity = ParamValues.NEUTRAL_GRAVITY
@@ -32,9 +38,15 @@ internal class SceneRotation {
     var rotation = RotationState(0.0, 2 * PI / RotationTargets.NEUTRAL_PERIOD_SECONDS, 0.0, 0.0, 1)
         private set
 
-    /** A packet adds [SceneModel.PACKET_IMPULSE] to the impulse, capped at 1.0. */
+    /**
+     * A packet adds [SceneModel.PACKET_IMPULSE] to the impulse, scaled down by the packets that kicked recently: the
+     * first packet on a quiet mesh moves it the full step, and a steady rate settles at `k / (1 + k)` of full (k is the
+     * recent kicks times the step), so a busy mesh still turns faster than a calm one instead of pinning at 1.0.
+     */
     fun kick() {
-        impulse = (impulse + SceneModel.PACKET_IMPULSE).coerceAtMost(1.0)
+        val step = SceneModel.PACKET_IMPULSE / (1 + SceneModel.PACKET_IMPULSE * recentKicks)
+        impulse = (impulse + step).coerceAtMost(1.0)
+        recentKicks += 1.0
     }
 
     fun step(dtSeconds: Double, p: ParamValues) {
@@ -47,7 +59,9 @@ internal class SceneRotation {
         easedPeriod = exp(ln(easedPeriod) + (ln(period) - ln(easedPeriod)) * ease)
         if (p.tiltDegrees.isFinite()) easedTilt += (p.tiltDegrees - easedTilt) * ease
         if (p.wobbleDegrees.isFinite()) easedWobble += (p.wobbleDegrees - easedWobble) * ease
-        impulse *= exp(-dtSeconds / IMPULSE_TAU_SECONDS)
+        val impulseDecay = exp(-dtSeconds / IMPULSE_TAU_SECONDS)
+        impulse *= impulseDecay
+        recentKicks *= impulseDecay
         val strength = p.directionStrength
         rotation = integrator.step(
             dtSeconds,

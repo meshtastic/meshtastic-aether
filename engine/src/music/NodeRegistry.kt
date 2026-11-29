@@ -3,7 +3,6 @@ package org.meshtastic.aether.music
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.resolveRelay
-import kotlin.math.hypot
 
 /** The nodes a composer knows: where each is, when it was last heard, and where the listener stands among them. */
 class NodeRegistry {
@@ -56,29 +55,6 @@ class NodeRegistry {
     fun panOf(node: Long): Float = Ornaments.panFor(nodes[node]?.position, reference())
 
     fun relayFor(e: MeshEvent.PacketHeard): Long? = resolveRelay(nodes.keys, e.relayByte, e.from, selfNode)
-
-    /** The nearest known node, else the resolved relay, that answers [e]. */
-    fun responder(e: MeshEvent.PacketHeard): Long? = nearestTo(e.from) ?: relayFor(e)
-
-    /** The positioned node nearest [node], other than itself and us; ties go to the lower node number. */
-    private fun nearestTo(node: Long): Long? {
-        val here = nodes[node]?.position ?: return null
-        val k = eastWestScale(here.lat)
-        var best: Long? = null
-        var bestD = Double.MAX_VALUE
-        for ((id, info) in nodes) {
-            val p = info.position
-            if (p != null && id != node && id != selfNode) {
-                val d = hypot((p.lon - here.lon) * k, p.lat - here.lat)
-                val closer = d < bestD || (d == bestD && best != null && id < best)
-                if (closer) {
-                    bestD = d
-                    best = id
-                }
-            }
-        }
-        return best
-    }
 
     /** Up to [count] nodes heard at least once, most recent first. */
     fun recentlyHeard(count: Int): List<Long> =

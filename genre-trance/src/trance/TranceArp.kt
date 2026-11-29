@@ -22,7 +22,7 @@ internal class ArpStep(val node: Long, val slot: Int, val voice: Voice, var ener
     val octave: Int get() = slot / (TrancePatterns.ARP_STEPS / 2)
 }
 
-/** The arpeggio the mesh writes: every node that speaks lights a step of its own, and quiet steps go dark. */
+/** The arpeggio heard nodes fill in: every node that speaks lights a step of its own, and quiet steps go dark. */
 internal class TranceArp {
     private val steps = arrayOfNulls<ArpStep>(TrancePatterns.ARP_STEPS)
     private val bySlotOf = HashMap<Long, Int>()

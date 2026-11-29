@@ -34,6 +34,7 @@ internal object TrancePatterns {
         NodeKind.Repeater -> listOf(Voice.Bell, Voice.Pluck)
         NodeKind.Tracker -> listOf(Voice.Pluck, Voice.Stab)
         NodeKind.Sensor -> listOf(Voice.Pluck, Voice.Glass)
+        NodeKind.Base -> listOf(Voice.Stab, Voice.Bell)
         NodeKind.Client -> listOf(Voice.Pluck, Voice.Bell, Voice.Glass)
     }
 

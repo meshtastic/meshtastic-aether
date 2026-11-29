@@ -102,7 +102,7 @@ Links per target, picked on the connect screen:
 | Web | WebSocket, Bluetooth (Chrome and Edge) |
 | All | Demo, replay |
 
-Desktop, Android (including TV) and iOS are the unattended install targets: the last demo, TCP, USB or WebSocket link is remembered and reconnects after a cancelable countdown, and audio starts on launch. Web is a demo and development target: it opens on a "tap to start" screen.
+Desktop, Android (including TV) and iOS are the unattended install targets: the last demo, TCP, USB or WebSocket link is remembered and reconnects on launch, and audio starts with it. Web is a demo and development target: it opens on a "tap to start" screen.
 
 ### Composer
 
@@ -128,7 +128,7 @@ The mesh perturbs the piece:
   - Pitch: the node number hashes to a chord-tone role (root, third, fifth, seventh, ninth) and a fixed register band, so a node keeps its place in the harmony as chords move and its notes form phrases, not leaps.
   - Timing: soft quantization to a slow grid, keeping each node's broadcast rhythm.
   - Velocity comes from SNR (range-limited), and pan from the sender's bearing relative to the connected node (center, slightly wide, if unknown).
-  - Distance comes from hops taken: direct is dry and close, each hop adds reverb send and lowpass and every third hop an echo repeat, unknown is middle distance, and via MQTT is one step further.
+  - Distance comes from hops taken: direct is dry and close, each hop adds reverb send and lowpass, an echo repeats for every three hops (rounded to nearest, at most two), unknown is the mesh's recent mean hop count (the middle distance before there is one), and via MQTT is one step further.
   - Encrypted broadcasts are a pitchless filtered breath, so other channels read as weather, not melody.
   - Variation: small timing jitter, hop echoes, and a motif that develops. Each play may redraw one of its steps (after Marbles' deja vu), the opening note stays the node's role, and the original returns every eighth play. A node keeps its role and band, so there is no octave shift or per-pitch repeat limit.
   - A text climbs through its sender's motif, an octave per pass, so each sender's messages have their own shape.
@@ -167,7 +167,7 @@ The scene is full screen, dark and on the shared clock.
 
 - Background: a slow gradient whose hue follows time of day and whose sway follows the texture (an integrated phase, so a change bends it and never jumps it), dithered by at most two code values so projectors don't band. The OLED look draws no dither, so its black stays off.
 - Nodes: soft glowing orbs placed by position relative to the connected node, with robust auto-fit (percentile bounds; far outliers such as MQTT nodes pinned to the edge), or at a position seeded from the node number when there is no position. Glow follows activity, and orbs fade when a node goes quiet. A relayout glides each orb to its new place, and the gravity layer moves each orb a little around it (`OrbitalField`).
-- Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; encrypted traffic as a faint haze.
+- Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; encrypted traffic as a faint haze that follows the encrypted share of recent packets.
 - Renderer: plain Compose Canvas on every target. Skia runtime shaders (Skiko `RuntimeEffect` on desktop, iOS and web; `RuntimeShader` on Android 33 and later) are an optional enhancement for the background.
 - Burn-in: the field drifts slowly and dims at night. OLED screens are the real risk; most projectors are not.
 - A hidden HUD (tap, click or `H`) shows a status card with link state, node count and key, and a floating toolbar with volume and brightness popouts, headphones, fullscreen, Settings (which holds the Debug Panel while a session plays) and a two-press disconnect. It follows Material 3 Expressive with the standard motion scheme, so nothing overshoots. Fullscreen is available on desktop and on Android phones and tablets (system bars), and is hidden on a TV; keep-awake runs on every target. Where the browser has WebXR the web build's toolbar adds Spatial view: the cloud around a viewer who stands on the anchor ring, in AR where the device has passthrough and VR otherwise, with orbs, edges, pulses, the ring, ripples as rings that face the viewer with the flat scene's stroke widths and dashes, and the haze as a band of glow behind the cloud. A phone's web AR session shows the same hint and camera brightness slider over the cloud as the Android AR view. On an Android XR headset the Android build adds the same view natively, in a dark Full Space with the app panel in front of the viewer and the shared spatial bar on a panel below their gaze, its brightness slider on the passthrough's opacity, and on a phone or tablet with a camera it opens it in AR over the dimmed camera image through ARCore.

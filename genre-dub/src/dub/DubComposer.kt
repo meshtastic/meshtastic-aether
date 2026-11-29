@@ -38,7 +38,7 @@ private fun stepFramesAt(sampleRate: Int, bpm: Double): Double =
     sampleRate.toDouble() * SECONDS_PER_MINUTE / (bpm * DubPatterns.STEPS_PER_BEAT)
 
 /**
- * Pure, deterministic dub: a slow, soft pulse that the mesh drums on.
+ * Pure, deterministic dub: a slow, soft pulse with packet hits over it.
  *
  * Only the pulse is fixed: a soft kick on each beat and the chord's root under each bar, at 108 to 118 BPM, with the
  * chords from the shared [Harmony] in the day's key and mode. Everything else is the mesh. A packet strikes its node's

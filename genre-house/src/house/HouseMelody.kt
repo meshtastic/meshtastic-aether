@@ -16,7 +16,7 @@ private val MOVES = intArrayOf(-2, -1, 1, 2)
 internal class MelodyNote(val node: Long, val voice: Voice, val degree: Int, val born: Long, var energy: Float)
 
 /**
- * The melody the mesh writes: two bars of 16ths, looping. A packet lands as a note on the 16th it sounds, a step or two
+ * The melody packets write: two bars of 16ths, looping. A packet lands as a note on the 16th it sounds, a step or two
  * up or down the scale from the note before it (its node picks which), so a run of packets becomes a phrase. The loop
  * repeats it, quieter each time round, and a new packet on a taken 16th replaces the note there.
  */

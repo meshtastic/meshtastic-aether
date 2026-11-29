@@ -6,11 +6,11 @@ import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.synth.StepSynth
 
-/** Melodic house: a warm, steady groove under a looping melody the mesh writes one packet at a time. */
+/** Melodic house: a warm, steady groove under a looping melody that packets add notes to. */
 object HouseGenre : MusicGenre {
     override val id: String = "house"
     override val name: String = "Melodic House"
-    override val description: String = "A warm, steady groove under a looping melody the mesh writes"
+    override val description: String = "A warm, steady groove under a looping melody"
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         HouseComposer(seed, sampleRate, options.pinFormFull)

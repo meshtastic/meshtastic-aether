@@ -38,7 +38,7 @@ private fun stepFramesAt(sampleRate: Int, bpm: Double): Double =
     sampleRate.toDouble() * SECONDS_PER_MINUTE / (bpm * TrancePatterns.STEPS_PER_BEAT)
 
 /**
- * Pure, deterministic trance: a four-on-the-floor drive with an arpeggio the mesh writes.
+ * Pure, deterministic trance: a four-on-the-floor drive with an arpeggio that fills in as nodes are heard.
  *
  * The drive is fixed: a kick on every beat, the root as an offbeat bass, open hats and a clap, at 132 to 140 BPM,
  * under supersaw pads on the shared [Harmony]'s chords. The arpeggio is the mesh: each node that speaks lights one 16th
@@ -84,7 +84,7 @@ class TranceComposer(seed: Long, private val sampleRate: Int, private val pinFor
     /** True while the drive plays, false in a breakdown. */
     val driving: Boolean get() = drive
 
-    /** The arpeggio the mesh has written so far. */
+    /** The arpeggio heard nodes have lit so far. */
     internal val arp: TranceArp get() = cast.arp
 
     override fun moodSnapshot(): MoodSnapshot = snapshot

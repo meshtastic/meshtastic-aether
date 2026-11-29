@@ -184,7 +184,7 @@ internal class PacketPhrases(
     private fun echoes(e: MeshEvent.PacketHeard, sound: PacketSound, pitch: Double, placed: Placed, deadline: Long) {
         val chord = score.chord
         val relay = nodes.relayFor(e)
-        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
+        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, score.params.meanHops)) {
             val intended = placed.anchor + score.sec(Ornaments.ECHO_DELAY_SECONDS * k)
             val at = score.slots.allocate(intended, sound.durationFrames, deadline + placed.slack) ?: break
             val viaRelay = relay != null && k % 2 == 1
@@ -209,22 +209,22 @@ internal class PacketPhrases(
     }
 
     /**
-     * 2-4 s after a packet its neighbor answers a chord-stack third or fifth above it, at most once per
-     * [ANSWER_GAP_SECONDS].
+     * 2-4 s after a relayed packet the node that relayed it answers in its own voice, a chord-stack third or fifth
+     * above it, at most once per [ANSWER_GAP_SECONDS].
      */
     private fun answer(e: MeshEvent.PacketHeard, start: Long, chord: Chord) {
         val speed = score.phraseSpeed()
         val intended = start + score.sec(Tempo.phraseSeconds(rng.range(ANSWER_MIN_SECONDS, ANSWER_MAX_SECONDS), speed))
         if (intended - lastAnswerFrame < score.sec(Tempo.phraseSeconds(ANSWER_GAP_SECONDS, speed))) return
-        val who = nodes.responder(e) ?: return
+        val who = nodes.relayFor(e) ?: return
         val base = Ornaments.pitchHz(e.from, chord, score.keyHz)
         val step = if (rng.nextDouble() < ANSWER_THIRD_CHANCE) 1 else 2
         val role = (Ornaments.role(e.from) + step).mod(Chord.ROLES)
         var hz = Ornaments.pitchHz(role, Ornaments.band(e.from), chord, score.keyHz)
         while (hz <= base) hz *= 2
         val note = NoteEvent(
-            intended, Voice.Bell, hz, ANSWER_VELOCITY, nodes.panOf(who), ANSWER_SEND, score.sec(ANSWER_SECONDS),
-            ANSWER_BRIGHTNESS, who,
+            intended, voicing.voiceOf(who), hz, ANSWER_VELOCITY, nodes.panOf(who), ANSWER_SEND,
+            score.sec(ANSWER_SECONDS), ANSWER_BRIGHTNESS, who,
         )
         if (score.emit(note)) lastAnswerFrame = intended
     }

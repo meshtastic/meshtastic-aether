@@ -30,32 +30,20 @@ internal fun defaultWebSocketUrl(secure: Boolean): String =
 
 private const val DEFAULT_HOST = "meshtastic.local"
 
-/**
- * A pending connect, shown as a banner: an automatic reconnect while [countdown] runs, or, when [confirm], a deep
- * link's connection that waits for Connect.
- */
-internal class PendingConnect(val link: LinkChoice, val countdown: Countdown, val confirm: Boolean = false) {
+/** A deep link's connection, shown as a banner that asks before connecting, until it is answered or [cancel]led. */
+@Stable
+internal class PendingConnect(val link: LinkChoice) {
     val label: String get() = link.label()
 
-    /** The seconds the countdown started with, for the progress bar. */
-    val totalSeconds: Int = countdown.secondsLeft
+    var cancelled by mutableStateOf(false)
+        private set
 
-    /** The banner line for [seconds] left. */
-    fun text(seconds: Int): String = if (confirm) question() else line("$seconds s")
-
-    /** [text] for a screen reader, with the unit spelled out. */
-    fun spoken(seconds: Int): String =
-        if (confirm) question() else line(if (seconds == 1) "1 second" else "$seconds seconds")
-
-    private fun question(): String = "Connect to $label?"
-
-    private fun line(time: String): String =
-        if (link == LinkChoice.Demo) "Starting Demo Mode in $time" else "Connecting to $label in $time"
-
-    companion object {
-        /** A deep link's [link], asked about rather than counted down. */
-        fun confirm(link: LinkChoice): PendingConnect = PendingConnect(link, Countdown(0), confirm = true)
+    fun cancel() {
+        cancelled = true
     }
+
+    /** The banner's question. */
+    fun text(): String = "Connect to $label?"
 }
 
 internal fun LinkChoice.label(): String = when (this) {
@@ -159,9 +147,9 @@ internal data class MqttEntry(
 }
 
 /**
- * What the connect screen opens with: [pending] is a saved link about to reconnect, [failure] is why the last attempt
- * did not start, [lastNetwork] (TCP or WebSocket) and [lastMqtt] prefill the Network and MQTT fields, and
- * [lastTransport] picks the pane.
+ * What the connect screen opens with: [pending] is a deep link's connection waiting for an answer, [failure] is why
+ * the last attempt did not start, [lastNetwork] (TCP or WebSocket) and [lastMqtt] prefill the Network and MQTT
+ * fields, and [lastTransport] picks the pane.
  */
 @Stable
 internal data class ConnectContext(
@@ -230,11 +218,9 @@ internal class ConnectForm(
 private const val FORM_FIELDS = 4
 
 private fun connectForm(context: ConnectContext, kinds: List<Transport>, target: ConnectTarget): ConnectForm {
-    val pending = context.pending
-    val pendingLink = pending?.link
-    // A deep link's question or a pending WebSocket fills the address; a countdown keeps the last typed one.
-    val asked = pendingLink?.takeIf { pending.confirm || it is LinkChoice.WebSocket }
-    val last = (asked ?: context.lastNetwork)?.takeIf { target.supportsTcp || it is LinkChoice.WebSocket }
+    // A deep link's question fills the address.
+    val pendingLink = context.pending?.link
+    val last = (pendingLink ?: context.lastNetwork)?.takeIf { target.supportsTcp || it is LinkChoice.WebSocket }
     val defaultAddress = if (target.supportsTcp) DEFAULT_HOST else defaultWebSocketUrl(target.secureWebSocket)
     return ConnectForm(
         host = when (last) {
@@ -281,7 +267,7 @@ internal fun ConnectScreen(
     val pending = context.pending
 
     fun cancelPending() {
-        pending?.countdown?.cancel()
+        pending?.cancel()
     }
 
     fun choose(from: Transport, link: LinkChoice) {
@@ -290,20 +276,16 @@ internal fun ConnectScreen(
     }
 
     val link = currentLink(selected, form)
-    val active = pending?.takeIf { !it.countdown.cancelled }
+    val active = pending?.takeIf { !it.cancelled }
     val fields: @Composable ColumnScope.(Boolean) -> Unit = { sideBySide ->
         LinkFields(selected, form, sideBySide, ::cancelPending, ::choose)
         if (context.failure != null && form.failureShowsOn(selected)) ErrorSurface(context.failure)
     }
     val slots = ConnectSlots(
         banner = active?.let { p ->
-            // A deep link's question connects to the link it names; a countdown's Connect now uses what is on screen.
-            val now = if (p.confirm) {
-                { choose(p.link.transport() ?: selected, p.link) }
-            } else {
-                link?.let { l -> { choose(selected, l) } }
-            }
-            { CountdownBanner(p, onNow = now) }
+            // A deep link's question connects to the link it names.
+            val connect = { choose(p.link.transport() ?: selected, p.link) }
+            { ConnectBanner(p, connect) }
         },
         heading = { PaneHeading(selected) },
         chooser = {

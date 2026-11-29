@@ -179,10 +179,9 @@ The stock M3 `Shapes` scale. Round means touchable; square means place.
 `MotionScheme.standard()`, not the expressive scheme. The piece is calm, and the expressive springs overshoot.
 
 - Take every spec from `MaterialTheme.motionScheme`: effects specs for fades, spatial specs for size and position.
-  No literal `tween()` in UI code except the countdown's linear second.
+  No literal `tween()` in UI code.
 - Nothing staggers or slides over a running scene. The HUD fades in and out.
-- `LinearWavyProgressIndicator` for the countdown and `LoadingIndicator` for scans: a slow wave is the piece's own
-  gesture.
+- `LoadingIndicator` for scans: a slow wave is the piece's own gesture.
 - Honor reduced motion where the platform reports it.
 
 ## Iconography
