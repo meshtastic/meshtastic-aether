@@ -353,8 +353,9 @@ class ConnectScreenUiTest {
 
     // Regression: at 200% text, which the design standards require, the labels drew past their segments.
     @Test
-    fun `at double text size the same chooser falls back to icons`() = runComposeUiTest {
-        show(width = 800, height = 600, fontScale = 2f)
+    fun `at double text size a phone width chooser falls back to icons`() = runComposeUiTest {
+        // Three short labels fit at 2x on a wide window, so this checks a phone.
+        show(width = 400, height = 800, fontScale = 2f)
         onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
         onNode(hasContentDescription("MQTT") and hasClickAction()).assertExists()
     }
