@@ -41,13 +41,16 @@ private const val ANSWER_SEND = 0.5f
 private const val ANSWER_SECONDS = 1.4
 private const val ANSWER_BRIGHTNESS = 0.45f
 
+/** A heard packet waiting for its slot, and for a text the notes its phrase will play. */
+private class Queued(val packet: MeshEvent.PacketHeard, val textNotes: Int)
+
 /** Where a packet's notes fell: its first note, the last one its echoes follow, and how late that one ran. */
 private data class Placed(val firstAt: Long, val anchor: Long, val slack: Long)
 
 /**
- * Each heard packet as an ornament on the free slots: a text is a phrase up the chord stack, a packet in a quiet mesh
- * its node's motif, any other one note; then its MQTT shimmer, echoes by hop count (odd ones from the relay), and a
- * neighbor's answer. Encrypted traffic is one pitchless breath.
+ * Each heard packet as an ornament on the free slots: a text is a phrase up the chord stack that shortens to one note
+ * as the mesh gets busy, a packet in a quiet mesh its node's motif, any other one note; then its MQTT shimmer, echoes
+ * by hop count (odd ones from the relay), and a neighbor's answer. Encrypted traffic is one pitchless breath.
  */
 internal class PacketPhrases(
     private val score: Score,
@@ -56,18 +59,18 @@ internal class PacketPhrases(
     private val motifs: MotifMemory,
     private val voicing: PacketVoicing,
 ) {
-    private val pending = ArrayDeque<MeshEvent.PacketHeard>()
+    private val pending = ArrayDeque<Queued>()
     private var lastAnswerFrame = Long.MIN_VALUE / 2
 
     /**
-     * Queues [e]; above [Ornaments.THIN_RATE] packets a second ([fastRate]) only a sample is kept, but every text, and
-     * encrypted packets thin from [Ornaments.BREATH_THIN_RATE].
+     * Queues [e]; above [Ornaments.THIN_RATE] packets a second ([fastRate]) only a sample is kept, and encrypted
+     * packets thin from [Ornaments.BREATH_THIN_RATE]. The rate a text is heard at sets its phrase length.
      */
     fun enqueue(e: MeshEvent.PacketHeard, fastRate: Double) {
         val limit = if (e.kind == PacketKind.Encrypted) Ornaments.BREATH_THIN_RATE else Ornaments.THIN_RATE
         val keep = fastRate <= limit || rng.nextDouble() < limit / fastRate
-        if (!keep && e.kind != PacketKind.Text) return
-        pending.addLast(e)
+        if (!keep) return
+        pending.addLast(Queued(e, if (e.kind == PacketKind.Text) Traits.textPhraseNotes(fastRate) else 1))
         if (pending.size > MAX_PENDING) pending.removeFirst()
     }
 
@@ -77,7 +80,8 @@ internal class PacketPhrases(
         val grid = score.sec(Ornaments.GRID_SECONDS)
         val it = pending.iterator()
         while (it.hasNext()) {
-            val e = it.next()
+            val queued = it.next()
+            val e = queued.packet
             val ageMs = moment.epochMillis - e.atMillis
             val arrival = nowFrame - ageMs.coerceAtLeast(-DAY_MS) * score.sampleRate / MS_PER_SECOND
             if (ageMs > DAY_MS) {
@@ -86,16 +90,16 @@ internal class PacketPhrases(
                 it.remove()
                 val onGrid = -((-arrival).floorDiv(grid)) * grid
                 val start = max(onGrid + (rng.centered() * GRID_JITTER_SECONDS * score.sampleRate).toLong(), nowFrame)
-                ornament(e, start, arrival + ttl)
+                ornament(e, start, arrival + ttl, queued.textNotes)
             }
         }
     }
 
-    private fun ornament(e: MeshEvent.PacketHeard, start: Long, deadline: Long) {
+    private fun ornament(e: MeshEvent.PacketHeard, start: Long, deadline: Long, textNotes: Int) {
         val sound = voicing.soundOf(e)
-        when (e.kind) {
-            PacketKind.Text -> textPhrase(sound, e.textLength, start)
-            PacketKind.Encrypted -> place(sound, start, Ornaments.BREATH_HZ, sound.velocity, deadline)
+        when {
+            e.kind == PacketKind.Text && textNotes > 1 -> textPhrase(sound, textNotes, start)
+            e.kind == PacketKind.Encrypted -> place(sound, start, Ornaments.BREATH_HZ, sound.velocity, deadline)
             else -> tonal(e, sound, start, deadline)
         }
     }
@@ -119,15 +123,15 @@ internal class PacketPhrases(
     }
 
     /**
-     * A text climbs through the sender's motif from the band above the key, one note per step and an octave higher on
-     * each pass, with no echoes or answer: every sender's message has its own shape.
+     * A text climbs [notes] steps through the sender's motif from the band above the key, an octave higher on each
+     * pass, with no echoes or answer: every sender's phrase has its own shape.
      */
-    private fun textPhrase(sound: PacketSound, textLength: Int?, start: Long) {
+    private fun textPhrase(sound: PacketSound, notes: Int, start: Long) {
         val chord = score.chord
         val ttl = score.sec(Ornaments.TTL_SECONDS)
         val roles = motifs.current(sound.node).roles
         var first: Long? = null
-        for (i in 0 until Traits.textPhraseNotes(textLength)) {
+        for (i in 0 until notes) {
             val intended = start + score.sec(TEXT_STEP_SECONDS * i)
             val band = minOf(1 + i / roles.size, Ornaments.BANDS - 1)
             val hz = Ornaments.pitchHz(roles[i % roles.size], band, chord, score.keyHz)
@@ -184,7 +188,7 @@ internal class PacketPhrases(
     private fun echoes(e: MeshEvent.PacketHeard, sound: PacketSound, pitch: Double, placed: Placed, deadline: Long) {
         val chord = score.chord
         val relay = nodes.relayFor(e)
-        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
+        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, score.params.meanHops)) {
             val intended = placed.anchor + score.sec(Ornaments.ECHO_DELAY_SECONDS * k)
             val at = score.slots.allocate(intended, sound.durationFrames, deadline + placed.slack) ?: break
             val viaRelay = relay != null && k % 2 == 1

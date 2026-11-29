@@ -123,16 +123,6 @@ class EventLookTest {
     }
 
     @Test
-    fun `only a long text earns more rings`() {
-        assertEquals(1, RippleLook.ringCount(PacketKind.Text, null))
-        assertEquals(1, RippleLook.ringCount(PacketKind.Text, 40))
-        assertEquals(2, RippleLook.ringCount(PacketKind.Text, 41))
-        assertEquals(2, RippleLook.ringCount(PacketKind.Text, 100))
-        assertEquals(3, RippleLook.ringCount(PacketKind.Text, 101))
-        assertEquals(1, RippleLook.ringCount(PacketKind.Telemetry, 200))
-    }
-
-    @Test
     fun `path packets draw a dashed ring and the rest a solid one`() {
         for (k in listOf(PacketKind.Routing, PacketKind.Traceroute, PacketKind.NeighborInfo)) assertEquals(RingStyle.Dashed, RippleLook.ringStyle(k))
         for (k in listOf(PacketKind.Text, PacketKind.Position, PacketKind.Telemetry, PacketKind.NodeInfo, PacketKind.Other)) {

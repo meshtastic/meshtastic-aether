@@ -37,8 +37,6 @@ sealed interface MeshEvent {
         val toUs: Boolean = false,
         /** Payload size in bytes; null when unknown. */
         val payloadBytes: Int? = null,
-        /** Length of a text message in characters (never the text itself); null for other kinds. */
-        val textLength: Int? = null,
         /** Channel index the packet arrived on; null when unknown. */
         val channel: Int? = null,
     ) : MeshEvent
@@ -113,11 +111,29 @@ sealed interface MeshEvent {
     /** Our own node, once known: the anchor every destination, pan and layout is relative to. */
     data class Self(val node: Long, val name: String?, val position: GeoPoint?, override val atMillis: Long) : MeshEvent
 
-    /** A NeighborInfo report: [node] hears each of [neighbors] directly. */
-    data class Neighbors(val node: Long, val neighbors: List<Long>, override val atMillis: Long) : MeshEvent
+    /**
+     * A NeighborInfo report: [node] hears each of [neighbors] directly, at the SNR in dB [snrDb] holds for it when the
+     * report carried one.
+     */
+    data class Neighbors(
+        val node: Long,
+        val neighbors: List<Long>,
+        override val atMillis: Long,
+        val snrDb: Map<Long, Float> = emptyMap(),
+    ) : MeshEvent
 
-    /** A traceroute route, origin first, in node numbers. */
-    data class Route(val nodes: List<Long>, override val atMillis: Long) : MeshEvent
+    /**
+     * A traceroute route, origin first, in node numbers. [snrDb] holds the SNR in dB each leg was received at, leg `i`
+     * running from `nodes[i]` to `nodes[i + 1]`, null where unknown; empty when the route carried none.
+     */
+    data class Route(val nodes: List<Long>, override val atMillis: Long, val snrDb: List<Float?> = emptyList()) :
+        MeshEvent
+
+    /**
+     * Node [by] heard node [from] directly over the air, at [snrDb] when known: an MQTT gateway's copy of a packet
+     * that took no hops to it, or that the last relay handed it. Never the packet's content.
+     */
+    data class Hearing(val from: Long, val by: Long, val snrDb: Float?, override val atMillis: Long) : MeshEvent
 }
 
 interface MeshSource {

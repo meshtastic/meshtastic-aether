@@ -8,7 +8,7 @@ java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local -
 ```
 
 - The connection comes from `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT` or `--mqtt [BROKER]` (with `--mqtt-topic ROOT`), else from the saved connection. Bluetooth needs the connect screen's scan, so a headless run uses Network, USB, MQTT or Demo Mode.
-- `--genre <id>` picks the music generator (`ambient`, the default and so far the only one). `--genre-list` prints the available genres.
+- `--genre <id>` picks the music generator (`ambient`, the default, or the experimental `dub`, `trance` and `house`). `--genre-list` prints the available genres.
 - With a MIDI output, from `--midi NAME` or saved under Settings > MIDI output, only that output plays. No sound card is opened, and the built-in synth isn't run, so it costs little. `--midi-list` prints the outputs.
 - `--stream [PORT]` serves the built-in synth over the network instead of the speakers, at `http://<this computer>:PORT/` (port 8000 when none is given). No sound card is needed. See [Stream](#stream).
 - With no MIDI output and no stream, the built-in synth plays through the speakers.
@@ -57,4 +57,4 @@ Then `systemctl --user enable --now aether` and `loginctl enable-linger $USER`, 
 
 ## A synth on the same machine
 
-Java sees ALSA hardware ports, not sequencer clients, so a software synth such as FluidSynth or Surge XT needs the `snd-virmidi` bridge: `sudo modprobe snd-virmidi`, start the synth, then `aconnect -l` to find both and `aconnect` the VirMIDI port to the synth. Name the VirMIDI port with `--midi VirMIDI`. The synth needs MPE on channels 2 to 16 with a bend range of 48 semitones; see [MIDI output](midi.md).
+Java sees ALSA hardware ports, not sequencer clients, so a software synth such as FluidSynth or Surge XT needs the `snd-virmidi` bridge: `sudo modprobe snd-virmidi`, start the synth, then `aconnect -l` to find both and `aconnect` the VirMIDI port to the synth. Name the VirMIDI port with `--midi VirMIDI`. The synth needs MPE on channels 2 to 15 (drums come on 16) with a bend range of 48 semitones; see [MIDI output](midi.md).

@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
+import kotlin.math.roundToInt
 
 /** The orbs by node number, our own node (never an orb), and whether the layout is stale. */
 internal class OrbRoster {
@@ -13,6 +14,13 @@ internal class OrbRoster {
 
     /** Set when a node joins, leaves or moves, or the origin or aspect changes; [relayout] clears it. */
     var dirty = false
+
+    /**
+     * The mean altitude of the nodes that report one (our own included), as of the last [relayout]: the reference an
+     * orb's altitude lift is measured from, as the music's register is. Null when none report one.
+     */
+    var meanAltitude: Int? = null
+        private set
 
     val orbs: Collection<Orb> get() = map.values
     val nodes: Set<Long> get() = map.keys
@@ -55,6 +63,18 @@ internal class OrbRoster {
     fun relayout(origin: GeoPoint?, aspect: Double) {
         dirty = false
         layout.layout(map.values, origin, aspect)
+        meanAltitude = meanAltitudeOf(origin)
+    }
+
+    private fun meanAltitudeOf(origin: GeoPoint?): Int? {
+        var sum = origin?.altitudeM?.toDouble() ?: 0.0
+        var n = if (origin?.altitudeM != null) 1 else 0
+        for (o in map.values) {
+            val alt = o.position?.altitudeM ?: continue
+            sum += alt
+            n++
+        }
+        return if (n == 0) null else (sum / n).roundToInt()
     }
 
     private fun newOrb(node: Long, frame: Long) = Orb(node, null, null).also { it.seenFrame = frame }

@@ -80,8 +80,35 @@ class OrnamentsTest {
     fun `echo repeats grow with distance from none when direct to two at the farthest`() {
         assertEquals(0, Ornaments.echoesFor(0, false))
         assertEquals(1, Ornaments.echoesFor(null, false))
-        assertEquals(2, Ornaments.echoesFor(8, false))
+        assertEquals(2, Ornaments.echoesFor(Ornaments.MAX_HOPS, false))
         assertEquals(2, Ornaments.echoesFor(40, false))
+    }
+
+    // Regression: one echo for every full three hops left a mesh with the default hop limit of three silent of echoes
+    // below its last hop.
+    @Test
+    fun `a packet relayed twice echoes on a mesh with the default hop limit of three`() {
+        assertEquals(0, Ornaments.echoesFor(1, false))
+        assertEquals(1, Ornaments.echoesFor(2, false))
+        assertEquals(1, Ornaments.echoesFor(3, false))
+    }
+
+    @Test
+    fun `unknown hops sound like the mesh mean once there is one`() {
+        assertEquals(Ornaments.echoesFor(1, false), Ornaments.echoesFor(null, false, meanHops = 1.2))
+        assertEquals(Ornaments.reverbSendFor(1, false), Ornaments.reverbSendFor(null, false, meanHops = 1.0), 1e-6f)
+        assertEquals(
+            Ornaments.brightnessFor(PacketKind.Position, 2, false),
+            Ornaments.brightnessFor(PacketKind.Position, null, false, meanHops = 2.0),
+            1e-6f,
+        )
+        assertEquals(Ornaments.reverbSendFor(3, false), Ornaments.reverbSendFor(null, true, meanHops = 2.0), 1e-6f)
+    }
+
+    @Test
+    fun `the farthest hop count is the firmware hop limit of seven plus the MQTT step`() {
+        assertEquals(8, Ornaments.MAX_HOPS)
+        assertEquals(Ornaments.reverbSendFor(7, true), Ornaments.reverbSendFor(Ornaments.MAX_HOPS, false))
     }
 
     @Test
@@ -109,6 +136,21 @@ class OrnamentsTest {
         assertEquals(0f, Ornaments.panFor(null, here))
         assertEquals(0f, Ornaments.panFor(here, null))
         assertEquals(0f, Ornaments.panFor(here, here))
+    }
+
+    // Regression: the stereo pan kept only east-west, so a node due south sounded like one due north.
+    @Test
+    fun `bearing tells north from south and keeps the pan as its sine`() {
+        val here = GeoPoint(45.0, 10.0)
+        assertEquals(0f, bearingFor(GeoPoint(45.5, 10.0), here), 1e-6f)
+        assertEquals(kotlin.math.PI.toFloat(), kotlin.math.abs(bearingFor(GeoPoint(44.5, 10.0), here)), 1e-6f)
+        assertEquals((kotlin.math.PI / 2).toFloat(), bearingFor(GeoPoint(45.0, 10.5), here), 1e-6f)
+        assertEquals((-kotlin.math.PI / 2).toFloat(), bearingFor(GeoPoint(45.0, 9.5), here), 1e-6f)
+        val ne = GeoPoint(45.3, 10.4)
+        assertEquals(Ornaments.panFor(ne, here), Ornaments.MAX_PAN * kotlin.math.sin(bearingFor(ne, here)), 1e-6f)
+        assertTrue(bearingFor(null, here).isNaN())
+        assertTrue(bearingFor(here, null).isNaN())
+        assertTrue(bearingFor(here, here).isNaN())
     }
 
     @Test

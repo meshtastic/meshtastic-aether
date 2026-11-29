@@ -197,16 +197,14 @@ class SpatialFrame internal constructor() {
             val width = (RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()) * SpatialLayout.METERS_PER_DP)
                 .toFloat()
             val dashes = if (rp.style == RingStyle.Dashed) DASH_COUNT else 0
-            for (ri in 0 until rp.ringCount) {
-                ring(maxR * p * (1f - RING_INSET * ri), width, color, fade * (1f - RING_FADE * ri), dashes)
-            }
+            ring(maxR * p, width, color, fade, dashes)
         }
     }
 
     private fun addEdges(scene: SceneModel, palette: AmbientPalette) {
         for (e in scene.edges) {
             if (!SpatialLayout.resolve(scene, e.a, a) || !SpatialLayout.resolve(scene, e.b, b)) continue
-            val alpha = (EDGE_ALPHA * scene.edgeFade(e) * dim).toFloat()
+            val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
             line(a, b, palette.edge, alpha)
         }
     }
@@ -387,15 +385,17 @@ class SpatialSource internal constructor(
      * in place of the flat scene's frames: a host passes its frame callback's time, else the time of the call is used.
      */
     fun frame(nowNanos: Long = opened.elapsedNow().inWholeNanoseconds): SpatialFrame {
-        recordFrame(nowNanos)
+        recordFrame(nowNanos, refreshHz = 0f)
         return advance()
     }
 
     /**
      * Times a frame the host drew at [nowNanos], on the app's UI thread; a host that draws on its own thread hands
-     * those frames over here, so the budget follows what reached the screen, and stages with [advance].
+     * those frames over here, so the budget follows what reached the screen, and stages with [advance]. [refreshHz]
+     * is the rate of the display the view draws on: a phone's AR view shares the window's ([DisplayRefresh]), while a
+     * headset or browser view passes 0 and the budget infers its rate from the frames.
      */
-    fun recordFrame(nowNanos: Long) = engine.scene.recordFrame(nowNanos, this)
+    fun recordFrame(nowNanos: Long, refreshHz: Float = 0f) = engine.scene.recordFrame(nowNanos, this, refreshHz)
 
     /** Advances the scene and returns this frame of it without timing it, for a host that times with [recordFrame]. */
     fun advance(): SpatialFrame {

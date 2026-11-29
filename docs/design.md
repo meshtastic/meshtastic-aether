@@ -72,7 +72,7 @@ One clock: the audio sample counter (a `Long`). The composer schedules every eve
 
 `MeshSource` emits app-level `MeshEvent`s, so the composer never sees protobufs:
 
-- `PacketHeard(from, kind, snr, rssi, hopsTaken?, viaMqtt, ...)` where `hopsTaken` is null when `hop_start == 0` (older firmware), meaning unknown, not direct. It also carries the destination, the relay byte, whether it was addressed to the connected node, the payload size, the text length (never the text) and the channel.
+- `PacketHeard(from, kind, snr, rssi, hopsTaken?, viaMqtt, ...)` where `hopsTaken` is null when `hop_start == 0` (older firmware), meaning unknown, not direct. It also carries the destination, the relay byte, whether it was addressed to the connected node, the payload size and the channel. A text's payload is never decoded.
 - `NodeSeen(node, name, position?, firstThisSession, role, hardware)` and `NodeGone(node)`.
 - `Environment(node, temperature?, humidity?, pressure?, wind?, lux?, wind direction, gust, lull)`.
 - `Health(node, battery, voltage, uptime)` from each node's device metrics, and `Vitals(channelUtilization?, airUtilTx?)` and `Stats` (LocalStats) from the connected node.
@@ -128,12 +128,12 @@ The mesh perturbs the piece:
   - Pitch: the node number hashes to a chord-tone role (root, third, fifth, seventh, ninth) and a fixed register band, so a node keeps its place in the harmony as chords move and its notes form phrases, not leaps.
   - Timing: soft quantization to a slow grid, keeping each node's broadcast rhythm.
   - Velocity comes from SNR (range-limited), and pan from the sender's bearing relative to the connected node (center, slightly wide, if unknown).
-  - Distance comes from hops taken: direct is dry and close, each hop adds reverb send and lowpass and every third hop an echo repeat, unknown is middle distance, and via MQTT is one step further.
+  - Distance comes from hops taken: direct is dry and close, each hop adds reverb send and lowpass, an echo repeats for every three hops (rounded to nearest, at most two), unknown is the mesh's recent mean hop count (the middle distance before there is one), and via MQTT is one step further.
   - Encrypted broadcasts are a pitchless filtered breath, so other channels read as weather, not melody.
   - Variation: small timing jitter, hop echoes, and a motif that develops. Each play may redraw one of its steps (after Marbles' deja vu), the opening note stays the node's role, and the original returns every eighth play. A node keeps its role and band, so there is no octave shift or per-pitch repeat limit.
-  - A text climbs through its sender's motif, an octave per pass, so each sender's messages have their own shape.
+  - A text climbs through its sender's motif, an octave per pass, so each sender's phrases have their own shape. The phrase is four notes in a still mesh and loses one for each third of the way the packet rate climbs to the thinning threshold, where a text is one note like any packet. Nothing in a text sets it: the payload is never decoded.
 - Density control: a fixed number of ornament slots (as in Listen to Wikipedia's 15 slots), each held for a short time. A note that can't get a slot within a short TTL is dropped, never queued indefinitely. Above an activity threshold, per-packet notes thin to a sample and the crowd parameters carry the rest.
-- Human events bend the piece. A text message triggers a phrase and, after a minimum gap, a chord change. A node seen for the first time this session gets a soft swell.
+- Human events bend the piece. A text that ends five minutes without texts triggers, after a minimum gap, a chord change; where texts are constant the chord keeps its own pace. A node seen for the first time this session gets a soft swell.
 - Quiet mesh: recently heard nodes return as soft memory notes on loop periods, and the autonomous piece carries the rest.
 
 Output is `NoteEvent(voice, pitch, velocity, pan, sends, atFrame)` and `ControlEvent`s (chord, mode, texture, layer levels). `NoteSink` is the seam, and the synth is its one implementation.
@@ -167,7 +167,7 @@ The scene is full screen, dark and on the shared clock.
 
 - Background: a slow gradient whose hue follows time of day and whose sway follows the texture (an integrated phase, so a change bends it and never jumps it), dithered by at most two code values so projectors don't band. The OLED look draws no dither, so its black stays off.
 - Nodes: soft glowing orbs placed by position relative to the connected node, with robust auto-fit (percentile bounds; far outliers such as MQTT nodes pinned to the edge), or at a position seeded from the node number when there is no position. Glow follows activity, and orbs fade when a node goes quiet. A relayout glides each orb to its new place, and the gravity layer moves each orb a little around it (`OrbitalField`).
-- Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; encrypted traffic as a faint haze.
+- Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; encrypted traffic as a faint haze that follows the encrypted share of recent packets.
 - Renderer: plain Compose Canvas on every target. Skia runtime shaders (Skiko `RuntimeEffect` on desktop, iOS and web; `RuntimeShader` on Android 33 and later) are an optional enhancement for the background.
 - Burn-in: the field drifts slowly and dims at night. OLED screens are the real risk; most projectors are not.
 - A hidden HUD (tap, click or `H`) shows a status card with link state, node count and key, and a floating toolbar with volume and brightness popouts, headphones, fullscreen, Settings (which holds the Debug Panel while a session plays) and a two-press disconnect. It follows Material 3 Expressive with the standard motion scheme, so nothing overshoots. Fullscreen is available on desktop and on Android phones and tablets (system bars), and is hidden on a TV; keep-awake runs on every target. Where the browser has WebXR the web build's toolbar adds Spatial view: the cloud around a viewer who stands on the anchor ring, in AR where the device has passthrough and VR otherwise, with orbs, edges, pulses, the ring, ripples as rings that face the viewer with the flat scene's stroke widths and dashes, and the haze as a band of glow behind the cloud. A phone's web AR session shows the same hint and camera brightness slider over the cloud as the Android AR view. On an Android XR headset the Android build adds the same view natively, in a dark Full Space with the app panel in front of the viewer and the shared spatial bar on a panel below their gaze, its brightness slider on the passthrough's opacity, and on a phone or tablet with a camera it opens it in AR over the dimmed camera image through ARCore.
@@ -185,7 +185,7 @@ A standalone repository with these modules:
 ## Testing
 
 - Listening gate: one-hour WAV renders at three densities (silent, sparse, busy), judged by ear after composer changes.
-- Composer in common tests, with expected values from music theory and this document: ornament pitches are chord tones of the current chord in the node's band; a node keeps its role across chord changes; chord changes voice-lead (held common tones); no Locrian; slots and TTL hold under a burst of 200 packets; warm-up emits no notes for a snapshot flush; `hop_start == 0` maps to unknown distance; weather scales to the rolling range; a text message triggers a chord change.
+- Composer in common tests, with expected values from music theory and this document: ornament pitches are chord tones of the current chord in the node's band; a node keeps its role across chord changes; chord changes voice-lead (held common tones); no Locrian; slots and TTL hold under a burst of 200 packets; warm-up emits no notes for a snapshot flush; `hop_start == 0` maps to unknown distance; weather scales to the rolling range; a text after a lull triggers a chord change, and constant texts do not.
 - Synth: the reverb port's tail length, decay, denormal floor and tank tap are checked; no NaN; nothing past the limiter; silence after release; no allocation in the render loop on JVM.
 - Mesh mapping: hand-built `MeshPacket`s and `FromRadio` frames (from the proto) go through both mappers, including an encrypted frame reaching `PacketHeard` as `Encrypted` and a decoded `FromRadio.packet` being ignored by the raw mapper.
 - Each target makes sound and shows the scene once; iOS runs on a Mac.

@@ -1,0 +1,1 @@
+- A Melodic House genre (`--genre house`): a warm, steady groove under a looping melody that packets add notes to. Snapshot builds list it under Experimental; releases leave it out.

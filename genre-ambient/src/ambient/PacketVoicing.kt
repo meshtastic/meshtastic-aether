@@ -70,7 +70,7 @@ internal class PacketVoicing(
     }
 
     private fun sendOf(e: MeshEvent.PacketHeard): Float {
-        val base = Ornaments.reverbSendFor(e.hopsTaken, e.viaMqtt)
+        val base = Ornaments.reverbSendFor(e.hopsTaken, e.viaMqtt, score.params.meanHops)
         val send = when {
             e.toUs -> max(0f, base - Ornaments.CALL_DRYNESS)
             e.to == Ornaments.BROADCAST -> min(1f, base + Ornaments.BROADCAST_WIDEN)
@@ -80,7 +80,7 @@ internal class PacketVoicing(
     }
 
     private fun brightnessOf(e: MeshEvent.PacketHeard, tr: NodeTraits?): Float {
-        val base = Ornaments.brightnessFor(e.kind, e.hopsTaken, e.viaMqtt)
+        val base = Ornaments.brightnessFor(e.kind, e.hopsTaken, e.viaMqtt, score.params.meanHops)
         val lifted = if (e.toUs) min(1f, base + Ornaments.CALL_BRIGHTNESS_LIFT) else base
         val power = Traits.powerBrightnessDelta(tr?.voltage, tr?.batteryPct)
         return (lifted + Traits.rssiBrightnessDelta(e.rssi) + power).coerceIn(0f, 1f)

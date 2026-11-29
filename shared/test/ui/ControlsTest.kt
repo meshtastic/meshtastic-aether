@@ -22,9 +22,21 @@ class ControlsTest {
             Key.DirectionCenter to KeyAction.ToggleOverlay,
             Key.MediaPlayPause to KeyAction.ToggleMute,
             Key.P to KeyAction.ToggleHeadphones,
+            Key.G to KeyAction.ChooseGenre,
         )
         for ((key, action) in table) assertEquals(action, keyActionFor(key), "key $key")
         for (other in listOf(Key.A, Key.Spacebar, Key.Enter, Key.DirectionLeft, Key.Zero)) assertNull(keyActionFor(other), "key $other")
+    }
+
+    @Test
+    fun `the genre key opens the HUD with the genre list only when there is a choice`() {
+        val alone = Controls(genres = listOf(TestGenre("ambient")))
+        assertFalse(alone.apply(KeyAction.ChooseGenre, fullscreen = false, canFullscreen = false).consumed)
+        assertFalse(alone.overlayOpen)
+        val two = Controls(genres = listOf(TestGenre("ambient"), TestGenre("dub", experimental = true)))
+        assertTrue(two.apply(KeyAction.ChooseGenre, fullscreen = false, canFullscreen = false).consumed)
+        assertTrue(two.overlayOpen)
+        assertTrue(two.genreListOpen)
     }
 
     @Test

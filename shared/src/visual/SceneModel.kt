@@ -148,7 +148,7 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
 
     /**
      * Eases the drawn place toward the laid-out one by [glide], the depth offset toward signal and altitude by [ease],
-     * and runs the low-battery flicker over [dtSeconds]; [refAltitude] is our own altitude.
+     * and runs the low-battery flicker over [dtSeconds]; [refAltitude] is the mean altitude of the nodes.
      */
     internal fun easeLook(dtSeconds: Double, ease: Double, glide: Double, refAltitude: Int?) {
         shownX += (x - shownX) * glide
@@ -174,7 +174,6 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
 internal data class PacketTraits(
     val viaMqtt: Boolean = false,
     val payloadBytes: Int? = null,
-    val textLength: Int? = null,
     val channel: Int? = null,
 ) {
     companion object {
@@ -196,32 +195,9 @@ class Ripple internal constructor(
 ) {
     val viaMqtt: Boolean = traits.viaMqtt
     val widthTrim: Double = RippleLook.payloadWidthTrim(traits.payloadBytes)
-    val ringCount: Int = RippleLook.ringCount(kind, traits.textLength)
     val hueDegrees: Int = RippleLook.channelHueDegrees(traits.channel)
     val style: RingStyle = RippleLook.ringStyle(kind)
     val coolMix: Float = RippleLook.mqttMix(viaMqtt)
-}
-
-/**
- * A clock that advances by `dt / scale`: changing [scale] changes the rate and never moves the value, so no phase read
- * from it jumps.
- */
-internal class PhaseClock {
-    var scale = 1.0
-        set(value) {
-            field = if (value.isFinite()) value.coerceIn(MIN_SCALE, MAX_SCALE) else 1.0
-        }
-    var seconds = 0.0
-        private set
-
-    fun advance(dtSeconds: Double) {
-        seconds += dtSeconds / scale
-    }
-
-    companion object {
-        const val MIN_SCALE = 0.25
-        const val MAX_SCALE = 4.0
-    }
 }
 
 /** Our own node: fixed at the scene centre, never an orb, and never named on screen. */
@@ -241,8 +217,14 @@ class Pulse internal constructor(
     val strength: Float,
 )
 
-/** A faint line between two nodes that fades unless it is reported again. */
-class Edge internal constructor(val a: Long, val b: Long, internal var refreshedFrame: Long)
+/**
+ * A faint line between two nodes that heard each other, fading unless heard again. [weight] is how clearly, from the
+ * SNR, [EdgeLook.MIN_WEIGHT]..1: it scales the line's light and its pull.
+ */
+class Edge internal constructor(val a: Long, val b: Long, internal var refreshedFrame: Long, weight: Double = 1.0) {
+    var weight = weight
+        internal set
+}
 
 private class PendingNote(val dueFrame: Long, val node: Long, val strength: Float)
 
@@ -270,9 +252,11 @@ class SceneModel(internal val sampleRate: Int) {
 
     /**
      * Takes a frame [loop] drew at [nowNanos], for the frame log and the [NodeBudget]; every render loop calls it, the
-     * flat scene with no [loop] and a spatial view with itself ([FrameTiming.record]).
+     * flat scene with no [loop] and a spatial view with itself ([FrameTiming.record]). [refreshHz] is the refresh rate
+     * of the display the loop draws on, or 0 when unknown; the flat scene draws on the window's ([DisplayRefresh]).
      */
-    fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT) = frameTiming.record(nowNanos, loop, orbs.size)
+    fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT, refreshHz: Float = DisplayRefresh.hz) =
+        frameTiming.record(nowNanos, loop, orbs.size, refreshHz)
 
     private val roster = OrbRoster()
     internal val edgeSet = EdgeSet(sampleRate)
@@ -319,7 +303,6 @@ class SceneModel(internal val sampleRate: Int) {
 
     private var hueTarget = 0.0
     private var padTarget = 0.0
-    private var anchorPhase = 0.0
 
     /** The mesh-driven parameters the scene is easing toward; the engine sets them with [onParams]. */
     var params: ParamValues = ParamValues.NEUTRAL
@@ -337,29 +320,20 @@ class SceneModel(internal val sampleRate: Int) {
     /** The gradient's horizontal sway, -[SWAY_WIDTH]..[SWAY_WIDTH] of the screen width. */
     val sway: Double get() = sin(swayPhase) * SWAY_WIDTH
 
-    private val cloudClock = PhaseClock()
-    internal val driftClock = PhaseClock()
-    internal val orbBreathClock = PhaseClock()
+    private val clocks = SceneClocks()
+    internal val driftClock: PhaseClock get() = clocks.drift
+    internal val orbBreathClock: PhaseClock get() = clocks.orbBreath
 
     /**
-     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath; 1.0 is neutral. Changing one
-     * never jumps its phase.
+     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath, easing toward the mood's
+     * ([ParamValues.breathPeriodScale], [ParamValues.driftPeriodScale]); 1.0 is neutral. A change never jumps a phase.
      */
-    var cloudBreathPeriodScale: Double
-        get() = cloudClock.scale
-        set(value) { cloudClock.scale = value }
-    var driftPeriodScale: Double
-        get() = driftClock.scale
-        set(value) { driftClock.scale = value }
-    var orbBreathPeriodScale: Double
-        get() = orbBreathClock.scale
-        set(value) { orbBreathClock.scale = value }
+    val cloudBreathPeriodScale: Double get() = clocks.cloud.scale
+    val driftPeriodScale: Double get() = clocks.drift.scale
+    val orbBreathPeriodScale: Double get() = clocks.orbBreath.scale
 
-    /** Anchor ring breath period scale; the linked and unlinked periods are multiplied by it. */
-    var anchorPeriodScale = 1.0
-        set(value) {
-            field = if (value.isFinite()) value.coerceIn(PhaseClock.MIN_SCALE, PhaseClock.MAX_SCALE) else 1.0
-        }
+    /** Anchor ring breath period scale, easing toward [ParamValues.anchorPeriodScale]; it multiplies both periods. */
+    val anchorPeriodScale: Double get() = clocks.anchorScale
 
     private val pending = ArrayList<Pending>()
     private val active = ArrayList<Ripple>()
@@ -370,9 +344,12 @@ class SceneModel(internal val sampleRate: Int) {
     internal var lastFrame = 0L
         private set
 
-    /** Encrypted traffic as a faint haze, 0..1. */
-    var haze = 0.0
-        private set
+    /**
+     * Encrypted traffic as a faint haze, 0..1: the encrypted share of the packets of the last few seconds, faded in by
+     * how many there were, so it follows the mix of traffic and never pins at full on a busy encrypted mesh.
+     */
+    val haze: Double get() = hazeShare.value
+    private val hazeShare = HazeShare()
 
     val orbs: Collection<Orb> get() = roster.orbs
     val pulses: List<Pulse> get() = pulseQueue.pulses
@@ -400,8 +377,12 @@ class SceneModel(internal val sampleRate: Int) {
                 anchor = Anchor(e.node)
                 e.position?.let { origin = it }
             }
-            is MeshEvent.Neighbors -> for (n in e.neighbors) edgeSet.add(e.node, n, lastFrame, roster)
-            is MeshEvent.Route -> pulseQueue.route(e, dueFrame, lastFrame, roster)
+            is MeshEvent.Neighbors -> edgeSet.neighbors(e, lastFrame, roster)
+            is MeshEvent.Route -> {
+                pulseQueue.route(e, dueFrame, lastFrame, roster)
+                edgeSet.route(e, lastFrame, roster)
+            }
+            is MeshEvent.Hearing -> edgeSet.add(e.from, e.by, lastFrame, roster, e.snrDb)
         }
     }
 
@@ -437,14 +418,16 @@ class SceneModel(internal val sampleRate: Int) {
         val strength = Ornaments.velocityFor(e.snr)
         if (e.kind == PacketKind.Encrypted) {
             add(Pending(dueFrame, e.from, e.kind, strength, 0))
+            edgeSet.heardHere(e, lastFrame, roster)
             return
         }
         roster.ensure(e.from, lastFrame)
+        edgeSet.heardHere(e, lastFrame, roster)
         e.rssi?.let { r -> roster.orb(e.from)?.hear(r) }
-        val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.textLength, e.channel)
+        val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.channel)
         add(Pending(dueFrame, e.from, e.kind, strength, 0, traits))
         if (e.from != roster.selfNode) pulseQueue.packet(e, dueFrame, strength, roster)
-        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
+        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, params.meanHops)) {
             val at = dueFrame + (Ornaments.ECHO_DELAY_SECONDS * k * sampleRate).toLong()
             add(Pending(at, e.from, e.kind, strength * ECHO_STRENGTH, k, traits))
         }
@@ -452,34 +435,30 @@ class SceneModel(internal val sampleRate: Int) {
 
     private fun add(p: Pending) {
         pending += p
-        if (pending.size > MAX_PENDING) pending.removeAt(0)
+        if (pending.size > MAX_PENDING) pending.removeAt(0).let { hazeShare.count(it.echo, it.kind) }
     }
 
     /** Advances to [playbackFrame]: spawns the ripples whose frame has arrived, then ages the rest. */
     fun update(playbackFrame: Long) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
-        haze *= exp(-dtSeconds / HAZE_TAU_SECONDS)
+        hazeShare.decay(dtSeconds)
         hueShift += (hueTarget - hueShift) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
         padLevel += (padTarget - padLevel) * (1 - exp(-dtSeconds / PAD_TAU_SECONDS))
         swayRate += (swayTarget - swayRate) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
         swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(2 * PI)
         val satTarget = if (linked) 1.0 else UNLINKED_SATURATION
         saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
-        val anchorPeriod = if (linked) ANCHOR_PERIOD_SECONDS else UNLINKED_ANCHOR_PERIOD_SECONDS
-        anchorPhase = (anchorPhase + 2 * PI * dtSeconds / (anchorPeriod * anchorPeriodScale)).mod(2 * PI)
-        cloudClock.advance(dtSeconds)
-        driftClock.advance(dtSeconds)
-        orbBreathClock.advance(dtSeconds)
+        clocks.step(dtSeconds, params, linked)
         turning.step(dtSeconds, params)
         val ease = 1 - exp(-dtSeconds / DEPTH_EASE_SECONDS)
         val glide = 1 - exp(-dtSeconds / RELAYOUT_GLIDE_SECONDS)
-        val refAltitude = origin?.altitudeM
+        val refAltitude = roster.meanAltitude
         for (o in roster.orbs) o.easeLook(dtSeconds, ease, glide, refAltitude)
         turning.easeGravity(dtSeconds, params.gravity)
         if (OrbitalField.canStep(dtSeconds)) {
             val g = turning.gravity
-            OrbitalField.pullAlongEdges(edgeSet.values, { edgeSet.fade(it, lastFrame) }, roster::orb, anchor?.node, g)
+            OrbitalField.pullAlongEdges(edgeSet.values, { edgeSet.glow(it, lastFrame) }, roster::orb, anchor?.node, g)
             OrbitalField.advance(dtSeconds, roster.orbs, rotation.direction, g)
         }
 
@@ -513,10 +492,8 @@ class SceneModel(internal val sampleRate: Int) {
     }
 
     private fun spawn(p: Pending) {
-        if (p.kind == PacketKind.Encrypted) {
-            haze = (haze + HAZE_STEP).coerceAtMost(1.0)
-            return
-        }
+        hazeShare.count(p.echo, p.kind)
+        if (p.kind == PacketKind.Encrypted) return
         roster.orb(p.node)?.let {
             it.lastActiveFrame = p.dueFrame
             if (p.echo == 0) OrbitalField.kick(it, p.strength)
@@ -530,10 +507,10 @@ class SceneModel(internal val sampleRate: Int) {
      * Multiplier near 1.0 for every coordinate of the cloud: 3 percent over a minute, from its own phase accumulator.
      */
     val cloudBreath: Double
-        get() = CloudMotion.breathing(2 * PI * cloudClock.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
+        get() = CloudMotion.breathing(2 * PI * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
 
     /** The anchor ring's breath 0..1: a calm 8 s cycle while linked, a slower, longer one while not. */
-    val anchorBreath: Double get() = (1 + sin(anchorPhase)) / 2
+    val anchorBreath: Double get() = (1 + sin(clocks.anchorPhase)) / 2
 
     companion object {
         const val RIPPLE_LIFE_SECONDS = 6.0
@@ -541,7 +518,9 @@ class SceneModel(internal val sampleRate: Int) {
         const val MAX_RIPPLES = 96
         const val MAX_PULSES = 96
         const val MAX_EDGES = 256
-        const val EDGE_FADE_SECONDS = 60.0
+
+        /** An edge heard once fades over this; a gateway or our node hearing the same node again keeps it lit. */
+        const val EDGE_FADE_SECONDS = 300.0
         const val HOP_SECONDS = 0.4
         const val TRAVEL_SECONDS = 0.8
 
@@ -551,9 +530,6 @@ class SceneModel(internal val sampleRate: Int) {
 
         /** Time constant of an orb gliding to a new laid-out place when another node joins or leaves. */
         private const val RELAYOUT_GLIDE_SECONDS = 2.5
-
-        private const val HAZE_TAU_SECONDS = 8.0
-        private const val HAZE_STEP = 0.12
 
         /** A hop echo's ripple is this fraction of the packet's strength. */
         private const val ECHO_STRENGTH = 0.5f
@@ -570,8 +546,6 @@ class SceneModel(internal val sampleRate: Int) {
         /** The least [nightDim] returns, from 00:00 to 05:00. */
         const val NIGHT_DIM_MIN = 0.65
 
-        private const val ANCHOR_PERIOD_SECONDS = 8.0
-        private const val UNLINKED_ANCHOR_PERIOD_SECONDS = 16.0
         private const val UNLINKED_SATURATION = 0.2
         private const val SATURATION_TAU_SECONDS = 3.0
         private const val HUE_TAU_SECONDS = 40.0
@@ -691,5 +665,34 @@ class SceneModel(internal val sampleRate: Int) {
         private const val UNIT_BITS = 53
 
         internal fun unit(bits: Long): Double = (bits ushr (Long.SIZE_BITS - UNIT_BITS)) * (1.0 / (1L shl UNIT_BITS))
+    }
+}
+
+/**
+ * The haze's encrypted share of the packets of the last few seconds, faded in by how many there were: one encrypted
+ * packet on a quiet mesh shows a fifth of full, and an all-encrypted packet a second about two thirds. Echoes never
+ * count.
+ */
+private class HazeShare {
+    private var encrypted = 0.0
+    private var packets = 0.0
+
+    val value: Double get() = if (packets <= 0.0) 0.0 else encrypted / (packets + PRESENCE_PACKETS)
+
+    fun count(echo: Int, kind: PacketKind) {
+        if (echo != 0) return
+        packets += 1.0
+        if (kind == PacketKind.Encrypted) encrypted += 1.0
+    }
+
+    fun decay(dtSeconds: Double) {
+        val k = exp(-dtSeconds / TAU_SECONDS)
+        encrypted *= k
+        packets *= k
+    }
+
+    private companion object {
+        const val TAU_SECONDS = 8.0
+        const val PRESENCE_PACKETS = 4.0
     }
 }

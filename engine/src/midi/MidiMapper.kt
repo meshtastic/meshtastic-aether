@@ -14,8 +14,9 @@ enum class MidiLayout { OnePart, BedAndOrnaments }
 class MidiEvent(val frame: Long, val part: Int, val data: ByteArray)
 
 /**
- * [bendRange] is 48 semitones for MPE (members on channels 2 to 16) or 2 for a plain multi-channel receiver (channels
- * 1 to 16 without 10). A channel is re-bent only after [releaseAllowanceSeconds] of silence. A note is placed
+ * [bendRange] is 48 semitones for MPE (members on channels 2 to 15, drums on 16) or 2 for a plain multi-channel
+ * receiver (channels 1 to 16 without 10, drums on 10). A channel is re-bent only after [releaseAllowanceSeconds] of
+ * silence. A note is placed
  * [dispatchAheadSeconds] before it sounds, and its channel's bend goes out [bendLeadSeconds] before it.
  */
 class MidiConfig(

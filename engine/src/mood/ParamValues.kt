@@ -35,6 +35,9 @@ data class ParamDrivers(
     val modeLean: String? = null,
     val scalePentatonicBias: String? = null,
     val gravity: String? = null,
+    val breath: String? = null,
+    val drift: String? = null,
+    val anchor: String? = null,
     val readings: Map<String, String> = emptyMap(),
 )
 
@@ -58,6 +61,17 @@ data class ParamValues(
     val directionStrength: Double = 0.0,
     /** 0 (loose) to 1 (tight): how hard fresh links pull their nodes together and how small the orbits are. */
     val gravity: Double = NEUTRAL_GRAVITY,
+    /**
+     * The mesh's recent mean hop count, which a packet without a hop count is taken to have travelled; null until
+     * enough packets carried one, when such a packet sits at the middle distance.
+     */
+    val meanHops: Double? = null,
+    /** Multiplier on the period of the cloud and orb breathing: below 1 quicker, above 1 slower. */
+    val breathPeriodScale: Double = 1.0,
+    /** Multiplier on the period of the orbs' slow drift. */
+    val driftPeriodScale: Double = 1.0,
+    /** Multiplier on the period of the anchor ring's breath. */
+    val anchorPeriodScale: Double = 1.0,
 ) {
     /**
      * The overlay table: one row per parameter. [turningDirection] is the way the cloud is actually turning now
@@ -81,6 +95,9 @@ data class ParamValues(
         val lean = formatDecimal(modeLean, 2)
         val bias = formatDecimal(scalePentatonicBias, 2)
         val pull = formatDecimal(gravity, 2)
+        val breath = formatDecimal(breathPeriodScale, 2)
+        val drift = formatDecimal(driftPeriodScale, 2)
+        val anchor = formatDecimal(anchorPeriodScale, 2)
         val target = directionName(rotationDirection)
         val directionValue = if (turningDirection == null) "target $target" else directionName(turningDirection)
         val turningOtherWay = turningDirection != null && turningDirection != rotationDirection
@@ -108,6 +125,9 @@ data class ParamValues(
             row("mode lean", lean, leanName(modeLean), drivers.modeLean, "$lean - no link or temperature data"),
             row("pentatonic bias", bias, "", drivers.scalePentatonicBias, "$bias - no sender data"),
             row("gravity", pull, "", drivers.gravity, "$pull - no link data"),
+            row("breath period", breath, "x", drivers.breath, "$breath x - no activity data"),
+            row("drift period", drift, "x", drivers.drift, "$drift x - no activity or link data"),
+            row("anchor period", anchor, "x", drivers.anchor, "$anchor x - no link data"),
         )
     }
 

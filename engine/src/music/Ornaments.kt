@@ -1,11 +1,14 @@
 package org.meshtastic.aether.music
 
 import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.mesh.MAX_HOP_LIMIT
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.PI
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.pow
+import kotlin.math.round
 
 private const val HALF_TURN_DEGREES = 180.0
 
@@ -15,9 +18,25 @@ private const val SAME_PLACE_DEGREES = 1e-9
 /** How much shorter a degree of longitude is than a degree of latitude at [latDegrees]. */
 fun eastWestScale(latDegrees: Double): Double = cos(latDegrees * PI / HALF_TURN_DEGREES)
 
-/** Unknown hops sit at the middle distance; MQTT adds one more hop. */
-private fun effectiveHops(hops: Int?, viaMqtt: Boolean): Int =
-    ((hops ?: (Ornaments.MAX_HOPS / 2)).coerceAtLeast(0) + if (viaMqtt) 1 else 0).coerceAtMost(Ornaments.MAX_HOPS)
+/**
+ * The bearing of [from] seen from [reference] in radians clockwise from north (-pi..pi: east is pi/2, south is pi),
+ * which surround places in front of, beside and behind the listener; NaN when either is unknown or they are the same
+ * place. [Ornaments.panFor] is `MAX_PAN` times its sine.
+ */
+fun bearingFor(from: GeoPoint?, reference: GeoPoint?): Float {
+    if (from == null || reference == null) return Float.NaN
+    val dx = (from.lon - reference.lon) * eastWestScale(reference.lat)
+    val dy = from.lat - reference.lat
+    return if (hypot(dx, dy) < SAME_PLACE_DEGREES) Float.NaN else atan2(dx, dy).toFloat()
+}
+
+/**
+ * Unknown hops are the mesh's mean ([meanHops]), or the middle distance before there is one; MQTT adds one more hop.
+ */
+private fun effectiveHops(hops: Int?, viaMqtt: Boolean, meanHops: Double?): Double {
+    val known = hops?.toDouble() ?: meanHops?.takeIf { it.isFinite() } ?: Ornaments.MIDDLE_HOPS
+    return (known.coerceAtLeast(0.0) + if (viaMqtt) 1 else 0).coerceAtMost(Ornaments.MAX_HOPS.toDouble())
+}
 
 /** How a portnum sounds: always the Bell, Mallet or Pluck family, only length and brightness differ. */
 data class Articulation(val voice: Voice, val seconds: Double, val brightness: Double)
@@ -73,7 +92,12 @@ object Ornaments {
 
     /** Centre of the filtered noise for an encrypted breath; the same for every node, so it carries no melody. */
     const val BREATH_HZ = 1500.0
-    const val MAX_HOPS = 8
+
+    /** The farthest a packet sounds: the firmware's hop limit plus the step through MQTT. */
+    const val MAX_HOPS = MAX_HOP_LIMIT + 1
+
+    /** Where a packet of unknown distance sits before the mesh has a mean hop count. */
+    const val MIDDLE_HOPS = MAX_HOPS / 2.0
 
     /** Register bands a node can play in: 0..2 octaves above the key root. */
     const val BANDS = 3
@@ -90,6 +114,7 @@ object Ornaments {
     private const val SEND_BASE = 0.1
     private const val SEND_PER_HOP = 0.1
     private const val HOPS_PER_ECHO = 3
+    private const val MAX_ECHOES = 2
     private const val DULLING_PER_HOP = 0.06
     private const val MIN_BRIGHTNESS = 0.1
 
@@ -117,13 +142,19 @@ object Ornaments {
     const val MIN_VELOCITY = 0.25
     const val MAX_VELOCITY = 0.6
 
-    fun reverbSendFor(hops: Int?, viaMqtt: Boolean): Float =
-        (SEND_BASE + SEND_PER_HOP * effectiveHops(hops, viaMqtt)).toFloat()
+    fun reverbSendFor(hops: Int?, viaMqtt: Boolean, meanHops: Double? = null): Float =
+        (SEND_BASE + SEND_PER_HOP * effectiveHops(hops, viaMqtt, meanHops)).toFloat()
 
-    fun echoesFor(hops: Int?, viaMqtt: Boolean): Int = effectiveHops(hops, viaMqtt) / HOPS_PER_ECHO
+    /**
+     * One echo for every three hops, rounded to nearest and capped at [MAX_ECHOES]: a packet relayed twice echoes, so
+     * distance is audible on a mesh with the default hop limit of three, while the middle distance keeps the one echo
+     * a packet that [THIN_RATE] assumes.
+     */
+    fun echoesFor(hops: Int?, viaMqtt: Boolean, meanHops: Double? = null): Int =
+        ((round(effectiveHops(hops, viaMqtt, meanHops)).toInt() + 1) / HOPS_PER_ECHO).coerceAtMost(MAX_ECHOES)
 
-    fun brightnessFor(kind: PacketKind, hops: Int?, viaMqtt: Boolean): Float =
-        (articulation(kind).brightness - DULLING_PER_HOP * effectiveHops(hops, viaMqtt))
+    fun brightnessFor(kind: PacketKind, hops: Int?, viaMqtt: Boolean, meanHops: Double? = null): Float =
+        (articulation(kind).brightness - DULLING_PER_HOP * effectiveHops(hops, viaMqtt, meanHops))
             .coerceAtLeast(MIN_BRIGHTNESS).toFloat()
 
     fun articulation(kind: PacketKind): Articulation = when (kind) {
