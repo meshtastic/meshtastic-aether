@@ -48,6 +48,25 @@ internal class Settings(private val store: KeyValueStore) {
             encodeLink(value)?.let { store.put(KEY_CONNECTION, it) }
         }
 
+    /**
+     * Whether the app reconnects to [link] at launch. Disconnect turns it off, so the next launch opens on the connect
+     * screen with [link] still filled in; choosing a connection turns it on again. On when never saved.
+     */
+    var reconnects: Boolean
+        get() = store.get(KEY_RECONNECTS) != "0"
+        set(value) = store.put(KEY_RECONNECTS, if (value) "1" else "0")
+
+    /**
+     * Saves [choice] as the connection to reconnect to at launch. A choice that cannot be saved (Bluetooth, the
+     * replay) changes neither the saved connection nor [reconnects], so it never turns reconnecting back on for a
+     * different connection than the one chosen.
+     */
+    fun remember(choice: LinkChoice) {
+        if (encodeLink(choice) == null) return
+        link = choice
+        reconnects = true
+    }
+
     /** The brightness the person set, 0..1, or null when none was ever saved. */
     val savedBrightness: Float?
         get() = store.get(KEY_BRIGHTNESS)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
@@ -126,6 +145,7 @@ internal class Settings(private val store: KeyValueStore) {
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"
         const val KEY_TRANSPORT = "link_kind"
+        const val KEY_RECONNECTS = "reconnects"
 
         /** Where builds before the brightness slider saved their named setting; read once to migrate it. */
         const val KEY_OLD_SCENE = "palette"

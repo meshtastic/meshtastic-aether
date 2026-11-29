@@ -10,9 +10,11 @@ on:
   workflow_dispatch:
   workflow_call:
 
+# A pull request's newer push cancels its older run. Main lets each run finish: a snapshot builds only after CI
+# passes, and a run of quick merges that cancelled each other's runs would publish none.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read

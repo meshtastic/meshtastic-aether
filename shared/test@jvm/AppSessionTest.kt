@@ -6,12 +6,15 @@ import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.ui.MemoryStore
 import org.meshtastic.aether.ui.Settings
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class AppSessionTest {
-    private fun app() = AppSession(
-        Settings(MemoryStore()),
+    private fun app(settings: Settings = Settings(MemoryStore())) = AppSession(
+        settings,
         SessionHost(CoroutineScope(Job())),
         engineFor = { error("a failed start builds no engine") },
         failure = null,
@@ -36,5 +39,14 @@ class AppSessionTest {
         app.start(LinkChoice.WebSocket("WS://node.local"))
         assertNull(app.session)
         assertNotNull(app.failure)
+    }
+
+    @Test
+    fun `disconnect stops reconnecting at launch but keeps the saved connection`() {
+        val settings = Settings(MemoryStore()).also { it.link = LinkChoice.Tcp("node.local", 4403) }
+        assertTrue(settings.reconnects)
+        app(settings).disconnect()
+        assertFalse(settings.reconnects)
+        assertEquals(LinkChoice.Tcp("node.local", 4403), settings.link)
     }
 }

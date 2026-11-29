@@ -32,4 +32,11 @@ class AskLaunchUiTest {
         onNodeWithText("Connect over Network").assertExists()
     }
 
+    // Regression: after Disconnect the next launch reconnected straight away to the connection just left.
+    @Test
+    fun `a launch after disconnect shows the connect screen with the saved connection filled in`() = runComposeUiTest {
+        val settings = settingsWithSavedLink().also { it.reconnects = false }
+        setContent { AppRoot(settings, FakePlatform(), LaunchOptions()) }
+        onNodeWithText("Connect over Network").assertExists()
+    }
 }

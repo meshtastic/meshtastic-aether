@@ -13,13 +13,15 @@ The HUD has a status card at the top left (the key and mode, the connection stat
 - Settings: opens Settings over the scene while the session keeps playing. Back or closing Settings returns to the scene. A dot on the icon means a newer build is ready to install under Settings > About. Settings > Speakers chooses stereo, 5.1 or 7.1 for the next session and, while one plays, says which layout its output took. While a session plays, Settings also lists the Debug Panel: the section, the packets the per-node rate limit held back and the nodes held back most, and each parameter with its live value and what moves it.
 - Disconnect: the session's transport icon struck through (Wi-Fi off for Network, Bluetooth disabled, USB off), or a stop icon in Demo Mode, in the error color.
 
+The music plays in stereo unless a launch asks for surround: `--channels 5.1` or `--channels 7.1` on desktop, in headless mode and over `--stream`, or the `channels` launch extra on Android and Android TV 13 and later, over HDMI or USB audio or through Android's spatial audio. Surround places each node around the room, with the reverb filling the rear speakers, and an output with fewer channels plays stereo.
+
 Under 600 dp the toolbar splits into two rows, volume, brightness and genre above the actions. With a keyboard each button shows a tooltip with its name.
 
 The HUD hides after 15 s without input, and it waits while a control is focused or pressed or a screen reader is on.
 
 The spatial view on a phone (AR) shows the same kind of bar at the bottom, shown and hidden by a tap like the HUD: volume, genre and headphones on the session's own controls, so they match the flat HUD, a brightness slider for the camera image (remembered, with the sun inset blacking the camera out), and Leave spatial view. The cloud follows the HUD's brightness and blackout while the view is open. A phone's web AR session has the same brightness slider and blackout over the camera, without the volume and headphones. On an Android XR headset the same bar hangs on its own panel a little below the viewer's gaze, and its brightness slider sets how much of the room shows through: 0 (the default) is the dark field the glows are drawn for.
 
-Disconnect takes two presses within 3 s, from the toolbar button or the D key. The first press tints the button with the error container, shows `Press Disconnect again to confirm` above the toolbar and, for the key, opens the HUD. The second press ends the session and returns to the connect screen without reconnecting. After 3 s the first press lapses.
+Disconnect takes two presses within 3 s, from the toolbar button or the D key. The first press tints the button with the error container, shows `Press Disconnect again to confirm` above the toolbar and, for the key, opens the HUD. The second press ends the session and returns to the connect screen without reconnecting, and the next launch opens on the connect screen too, unless a connection is chosen again first or a launch flag names one. After 3 s the first press lapses.
 
 Haptics fire where the device has them: a confirmed Disconnect plays a confirm tick, and a mute change plays a toggle-on or toggle-off tick, whether it came from the inset speaker, the M key or the slider. Both sliders tick on each step and at their ends, and a blackout plays a toggle tick.
 
