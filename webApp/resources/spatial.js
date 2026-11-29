@@ -231,7 +231,9 @@ void main() {
   function savedBrightness() {
     try {
       const v = parseFloat(localStorage.getItem(BRIGHTNESS_KEY));
-      return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_CAMERA_BRIGHTNESS;
+      if (!Number.isFinite(v)) return DEFAULT_CAMERA_BRIGHTNESS;
+      // A level saved before the slider had steps lands on the nearest step, as the slider shows it.
+      return Math.round(Math.min(1, Math.max(0, v)) * 100 / BRIGHTNESS_STEP) * BRIGHTNESS_STEP / 100;
     } catch (e) {
       return DEFAULT_CAMERA_BRIGHTNESS;
     }
