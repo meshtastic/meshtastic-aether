@@ -27,22 +27,23 @@ body:
         - Desktop (JVM)
         - Android
         - Android TV or Google TV
+        - Android XR
         - iOS
         - Web
     validations:
       required: true
 
   - type: dropdown
-    id: link
+    id: transport
     attributes:
-      label: Link type
+      label: Transport
       multiple: true
       options:
-        - TCP
+        - Network (TCP / WebSocket)
         - Bluetooth
         - USB
-        - WebSocket
-        - Demo
+        - MQTT
+        - Demo Mode
     validations:
       required: true
 

@@ -3,7 +3,7 @@ Aether
 Code ported from other projects keeps its notice here.
 
 ----------------------------------------------------------------------
-Mutable Instruments code (MIT), ported to Kotlin in shared/src/synth/
+Mutable Instruments code (MIT), ported to Kotlin in engine/src/synth/
 
   pichenettes/eurorack  clouds/dsp/fx/reverb.h          (Reverb.kt)
   pichenettes/eurorack  clouds/dsp/fx/pitch_shifter.h   (PitchShifter.kt)

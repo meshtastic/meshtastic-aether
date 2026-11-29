@@ -18,3 +18,4 @@ DerivedData/
 .envrc
 .direnv/
 __pycache__/
+*.bak
