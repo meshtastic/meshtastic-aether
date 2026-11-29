@@ -13,6 +13,8 @@ The HUD has a status card at the top left (the key and mode, the connection stat
 - Settings: opens Settings over the scene while the session keeps playing. Back or closing Settings returns to the scene. A dot on the icon means a newer build is ready to install under Settings > About. While a session plays, Settings also lists the Debug Panel: the section, the packets the per-node rate limit held back and the nodes held back most, and each parameter with its live value and what moves it.
 - Disconnect: the session's transport icon struck through (Wi-Fi off for Network, Bluetooth disabled, USB off), or a stop icon in Demo Mode, in the error color.
 
+The music plays in stereo unless a launch asks for surround: `--channels 5.1` or `--channels 7.1` on desktop, in headless mode and over `--stream`, or the `channels` launch extra on Android and Android TV 13 and later, over HDMI or USB audio or through Android's spatial audio. Surround places each node around the room, with the reverb filling the rear speakers, and an output with fewer channels plays stereo.
+
 Under 600 dp the toolbar splits into two rows, volume, brightness and genre above the actions. With a keyboard each button shows a tooltip with its name.
 
 The HUD hides after 15 s without input, and it waits while a control is focused or pressed or a screen reader is on.
