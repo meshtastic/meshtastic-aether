@@ -12,6 +12,7 @@ java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local -
 - With a MIDI output, from `--midi NAME` or saved under Settings > MIDI output, only that output plays. No sound card is opened, and the built-in synth isn't run, so it costs little. `--midi-list` prints the outputs.
 - `--stream [PORT]` serves the built-in synth over the network instead of the speakers, at `http://<this computer>:PORT/` (port 8000 when none is given). No sound card is needed. See [Stream](#stream).
 - With no MIDI output and no stream, the built-in synth plays through the speakers.
+- `--channels 5.1` or `--channels 7.1` plays the built-in synth in surround: nodes sit around the room by their bearing from yours. The speakers fall back to stereo when the sound card takes fewer channels, and the log's `channels=` line says which played. The default is `2.0`.
 - The saved Release, MIDI delay and Play the built-in synth too settings apply. With Play the built-in synth too on, the speakers play along with the output.
 - It plays at full volume and ignores the saved volume and mute. The MIDI velocities follow the music alone.
 - The log goes to stdout and to `aether.log`, with one line a minute on what was heard and what is playing.
@@ -22,7 +23,7 @@ A headless run doesn't check for updates. It stops with a message and exit statu
 
 ## Stream
 
-`--stream` serves the music as an endless 16-bit, 48 kHz stereo WAV over HTTP, on every network interface of the computer. Open the address in VLC (Media > Open Network Stream), `mpv`, `ffplay`, or a browser:
+`--stream` serves the music as an endless 16-bit, 48 kHz WAV over HTTP, stereo or, with `--channels`, 5.1 or 7.1, on every network interface of the computer. Open the address in VLC (Media > Open Network Stream), `mpv`, `ffplay`, or a browser:
 
 ```sh
 java -jar aether-desktop.jar --headless --tcp meshtastic.local --stream 8000

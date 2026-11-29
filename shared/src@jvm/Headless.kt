@@ -4,6 +4,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeoutOrNull
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.AudioStreamServer
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.ClockSink
 import org.meshtastic.aether.audio.createAudioSink
 import org.meshtastic.aether.log.Log
@@ -42,6 +43,8 @@ internal class HeadlessPlan(
     val midi: MidiChoice,
     val streamPort: Int? = null,
     val genre: MusicGenre = Genres.default,
+    /** The speakers asked for: the `--stream` WAV carries exactly these, the speakers as many as the device takes. */
+    val channels: ChannelLayout = ChannelLayout.Stereo,
 ) {
     /** No sound card and no stream: MIDI plays on its own, so a clock keeps time and the built-in synth is left out. */
     val midiOnly: Boolean get() = streamPort == null && midi.output != null && !midi.playAlongside
@@ -103,7 +106,15 @@ internal fun headlessPlan(
     return when {
         refusal != null -> HeadlessResolution.Refused(refusal)
         link == null -> HeadlessResolution.Refused("No connection to open.")
-        else -> HeadlessResolution.Ready(HeadlessPlan(link, midi, stream, Genres.starting(launch.genre, savedGenre)))
+        else -> HeadlessResolution.Ready(
+            HeadlessPlan(
+                link = link,
+                midi = midi,
+                streamPort = stream,
+                genre = Genres.starting(launch.genre, savedGenre),
+                channels = launch.channels ?: ChannelLayout.Stereo,
+            ),
+        )
     }
 }
 
@@ -128,13 +139,13 @@ fun runHeadless(args: Array<String>): Int {
 }
 
 private fun play(plan: HeadlessPlan) {
-    val stream = plan.streamPort?.let(::openStream)
+    val stream = plan.streamPort?.let { openStream(it, plan.channels) }
     var output: org.meshtastic.aether.midi.MidiLiveOutput? = null
     try {
         val sink: AudioSink = when {
-            stream != null -> ClockSink(STREAM_RATE, tap = stream::offer)
+            stream != null -> ClockSink(STREAM_RATE, tap = stream::offer, layout = plan.channels)
             plan.midiOnly -> ClockSink()
-            else -> createAudioSink()
+            else -> createAudioSink(plan.channels)
         }
         val midi = plan.midi
         // Opened here rather than by the engine, so an output that won't open stops the run instead of playing nothing.
@@ -157,6 +168,7 @@ private fun play(plan: HeadlessPlan) {
             ),
         )
         logTargets(output, stream, plan.midiOnly, plan.genre)
+        if (!plan.midiOnly) Log.i(TAG, "channels=${sink.layout.label}")
         // One thread runs the engine, as the window's main thread does: one coroutine touches the scene at a time.
         runBlocking {
             val host = SessionHost(this)
@@ -178,8 +190,8 @@ private fun play(plan: HeadlessPlan) {
     }
 }
 
-private fun openStream(port: Int): AudioStreamServer = try {
-    AudioStreamServer(port, STREAM_RATE)
+private fun openStream(port: Int, layout: ChannelLayout): AudioStreamServer = try {
+    AudioStreamServer(port, STREAM_RATE, layout)
 } catch (e: IOException) {
     Log.e(TAG, "could not serve on port $port", e)
     throw Refusal("Couldn't serve the stream on port $port: ${e.message}. Pick another port with --stream PORT.", e)
