@@ -1,0 +1,1 @@
+- Live MQTT: a full node window now lets a new talker in once a member has been silent two minutes, so it keeps hearing the broker instead of going quiet.

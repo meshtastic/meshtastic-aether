@@ -22,6 +22,11 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
     /** The allowance as last published. */
     val nodes: Int get() = allowance
 
+    /** The next frame starts a new run, as after a pause, with no frame time back to another clock's. */
+    fun restart() {
+        lastNanos = Long.MIN_VALUE
+    }
+
     /** Takes a frame drawn at [nowNanos] with [orbs] on screen. */
     fun record(nowNanos: Long, orbs: Int) {
         val last = lastNanos

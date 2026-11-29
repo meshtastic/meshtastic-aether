@@ -94,4 +94,25 @@ class FrameStatsTest {
         assertEquals("fps=58.9 p95ms=17.9 worst=41.2", FrameReport(100, 58.93, 17.94, 41.19).format())
         assertEquals("fps=60.0 p95ms=16.7 worst=16.7", FrameReport(61, 59.99999, 16.666667, 16.666667).format())
     }
+
+    // A restart marks a change of clock: the gap back to the last timestamp is not a frame.
+    @Test
+    fun `a restart takes no frame time across it and leaves the gap out of fps`() {
+        val s = FrameStats()
+        var t = 0L
+        repeat(11) {
+            t += frame
+            s.record(t)
+        }
+        s.restart()
+        t = 9_000_000_000_000L
+        repeat(11) {
+            t += frame
+            s.record(t)
+        }
+        val r = assertNotNull(s.takeReport())
+        assertEquals(22, r.frames)
+        assertEquals(60.0, r.fps, tol)
+        assertEquals(16.67, r.worstMs, tol)
+    }
 }

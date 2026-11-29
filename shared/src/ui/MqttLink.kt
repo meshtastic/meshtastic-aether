@@ -55,6 +55,23 @@ internal fun mqttBrokerError(broker: String, browser: Boolean): String? {
     }
 }
 
+/**
+ * The link `--mqtt` asks for, or the error its value is: [broker], else the public broker with its shared login, as
+ * the connect screen's MQTT pane starts, under [root], else `msh/US`. There is no login flag, so any other broker
+ * connects without one.
+ */
+internal fun mqttLaunchLink(broker: String?, root: String?): Pair<LinkChoice.Mqtt?, String?> {
+    val entry = MqttEntry(
+        broker = broker ?: LinkChoice.PUBLIC_BROKER,
+        rootTopic = root ?: LinkChoice.DEFAULT_ROOT_TOPIC,
+        username = "",
+        password = "",
+    )
+    val error = entry.brokerError?.let { "Cannot use --mqtt \"$broker\": $it." }
+        ?: entry.rootError?.let { "Cannot use --mqtt-topic \"${root.orEmpty()}\": $it." }
+    return entry.link() to error
+}
+
 /** Why [root] cannot be a root topic, or null when it can; a trailing `/#` is dropped first by [normalizeRootTopic]. */
 internal fun mqttRootError(root: String): String? {
     val r = normalizeRootTopic(root)

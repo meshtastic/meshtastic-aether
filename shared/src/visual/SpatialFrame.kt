@@ -11,6 +11,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
+import kotlin.time.TimeSource
 
 /**
  * Where the cloud sits around a viewer who stands on the anchor, in metres. The axes are the ones WebXR, ARKit and
@@ -357,6 +358,7 @@ class SpatialSource internal constructor(
     internal val controls: Controls = Controls(),
 ) {
     private val out = SpatialFrame()
+    private val opened = TimeSource.Monotonic.markNow()
 
     var closed = false
         private set
@@ -370,6 +372,7 @@ class SpatialSource internal constructor(
     fun close() {
         if (closed) return
         closed = true
+        engine.scene.frameTiming.end(this)
         onClose?.invoke()
         onClose = null
     }
@@ -379,8 +382,23 @@ class SpatialSource internal constructor(
         if (closed) action() else onClose = action
     }
 
-    /** Advances the scene and returns this frame of it. */
-    fun frame(): SpatialFrame {
+    /**
+     * Advances the scene and returns this frame of it, timing it at [nowNanos] for the node budget and the frame log
+     * in place of the flat scene's frames: a host passes its frame callback's time, else the time of the call is used.
+     */
+    fun frame(nowNanos: Long = opened.elapsedNow().inWholeNanoseconds): SpatialFrame {
+        recordFrame(nowNanos)
+        return advance()
+    }
+
+    /**
+     * Times a frame the host drew at [nowNanos], on the app's UI thread; a host that draws on its own thread hands
+     * those frames over here, so the budget follows what reached the screen, and stages with [advance].
+     */
+    fun recordFrame(nowNanos: Long) = engine.scene.recordFrame(nowNanos, this)
+
+    /** Advances the scene and returns this frame of it without timing it, for a host that times with [recordFrame]. */
+    fun advance(): SpatialFrame {
         engine.scene.update(engine.playbackFrame())
         out.fill(engine.scene, palette(), engine.playbackSeconds())
         return out

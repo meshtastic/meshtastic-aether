@@ -122,6 +122,45 @@ class LaunchArgsTest {
         assertEquals(null, bad.link)
     }
 
+    // Regression: a device run on MQTT needed its own build, since no launch flag named a broker.
+    @Test
+    fun `a bare mqtt flag listens to the public broker with its shared login`() {
+        val a = parseLaunchArgs(arrayOf("--mqtt", "--fullscreen"))
+        assertEquals(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats"), a.link)
+        assertNull(a.error)
+        assertTrue(a.fullscreen)
+        assertEquals(a.link, parseLaunchArgs(arrayOf("--mqtt")).link)
+    }
+
+    @Test
+    fun `an mqtt flag takes a broker and a root topic and another broker gets no login`() {
+        val a = parseLaunchArgs(arrayOf("--mqtt", "tls://broker.example:8883", "--mqtt-topic", "msh/EU_868/"))
+        assertEquals(LinkChoice.Mqtt("tls://broker.example:8883", "msh/EU_868"), a.link)
+        assertNull(a.error)
+    }
+
+    @Test
+    fun `a bad mqtt broker or root topic is an error and not a choice`() {
+        val broker = parseLaunchArgs(arrayOf("--mqtt", "http://x"))
+        assertNull(broker.link)
+        assertNotNull(broker.error)
+        assertTrue("--mqtt" in broker.error)
+        val root = parseLaunchArgs(arrayOf("--mqtt", "--mqtt-topic", "msh/+/2"))
+        assertNull(root.link)
+        assertNotNull(root.error)
+        assertTrue("--mqtt-topic" in root.error)
+        assertNotNull(parseLaunchArgs(arrayOf("--mqtt", "--mqtt-topic")).error)
+    }
+
+    // The order the other connection flags already keep: a node named outright wins over a broker, a broker over the demo.
+    @Test
+    fun `serial and tcp win over mqtt and mqtt wins over the demo`() {
+        assertEquals(LinkChoice.Tcp("node.local", 4403), parseLaunchArgs(arrayOf("--mqtt", "--tcp", "node.local")).link)
+        assertEquals(LinkChoice.Serial("COM3", "COM3"), parseLaunchArgs(arrayOf("--mqtt", "--serial", "COM3")).link)
+        assertTrue(parseLaunchArgs(arrayOf("--demo", "--mqtt")).link is LinkChoice.Mqtt)
+        assertTrue(parseLaunchArgs(arrayOf("--mqtt", "--ask")).ask)
+    }
+
     @Test
     fun `parseTcp accepts bracketed and bare IPv6 addresses`() {
         assertEquals(LinkChoice.Tcp("fe80::1", 4403), LinkChoice.parseTcp("[fe80::1]"))
