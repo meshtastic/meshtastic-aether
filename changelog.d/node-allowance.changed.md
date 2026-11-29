@@ -1,0 +1,1 @@
+- MQTT scenes are no longer held to 200 nodes: each device grows the scene for as long as it keeps its full frame rate. The packet limit is raised from 4 to 100 a second, and the music thins dense traffic instead of dropping it, with encrypted packets' breaths thinned hardest so they don't crowd out the notes.

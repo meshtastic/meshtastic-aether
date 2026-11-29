@@ -30,8 +30,8 @@ interface MqttFeed {
 /**
  * Live mesh traffic from a Meshtastic MQTT broker: receive-only, decoded by [MqttMapper]. The broker keeps no node
  * database and retains nothing, so there is no snapshot to flush and no warm-up; there is no own node either, so no
- * `Self` is sent and the scene centers on the nodes it hears. A [NodeWindow] holds a region's firehose to the size of a
- * busy local mesh, and decoding runs off the main thread.
+ * `Self` is sent and the scene centers on the nodes it hears. A [NodeWindow] holds a region's firehose to the nodes the
+ * scene can draw at full frame rate, and decoding runs off the main thread.
  */
 class MqttMeshSource(
     private val feed: MqttFeed,

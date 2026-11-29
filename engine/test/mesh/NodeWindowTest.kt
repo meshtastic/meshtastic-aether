@@ -21,6 +21,21 @@ class NodeWindowTest {
         assertEquals(1, w.admit(heard(1), 20).size, "members still pass")
     }
 
+    // The renderer's measured allowance moves the capacity while the window runs.
+    @Test
+    fun `a capacity that grows lets more in and one that shrinks lets no member go`() {
+        var capacity = 1
+        val w = NodeWindow({ capacity }, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1), 0)
+        assertTrue(w.admit(heard(2), 0).isEmpty())
+        capacity = 3
+        assertEquals(1, w.admit(heard(2), 10).size)
+        assertEquals(1, w.admit(heard(3), 10).size)
+        capacity = 1
+        assertEquals(1, w.admit(heard(2), 20).size, "a member stays past the smaller capacity")
+        assertTrue(w.admit(heard(4), 20).isEmpty())
+    }
+
     @Test
     fun `a silent member makes room and leaves with NodeGone`() {
         val w = NodeWindow(capacity = 1, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)

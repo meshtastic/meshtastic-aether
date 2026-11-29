@@ -21,7 +21,7 @@ fun AmbientScene(engine: AmbientEngine, modifier: Modifier = Modifier) {
     val haloLayer = rememberGraphicsLayer()
     LaunchedEffect(engine) {
         while (true) {
-            androidx.compose.runtime.withFrameNanos { scene.frameStats.record(it) }
+            androidx.compose.runtime.withFrameNanos { scene.recordFrame(it) }
             scene.update(engine.playbackFrame())
             frame++
         }

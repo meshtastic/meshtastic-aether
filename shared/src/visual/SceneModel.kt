@@ -264,6 +264,13 @@ private class Pending(
 class SceneModel(internal val sampleRate: Int) {
     /** Frame timing from the render loop; the engine reads and resets it once a minute. */
     val frameStats = FrameStats()
+    internal val nodeBudget = NodeBudget()
+
+    /** Takes a frame drawn at [nowNanos], for the frame log and the [NodeBudget]; every render loop calls it. */
+    fun recordFrame(nowNanos: Long) {
+        frameStats.record(nowNanos)
+        nodeBudget.record(nowNanos, orbs.size)
+    }
 
     private val roster = OrbRoster()
     internal val edgeSet = EdgeSet(sampleRate)
