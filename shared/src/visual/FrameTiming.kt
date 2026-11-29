@@ -10,14 +10,17 @@ class FrameTiming internal constructor(internal val budget: NodeBudget = NodeBud
     val stats = FrameStats()
     private var timed: Any = FLAT
 
-    /** Takes a frame [loop] drew at [nowNanos] with [orbs] on screen; a flat frame is dropped while a view draws. */
-    fun record(nowNanos: Long, loop: Any, orbs: Int) {
+    /**
+     * Takes a frame [loop] drew at [nowNanos] with [orbs] on screen, on a display refreshing at [refreshHz] (0 when
+     * the loop cannot tell); a flat frame is dropped while a view draws.
+     */
+    fun record(nowNanos: Long, loop: Any, orbs: Int, refreshHz: Float = 0f) {
         if (loop !== timed) {
             if (loop === FLAT) return
             switchTo(loop)
         }
         stats.record(nowNanos)
-        budget.record(nowNanos, orbs)
+        budget.record(nowNanos, orbs, refreshHz)
     }
 
     /** Gives the timing back to the flat scene once [loop], a spatial view, stops drawing. */
