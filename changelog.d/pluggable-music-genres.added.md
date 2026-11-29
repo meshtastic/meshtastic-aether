@@ -1,0 +1,1 @@
+- Music generation is now a pluggable genre: `--genre` picks one across the app, headless mode, Android launch extras and the offline tools, and `--genre-list` on desktop prints them. Ambient is the only genre so far, and its sound is unchanged.

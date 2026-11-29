@@ -11,7 +11,7 @@ import kotlin.math.tan
  * slightly compressed series, 1 strongly stretched), [position] 0..1 is where along the body it is struck, and [modes]
  * is how many partials ring.
  */
-internal class ModalBody(val structure: Float, val position: Float, val modes: Int)
+class ModalBody(val structure: Float, val position: Float, val modes: Int)
 
 // Stiffness, the stretch added per partial, is this curve of the structure: slightly negative at 0, 0.9 at 1.
 private const val STIFFNESS_AT_ZERO = -0.05f
@@ -42,7 +42,7 @@ private const val MODE_GAIN = 0.25
  * stiffness and the strike position from tables; here stiffness is an analytic curve of the body's `structure` and the
  * position weights are a string's `sin(n pi x)`.
  */
-internal class ModalResonator(private val sampleRate: Int, private val maxModes: Int = 24) {
+class ModalResonator(private val sampleRate: Int, private val maxModes: Int = 24) {
     private val g = FloatArray(maxModes)
     private val rPlusG = FloatArray(maxModes)
     private val h = FloatArray(maxModes)

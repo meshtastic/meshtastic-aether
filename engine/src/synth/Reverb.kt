@@ -11,7 +11,7 @@ import kotlin.math.sin
  * The LFOs run 0..1 like the original's cosine oscillator, so the modulated read offsets stay inside their delay lines.
  * Delay lengths scale from the original 32 kHz to [sampleRate]; the buffer is float instead of 12-bit.
  */
-internal class Reverb(private val sampleRate: Int) {
+class Reverb(private val sampleRate: Int) {
     private val scale = sampleRate / REF_RATE
     private val len = IntArray(LENGTHS.size)
     private val base = IntArray(LENGTHS.size)

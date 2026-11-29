@@ -170,7 +170,8 @@ private fun StatusSurface(status: EngineStatus, input: HudInput) {
         shape = MaterialTheme.shapes.large,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("${status.key} ${status.mode.lowercase()}", style = MaterialTheme.typography.headlineSmallEmphasized)
+            val title = status.headline.ifEmpty { "${status.key} ${status.mode.lowercase()}" }
+            Text(title, style = MaterialTheme.typography.headlineSmallEmphasized)
             Text(
                 "${linkStatusText(status.link)} · ${nodeCount(status.nodes)}",
                 style = MaterialTheme.typography.bodyLarge,

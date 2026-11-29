@@ -18,7 +18,7 @@ private const val START_REVERB_WET = 0.35f
 private const val START_DETUNE = 0.2f
 
 /** The synth's global sound character, gliding toward the latest [Texture] so a change never steps. */
-internal class SmoothedTexture(private val sampleRate: Int) {
+class SmoothedTexture(private val sampleRate: Int) {
     private val kinds = Voice.entries.toTypedArray()
 
     var brightness = START_BRIGHTNESS

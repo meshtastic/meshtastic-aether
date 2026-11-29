@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  * largest peak at [THRESHOLD] is found by a sliding minimum, released slowly, then smoothed by a boxcar of
  * [lookahead] frames so it is already down when the peak arrives. Below the threshold the gain is exactly 1.
  */
-internal class PeakLimiter(sampleRate: Int) {
+class PeakLimiter(sampleRate: Int) {
     private val lookahead = max(2, (sampleRate * ATTACK_SECONDS).roundToInt())
     private val delayL = FloatArray(lookahead)
     private val delayR = FloatArray(lookahead)
@@ -77,7 +77,7 @@ internal class PeakLimiter(sampleRate: Int) {
 
     private fun clampUnit(x: Float): Float = if (x > 1f) 1f else if (x < -1f) -1f else x
 
-    internal companion object {
+    companion object {
         const val THRESHOLD = 0.9f
         const val ATTACK_SECONDS = 0.002
         const val RELEASE_SECONDS = 0.05

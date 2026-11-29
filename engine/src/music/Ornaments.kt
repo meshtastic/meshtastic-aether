@@ -13,7 +13,7 @@ private const val HALF_TURN_DEGREES = 180.0
 private const val SAME_PLACE_DEGREES = 1e-9
 
 /** How much shorter a degree of longitude is than a degree of latitude at [latDegrees]. */
-internal fun eastWestScale(latDegrees: Double): Double = cos(latDegrees * PI / HALF_TURN_DEGREES)
+fun eastWestScale(latDegrees: Double): Double = cos(latDegrees * PI / HALF_TURN_DEGREES)
 
 /** Unknown hops sit at the middle distance; MQTT adds one more hop. */
 private fun effectiveHops(hops: Int?, viaMqtt: Boolean): Int =

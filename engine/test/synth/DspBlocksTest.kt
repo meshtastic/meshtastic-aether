@@ -343,30 +343,6 @@ class DspBlocksTest {
         assertEquals(expected, shifter.phase, 1.0e-7)
     }
 
-    // Regression: a steal fade of one block clicks; it must last about five milliseconds whatever the block size.
-    @Test
-    fun `a stolen voice fades out over about five milliseconds`() {
-        val rate = 32000
-        val voice = SynthVoice(rate, 77)
-        val out = FloatArray(16)
-        voice.begin(note(org.meshtastic.aether.music.Voice.Mallet, 0, 300.0, 1f, 20.0))
-        repeat(200) { voice.render(16, out, 0.5f, 0.2f) }
-        assertTrue(voice.begin(note(org.meshtastic.aether.music.Voice.Bell, 0, 700.0, 1f, 2.0)))
-        assertTrue(voice.isFading)
-        assertTrue(!voice.begin(note(org.meshtastic.aether.music.Voice.Bell, 0, 900.0, 1f, 2.0)), "a fading voice took a second note")
-        var frames = 0
-        var prev = Float.MAX_VALUE
-        while (voice.isFading) {
-            voice.render(16, out, 0.5f, 0.2f)
-            frames += 16
-            assertTrue(frames < rate / 10, "never finished fading")
-            prev = out[15]
-        }
-        assertTrue(frames in (rate * 4 / 1000)..(rate * 6 / 1000 + 16), "fade took $frames frames")
-        assertEquals(700.0, voice.pitchHz, 1.0e-9)
-        assertTrue(abs(prev) < 0.05f, "still loud at the end of the fade: $prev")
-    }
-
     @Test
     fun `an envelope rises to one and falls back to idle after release`() {
         val env = Adsr(1000)

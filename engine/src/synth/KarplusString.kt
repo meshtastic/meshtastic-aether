@@ -70,7 +70,7 @@ private const val LOOP_LIMIT = 20.0f
  * Port of the Plaits string (Emilie Gillet, MIT): a Karplus-Strong loop with a damping state variable filter, a DC
  * blocker, and either a curved-bridge or a dispersion non-linearity. Parameters are fixed per note by [configure].
  */
-internal class KarplusString(private val sampleRate: Int, private val rng: Rng) {
+class KarplusString(private val sampleRate: Int, private val rng: Rng) {
     private val lineSize = sampleRate / LOWEST_HZ + LINE_GUARD
     private val maxDelay = (lineSize - HERMITE_MARGIN).toFloat()
     private val string = DelayLine(lineSize)

@@ -14,7 +14,7 @@ private fun nextBlepSample(t0: Double): Double {
  * PolyBLEP saw and square after Plaits `Oscillator` and stmlib `polyblep.h`. Phase is a Double; frequencies are
  * normalized.
  */
-internal class PolyBlepOsc {
+class PolyBlepOsc {
     private var phase = 0.0
     private var nextSample = 0.0
     private var high = false
@@ -70,7 +70,7 @@ internal class PolyBlepOsc {
 }
 
 /** Sine oscillator with a Double phase. */
-internal class SineOsc {
+class SineOsc {
     private var phase = 0.0
 
     fun reset(startPhase: Double) {
@@ -92,7 +92,7 @@ internal class SineOsc {
 }
 
 /** Two-operator FM: a sine carrier phase-modulated by a sine at `ratio` times the carrier. */
-internal class FmPair {
+class FmPair {
     private val carrier = SineOsc()
     private val modulator = SineOsc()
 

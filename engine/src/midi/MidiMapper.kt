@@ -224,7 +224,12 @@ class MidiMapper(sampleRate: Int, val config: MidiConfig = MidiConfig()) : NoteS
         }
         placedUpTo = note.atFrame
         val hz = if (note.voice == Voice.Shimmer) note.pitchHz * 2 else note.pitchHz
-        val tuned = if (note.voice == Voice.Breath) null else MidiPitch.tune(hz, config.bendRange)
+        val drumKey = note.voice.gmDrumKey
+        val tuned = when {
+            note.voice == Voice.Breath -> null
+            drumKey != null -> TunedNote(drumKey, MidiPitch.CENTER_BEND)
+            else -> MidiPitch.tune(hz, config.bendRange)
+        }
         val meshBed = note.node != null && (note.voice == Voice.Drone || note.voice == Voice.Shimmer)
         val level = (if (meshBed) 1f else levelAt(note.voice, note.atFrame)) * gain
         val rawVelocity = note.velocity * level * MAX_VELOCITY

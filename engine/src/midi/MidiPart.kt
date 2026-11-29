@@ -97,6 +97,7 @@ internal class MidiPart(
     private val allowance = (config.releaseAllowanceSeconds * sampleRate).toLong()
     private val lead = (config.bendLeadSeconds * sampleRate).toLong()
     val channels: List<MidiChannel> = memberChannels(config).map { MidiChannel(it) }
+    private val drumChannel = MidiChannel(GM_DRUMS)
 
     /**
      * MPE configuration on the master channel, each channel's bend range, then each bend centred: a receiver keeps the
@@ -113,19 +114,23 @@ internal class MidiPart(
     }
 
     fun play(s: Strike) {
-        if (carry(s)) return
-        val holder = channels.firstOrNull { it.bend == s.tuned.bend && it.sounding(s.key, s.at) != null }
-        if (holder != null && bedUnison(s, holder.notes.getValue(s.key))) {
-            holder.extend(holder.notes.getValue(s.key), s.end)
-            stats.held++
-            return
+        if (s.note.voice.isPercussion && !config.mpe) {
+            start(drumChannel, s)
+        } else if (!carry(s)) {
+            val holder = channels.firstOrNull { it.bend == s.tuned.bend && it.sounding(s.key, s.at) != null }
+            if (holder != null && bedUnison(s, holder.notes.getValue(s.key))) {
+                holder.extend(holder.notes.getValue(s.key), s.end)
+                stats.held++
+            } else {
+                val target = channels.filter {
+                    it !== holder && it.bend == s.tuned.bend && it.sounding(s.key, s.at) == null
+                }.maxByOrNull { c -> c.notes.values.count { it.end > s.at } }
+                    ?: free(s.at)?.also { bend(it, s.tuned.bend, s.at) }
+                    ?: holder
+                    ?: fallback(s.tuned, s.at)
+                start(target, s)
+            }
         }
-        val target = channels.filter { it !== holder && it.bend == s.tuned.bend && it.sounding(s.key, s.at) == null }
-            .maxByOrNull { c -> c.notes.values.count { it.end > s.at } }
-            ?: free(s.at)?.also { bend(it, s.tuned.bend, s.at) }
-            ?: holder
-            ?: fallback(s.tuned, s.at)
-        start(target, s)
     }
 
     /**
@@ -194,19 +199,14 @@ internal class MidiPart(
 
     /** Queues the note-off of every note that has ended by [upTo]. */
     fun endDue(upTo: Long) {
-        for (c in channels) {
-            val it = c.notes.entries.iterator()
-            while (it.hasNext()) {
-                val (key, s) = it.next()
-                if (s.end > upTo) continue
-                queue.add(s.end, index, NOTE_OFF or c.number, key, OFF_VELOCITY)
-                it.remove()
-            }
-        }
+        for (c in channels) endDueOn(queue, index, c, upTo)
+        endDueOn(queue, index, drumChannel, upTo)
     }
 
     /** Forgets every note and, at [at], sends sustain off and centres every bend; the mapper has ended the notes. */
     fun close(at: Long) {
+        drumChannel.notes.clear()
+        drumChannel.lastEnd = Long.MIN_VALUE / 2
         for (c in channels) {
             c.notes.clear()
             c.bend = MidiPitch.CENTER_BEND
@@ -216,5 +216,15 @@ internal class MidiPart(
         }
         val sustainChannels = if (config.mpe) listOf(MPE_MASTER) else channels.map { it.number }
         for (ch in sustainChannels) queue.add(at, index, CONTROL or ch, SUSTAIN, 0)
+    }
+}
+
+private fun endDueOn(queue: EventQueue, part: Int, c: MidiChannel, upTo: Long) {
+    val it = c.notes.entries.iterator()
+    while (it.hasNext()) {
+        val (key, s) = it.next()
+        if (s.end > upTo) continue
+        queue.add(s.end, part, NOTE_OFF or c.number, key, OFF_VELOCITY)
+        it.remove()
     }
 }
