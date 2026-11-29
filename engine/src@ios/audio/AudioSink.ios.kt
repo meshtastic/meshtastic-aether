@@ -7,6 +7,8 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.autoreleasepool
 import kotlinx.cinterop.get
 import kotlinx.cinterop.set
+import org.meshtastic.aether.log.Log
+import platform.AVFAudio.AVAudioChannelLayout
 import platform.AVFAudio.AVAudioEngine
 import platform.AVFAudio.AVAudioEngineConfigurationChangeNotification
 import platform.AVFAudio.AVAudioFormat
@@ -26,6 +28,10 @@ import platform.AVFAudio.AVAudioSessionRouteChangeReasonKey
 import platform.AVFAudio.AVAudioSessionRouteChangeReasonOldDeviceUnavailable
 import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
 import platform.AVFAudio.setActive
+import platform.CoreAudioTypes.AudioChannelLayoutTag
+import platform.CoreAudioTypes.kAudioChannelLayoutTag_Stereo
+import platform.CoreAudioTypes.kAudioChannelLayoutTag_WAVE_5_1_A
+import platform.CoreAudioTypes.kAudioChannelLayoutTag_WAVE_7_1
 import platform.Foundation.NSDate
 import platform.Foundation.NSCondition
 import platform.Foundation.NSNotification
@@ -44,16 +50,47 @@ private const val BUFFERS_IN_FLIGHT = 12
 private const val POOL_SIZE = BUFFERS_IN_FLIGHT + 1
 private const val WAIT_SECONDS = 0.005
 private const val STOP_JOIN_SECONDS = 1.0
+private const val TAG = "audio"
 
-/** Stereo for now: this platform's multichannel output comes in its own change, so [requested] is not yet used. */
-actual fun createAudioSink(requested: ChannelLayout): AudioSink = IosAudioSink()
+actual fun createAudioSink(requested: ChannelLayout): AudioSink = IosAudioSink(requested)
 
-class IosAudioSink : AudioSink {
+/** Core Audio's tag for [layout], in the same WAVE_FORMAT_EXTENSIBLE order the renderer writes. */
+private fun layoutTag(layout: ChannelLayout): AudioChannelLayoutTag = when (layout) {
+    ChannelLayout.Stereo -> kAudioChannelLayoutTag_Stereo
+    ChannelLayout.Surround51 -> kAudioChannelLayoutTag_WAVE_5_1_A
+    ChannelLayout.Surround71 -> kAudioChannelLayoutTag_WAVE_7_1
+}
+
+/**
+ * Whether the route takes [channels] channels: an HDMI or AirPlay receiver with that many, or headphones with spatial
+ * audio on, which report a multichannel route once the session says it plays multichannel content.
+ */
+private fun routeTakes(channels: Int): Boolean {
+    val session = AVAudioSession.sharedInstance()
+    session.setCategory(AVAudioSessionCategoryPlayback, null)
+    session.setSupportsMultichannelContent(true, null)
+    session.setActive(true, null)
+    if (session.maximumOutputNumberOfChannels < channels) return false
+    session.setPreferredOutputNumberOfChannels(channels.toLong(), null)
+    return true
+}
+
+/**
+ * Plays through AVAudioEngine: stereo, or [requested]'s surround layout when the route takes it, so a receiver gets
+ * discrete channels and AirPods with spatial audio place them around the head.
+ */
+class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink {
     private val engine = AVAudioEngine()
     private val player = AVAudioPlayerNode()
     private val condition = NSCondition()
 
+    override val layout: ChannelLayout = negotiateLayout(requested, 0) { _, channels -> routeTakes(channels) }.also {
+        if (it != requested) Log.i(TAG, "${requested.label} not available on this route; playing stereo")
+    }
+
     override val sampleRate: Int = engine.outputNode.outputFormatForBus(0u).sampleRate.toInt().takeIf { it > 0 } ?: 48_000
+
+    private val channelCount = layout.channels
 
     @Volatile private var running = false
     @Volatile private var feederAlive = false
@@ -71,13 +108,13 @@ class IosAudioSink : AudioSink {
             session.setCategory(AVAudioSessionCategoryPlayback, null)
             session.setActive(true, null)
             val format = AVAudioFormat(
-                commonFormat = platform.AVFAudio.AVAudioPCMFormatFloat32,
-                sampleRate = sampleRate.toDouble(),
-                channels = 2u,
-                interleaved = false,
+                standardFormatWithSampleRate = sampleRate.toDouble(),
+                channelLayout = AVAudioChannelLayout(layoutTag = layoutTag(layout)),
             )
             engine.attachNode(player)
             engine.connect(player, engine.mainMixerNode, format)
+            // The mixer's default output is the route's own format; surround names its layout so channels map by name.
+            if (channelCount > 2) engine.connect(engine.mainMixerNode, engine.outputNode, format)
             engine.startAndReturnError(null)
             player.play()
             running = true
@@ -88,8 +125,8 @@ class IosAudioSink : AudioSink {
             playedFrames.store(0L)
             observeRestarts()
 
-            val pump = BlockPump(renderer, BLOCK_FRAMES)
-            val interleaved = FloatArray(BLOCK_FRAMES * 2)
+            val pump = BlockPump(renderer, BLOCK_FRAMES, channelCount)
+            val interleaved = FloatArray(BLOCK_FRAMES * channelCount)
             // Pooled so the loop allocates nothing; one more than the in-flight cap so a free buffer always exists.
             val pool = Array(POOL_SIZE) {
                 AVAudioPCMBuffer(pCMFormat = format, frameCapacity = BLOCK_FRAMES.toUInt()).also { it.frameLength = BLOCK_FRAMES.toUInt() }
@@ -107,12 +144,10 @@ class IosAudioSink : AudioSink {
                             pump.renderFloat(interleaved, BLOCK_FRAMES)
                             val buffer = pool[next]
                             next = (next + 1) % POOL_SIZE
-                            val channels = buffer.floatChannelData!!
-                            val left = channels[0]!!
-                            val right = channels[1]!!
-                            for (i in 0 until BLOCK_FRAMES) {
-                                left[i] = interleaved[i * 2]
-                                right[i] = interleaved[i * 2 + 1]
+                            val planes = buffer.floatChannelData!!
+                            for (c in 0 until channelCount) {
+                                val plane = planes[c]!!
+                                for (i in 0 until BLOCK_FRAMES) plane[i] = interleaved[i * channelCount + c]
                             }
                             outstanding.addAndFetch(1)
                             player.scheduleBuffer(
