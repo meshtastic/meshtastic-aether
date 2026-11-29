@@ -260,8 +260,11 @@ class Synth(val sampleRate: Int) : MusicSynth {
         private const val INPUT_GAIN = 0.3f
         private const val WET_GAIN = 1.0f
 
-        /** 0.25 plus about 8 dB of makeup, applied ahead of the limiter whose ceiling is unchanged. */
-        private const val MASTER_GAIN = 0.63f
+        /**
+         * Ahead of the limiter: a busy mesh lands near -16 LUFS and a sparse one near -21 (docs/tools.md, Loudness),
+         * so the limiter catches only the loudest peaks instead of holding the whole mix down.
+         */
+        private const val MASTER_GAIN = 0.40f
 
         // The noise texture: a low-passed hiss, skipped while its level is inaudible, half as loud into the reverb.
         private const val NOISE_LEVEL = 0.08f

@@ -78,7 +78,8 @@ class PeakLimiter(sampleRate: Int) {
     private fun clampUnit(x: Float): Float = if (x > 1f) 1f else if (x < -1f) -1f else x
 
     companion object {
-        const val THRESHOLD = 0.9f
+        /** About -1.9 dBFS, so the peaks between samples stay under -1 dBTP (docs/tools.md, Loudness). */
+        const val THRESHOLD = 0.8f
         const val ATTACK_SECONDS = 0.002
         const val RELEASE_SECONDS = 0.05
     }

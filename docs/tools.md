@@ -9,3 +9,7 @@
 ```
 
 The render tool runs the simulated mesh through the composer and synth offline. Real captures stay local (`captures/` is ignored).
+
+## Loudness
+
+Every genre's offline render meets one target, and `tools/test/LoudnessTargetTest.kt` holds it: on a busy mesh, -16 LUFS integrated (BS.1770, within 2 LU; AES TD1008's level for music streams), on a sparse mesh between -24 and -18 LUFS, and true peak at or below -1 dBTP on both. The synth's master gain sets the level ahead of the shared `PeakLimiter`, whose ceiling of about -1.9 dBFS keeps the peaks between samples under -1 dBTP; the limiter should catch only the loudest peaks, not hold the whole mix down. The form's slide toward its trough is the energy arc and lies outside the target. A new genre is measured by the same test once it is registered in `Genres`.
