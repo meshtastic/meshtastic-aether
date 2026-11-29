@@ -51,9 +51,13 @@ internal class PacketPhrases(
     private val pending = ArrayDeque<MeshEvent.PacketHeard>()
     private var lastAnswerFrame = Long.MIN_VALUE / 2
 
-    /** Queues [e]; above [Ornaments.THIN_RATE] packets a second ([fastRate]) only a sample is kept, but every text. */
+    /**
+     * Queues [e]; above [Ornaments.THIN_RATE] packets a second ([fastRate]) only a sample is kept, but every text, and
+     * encrypted packets thin from [Ornaments.BREATH_THIN_RATE].
+     */
     fun enqueue(e: MeshEvent.PacketHeard, fastRate: Double) {
-        val keep = fastRate <= Ornaments.THIN_RATE || rng.nextDouble() < Ornaments.THIN_RATE / fastRate
+        val limit = if (e.kind == PacketKind.Encrypted) Ornaments.BREATH_THIN_RATE else Ornaments.THIN_RATE
+        val keep = fastRate <= limit || rng.nextDouble() < limit / fastRate
         if (!keep && e.kind != PacketKind.Text) return
         pending.addLast(e)
         if (pending.size > MAX_PENDING) pending.removeFirst()

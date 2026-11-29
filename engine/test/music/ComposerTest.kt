@@ -158,6 +158,15 @@ class ComposerTest {
         assertTrue(stream.notes.size > 40, "${stream.notes.size} notes: thinning must keep a sample")
     }
 
+    // A broker's traffic is mostly encrypted; its pitchless breaths must not crowd out the notes.
+    @Test
+    fun `encrypted packets thin harder than packets with a pitch`() {
+        val breaths = malletComposer(3L, sr).drivePackets(8, 10, PacketKind.Encrypted).notes.size
+        val notes = malletComposer(3L, sr).drivePackets(8, 10, PacketKind.Routing).notes.size
+        assertTrue(breaths * 2 < notes, "$breaths breath notes against $notes routing notes for 80 packets each")
+        assertTrue(breaths > 0, "thinning must keep a sample")
+    }
+
     @Test
     fun `a sustained storm is thinned to a sample that keeps sounding every second rather than dropped past a limit`() {
         val stream = malletComposer(3L, sr).drivePackets(100, 10, PacketKind.Routing, hops = 0)

@@ -62,6 +62,12 @@ object Ornaments {
      */
     const val THIN_RATE = 4.0
 
+    /**
+     * The rate above which encrypted packets thin, a quarter of [THIN_RATE]: a breath carries no pitch, and on a broker
+     * most traffic is encrypted, so at the full rate the breaths would crowd out the notes that carry the melody.
+     */
+    const val BREATH_THIN_RATE = 1.0
+
     /** No ornament sits further from the centre than this, channel offset included. */
     const val MAX_PAN = 0.7f
 
