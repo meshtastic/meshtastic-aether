@@ -473,4 +473,51 @@ class MidiMapperTest {
         val (_, rx) = run(listOf(note(1.0, C4_HZ, 1.0, Voice.Sub), note(1.2, C4_HZ, 1.0, Voice.Choir)), until = 4.0)
         assertTrue(rx.events.none { (it.data[0].toInt() and 0xF0) == 0xC0 })
     }
+
+    // A genre's tempo goes out as a tempo meta event at its beat, and as 24 clock pulses a beat from that beat; a later
+    // tempo takes over at its own frame with a pulse on it.
+    @Test
+    fun `a tempo goes out as a meta event and timing clock aligned to its beats`() {
+        val mapper = MidiMapper(SR, MidiConfig(clock = true))
+        val rx = Receiver(48)
+        val change = 2L * SR
+        val tempos = listOf(ControlEvent.SetTempo(0L, 120.0), ControlEvent.SetTempo(change, 125.0))
+        mapper.schedule(ComposerOutput(listOf(note(0.5, C4_HZ, 0.2)), tempos))
+        drainTo(mapper, rx, 0L, sec(3.0))
+        assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
+        val metas = rx.events.filter { it.isMeta }.map { e -> e.frame to e.data.map { it.toInt() and 0xFF } }
+        assertEquals(listOf(0L to listOf(0xFF, 0x51, 3, 0x07, 0xA1, 0x20), change to listOf(0xFF, 0x51, 3, 0x07, 0x53, 0x00)), metas)
+        val pulses = rx.events.filter { it.data.size == 1 && it.data[0] == 0xF8.toByte() }.map { it.frame }
+        // 120 bpm: 1,000 frames a pulse; 125 bpm: 960.
+        assertEquals((0L until change step 1000L).toList(), pulses.filter { it < change })
+        assertEquals(listOf(change, change + 960, change + 1920), pulses.filter { it >= change }.take(3))
+    }
+
+    @Test
+    fun `without a clock a tempo sends no timing clock`() {
+        val mapper = MidiMapper(SR)
+        val rx = Receiver(48)
+        mapper.schedule(ComposerOutput(listOf(note(0.5, C4_HZ, 0.2)), listOf(ControlEvent.SetTempo(0L, 112.0))))
+        drainTo(mapper, rx, 0L, sec(2.0))
+        assertEquals(1, rx.events.count { it.isMeta })
+        assertTrue(rx.events.none { it.data[0] == 0xF8.toByte() })
+    }
+
+    // A genre change ends the old genre's tempo: no clock until the next genre sends one.
+    @Test
+    fun `ending the tempo stops the clock until a new tempo arrives`() {
+        val mapper = MidiMapper(SR, MidiConfig(clock = true))
+        val rx = Receiver(48)
+        mapper.schedule(ComposerOutput(emptyList(), listOf(ControlEvent.SetTempo(0L, 120.0))))
+        drainTo(mapper, rx, 0L, sec(1.0), close = false)
+        mapper.endTempo()
+        val pulses = { rx.events.filter { it.data.size == 1 && it.data[0] == 0xF8.toByte() }.map { it.frame } }
+        val before = pulses().size
+        drainTo(mapper, rx, sec(1.0) + 1, sec(2.0), close = false)
+        assertEquals(before, pulses().size)
+        mapper.schedule(ComposerOutput(emptyList(), listOf(ControlEvent.SetTempo(sec(2.5), 125.0))))
+        drainTo(mapper, rx, sec(2.0) + 1, sec(3.0))
+        assertEquals(sec(2.5), pulses()[before])
+    }
 }
+

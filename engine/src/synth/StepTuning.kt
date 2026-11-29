@@ -20,7 +20,7 @@ data class StepTuning(
     val sidechainDepth: Float,
     val sidechainReleaseSeconds: Double,
     val busDrive: Float,
-    /** Output gain after the bus saturation, set so the genre sits near ambient's loudness. */
+    /** Output gain after the bus saturation, set so the genre meets the loudness target (docs/tools.md, Loudness). */
     val masterGain: Float,
     val kickDecayMax: Float,
     val kickStartMultiplier: Double,
