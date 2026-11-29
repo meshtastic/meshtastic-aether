@@ -8,37 +8,37 @@ import androidx.compose.ui.graphics.skiaPaint
 import org.jetbrains.skia.BlendMode
 import org.jetbrains.skia.VertexMode
 
-internal actual val canDrawQuads: Boolean = true
+internal actual val canDrawFans: Boolean = true
 
-// Skia takes whole arrays; the batch's unused squares have no area, so up to one chunk draws without a copy.
-internal actual fun DrawScope.drawQuads(batch: QuadBatch, paint: Paint) {
+// Skia takes whole arrays; the batch's unused discs have no area, so up to one chunk draws without a copy.
+internal actual fun DrawScope.drawFans(batch: FanBatch, paint: Paint) {
     if (batch.count == 0) return
     drawIntoCanvas { canvas ->
         val native = canvas.skiaCanvas
         val skia = paint.skiaPaint
-        if (batch.capacity <= QuadBatch.CHUNK) {
+        if (batch.capacity <= FanBatch.CHUNK) {
             native.drawVertices(
                 VertexMode.TRIANGLES,
                 batch.positions,
                 batch.colors,
-                batch.texCoords,
+                null,
                 batch.indices,
                 BlendMode.MODULATE,
-                skia,
+                skia
             )
             return@drawIntoCanvas
         }
         var first = 0
         while (first < batch.count) {
-            val n = minOf(QuadBatch.CHUNK, batch.count - first)
-            val f = first * QuadBatch.FLOATS_PER_QUAD
-            val v = first * QuadBatch.VERTICES_PER_QUAD
+            val n = minOf(FanBatch.CHUNK, batch.count - first)
+            val f = first * FanBatch.FLOATS_PER_FAN
+            val v = first * FanBatch.VERTICES_PER_FAN
             native.drawVertices(
                 VertexMode.TRIANGLES,
-                batch.positions.copyOfRange(f, f + n * QuadBatch.FLOATS_PER_QUAD),
-                batch.colors.copyOfRange(v, v + n * QuadBatch.VERTICES_PER_QUAD),
-                batch.texCoords.copyOfRange(f, f + n * QuadBatch.FLOATS_PER_QUAD),
-                batch.indices.copyOfRange(0, n * QuadBatch.INDICES_PER_QUAD),
+                batch.positions.copyOfRange(f, f + n * FanBatch.FLOATS_PER_FAN),
+                batch.colors.copyOfRange(v, v + n * FanBatch.VERTICES_PER_FAN),
+                null,
+                batch.indices.copyOfRange(0, n * FanBatch.INDICES_PER_FAN),
                 BlendMode.MODULATE,
                 skia,
             )

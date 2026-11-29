@@ -6,7 +6,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
@@ -87,7 +86,7 @@ internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
 
 /** The halo layer is drawn at this fraction of the frame's width and height, then scaled back up. */
-private const val HALO_LAYER_SCALE = 1f
+private const val HALO_LAYER_SCALE = 4f
 
 private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
@@ -101,11 +100,8 @@ internal class SceneRenderer {
     private val pb = Projected()
     private val haloImage = haloSprite()
     private val halos = HaloPainter(haloImage)
-    private val haloQuads = QuadBatch(SPRITE_SIZE.toFloat())
-    private val haloPaint = Paint().apply {
-        shader = ImageShader(haloImage, TileMode.Clamp, TileMode.Clamp)
-        filterQuality = FilterQuality.Low
-    }
+    private val haloFans = FanBatch()
+    private val fanPaint = Paint().apply { color = Color.White }
     private val colors = SceneColors()
     private val look = OrbLook()
 
@@ -227,7 +223,7 @@ internal class SceneRenderer {
             ceil(size.height * inv).toInt().coerceAtLeast(1),
         )
         layer.record(small) {
-            if (canDrawQuads) haloQuads.begin()
+            if (canDrawFans) haloFans.begin()
             for (idx in 0 until screen.orbCount) {
                 val o = screen.orbAt(idx) ?: continue
                 look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
@@ -237,13 +233,13 @@ internal class SceneRenderer {
                 val alpha = (look.haloAlpha * dim * haloDetail(r)).coerceIn(0f, 1f)
                 when {
                     alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
-                    canDrawQuads -> haloQuads.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
+                    canDrawFans -> haloFans.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
                     else -> halos.draw(this, Offset(x, y), r, look.haloColor, alpha)
                 }
             }
-            if (canDrawQuads) {
-                haloQuads.finish()
-                drawQuads(haloQuads, haloPaint)
+            if (canDrawFans) {
+                haloFans.finish()
+                drawFans(haloFans, fanPaint)
             }
         }
         drawLayer(layer)
