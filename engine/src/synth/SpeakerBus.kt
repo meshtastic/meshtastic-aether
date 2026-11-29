@@ -83,14 +83,15 @@ class SpeakerBus(sampleRate: Int, val layout: ChannelLayout, maxChunk: Int) {
     }
 
     /**
-     * Adds [n] samples of [mono] to every channel at that channel's share of [gains] times [g]. For stereo this is the
-     * same arithmetic as the synths' pan: the gain is formed first, then each sample multiplied by it.
+     * Adds [n] samples of [mono] to every channel of [into] (the [dry] buses unless a synth keeps its own set, such as
+     * voices it ducks) at that channel's share of [gains] times [g]. For stereo this is the same arithmetic as the
+     * synths' pan: the gain is formed first, then each sample multiplied by it.
      */
-    fun addPlaced(mono: FloatArray, n: Int, gains: FloatArray, g: Float) {
+    fun addPlaced(mono: FloatArray, n: Int, gains: FloatArray, g: Float, into: Array<FloatArray> = dry) {
         for (c in 0 until channels) {
             val gc = gains[c] * g
             if (gc == 0f) continue
-            val bus = dry[c]
+            val bus = into[c]
             for (i in 0 until n) bus[i] += mono[i] * gc
         }
     }
