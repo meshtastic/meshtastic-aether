@@ -154,7 +154,7 @@ internal class NodeWindow(
 
     internal companion object {
         /** How long a member may stay silent before a new node may take its place. */
-        const val IDLE_MILLIS = 15 * 60_000L
+        const val IDLE_MILLIS = 2 * 60_000L
 
         /**
          * A region's rate, well past a local mesh's: past the composer's thinning rate it
