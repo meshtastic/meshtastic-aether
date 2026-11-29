@@ -3,7 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.theme.PaletteChoice
+import org.meshtastic.aether.theme.Brightness
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -33,7 +33,7 @@ class SpatialFrameTest {
 
     private fun frame(scene: SceneModel, playbackFrame: Long = 0): SpatialFrame {
         scene.update(playbackFrame)
-        return SpatialFrame().also { it.fill(scene, PaletteChoice.Standard.palette, playbackFrame.toDouble() / sr) }
+        return SpatialFrame().also { it.fill(scene, Brightness.light(Brightness.DEFAULT), playbackFrame.toDouble() / sr) }
     }
 
     @Test
@@ -86,7 +86,7 @@ class SpatialFrameTest {
 
     @Test
     fun `the anchor ring takes the connected nodes color as the flat scene does`() {
-        val palette = PaletteChoice.Standard.palette
+        val palette = Brightness.light(Brightness.DEFAULT)
         val f = frame(scene())
         val expected = nodeRgb(self, palette.backgroundTop.toRgb())
         assertEquals(expected.r / 255f, f.lines[3], 1e-6f)
@@ -132,7 +132,7 @@ class SpatialFrameTest {
         assertEquals(reach, r[SpatialFrame.RING_RADIUS], 1e-5f)
         // A text stroke is 2.5 dp plus 2 dp thinning to nothing over its life: 3.5 dp halfway.
         assertEquals((3.5 * SpatialLayout.METERS_PER_DP).toFloat(), r[SpatialFrame.RING_WIDTH], 1e-6f)
-        val dim = PaletteChoice.Standard.palette.dim(s.minuteOfDay).toFloat()
+        val dim = Brightness.light(Brightness.DEFAULT).dim(s.minuteOfDay).toFloat()
         assertEquals(0.25f * 0.8f * dim, r[SpatialFrame.RING_ALPHA], 1e-5f)
         assertEquals(0f, r[SpatialFrame.RING_DASHES])
     }
@@ -165,7 +165,7 @@ class SpatialFrameTest {
         val f = frame(s)
         assertEquals(SpatialLayout.HAZE_SPRITES + 2, f.spriteCount)
         assertEquals(2 * SpatialLayout.RING_SEGMENTS, f.lineVertexCount, "encrypted traffic draws no ripple")
-        val dim = PaletteChoice.Standard.palette.dim(s.minuteOfDay)
+        val dim = Brightness.light(Brightness.DEFAULT).dim(s.minuteOfDay)
         for (i in 0 until SpatialLayout.HAZE_SPRITES) {
             val at = i * stride
             assertEquals(SpatialLayout.EYE_METERS.toFloat(), f.sprites[at + 1], "haze $i height")

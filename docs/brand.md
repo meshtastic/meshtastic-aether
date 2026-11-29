@@ -5,7 +5,7 @@ standards ([v1.6](https://github.com/meshtastic/design/tree/master/standards)), 
 section number. Where this file and the standards disagree, the standards win, except for the waivers listed under
 [Color](#color).
 
-The theme lives in `shared/src/theme/`: `AmbientTheme.kt` (scheme, palettes, motion) and `AetherType.kt` (type).
+The theme lives in `shared/src/theme/`: `AmbientTheme.kt` (scheme, scene light, motion), `Brightness.kt` (the slider's levels) and `AetherType.kt` (type).
 Components take every value from `MaterialTheme`; no screen sets its own font, color, shape, or motion spec.
 
 ## Positioning
@@ -151,17 +151,17 @@ it. `PaletteSourceTest` holds every scene look to the standards palette (7.1 to 
 Waivers: the app is dark-only, by design, for projectors and night use. The standards' light theme and dynamic color
 on Android 12+ are waived.
 
-### Looks and brightness
+### Brightness
 
-The scene has three looks, and one brightness slider runs through them: OLED night on its bottom third, Standard in
-the middle, and Projector on top (`Brightness.kt`). Each look sits at the top of its third at full light and loses 5%
-of its light on each stop down, to 70% at the bottom of the third, so a step across a boundary changes little. The
-slider never mixes colors between looks: every color stays a standards value and only the scene's light scales.
-`--look` and a look saved by an older build start the slider at that look's top stop.
+One brightness slider, 0 to 100 in 5% stops, is the scene's only light control (`Brightness.kt`). Three key levels
+carry colors from the standards palette, and every level between blends the two around it, so the scene never leaves
+the neutral ramp:
 
-- **OLED night** is Neutral 950 over true black, undithered so an OLED pixel is off, with the deepest night dim.
-- **Standard** is Neutral 900 down to Neutral 950.
-- **Projector** lifts the top to Neutral 800 and keeps a high night dim, for a picture a lit room washes out.
+- **30 and below** is Neutral 950 over true black, undithered so an OLED pixel is off, with the deepest night dim.
+  Below 30 the colors hold and only the light falls, 5% a stop, to 70% at 0.
+- **65**, the default, is Neutral 900 down to Neutral 950.
+- **100** lifts the top to Neutral 800 and keeps a high night dim, for a picture a projector or a lit room washes
+  out. A fullscreen launch with nothing saved starts here.
 - **Blackout**, from the sun inset on the track, turns every pixel off and keeps the level. It is not remembered, so
   a launch never starts black.
 

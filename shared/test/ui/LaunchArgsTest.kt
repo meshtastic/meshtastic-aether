@@ -2,7 +2,6 @@ package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.theme.Brightness
-import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -10,28 +9,30 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LaunchArgsTest {
-    // Regression: the Projector look had no way in except the overlay, so a projector launch started dark.
+    // Regression: a projector launch had no way to start bright except the overlay.
     @Test
-    fun `look names read in any case and the oled forms agree`() {
-        assertEquals(PaletteChoice.Projector, parseLook("projector"))
-        assertEquals(PaletteChoice.Projector, parseLook("Projector"))
-        assertEquals(PaletteChoice.Standard, parseLook("STANDARD"))
-        assertEquals(PaletteChoice.OledNight, parseLook("oled"))
-        assertEquals(PaletteChoice.OledNight, parseLook("oled-night"))
-        assertNull(parseLook("neon"))
-        assertNull(parseLook(""))
+    fun `brightness reads a level from 0 to 100 and nothing else`() {
+        assertEquals(0.4f, parseBrightness("40"))
+        assertEquals(0f, parseBrightness("0"))
+        assertEquals(1f, parseBrightness("100"))
+        assertEquals(0.55f, parseBrightness(" 55% "))
+        assertNull(parseBrightness("projector"))
+        assertNull(parseBrightness("101"))
+        assertNull(parseBrightness("-5"))
+        assertNull(parseBrightness("neon"))
+        assertNull(parseBrightness(""))
     }
 
     @Test
-    fun `a look flag rides along with a link and fullscreen`() {
-        val a = parseLaunchArgs(arrayOf("--demo", "--look", "projector", "--fullscreen"))
+    fun `a brightness flag rides along with a link and fullscreen`() {
+        val a = parseLaunchArgs(arrayOf("--demo", "--brightness", "80", "--fullscreen"))
         assertEquals(LinkChoice.Demo, a.link)
-        assertEquals(PaletteChoice.Projector, a.look)
+        assertEquals(0.8f, a.brightness)
         assertTrue(a.fullscreen)
         assertNull(a.error)
-        val b = parseLaunchArgs(arrayOf("--tcp", "node.local:4404", "--look", "oled"))
+        val b = parseLaunchArgs(arrayOf("--tcp", "node.local:4404", "--brightness", "25"))
         assertEquals(LinkChoice.Tcp("node.local", 4404), b.link)
-        assertEquals(PaletteChoice.OledNight, b.look)
+        assertEquals(0.25f, b.brightness)
     }
 
     // The MIDI output rides along with any link; an empty value is no output, not an output named "".
@@ -45,50 +46,47 @@ class LaunchArgsTest {
     }
 
     @Test
-    fun `an unreadable look or tcp value is an error and not a choice`() {
-        val bad = parseLaunchArgs(arrayOf("--look", "neon"))
+    fun `an unreadable brightness or tcp value is an error and not a choice`() {
+        val bad = parseLaunchArgs(arrayOf("--brightness", "neon"))
         assertNotNull(bad.error)
-        assertTrue("projector" in bad.error)
-        assertNull(bad.look)
-        assertNull(parseLaunchArgs(arrayOf("--look")).look)
-        assertNotNull(parseLaunchArgs(arrayOf("--look")).error)
+        assertTrue("0 to 100" in bad.error)
+        assertNull(bad.brightness)
+        assertNull(parseLaunchArgs(arrayOf("--brightness")).brightness)
+        assertNotNull(parseLaunchArgs(arrayOf("--brightness")).error)
         val tcp = parseLaunchArgs(arrayOf("--tcp", "host:70000"))
         assertNotNull(tcp.error)
         assertNull(tcp.link)
     }
 
     @Test
-    fun `no arguments means no link no error and no look`() {
+    fun `no arguments means no link no error and no brightness`() {
         val a = parseLaunchArgs(emptyArray())
         assertNull(a.link)
         assertNull(a.error)
-        assertNull(a.look)
+        assertNull(a.brightness)
         assertEquals(false, a.fullscreen)
         assertEquals(LinkChoice.Replay, parseLaunchArgs(arrayOf("--replay")).link)
     }
 
-    // A fullscreen launch with nothing saved defaults to Projector; a flag or a saved brightness wins.
+    // A fullscreen launch with nothing saved starts at the top; a flag or a saved brightness wins.
     @Test
-    fun `fullscreen defaults to projector only when no flag and nothing is saved`() {
-        val projector = Brightness.preset(PaletteChoice.Projector)
-        val standard = Brightness.preset(PaletteChoice.Standard)
-        val oled = Brightness.preset(PaletteChoice.OledNight)
-        assertEquals(projector, resolveBrightness(null, null, fullscreenLaunch = true))
-        assertEquals(standard, resolveBrightness(null, null, fullscreenLaunch = false))
+    fun `fullscreen starts at the top only when no flag and nothing is saved`() {
+        assertEquals(Brightness.FULLSCREEN, resolveBrightness(null, null, fullscreenLaunch = true))
+        assertEquals(Brightness.DEFAULT, resolveBrightness(null, null, fullscreenLaunch = false))
         assertEquals(0.4f, resolveBrightness(null, 0.4f, fullscreenLaunch = true))
-        assertEquals(oled, resolveBrightness(PaletteChoice.OledNight, 0.4f, fullscreenLaunch = true))
-        assertEquals(projector, resolveBrightness(PaletteChoice.Projector, null, fullscreenLaunch = false))
+        assertEquals(0.3f, resolveBrightness(0.3f, 0.4f, fullscreenLaunch = true))
+        assertEquals(1f, resolveBrightness(1f, null, fullscreenLaunch = false))
     }
 
     // Regression: a saved link reconnected on launch with no way to pick another radio.
     @Test
     fun `ask is read with or without other flags and defaults off`() {
         assertTrue(parseLaunchArgs(arrayOf("--ask")).ask)
-        assertTrue(parseLaunchArgs(arrayOf("--fullscreen", "--ask", "--look", "oled")).ask)
+        assertTrue(parseLaunchArgs(arrayOf("--fullscreen", "--ask", "--brightness", "20")).ask)
         assertEquals(false, parseLaunchArgs(arrayOf("--demo")).ask)
         assertTrue(parseLaunchArgs(arrayOf("--ask", "--tcp", "host:70000")).ask)
         assertTrue(parseLaunchArgs(arrayOf("--ask", "--tcp", "node.local")).ask)
-        assertTrue(parseLaunchArgs(arrayOf("--ask", "--look", "neon")).ask)
+        assertTrue(parseLaunchArgs(arrayOf("--ask", "--brightness", "neon")).ask)
     }
 
     @Test

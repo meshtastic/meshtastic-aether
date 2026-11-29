@@ -3,7 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.theme.PaletteChoice
+import org.meshtastic.aether.theme.Brightness
 import kotlin.math.abs
 import kotlin.math.sqrt
 import kotlin.test.Test
@@ -20,7 +20,7 @@ class SpatialMeshTest {
         s.onEvent(MeshEvent.Self(1, null, origin, 0), 0)
         s.onEvent(MeshEvent.NodeSeen(2, null, GeoPoint(origin.lat + 0.01, origin.lon), true, 0), 0)
         s.update(0)
-        return SpatialFrame().also { it.fill(s, PaletteChoice.Standard.palette, 0.0) }
+        return SpatialFrame().also { it.fill(s, Brightness.light(Brightness.DEFAULT), 0.0) }
     }
 
     private fun alpha(color: Int) = (color ushr 24) and 0xFF
@@ -106,7 +106,7 @@ class SpatialMeshTest {
         m.build(frameWithOneOrb(), 0f, 1.4f, 0f)
         val bare = SceneModel(sr).also { it.onEvent(MeshEvent.Self(1, null, origin, 0), 0) }
         bare.update(0)
-        m.build(SpatialFrame().also { it.fill(bare, PaletteChoice.Standard.palette, 0.0) }, 0f, 1.4f, 0f)
+        m.build(SpatialFrame().also { it.fill(bare, Brightness.light(Brightness.DEFAULT), 0.0) }, 0f, 1.4f, 0f)
         assertTrue(m.indexCount < m.maxIndices)
         for (i in m.indexCount until m.maxIndices) assertEquals(0, m.indices[i], "index $i")
     }
@@ -146,7 +146,7 @@ class SpatialMeshTest {
         val half = (SceneModel.RIPPLE_LIFE_SECONDS / 2 * sr).toLong()
         s.update(0)
         s.update(half)
-        return SpatialFrame().also { it.fill(s, PaletteChoice.Standard.palette, half.toDouble() / sr) }
+        return SpatialFrame().also { it.fill(s, Brightness.light(Brightness.DEFAULT), half.toDouble() / sr) }
     }
 
     @Test

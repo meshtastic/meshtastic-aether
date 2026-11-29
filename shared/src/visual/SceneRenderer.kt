@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.readyToDraw
-import org.meshtastic.aether.theme.AmbientPalette
+import org.meshtastic.aether.theme.SceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import kotlin.math.ceil
 import kotlin.math.sqrt
@@ -112,7 +112,7 @@ internal class SceneRenderer {
     private var coreColors = IntArray(0)
     private var coreCount = 0
 
-    // This frame's light: the palette's dim for the hour, the core's gentler share of it and the saturation.
+    // This frame's light: the light's dim for the hour, the core's gentler share of it and the saturation.
     private var dim = 1f
     private var coreDim = 1f
     private var sat = 1.0
@@ -126,37 +126,37 @@ internal class SceneRenderer {
         scope: DrawScope,
         engine: AmbientEngine,
         scene: SceneModel,
-        palette: AmbientPalette,
+        light: SceneLight,
         haloLayer: GraphicsLayer,
     ) {
-        colors.use(palette)
+        colors.use(light)
         val t = engine.playbackSeconds()
         val minute = scene.minuteOfDay
-        dim = palette.dim(minute).toFloat()
+        dim = light.dim(minute).toFloat()
         coreDim = sqrt(dim)
         with(scope) {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
             sat = scene.saturation
             screen.begin(scene, size.width, size.height)
-            drawBackground(scene, palette, t)
+            drawBackground(scene, light, t)
             dp1 = 1.dp.toPx()
-            if (gradient == null) drawHaze(scene, palette)
+            if (gradient == null) drawHaze(scene, light)
             screen.projectOrbs()
-            drawEdges(scene, palette)
-            drawAnchor(scene, palette)
+            drawEdges(scene, light)
+            drawAnchor(scene, light)
             drawHalos(scene, haloLayer)
             drawCores()
             drawPulses(scene)
-            drawRipples(scene, palette)
+            drawRipples(scene, light)
         }
     }
 
-    private fun DrawScope.drawBackground(scene: SceneModel, palette: AmbientPalette, t: Double) {
+    private fun DrawScope.drawBackground(scene: SceneModel, light: SceneLight, t: Double) {
         val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
         val breathe = scene.fieldBreath(t)
         val sway = scene.sway.toFloat()
-        val top = shiftColor(palette.backgroundTop, hueDeg, sat, dim * breathe)
-        val bottom = shiftColor(palette.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, dim * breathe)
+        val top = shiftColor(light.backgroundTop, hueDeg, sat, dim * breathe)
+        val bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, dim * breathe)
         val start = Offset(size.width * (GRADIENT_CENTER + sway), 0f)
         val end = Offset(size.width * (GRADIENT_CENTER - sway), size.height)
         if (gradient != null) {
@@ -164,23 +164,23 @@ internal class SceneRenderer {
             backdrop.bottom = bottom
             backdrop.start = start
             backdrop.end = end
-            backdrop.haze = if (scene.haze > MIN_HAZE) hazeColor(scene.haze, palette, sat, dim) else Color.Transparent
+            backdrop.haze = if (scene.haze > MIN_HAZE) hazeColor(scene.haze, light, sat, dim) else Color.Transparent
             backdrop.hazeCenter = Offset(screen.cx, screen.cy)
             backdrop.hazeRadius = screen.radius * HAZE_SPREAD
-            backdrop.keepBlack = palette.trueBlack
+            backdrop.keepBlack = light.keepBlack
             gradient.paint.shader = gradient.shader(backdrop)
             drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradient.paint) }
         } else {
             drawRect(Brush.linearGradient(listOf(top, bottom), start = start, end = end))
-            if (!palette.trueBlack) drawRect(ditherBrush)
+            if (!light.keepBlack) drawRect(ditherBrush)
         }
     }
 
-    private fun DrawScope.drawHaze(scene: SceneModel, palette: AmbientPalette) {
+    private fun DrawScope.drawHaze(scene: SceneModel, light: SceneLight) {
         if (scene.haze > MIN_HAZE) {
             val center = Offset(screen.cx, screen.cy)
             val hazeRadius = screen.radius * HAZE_SPREAD
-            val hazeColor = hazeColor(scene.haze, palette, sat, dim)
+            val hazeColor = hazeColor(scene.haze, light, sat, dim)
             drawCircle(
                 Brush.radialGradient(listOf(hazeColor, Color.Transparent), center = center, radius = hazeRadius),
                 radius = hazeRadius,
@@ -189,11 +189,11 @@ internal class SceneRenderer {
         }
     }
 
-    private fun DrawScope.drawEdges(scene: SceneModel, palette: AmbientPalette) {
+    private fun DrawScope.drawEdges(scene: SceneModel, light: SceneLight) {
         for (e in scene.edges) {
             if (!screen.resolve(e.a, pa) || !screen.resolve(e.b, pb)) continue
             drawLine(
-                palette.edge.copy(alpha = (0.12 * scene.edgeFade(e) * dim).toFloat()),
+                light.edge.copy(alpha = (0.12 * scene.edgeFade(e) * dim).toFloat()),
                 Offset(pa.x.toFloat(), pa.y.toFloat()),
                 Offset(pb.x.toFloat(), pb.y.toFloat()),
                 strokeWidth = dp1 * ((pa.scale + pb.scale) / 2).toFloat(),
@@ -201,13 +201,13 @@ internal class SceneRenderer {
         }
     }
 
-    private fun DrawScope.drawAnchor(scene: SceneModel, palette: AmbientPalette) {
+    private fun DrawScope.drawAnchor(scene: SceneModel, light: SceneLight) {
         val ring = scene.anchorBreath.toFloat()
         screen.resolve(null, pa)
         val ringCenter = Offset(pa.x.toFloat(), pa.y.toFloat())
         val breathing = ANCHOR_RING_REST + ANCHOR_RING_BREATH * ring
         val ringRadius = screen.radius * ANCHOR_RING * breathing * pa.scale.toFloat()
-        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: palette.anchor, sat)
+        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
         halos.draw(this, ringCenter, ringRadius * ANCHOR_FILL_SPREAD, color, anchorFillAlpha(ring) * coreDim)
         drawCircle(
             color.copy(alpha = anchorRingAlpha(ring) * coreDim),
@@ -292,14 +292,14 @@ internal class SceneRenderer {
         }
     }
 
-    private fun DrawScope.drawRipples(scene: SceneModel, palette: AmbientPalette) {
+    private fun DrawScope.drawRipples(scene: SceneModel, light: SceneLight) {
         for (rp in scene.ripples) {
             val o = scene.orb(rp.node) ?: continue
             val s = o.projScale.toFloat()
             val p = scene.progress(rp).toFloat()
             val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
             val maxR = screen.radius * (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * s
-            val base = if (rp.kind == PacketKind.Other) palette.text else colors.shifted(rp.node, rp.hueDegrees)
+            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, rp.hueDegrees)
             val color = cool(desaturate(base, sat), rp.coolMix)
             val width = RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()).toFloat() * dp1 * s
             val center = Offset(o.projX.toFloat(), o.projY.toFloat())
@@ -334,9 +334,9 @@ internal class SceneRenderer {
     }
 }
 
-/** The haze's color at its centre: [haze] of the palette's haze at [HAZE_ALPHA], desaturated and dimmed. */
-private fun hazeColor(haze: Double, palette: AmbientPalette, sat: Double, dim: Float): Color =
-    desaturate(palette.haze, sat).copy(alpha = (haze * HAZE_ALPHA * dim).toFloat())
+/** The haze's color at its centre: [haze] of the light's haze at [HAZE_ALPHA], desaturated and dimmed. */
+private fun hazeColor(haze: Double, light: SceneLight, sat: Double, dim: Float): Color =
+    desaturate(light.haze, sat).copy(alpha = (haze * HAZE_ALPHA * dim).toFloat())
 
 /** The dither tile's pixels as ARGB: half white and half black at a faint alpha, so the gradient does not band. */
 internal fun ditherPixels(): IntArray {
@@ -349,7 +349,7 @@ internal fun ditherPixels(): IntArray {
 }
 
 /**
- * The dither tile; laid over the gradient so projectors and LCDs do not band. A [AmbientPalette.trueBlack] look
+ * The dither tile; laid over the gradient so projectors and LCDs do not band. A [SceneLight.keepBlack] level
  * draws none: any white dither lights a black pixel, and black dither cannot move one so dark.
  */
 private fun ditherTile(): ImageBitmap {

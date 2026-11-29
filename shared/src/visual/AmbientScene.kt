@@ -9,7 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.rememberGraphicsLayer
-import org.meshtastic.aether.theme.LocalAmbientPalette
+import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 
 /** The full-screen ambient scene: gradient, haze, orbs and ripples, redrawn every frame on the audio clock. */
@@ -26,9 +26,9 @@ fun AmbientScene(engine: AmbientEngine, modifier: Modifier = Modifier) {
             frame++
         }
     }
-    val palette = LocalAmbientPalette.current
+    val light = LocalSceneLight.current
     Canvas(modifier) {
         frame.let { }
-        renderer.draw(this, engine, scene, palette, haloLayer)
+        renderer.draw(this, engine, scene, light, haloLayer)
     }
 }

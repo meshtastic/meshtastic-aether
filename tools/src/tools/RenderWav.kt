@@ -41,7 +41,7 @@ sealed interface Command {
 
 const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed] [--at <UTC instant>] " +
     "[--genre <id>]  |  RenderWav analyze <wav>  |  RenderWav video <seconds> <out.mp4> [--nodes N] [--speed X] " +
-    "[--seed N] [--at <UTC instant>] [--warmup S] [--fps N] [--size WxH] [--look standard|projector|oled] " +
+    "[--seed N] [--at <UTC instant>] [--warmup S] [--fps N] [--size WxH] [--brightness 0-100] " +
     "[--genre <id>]  |  RenderWav midi <seconds> <out.mid> [--nodes N] [--speed X] [--seed N] [--at <UTC instant>] " +
     "[--range 48|2] [--layout one|two, where two needs an output per track] [--allowance S] [--genre <id>]"
 

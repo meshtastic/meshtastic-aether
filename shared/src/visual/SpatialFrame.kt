@@ -2,7 +2,7 @@ package org.meshtastic.aether.visual
 
 import androidx.compose.ui.graphics.Color
 import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.theme.AmbientPalette
+import org.meshtastic.aether.theme.SceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.Controls
 import kotlin.math.PI
@@ -150,31 +150,31 @@ class SpatialFrame internal constructor() {
     private var coreDim = 1f
     private var sat = 1.0
 
-    internal fun fill(scene: SceneModel, palette: AmbientPalette, tSeconds: Double) {
-        colors.use(palette)
-        dim = palette.dim(scene.minuteOfDay).toFloat()
+    internal fun fill(scene: SceneModel, light: SceneLight, tSeconds: Double) {
+        colors.use(light)
+        dim = light.dim(scene.minuteOfDay).toFloat()
         coreDim = sqrt(dim)
         sat = scene.saturation
         spriteCount = 0
         lineVertexCount = 0
         ringCount = 0
         val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
-        val field = shiftColor(palette.backgroundTop, hueDeg, sat, dim * scene.fieldBreath(tSeconds))
+        val field = shiftColor(light.backgroundTop, hueDeg, sat, dim * scene.fieldBreath(tSeconds))
         background[0] = field.red
         background[1] = field.green
         background[2] = field.blue
         // The haze leads the sprites so a renderer that draws in order keeps it behind the orbs.
-        addHaze(scene, palette)
-        addEdges(scene, palette)
-        addAnchor(scene, palette)
+        addHaze(scene, light)
+        addEdges(scene, light)
+        addAnchor(scene, light)
         addOrbs(scene)
         addPulses(scene)
-        addRipples(scene, palette)
+        addRipples(scene, light)
     }
 
-    private fun addHaze(scene: SceneModel, palette: AmbientPalette) {
+    private fun addHaze(scene: SceneModel, light: SceneLight) {
         if (scene.haze <= MIN_HAZE) return
-        val color = desaturate(palette.haze, sat)
+        val color = desaturate(light.haze, sat)
         val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat()
         val step = 2 * PI / SpatialLayout.HAZE_SPRITES
         a[1] = SpatialLayout.EYE_METERS.toFloat()
@@ -185,14 +185,14 @@ class SpatialFrame internal constructor() {
         }
     }
 
-    private fun addRipples(scene: SceneModel, palette: AmbientPalette) {
+    private fun addRipples(scene: SceneModel, light: SceneLight) {
         for (rp in scene.ripples) {
             val o = scene.orb(rp.node) ?: continue
             SpatialLayout.placeOrb(scene, o, a)
             val p = scene.progress(rp).toFloat()
             val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
             val maxR = (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * SIZE
-            val base = if (rp.kind == PacketKind.Other) palette.text else colors.shifted(rp.node, rp.hueDegrees)
+            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, rp.hueDegrees)
             val color = cool(desaturate(base, sat), rp.coolMix)
             val width = (RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()) * SpatialLayout.METERS_PER_DP)
                 .toFloat()
@@ -203,19 +203,19 @@ class SpatialFrame internal constructor() {
         }
     }
 
-    private fun addEdges(scene: SceneModel, palette: AmbientPalette) {
+    private fun addEdges(scene: SceneModel, light: SceneLight) {
         for (e in scene.edges) {
             if (!SpatialLayout.resolve(scene, e.a, a) || !SpatialLayout.resolve(scene, e.b, b)) continue
             val alpha = (EDGE_ALPHA * scene.edgeFade(e) * dim).toFloat()
-            line(a, b, palette.edge, alpha)
+            line(a, b, light.edge, alpha)
         }
     }
 
-    private fun addAnchor(scene: SceneModel, palette: AmbientPalette) {
+    private fun addAnchor(scene: SceneModel, light: SceneLight) {
         val ring = scene.anchorBreath.toFloat()
         val radius = SpatialLayout.ANCHOR_RING_METERS * (ANCHOR_RING_REST + ANCHOR_RING_BREATH * ring)
         val alpha = anchorRingAlpha(ring) * coreDim
-        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: palette.anchor, sat)
+        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
         val step = 2 * PI / SpatialLayout.RING_SEGMENTS
         a[1] = 0f
         b[1] = 0f
@@ -354,7 +354,7 @@ class SpatialFrame internal constructor() {
  */
 class SpatialSource internal constructor(
     private val engine: AmbientEngine,
-    private val palette: () -> AmbientPalette,
+    private val light: () -> SceneLight,
     internal val controls: Controls = Controls(),
 ) {
     private val out = SpatialFrame()
@@ -400,7 +400,7 @@ class SpatialSource internal constructor(
     /** Advances the scene and returns this frame of it without timing it, for a host that times with [recordFrame]. */
     fun advance(): SpatialFrame {
         engine.scene.update(engine.playbackFrame())
-        out.fill(engine.scene, palette(), engine.playbackSeconds())
+        out.fill(engine.scene, light(), engine.playbackSeconds())
         return out
     }
 }
@@ -409,9 +409,9 @@ class SpatialSource internal constructor(
 internal class SpatialViews {
     private val open = ArrayList<SpatialSource>()
 
-    fun open(engine: AmbientEngine, palette: () -> AmbientPalette, controls: Controls): SpatialSource {
+    fun open(engine: AmbientEngine, light: () -> SceneLight, controls: Controls): SpatialSource {
         open.removeAll { it.closed }
-        return SpatialSource(engine, palette, controls).also { open += it }
+        return SpatialSource(engine, light, controls).also { open += it }
     }
 
     fun closeAll() {

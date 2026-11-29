@@ -21,11 +21,12 @@ import org.meshtastic.aether.audio.FrameTime
 import org.meshtastic.aether.mesh.SimulatedMeshSource
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.synth.wavBytes
-import org.meshtastic.aether.theme.LocalAmbientPalette
-import org.meshtastic.aether.theme.PaletteChoice
+import org.meshtastic.aether.theme.Brightness
+import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
+import org.meshtastic.aether.ui.parseBrightness
 import org.meshtastic.aether.visual.AmbientScene
 import java.io.Closeable
 import java.io.File
@@ -96,7 +97,7 @@ data class VideoSpec(
     val width: Int = DEFAULT_WIDTH,
     val height: Int = DEFAULT_HEIGHT,
     val warmupSeconds: Double = 45.0,
-    val look: PaletteChoice = PaletteChoice.Standard,
+    val brightness: Float = Brightness.DEFAULT,
     val genre: MusicGenre = Genres.default,
 ) {
     val audioFramesPerPicture: Int get() = VIDEO_SAMPLE_RATE / fps
@@ -136,7 +137,7 @@ fun renderFrames(
         repeat(START_DRAINS) { if (!sink.started) runCurrent() }
         check(sink.started) { "the engine never started its sink" }
         val scene = ImageComposeScene(spec.width, spec.height, Density(1f)) {
-            CompositionLocalProvider(LocalAmbientPalette provides spec.look.palette) {
+            CompositionLocalProvider(LocalSceneLight provides Brightness.light(spec.brightness)) {
                 AmbientScene(engine, Modifier.fillMaxSize())
             }
         }
@@ -270,12 +271,7 @@ internal class WavStream(file: File, private val sampleRate: Int) : Closeable {
         ByteArray(Int.SIZE_BYTES) { (v ushr (Byte.SIZE_BITS * it)).toByte() }
 }
 
-private val LOOKS = mapOf(
-    "standard" to PaletteChoice.Standard,
-    "projector" to PaletteChoice.Projector,
-    "oled" to PaletteChoice.OledNight,
-)
-private val VIDEO_FLAGS = setOf("nodes", "speed", "seed", "at", "warmup", "fps", "size", "look", "genre")
+private val VIDEO_FLAGS = setOf("nodes", "speed", "seed", "at", "warmup", "fps", "size", "brightness", "genre")
 
 /** The simulator's node limit. */
 internal const val MAX_VIDEO_NODES = 200
@@ -327,7 +323,7 @@ internal fun parseVideoArgs(all: List<String>): Command.Video {
     }
     val defaults = VideoSpec(seconds)
     val size = flags.size()
-    val look = requireNotNull(LOOKS[flags["look"] ?: "standard"]) { "--look is standard, projector or oled" }
+    val brightness = flags["brightness"]?.let { requireNotNull(parseBrightness(it)) { "--brightness is 0 to 100" } }
     val seed = flags["seed"]?.let { requireNotNull(it.toLongOrNull()) { "--seed must be an integer" } }
     val spec = defaults.copy(
         nodes = flags.number("nodes", defaults.nodes.toDouble()).toInt().coerceIn(0, MAX_VIDEO_NODES),
@@ -338,7 +334,7 @@ internal fun parseVideoArgs(all: List<String>): Command.Video {
         width = size[0],
         height = size[1],
         warmupSeconds = flags.number("warmup", defaults.warmupSeconds),
-        look = look,
+        brightness = brightness ?: defaults.brightness,
         genre = parseGenreFlag(flags["genre"]),
     )
     require(spec.fps in 1..MAX_FPS && VIDEO_SAMPLE_RATE % spec.fps == 0) {
