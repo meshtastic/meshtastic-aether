@@ -41,13 +41,13 @@ exec_file="$out/jacoco.exec"
 rm -rf "$exec_file" "$out/html"
 
 cd "$root"
-./kotlin test -m engine -m genre-ambient -m shared -m tools -p jvm \
+./kotlin test -m engine -m genre-ambient -m genre-dub -m shared -m tools -p jvm \
   --jvm-args="-javaagent:$agent=destfile=$exec_file,append=true,includes=org.meshtastic.aether.*,excludes=org.meshtastic.aether.resources.*"
 
 # The Toolchain's compiled-class layout is internal, so fail loudly if it moves. The report reads a copy without the
 # generated Compose resource accessors: the agent skips them, but the report would still count their lines as missed.
 classes=()
-for module in engine genre-ambient shared tools; do
+for module in engine genre-ambient genre-dub shared tools; do
   dir="build/artifacts/CompiledJvmArtifact/${module}jvm/kotlin-output"
   [ -d "$dir" ] || { echo "coverage.sh: no compiled classes at $dir" >&2; exit 1; }
   rm -rf "$out/classes/$module" && mkdir -p "$out/classes" && cp -R "$dir" "$out/classes/$module"
@@ -55,7 +55,7 @@ for module in engine genre-ambient shared tools; do
   classes+=(--classfiles "$out/classes/$module")
 done
 sources=()
-for dir in engine/src engine/src@jvm genre-ambient/src shared/src shared/src@jvm shared/src@ble shared/src@updatable tools/src; do
+for dir in engine/src engine/src@jvm genre-ambient/src genre-dub/src shared/src shared/src@jvm shared/src@ble shared/src@updatable tools/src; do
   [ -d "$dir" ] && sources+=(--sourcefiles "$dir")
 done
 

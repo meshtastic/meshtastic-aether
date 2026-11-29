@@ -1,0 +1,1 @@
+- An experimental Dub genre (`--genre dub`): a slow pulse the mesh drums on, with node loops that drift in and out of phase and long echoes. It is only reachable from the command line for now.

@@ -4,6 +4,7 @@ modules:
   - desktopApp
   - engine
   - genre-ambient
+  - genre-dub
   - iosApp
   - plugins/build-info
   - plugins/detekt
