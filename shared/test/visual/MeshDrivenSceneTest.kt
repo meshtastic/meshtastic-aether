@@ -34,8 +34,8 @@ class MeshDrivenSceneTest {
         }
     }
 
-    private fun heard(node: Long, kind: PacketKind = PacketKind.Text, rssi: Int? = -80, viaMqtt: Boolean = false, payload: Int? = null, text: Int? = null, channel: Int? = null) =
-        MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload, textLength = text, channel = channel)
+    private fun heard(node: Long, kind: PacketKind = PacketKind.Text, rssi: Int? = -80, viaMqtt: Boolean = false, payload: Int? = null, channel: Int? = null) =
+        MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload, channel = channel)
 
     private fun driven(period: Double = 600.0, dir: Int = 1, tilt: Double = 0.0, wobble: Double = 8.0, strength: Double = 1.0) = ParamValues(
         rotationPeriodSeconds = period, rotationDirection = dir, tiltDegrees = tilt, wobbleDegrees = wobble,
@@ -347,7 +347,6 @@ class MeshDrivenSceneTest {
         assertEquals(1.0, o.flicker, 0.0)
         assertEquals(0.0, o.zOffset, 0.0)
         assertEquals(1.0, r.widthTrim, 0.0)
-        assertEquals(1, r.ringCount)
         assertEquals(0, r.hueDegrees)
         assertEquals(0f, r.coolMix)
         assertEquals(RingStyle.Solid, r.style)
@@ -456,11 +455,6 @@ class MeshDrivenSceneTest {
     @Test
     fun `payload size reaches the ripple width trim`() {
         assertEquals(1.2, ripple(heard(1, payload = 233)).widthTrim, 1e-9)
-    }
-
-    @Test
-    fun `text length reaches the ripple ring count`() {
-        assertEquals(3, ripple(heard(1, PacketKind.Text, text = 120)).ringCount)
     }
 
     @Test

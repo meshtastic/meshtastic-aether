@@ -199,6 +199,12 @@ is in `NOTICE`). Transport icons match Meshtastic-Android's transport selector:
 
 Brightness in the HUD is `brightness_medium`, and `brightness_empty` while the scene is blacked out.
 
+Genre in the HUD is `genres`, and the genre list marks the chosen genre with `check` in `primary`. The list pops up
+over its button like the sliders, one row per genre with its name in `titleMedium` and one line in `bodyMedium` on
+`onSurfaceVariant` saying how it sounds, never what moves it. Experimental genres sit under a plain "Experimental"
+heading, not a colored badge, and only snapshot and local builds list them. The button is there only while there is a
+choice, and a change of genre cross-fades over eight seconds, never a cut.
+
 Disconnect in the HUD follows the session's transport: `wifi_off` for Network (TCP or WebSocket), `bluetooth_disabled`,
 `usb_off`, `cloud_off` for MQTT, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect"
 on every transport.

@@ -57,4 +57,4 @@ Then `systemctl --user enable --now aether` and `loginctl enable-linger $USER`, 
 
 ## A synth on the same machine
 
-Java sees ALSA hardware ports, not sequencer clients, so a software synth such as FluidSynth or Surge XT needs the `snd-virmidi` bridge: `sudo modprobe snd-virmidi`, start the synth, then `aconnect -l` to find both and `aconnect` the VirMIDI port to the synth. Name the VirMIDI port with `--midi VirMIDI`. The synth needs MPE on channels 2 to 16 with a bend range of 48 semitones; see [MIDI output](midi.md).
+Java sees ALSA hardware ports, not sequencer clients, so a software synth such as FluidSynth or Surge XT needs the `snd-virmidi` bridge: `sudo modprobe snd-virmidi`, start the synth, then `aconnect -l` to find both and `aconnect` the VirMIDI port to the synth. Name the VirMIDI port with `--midi VirMIDI`. The synth needs MPE on channels 2 to 15 (drums come on 16) with a bend range of 48 semitones; see [MIDI output](midi.md).
