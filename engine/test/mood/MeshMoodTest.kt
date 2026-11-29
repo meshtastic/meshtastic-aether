@@ -485,7 +485,8 @@ class MeshMoodTest {
         val b = bad.run(90, 2.0, snr = -10f)
         assertEquals(1.0, g.brightness, 1e-9)
         assertEquals(0.0, b.brightness, 1e-9)
-        assertEquals(0.3, b.tension - g.tension, 1e-9)
+        // No node reports channel use here, so the link's 0.3 weight is renormalized over the 0.7 that has data.
+        assertEquals(0.3 / 0.7, b.tension - g.tension, 1e-9)
     }
 
     @Test
@@ -562,5 +563,60 @@ class MeshMoodTest {
         assertNull(MeshMood().advance(0).params.meanHops)
         assertNull(Sim().run(30, 4.0, hops = null).params.meanHops)
         assertEquals(2.0, Sim().run(30, 4.0, hops = 2).params.meanHops!!, 1e-9)
+    }
+
+    @Test
+    fun `silence is zero right after a packet and full ten minutes on`() {
+        val m = MeshMood()
+        for (i in 0 until 20) m.onEvent(packet(1L + i % 3, i * 1000L))
+        assertEquals(0.0, m.advance(20_000L).silence, 1e-9)
+        val later = m.advance(19_000L + 10 * MINUTE)
+        assertEquals(1.0, later.silence, 1e-9)
+        assertEquals(1.0, later.silenceConfidence, 1e-9)
+        assertEquals(0.0, MeshMood().advance(HOUR).silenceConfidence)
+    }
+
+    @Test
+    fun `the median channel use of the reporting nodes reaches the snapshot`() {
+        val m = MeshMood()
+        for (n in 1L..3L) m.onEvent(MeshEvent.Health(n, null, null, null, 0L, channelUtilPct = 10f * n))
+        val s = m.advance(MINUTE)
+        assertEquals(20.0 / 50.0, s.channelUse, 1e-9)
+        assertEquals(1.0, s.channelUseConfidence, 1e-9)
+    }
+
+    // Regression: density and tension read only our own node's channel use, which MQTT never carries, and counted it
+    // as zero, so density topped out at 0.8 and tension at 0.7 over a broker.
+    @Test
+    fun `without our own channel use the median of the reporting nodes stands in`() {
+        val withOwn = Sim()
+        withOwn.run(3 * 60, 6.0)
+        withOwn.mood.onEvent(MeshEvent.Vitals(25f, null, withOwn.now))
+        val own = withOwn.run(1, 6.0)
+        val viaMesh = Sim()
+        viaMesh.run(3 * 60, 6.0)
+        for (n in 1L..3L) viaMesh.mood.onEvent(MeshEvent.Health(n, null, null, null, viaMesh.now, channelUtilPct = 25f))
+        val mesh = viaMesh.run(1, 6.0)
+        assertEquals(1.0, mesh.channelUseConfidence, 1e-9)
+        assertEquals(own.density, mesh.density, 1e-9)
+        assertEquals(own.tension, mesh.tension, 1e-9)
+    }
+
+    @Test
+    fun `with no channel use anywhere its weight goes to the trusted signals`() {
+        val s = Sim().run(3 * 60, 6.0)
+        val pace = (s.density * 0.8 - 0.3 * s.senders * s.sendersConfidence) / 0.5
+        assertTrue(pace in 0.0..1.0, "pace $pace")
+        assertEquals(0.0, s.channelUseConfidence)
+        assertEquals((0.4 * pace + 0.3 * (1 - s.brightness)) / 0.7, s.tension, 1e-9)
+    }
+
+    @Test
+    fun `a barely trusted link moves the brightness only as far as its confidence`() {
+        val m = MeshMood()
+        m.onEvent(packet(1, 0L, snr = 10f))
+        val s = m.advance(1000L)
+        assertTrue(s.linkQualityConfidence < 0.5)
+        assertEquals(0.5 + (s.linkQuality - 0.5) * s.linkQualityConfidence, s.brightness, 1e-9)
     }
 }
