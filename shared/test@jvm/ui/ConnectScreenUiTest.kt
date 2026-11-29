@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -37,6 +38,7 @@ import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -82,13 +84,17 @@ class ConnectScreenUiTest {
     }
 
     // Regression: the chooser took focus on entry, and an icon-only segment's tooltip, which Material 3 shows for as
-    // long as its anchor has focus, stayed up on a television from the moment the screen opened.
+    // long as its anchor has focus, stayed up on a television from the moment the screen opened. The pane's heading
+    // names the selected link type, so the segments carry no tooltip at all.
     @Test
-    fun `nothing takes focus on entry so no tooltip shows until the viewer moves`() = runComposeUiTest {
+    fun `nothing takes focus on entry and an icon-only segment shows no tooltip even when focused`() = runComposeUiTest {
         show(width = 360, height = 720, serial = true)
         waitForIdle()
         onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
         onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsNotFocused()
+        onAllNodes(isPopup()).assertCountEquals(0)
+        onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).requestFocus().assertIsFocused()
+        waitForIdle()
         onAllNodes(isPopup()).assertCountEquals(0)
     }
 
