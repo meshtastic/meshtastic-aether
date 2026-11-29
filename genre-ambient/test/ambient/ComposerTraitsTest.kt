@@ -30,9 +30,8 @@ class ComposerTraitsTest {
         rssi: Int? = null,
         mqtt: Boolean = false,
         payload: Int? = null,
-        text: Int? = null,
         channel: Int? = null,
-    ) = MeshEvent.PacketHeard(node, kind, null, rssi, null, mqtt, atMs, payloadBytes = payload, textLength = text, channel = channel)
+    ) = MeshEvent.PacketHeard(node, kind, null, rssi, null, mqtt, atMs, payloadBytes = payload, channel = channel)
 
     private fun Composer.drive(from: Long, seconds: Int, minute: Int = 600, into: MutableList<NoteEvent> = ArrayList()): MutableList<NoteEvent> {
         var f = from
@@ -184,20 +183,18 @@ class ComposerTraitsTest {
     }
 
     @Test
-    fun `text length sets the number of notes and the phrase restates the sender's motif an octave up`() {
-        fun phrase(len: Int?, node: Long = 9L): List<NoteEvent> {
+    fun `a lone text plays four notes whatever its size and restates the sender's motif an octave up`() {
+        val node = (9L..200L).first { Motifs.of(it).size == 3 }
+        fun phrase(payload: Int?): List<NoteEvent> {
             val c = fresh()
-            c.onEvent(heard(node, PacketKind.Text, text = len))
+            c.onEvent(heard(node, PacketKind.Text, payload = payload))
             return ornaments(c.drive(step, 5), node)
         }
+        val short = phrase(4)
+        assertEquals(4, short.size)
+        assertEquals(4, phrase(200).size)
         assertEquals(4, phrase(null).size)
-        assertEquals(3, phrase(30).size)
-        assertEquals(4, phrase(60).size)
-        assertEquals(5, phrase(120).size)
-        val long = phrase(200)
-        assertEquals(6, long.size)
-        val size = Motifs.of(9L).size
-        assertEquals(2.0, long[size].pitchHz / long[0].pitchHz, 1e-9)
+        assertEquals(2.0, short[3].pitchHz / short[0].pitchHz, 1e-9)
     }
 
     // Regression: every text played the same arpeggio up the chord stack, whoever sent it.
@@ -205,7 +202,7 @@ class ComposerTraitsTest {
     fun `two senders with different motifs send differently shaped texts`() {
         fun shape(node: Long): List<Double> {
             val c = fresh()
-            c.onEvent(heard(node, PacketKind.Text, text = 200))
+            c.onEvent(heard(node, PacketKind.Text))
             val notes = ornaments(c.drive(step, 5), node)
             return notes.map { it.pitchHz / notes[0].pitchHz }
         }

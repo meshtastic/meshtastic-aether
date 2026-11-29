@@ -75,6 +75,11 @@ internal class Settings(private val store: KeyValueStore) {
         get() = store.get(KEY_HEADPHONES) == "1"
         set(value) = store.put(KEY_HEADPHONES, if (value) "1" else "0")
 
+    /** The id of the genre last chosen in the HUD; null when none was. */
+    var genre: String?
+        get() = store.get(KEY_GENRE)?.takeIf { it.isNotBlank() }
+        set(value) = if (value == null) store.remove(KEY_GENRE) else store.put(KEY_GENRE, value)
+
     /** The MIDI choices; a saved value out of range reads as the nearest valid one. */
     var midi: MidiChoice
         get() = MidiChoice(
@@ -99,6 +104,7 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_MIDI_RELEASE = "midi_release"
         const val KEY_MIDI_LATENCY = "midi_latency"
         const val KEY_HEADPHONES = "headphones"
+        const val KEY_GENRE = "genre"
 
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"

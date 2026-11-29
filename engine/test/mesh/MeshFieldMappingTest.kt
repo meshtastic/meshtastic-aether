@@ -30,22 +30,13 @@ class MeshFieldMappingTest {
     }.build()
 
     @Test
-    fun `a text counts characters rather than bytes or UTF-16 units`() {
-        // h, e-acute, l, l, o, space, thumbs-up: 7 characters, 7 + 4 = 11 UTF-8 bytes, 8 UTF-16 units
+    fun `a text is measured in payload bytes like any packet`() {
+        // h, e-acute, l, l, o, space, thumbs-up: 7 + 4 = 11 UTF-8 bytes
         val payload = "héllo 👍".encodeUtf8().toByteArray()
         val e = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, payload = payload), 0L))
-        assertEquals(7, e.textLength)
         assertEquals(11, e.payloadBytes)
-    }
-
-    @Test
-    fun `only a plain text packet has a text length`() {
-        val payload = ByteArray(9) { 0x41 }
         val pos = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.POSITION_APP, payload = payload), 0L))
-        assertNull(pos.textLength)
-        assertEquals(9, pos.payloadBytes)
-        val compressed = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_COMPRESSED_APP, payload = payload), 0L))
-        assertNull(compressed.textLength)
+        assertEquals(11, pos.payloadBytes)
     }
 
     @Test
@@ -53,7 +44,6 @@ class MeshFieldMappingTest {
         val e = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1)), 0L))
         assertEquals(4, e.payloadBytes)
         assertNull(e.channel)
-        assertNull(e.textLength)
     }
 
     @Test

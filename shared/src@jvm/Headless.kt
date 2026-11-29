@@ -85,13 +85,15 @@ private fun targetRefusal(link: LinkChoice?, output: String?, outputs: List<Stri
 /**
  * The headless plan for [args]: the launch flag's connection, else [savedLink]; the `--midi` output, else the saved
  * one, which must be among [outputs] (exactly, or the first that contains it ignoring case, as the output opens).
- * Bluetooth needs the connect screen's scan, and `--ask` has no screen to ask on.
+ * Bluetooth needs the connect screen's scan, and `--ask` has no screen to ask on. The genre is the `--genre` flag's,
+ * else the [savedGenre] id when this build lists it.
  */
 internal fun headlessPlan(
     args: Array<String>,
     savedLink: LinkChoice?,
     savedMidi: MidiChoice,
     outputs: List<String>,
+    savedGenre: String? = null,
 ): HeadlessResolution {
     val launch = parseLaunchArgs(args)
     val midi = launch.midi?.let { savedMidi.copy(output = it) } ?: savedMidi
@@ -101,7 +103,7 @@ internal fun headlessPlan(
     return when {
         refusal != null -> HeadlessResolution.Refused(refusal)
         link == null -> HeadlessResolution.Refused("No connection to open.")
-        else -> HeadlessResolution.Ready(HeadlessPlan(link, midi, stream, launch.genre ?: Genres.default))
+        else -> HeadlessResolution.Ready(HeadlessPlan(link, midi, stream, Genres.starting(launch.genre, savedGenre)))
     }
 }
 
@@ -114,7 +116,7 @@ internal fun headlessPlan(
 fun runHeadless(args: Array<String>): Int {
     val settings = Settings(createKeyValueStore())
     return try {
-        when (val r = headlessPlan(args, settings.link, settings.midi, midiOutputNames())) {
+        when (val r = headlessPlan(args, settings.link, settings.midi, midiOutputNames(), settings.genre)) {
             is HeadlessResolution.Refused -> throw Refusal(r.message)
             is HeadlessResolution.Ready -> play(r.plan)
         }

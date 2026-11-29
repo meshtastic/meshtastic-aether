@@ -54,8 +54,8 @@ internal fun viewLightStateText(light: ViewLight): String {
 }
 
 /**
- * The spatial view's bar: the HUD's volume and headphones on the session's own controls, a brightness slider for the
- * view's [light], and the way back to the flat view. The same popouts as the flat HUD, so the two stay in step
+ * The spatial view's bar: the HUD's volume, genre and headphones on the session's own controls, a brightness slider
+ * for the view's [light], and the way back to the flat view. The same popouts as the flat HUD, so the two stay in step
  * (`docs/brand.md`, HUD).
  */
 @Composable
@@ -78,6 +78,7 @@ internal fun SpatialBar(controls: Controls, light: ViewLight, onExit: () -> Unit
         ) {
             VolumeButton(controls, tooltips = false)
             ViewLightButton(light, controls)
+            GenreButton(controls, tooltips = false)
             HeadphonesButton(controls, tooltips = false)
             HudButton("Leave spatial view", HudIcons.Spatial, tooltips = false, onClick = onExit)
         }

@@ -1,0 +1,2 @@
+- On a busy mesh the harmony keeps its own pace and the bells no longer crowd the piece.
+- Aether no longer measures a text message: nothing inside a message is read.

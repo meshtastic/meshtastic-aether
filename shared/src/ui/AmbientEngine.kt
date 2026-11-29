@@ -33,10 +33,8 @@ import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.ControlEvent
-import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicStatus
-import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.visual.SceneModel
@@ -115,7 +113,8 @@ class EngineTiming(
  * everything it started has stopped. While that output is open, [midiMutesBuiltIn] silences the built-in synth; an
  * output that fails to open leaves it playing. With [builtInSynth] false the built-in synth is left out entirely:
  * nothing is scheduled on it or rendered, and the sink gets silence, for a sink that only keeps time. [genre] selects
- * the pluggable composer and synthesizer pair (defaults to [Genres.default]).
+ * the pluggable composer and synthesizer pair the session starts on (defaults to [Genres.default]);
+ * setting [AmbientEngine.genre] moves to another while it plays.
  */
 class EngineOptions(
     val pinFormFull: Boolean = false,
@@ -154,12 +153,10 @@ class AmbientEngine(
     private val elapsed = timing.elapsed
     private val senderLimit = SenderLimit()
     private val composerContext = timing.composerContext
-    private val genre = options.genre
     private val sampleRate = sink.sampleRate
     private val lookaheadFrames = timing.lookaheadMillis.toLong() * sampleRate / MILLIS_PER_SECOND
     private val tickFrames = tickMillis * sampleRate / MILLIS_PER_SECOND
-    private val composer: MusicComposer = genre.createComposer(seed, sampleRate, ComposerOptions(options.pinFormFull))
-    private val synth: MusicSynth = genre.createSynth(sampleRate)
+    private val deck = GenreDeck(options.genre, seed, sampleRate, ComposerOptions(options.pinFormFull))
     private val rendered = AtomicLong(0L)
     private val gainBits = AtomicInt(0f.toRawBits())
     private var smoothedGain = 0f
@@ -179,7 +176,7 @@ class AmbientEngine(
     /** Drawn by [org.meshtastic.aether.visual.AmbientScene]; only the [run] coroutine and the frame loop touch it. */
     val scene = SceneModel(sampleRate).also { it.linked = false }
 
-    var status by mutableStateOf(EngineStatus(genreId = genre.id, genreName = genre.name))
+    var status by mutableStateOf(EngineStatus(genreId = options.genre.id, genreName = options.genre.name))
         private set
 
     /** The last texture the composer set; the scene's background drift follows its detune and noise. */
@@ -195,11 +192,7 @@ class AmbientEngine(
      * Headphone mix: dry voices placed to the side of the head, eased in over a fraction of a second; stereo when
      * false.
      */
-    var headphones: Boolean
-        get() = synth.headphones
-        set(v) {
-            synth.headphones = v
-        }
+    var headphones: Boolean by deck::headphones
 
     private val gainGlide = (1.0 - exp(-1.0 / (sampleRate * GAIN_GLIDE_SECONDS))).toFloat()
 
@@ -216,10 +209,11 @@ class AmbientEngine(
         var g = smoothedGain
         if (!builtInSynth || (g == 0f && target == 0f)) {
             out.fill(0f, 0, 2 * frames)
+            deck.skip(frames)
             rendered.addAndFetch(frames.toLong())
             return@BlockRenderer
         }
-        synth.render(out, frames)
+        deck.render(out, frames)
         for (i in 0 until frames) {
             g += (target - g) * gainGlide
             if (abs(target - g) < GAIN_SNAP) g = target
@@ -229,6 +223,15 @@ class AmbientEngine(
         smoothedGain = g
         rendered.addAndFetch(frames.toLong())
     }
+
+    /**
+     * The genre playing, or fading in. Setting another moves the piece to it at the composer's next tick: the new genre
+     * starts from its own opening while the old one fades out over [GENRE_FADE_SECONDS], with no cut. A genre set
+     * during a fade waits for it to end, and only the latest counts. MIDI follows the new genre at once.
+     */
+    var genre: MusicGenre
+        get() = deck.genre
+        set(next) = deck.request(next)
 
     /** The sink's playback frame: the clock the scene is drawn on. */
     fun playbackFrame(): Long = sink.playbackFrame()
@@ -332,7 +335,7 @@ class AmbientEngine(
         }
         if (e !is MeshEvent.Connection) Log.d(MESH_TAG) { describeEvent(e) }
         val due = if (e is MeshEvent.PacketHeard) {
-            composer.estimateDueFrame(rendered.load(), tickFrames, sampleRate)
+            deck.composer.estimateDueFrame(rendered.load(), tickFrames, sampleRate)
         } else {
             0L
         }
@@ -349,6 +352,8 @@ class AmbientEngine(
     /** Main thread: shows what the composer scheduled. */
     private fun apply(r: TickResult) {
         for (n in r.notes) scene.onNote(n, n.atFrame)
+        val genre = deck.genre
+        if (genre.id != status.genreId) status = status.copy(genreId = genre.id, genreName = genre.name)
         r.texture?.let {
             texture = it
             scene.onTexture(it)
@@ -397,7 +402,7 @@ class AmbientEngine(
     private fun tick() {
         while (true) {
             val e = inbound.tryReceive().getOrNull() ?: break
-            composer.onEvent(e)
+            deck.onEvent(e)
             coverage.onEvent(e, now())
             if (e is MeshEvent.PacketHeard) {
                 tally.add(e.kind)
@@ -406,10 +411,13 @@ class AmbientEngine(
         }
         val ms = now()
         coverage.tick(ms)
+        deck.step(ms)
+        val composer = deck.composer
         val moment = localMoment(ms)
         val renderedNow = rendered.load()
         val out = composer.advance(renderedNow, lookaheadFrames, moment)
-        if (builtInSynth) synth.schedule(out)
+        val leaving = deck.advanceLeaving(renderedNow, lookaheadFrames, moment)
+        if (builtInSynth) deck.schedule(out, leaving)
         midi?.let {
             it.gain = Float.fromBits(gainBits.load())
             it.schedule(out)
@@ -421,7 +429,8 @@ class AmbientEngine(
         val labels = composer.statusAt(renderedNow, moment)
         val params = composer.params()
         val batteryMoved = composer.moodSnapshot().batteryMovedNodes
-        outbound.trySend(TickResult(out.notes, texture, moment.minuteOfDay, labels, params, batteryMoved))
+        val notes = if (leaving == null) out.notes else out.notes + leaving.notes
+        outbound.trySend(TickResult(notes, texture, moment.minuteOfDay, labels, params, batteryMoved))
         logSummary(ms, labels)
     }
 
@@ -434,7 +443,7 @@ class AmbientEngine(
         pendingFramesReport = null
         Log.i(
             TAG,
-            "minute genre=${genre.id} heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute " +
+            "minute genre=${deck.genre.id} heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute " +
                 "nodes=$orbCount link=${link.value} ${labels.key} ${labels.mode} " +
                 "section=${labels.section} volume=$volume limited=$limitedThisMinute$frames",
         )
