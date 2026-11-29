@@ -7,18 +7,21 @@ import org.meshtastic.aether.mesh.MeshEvent
  * person shares for a bug report holds nothing that locates or names anyone.
  */
 fun describeEvent(event: MeshEvent): String = when (event) {
-    is MeshEvent.PacketHeard -> buildString {
-        append("heard ${event.kind} from ${nodeId(event.from)}")
-        append(" hops=${event.hopsTaken ?: "?"} snr=${event.snr ?: "?"} rssi=${event.rssi ?: "?"}")
-        if (event.viaMqtt) append(" mqtt")
-        event.payloadBytes?.let { append(" bytes=$it") }
-    }
+    is MeshEvent.PacketHeard -> describeHeard(event)
     is MeshEvent.NodeSeen -> "node ${nodeId(event.node)} seen first=${event.firstThisSession} " +
         "role=${event.role ?: "?"} hardware=${event.hardware ?: "?"} named=${event.name != null} " +
         "placed=${event.position != null}"
     is MeshEvent.NodeGone -> "node ${nodeId(event.node)} gone"
     is MeshEvent.Connection -> "link ${event.state}"
     else -> event::class.simpleName ?: "event"
+}
+
+private fun describeHeard(event: MeshEvent.PacketHeard): String = buildString {
+    append("heard ${event.kind} from ${nodeId(event.from)}")
+    append(" hops=${event.hopsTaken ?: "?"} snr=${event.snr ?: "?"} rssi=${event.rssi ?: "?"}")
+    if (event.viaMqtt) append(" mqtt")
+    event.payloadBytes?.let { append(" bytes=$it") }
+    if (event.limited) append(" limited")
 }
 
 /** The `!xxxxxxxx` form Meshtastic shows a node number in. */

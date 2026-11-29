@@ -41,6 +41,11 @@ sealed interface MeshEvent {
         val channel: Int? = null,
         /** True for a routing report that a delivery failed: no route, the retransmits ran out, or it timed out. */
         val routingFailure: Boolean = false,
+        /**
+         * True when the sender is over its [SenderLimit] rate: the packet counts toward the mood and the stats, but
+         * is neither played nor drawn.
+         */
+        val limited: Boolean = false,
     ) : MeshEvent
 
     /**

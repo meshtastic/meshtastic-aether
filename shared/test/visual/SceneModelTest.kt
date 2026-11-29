@@ -105,6 +105,19 @@ class SceneModelTest {
         assertTrue(s.haze < 0.01)
     }
 
+    // A sender over its rate limit keeps its orb but must not ripple or pulse.
+    @Test
+    fun `a limited packet keeps its orb and makes no ripple or pulse`() {
+        val s = scene()
+        s.onEvent(heard(4, hops = 3).copy(limited = true), 100)
+        s.update(100 + sr * 2)
+        assertTrue(s.ripples.isEmpty())
+        assertEquals(listOf(4L), s.orbs.map { it.node })
+        s.onEvent(heard(4, hops = 3), sr * 3)
+        s.update(sr * 3)
+        assertEquals(1, s.ripples.size)
+    }
+
     @Test
     fun `packets heard while warming up make no ripple and later ones do`() {
         val s = scene()

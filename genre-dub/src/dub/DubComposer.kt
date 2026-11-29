@@ -116,8 +116,9 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
         if (mood.warmingUp) return
         nodes.heard(e.from, e.atMillis)
         val limit = if (e.kind == PacketKind.Encrypted) Ornaments.BREATH_THIN_RATE else Ornaments.THIN_RATE
-        val keep = mood.fastRate <= limit || rng.nextDouble() < limit / mood.fastRate
-        if (!keep && e.kind != PacketKind.Text) return
+        val keep = !e.limited && (mood.fastRate <= limit || rng.nextDouble() < limit / mood.fastRate)
+        // The mood took it already; a sender over its rate is still alive but plays nothing, text or not.
+        if (!keep && (e.limited || e.kind != PacketKind.Text)) return
         if (!DubPatterns.isBreath(e.kind)) cast.claim(e.from, HEARD_ENERGY)
         pending.addLast(e)
         if (pending.size > MAX_PENDING_PACKETS) pending.removeFirst()

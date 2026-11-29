@@ -415,6 +415,15 @@ class SceneModel(internal val sampleRate: Int) {
     }
 
     private fun enqueue(e: MeshEvent.PacketHeard, dueFrame: Long) {
+        if (e.limited) {
+            // A sender over its rate keeps its orb and counts toward the haze, but sends no ripple or pulse.
+            if (e.kind != PacketKind.Encrypted) {
+                roster.ensure(e.from, lastFrame)
+                e.rssi?.let { r -> roster.orb(e.from)?.hear(r) }
+            }
+            hazeShare.count(0, e.kind)
+            return
+        }
         val strength = Ornaments.velocityFor(e.snr)
         if (e.kind == PacketKind.Encrypted) {
             add(Pending(dueFrame, e.from, e.kind, strength, 0))
