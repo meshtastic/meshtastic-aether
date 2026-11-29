@@ -22,6 +22,7 @@ internal val TranceTuning = StepTuning(
     sidechainDepth = 0.6f,
     sidechainReleaseSeconds = 0.16,
     busDrive = 1.2f,
+    masterGain = 1.31f,
     kickDecayMax = 0.38f,
     kickStartMultiplier = 3.2,
     kickClickGain = 0.22f,

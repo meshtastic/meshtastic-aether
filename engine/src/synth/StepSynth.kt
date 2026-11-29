@@ -204,8 +204,8 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
 
             val l = dryL[i] + (duckL[i] + wetL[i] * wet + tapL * delayReturn) * duckGain
             val r = dryR[i] + (duckR[i] + wetR[i] * wet + tapR * delayReturn) * duckGain
-            val satL = tanh((l * tuning.busDrive).toDouble()).toFloat() * MASTER_GAIN
-            val satR = tanh((r * tuning.busDrive).toDouble()).toFloat() * MASTER_GAIN
+            val satL = tanh((l * tuning.busDrive).toDouble()).toFloat() * tuning.masterGain
+            val satR = tanh((r * tuning.busDrive).toDouble()).toFloat() * tuning.masterGain
             limiter.process(satL, satR, limited)
             val o = (offset + i) * 2
             out[o] = limited[0]
@@ -228,6 +228,5 @@ class StepSynth(val sampleRate: Int, private val tuning: StepTuning) : MusicSynt
         private const val DELAY_FEEDBACK_MIN = 0.1f
         private const val DELAY_RETURN_SPAN = 0.22f
         private const val DELAY_RIGHT_SEND_SCALE = 0.7f
-        private const val MASTER_GAIN = 0.78f
     }
 }

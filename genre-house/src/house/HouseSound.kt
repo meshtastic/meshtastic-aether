@@ -22,6 +22,7 @@ internal val HouseTuning = StepTuning(
     sidechainDepth = 0.4f,
     sidechainReleaseSeconds = 0.22,
     busDrive = 1.1f,
+    masterGain = 1.47f,
     kickDecayMax = 0.45f,
     kickStartMultiplier = 2.6,
     kickClickGain = 0.12f,
