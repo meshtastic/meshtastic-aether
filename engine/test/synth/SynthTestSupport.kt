@@ -39,20 +39,6 @@ internal fun controls(atFrame: Long, t: Texture) = ComposerOutput(emptyList(), l
 
 internal fun notes(vararg n: NoteEvent) = ComposerOutput(n.toList(), emptyList())
 
-/** Renders [frames] stereo frames in blocks of [block]; returns interleaved samples. */
-internal fun Synth.renderAll(frames: Int, block: Int = 512): FloatArray {
-    val out = FloatArray(frames * 2)
-    val buf = FloatArray(block * 2)
-    var done = 0
-    while (done < frames) {
-        val n = minOf(block, frames - done)
-        render(buf, n)
-        buf.copyInto(out, done * 2, 0, n * 2)
-        done += n
-    }
-    return out
-}
-
 internal fun FloatArray.peak(fromFrame: Int = 0, toFrame: Int = size / 2): Float {
     var p = 0f
     for (i in fromFrame * 2 until toFrame * 2) {

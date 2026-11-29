@@ -169,4 +169,19 @@ class LaunchArgsTest {
         assertNull(LinkChoice.parseTcp("[fe80::1]:99999"))
         assertNull(LinkChoice.parseTcp("[]"))
     }
+
+    @Test
+    fun `genre flag selects a registered genre and rejects an unknown one`() {
+        val ambient = parseLaunchArgs(arrayOf("--demo", "--genre", "AMBIENT"))
+        assertNull(ambient.error)
+        assertEquals("ambient", ambient.genre?.id)
+        assertEquals(LinkChoice.Demo, ambient.link)
+
+        val none = parseLaunchArgs(arrayOf("--demo"))
+        assertNull(none.genre)
+
+        val bad = parseLaunchArgs(arrayOf("--demo", "--genre", "polka"))
+        assertNotNull(bad.error)
+        assertNull(bad.link)
+    }
 }

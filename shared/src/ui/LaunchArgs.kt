@@ -1,21 +1,24 @@
 package org.meshtastic.aether.ui
 
+import org.meshtastic.aether.Genres
 import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.log.parseLevel
+import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.theme.PaletteChoice
 
 /**
- * What the command line asked for: a link to open, an argument that could not be read, fullscreen, a look and whether
- * to ask.
+ * What the command line asked for: a link to open, an argument that could not be read, fullscreen, a look, whether to
+ * ask, a MIDI output, and a music genre.
  */
-class LaunchArgs(
+data class LaunchArgs(
     val link: LinkChoice?,
     val error: String?,
     val fullscreen: Boolean,
     val look: PaletteChoice? = null,
     val ask: Boolean = false,
     val midi: String? = null,
+    val genre: MusicGenre? = null,
 )
 
 /** The `--log-level` asked for, or null for the build's default or a bad value, which [parseLaunchArgs] reports. */
@@ -58,15 +61,19 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val look = lookValue?.let(::parseLook)
     val levelValue = valueAfter(args, "--log-level")
     val logLevel = launchLogLevel(args)
+    val genreValue = valueAfter(args, "--genre")
+    val genre = genreValue?.let(Genres::byId)
     val launch = when {
         lookValue != null && look == null ->
             LaunchLink(null, "Cannot use --look \"$lookValue\": expected standard, projector or oled.")
         levelValue != null && logLevel == null ->
             LaunchLink(null, "Cannot use --log-level \"$levelValue\": expected debug, info, warn or error.")
+        genreValue != null && genre == null ->
+            LaunchLink(null, "Cannot use --genre \"$genreValue\": expected ${Genres.idList()}.")
         else -> launchLink(args)
     }
     val midi = valueAfter(args, "--midi")?.trim()?.takeIf { it.isNotEmpty() }
-    return LaunchArgs(launch.link, launch.error, fullscreen, look, ask, midi)
+    return LaunchArgs(launch.link, launch.error, fullscreen, look, ask, midi, genre)
 }
 
 /** The link a launch flag asks for, or the error its bad value is; both null when no flag names a link. */

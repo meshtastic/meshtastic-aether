@@ -11,6 +11,7 @@ import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.openLiveOutput
+import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
@@ -36,7 +37,12 @@ internal const val DEFAULT_STREAM_PORT = 8000
  * What a headless run plays: the connection, the MIDI choices with the output to play to (null for none), and the port
  * the built-in synth is streamed on (null for the speakers).
  */
-internal class HeadlessPlan(val link: LinkChoice, val midi: MidiChoice, val streamPort: Int? = null) {
+internal class HeadlessPlan(
+    val link: LinkChoice,
+    val midi: MidiChoice,
+    val streamPort: Int? = null,
+    val genre: MusicGenre = Genres.default,
+) {
     /** No sound card and no stream: MIDI plays on its own, so a clock keeps time and the built-in synth is left out. */
     val midiOnly: Boolean get() = streamPort == null && midi.output != null && !midi.playAlongside
 }
@@ -95,7 +101,7 @@ internal fun headlessPlan(
     return when {
         refusal != null -> HeadlessResolution.Refused(refusal)
         link == null -> HeadlessResolution.Refused("No connection to open.")
-        else -> HeadlessResolution.Ready(HeadlessPlan(link, midi, stream))
+        else -> HeadlessResolution.Ready(HeadlessPlan(link, midi, stream, launch.genre ?: Genres.default))
     }
 }
 
@@ -145,9 +151,10 @@ private fun play(plan: HeadlessPlan) {
                 midi = output?.let { o -> { _ -> o } },
                 midiMutesBuiltIn = stream == null && !midi.playAlongside,
                 builtInSynth = !plan.midiOnly,
+                genre = plan.genre,
             ),
         )
-        logTargets(output, stream, plan.midiOnly)
+        logTargets(output, stream, plan.midiOnly, plan.genre)
         // One thread runs the engine, as the window's main thread does: one coroutine touches the scene at a time.
         runBlocking {
             val host = SessionHost(this)
@@ -176,7 +183,8 @@ private fun openStream(port: Int): AudioStreamServer = try {
     throw Refusal("Couldn't serve the stream on port $port: ${e.message}. Pick another port with --stream PORT.", e)
 }
 
-private fun logTargets(output: MidiLiveOutput?, stream: AudioStreamServer?, midiOnly: Boolean) {
+private fun logTargets(output: MidiLiveOutput?, stream: AudioStreamServer?, midiOnly: Boolean, genre: MusicGenre) {
+    Log.i(TAG, "genre=${genre.id}")
     output?.let { Log.i(TAG, "playing to MIDI ${it.name}") }
     when {
         stream != null -> Log.i(TAG, "streaming at http://${hostName()}:${stream.port}/")

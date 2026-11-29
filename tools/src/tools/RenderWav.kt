@@ -5,11 +5,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
+import org.meshtastic.aether.Genres
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.SimulatedMeshSource
-import org.meshtastic.aether.music.Composer
 import org.meshtastic.aether.music.LocalMoment
-import org.meshtastic.aether.synth.Synth
+import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.synth.wavBytes
 import java.io.BufferedInputStream
 import java.io.File
@@ -29,6 +29,7 @@ sealed interface Command {
         val out: String,
         val seed: Long,
         val startEpochMs: Long = START_EPOCH_MS,
+        val genre: MusicGenre = Genres.default,
     ) : Command
 
     data class Analyze(val wav: String) : Command
@@ -38,13 +39,14 @@ sealed interface Command {
     data class Midi(val spec: MidiSpec, val out: String) : Command
 }
 
-const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed] [--at <UTC instant>]  |  " +
-    "RenderWav analyze <wav>  |  RenderWav video <seconds> <out.mp4> [--nodes N] [--speed X] [--seed N] " +
-    "[--at <UTC instant>] [--warmup S] [--fps N] [--size WxH] [--look standard|projector|oled]  |  " +
-    "RenderWav midi <seconds> <out.mid> [--nodes N] [--speed X] [--seed N] [--at <UTC instant>] " +
-    "[--range 48|2] [--layout one|two, where two needs an output per track] [--allowance S]"
+const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed] [--at <UTC instant>] " +
+    "[--genre <id>]  |  RenderWav analyze <wav>  |  RenderWav video <seconds> <out.mp4> [--nodes N] [--speed X] " +
+    "[--seed N] [--at <UTC instant>] [--warmup S] [--fps N] [--size WxH] [--look standard|projector|oled] " +
+    "[--genre <id>]  |  RenderWav midi <seconds> <out.mid> [--nodes N] [--speed X] [--seed N] [--at <UTC instant>] " +
+    "[--range 48|2] [--layout one|two, where two needs an output per track] [--allowance S] [--genre <id>]"
 
 private const val AT_FLAG = "--at"
+private const val GENRE_FLAG = "--genre"
 
 /** A render takes density, hours and the output path; an optional seed follows them. */
 private const val RENDER_ARGS = 3
@@ -72,10 +74,27 @@ private fun parseRenderOrAnalyze(all: List<String>): Command {
     require(all.isNotEmpty()) { USAGE }
     val at = all.indexOf(AT_FLAG)
     val startEpochMs = startEpochMs(all, at)
-    val args = if (at >= 0) all.filterIndexed { i, _ -> i != at && i != at + 1 } else all
+    val genreAt = all.indexOf(GENRE_FLAG)
+    val genreValue = if (genreAt >= 0) {
+        requireNotNull(all.getOrNull(genreAt + 1)) { "$GENRE_FLAG needs a genre id (${Genres.idList()}); $USAGE" }
+    } else {
+        null
+    }
+    val genre = parseGenreFlag(genreValue)
+    val skip = buildSet {
+        if (at >= 0) {
+            add(at)
+            add(at + 1)
+        }
+        if (genreAt >= 0) {
+            add(genreAt)
+            add(genreAt + 1)
+        }
+    }
+    val args = all.filterIndexed { i, _ -> i !in skip }
     require(args.isNotEmpty()) { USAGE }
     if (args[0] == "analyze") {
-        require(args.size == 2 && at < 0) { USAGE }
+        require(args.size == 2 && at < 0 && genreAt < 0) { USAGE }
         return Command.Analyze(args[1])
     }
     require(args.size in RENDER_ARGS..RENDER_ARGS + 1) { USAGE }
@@ -89,7 +108,7 @@ private fun parseRenderOrAnalyze(all: List<String>): Command {
     } else {
         DEFAULT_SEED
     }
-    return Command.Render(density, hours, args[2], seed, startEpochMs)
+    return Command.Render(density, hours, args[2], seed, startEpochMs, genre)
 }
 
 private const val SAMPLE_RATE = 48_000
@@ -192,8 +211,8 @@ fun render(cmd: Command.Render): RenderSummary {
     val frames = (cmd.hours * SECONDS_PER_HOUR * SAMPLE_RATE).toLong()
     val durationMs = (cmd.hours * MILLIS_PER_HOUR).toLong()
     val events = generateEvents(cmd.density.nodes, cmd.density.speed, cmd.seed, durationMs, cmd.startEpochMs)
-    val composer = Composer(cmd.seed, SAMPLE_RATE)
-    val synth = Synth(SAMPLE_RATE)
+    val composer = cmd.genre.createComposer(cmd.seed, SAMPLE_RATE)
+    val synth = cmd.genre.createSynth(SAMPLE_RATE)
     val header = wavBytes(FloatArray(0), SAMPLE_RATE)
     val buf = FloatArray(BLOCK * STEREO)
     var next = 0

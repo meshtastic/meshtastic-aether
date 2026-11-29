@@ -4,7 +4,7 @@ import kotlin.math.PI
 import kotlin.math.tan
 
 /** Zero-delay-feedback state variable filter after stmlib `Svf`. Frequencies are normalized (Hz / sampleRate). */
-internal class Svf {
+class Svf {
     private var g = 0f
     private var r = 1f
     private var h = 1f
@@ -56,7 +56,7 @@ internal class Svf {
 }
 
 /** One-pole DC blocker after stmlib `DCBlocker`. */
-internal class DcBlocker(private val pole: Float) {
+class DcBlocker(private val pole: Float) {
     private var x = 0f
     private var y = 0f
 

@@ -48,13 +48,13 @@ class ReverbTest {
     // Regression: a feedback gain that is wrong by a constant (or a loop that gains) shows up as a tail outside the spec's 10-30 s.
     @Test
     fun `the largest reverb size rings for between 10 and 30 seconds`() {
-        val t = measuredRt60(impulseResponse(rt60ForSize(1f), 70), TEST_RATE)
+        val t = measuredRt60(impulseResponse(26.0, 70), TEST_RATE)
         assertTrue(t in 10.0..30.0, "measured RT60 $t")
     }
 
     @Test
     fun `the smallest reverb size still rings for at least 10 seconds`() {
-        val t = measuredRt60(impulseResponse(rt60ForSize(0f), 40), TEST_RATE)
+        val t = measuredRt60(impulseResponse(10.0, 40), TEST_RATE)
         assertTrue(t in 10.0..30.0, "measured RT60 $t")
     }
 
@@ -62,7 +62,7 @@ class ReverbTest {
     @Test
     fun `the impulse response energy never rises from one second to the next`() {
         val rate = TEST_RATE
-        val energy = impulseResponse(rt60ForSize(1f), 30)
+        val energy = impulseResponse(26.0, 30)
         var previous = Double.MAX_VALUE
         for (s in 1 until 30) {
             var e = 0.0
@@ -74,8 +74,8 @@ class ReverbTest {
 
     @Test
     fun `a longer reverb setting gives a longer measured tail`() {
-        val short = measuredRt60(impulseResponse(rt60ForSize(0f), 40), TEST_RATE)
-        val long = measuredRt60(impulseResponse(rt60ForSize(1f), 70), TEST_RATE)
+        val short = measuredRt60(impulseResponse(10.0, 40), TEST_RATE)
+        val long = measuredRt60(impulseResponse(26.0, 70), TEST_RATE)
         assertTrue(long > short * 1.3, "short $short long $long")
     }
 

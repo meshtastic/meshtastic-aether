@@ -40,6 +40,7 @@ import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.midiSupported
+import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.LocalAmbientPalette
 import org.meshtastic.aether.theme.PaletteChoice
@@ -85,6 +86,7 @@ data class LaunchOptions(
     val ask: Boolean = false,
     val midi: String? = null,
     val prompt: LinkChoice? = null,
+    val genre: MusicGenre = Genres.default,
 )
 
 /**
@@ -106,7 +108,12 @@ data class HostWindow(
 )
 
 /** The app's saved settings and the platform it runs on; a test supplies a fake store. */
-internal class AppEnvironment(val settings: Settings, val platform: Platform, val midi: String? = null) {
+internal class AppEnvironment(
+    val settings: Settings,
+    val platform: Platform,
+    val midi: String? = null,
+    val genre: MusicGenre = Genres.default,
+) {
     /** The saved MIDI choices, with a `--midi` launch flag naming the output in place of the saved one. */
     fun midiChoice(): MidiChoice = settings.midi.let { saved -> if (midi != null) saved.copy(output = midi) else saved }
 }
@@ -141,7 +148,7 @@ internal fun AppRoot(
     AmbientTheme(brightness.palette) {
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
-        val env = remember { AppEnvironment(settings, platform, launch.midi) }
+        val env = remember { AppEnvironment(settings, platform, launch.midi, launch.genre) }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
         val backStack = remember {
@@ -264,7 +271,13 @@ private fun rememberOpening(
     val opening = remember {
         val failure = launchError ?: startup?.exceptionOrNull()?.let(::startFailureText)
         val pending = launch.prompt?.takeUnless { resumed }?.let(::PendingConnect)
-        val app = AppSession(settings, sessions, { createEngine(it, platform, env.midiChoice()) }, failure, pending)
+        val app = AppSession(
+            settings,
+            sessions,
+            { createEngine(it, platform, env.midiChoice(), env.genre) },
+            failure,
+            pending,
+        )
         Opening(app, startup?.getOrNull())
     }
     // Started from an effect, not while composing, so an abandoned composition leaves no session running; and only

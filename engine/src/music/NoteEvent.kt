@@ -1,12 +1,37 @@
 package org.meshtastic.aether.music
 
 /**
- * The timbres the synth builds; the first seven are the original set, the rest are the instrument palette of
- * `Palette`.
+ * The timbres synths build: the ambient voice palette followed by drum and electronic synth voices for rhythmic genres.
+ * Percussion voices carry a General MIDI drum key ([gmDrumKey]) so MIDI outputs can route them to channel 10.
  */
-enum class Voice {
-    Bell, Mallet, Pluck, Breath, Pad, Drone, Shimmer,
-    Marimba, Vibes, Kalimba, Glass, Harp, Gong, Bowed, Choir, Sub,
+enum class Voice(val gmDrumKey: Int? = null) {
+    Bell,
+    Mallet,
+    Pluck,
+    Breath,
+    Pad,
+    Drone,
+    Shimmer,
+    Marimba,
+    Vibes,
+    Kalimba,
+    Glass,
+    Harp,
+    Gong,
+    Bowed,
+    Choir,
+    Sub,
+    Kick(gmDrumKey = 36),
+    Snare(gmDrumKey = 38),
+    Clap(gmDrumKey = 39),
+    HiHatClosed(gmDrumKey = 42),
+    HiHatOpen(gmDrumKey = 46),
+    Perc(gmDrumKey = 37),
+    Acid,
+    Stab;
+
+    /** True for drum and percussion voices that carry a fixed General MIDI drum key rather than a melodic pitch. */
+    val isPercussion: Boolean get() = gmDrumKey != null
 }
 
 /** One sounding note. [atFrame] is in the audio sample counter, the app's single clock. */

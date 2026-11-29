@@ -1,12 +1,13 @@
 package org.meshtastic.aether.tools
 
+import org.meshtastic.aether.Genres
 import org.meshtastic.aether.midi.MidiConfig
 import org.meshtastic.aether.midi.MidiLayout
 import org.meshtastic.aether.midi.MidiMapper
 import org.meshtastic.aether.midi.MidiStats
 import org.meshtastic.aether.midi.StandardMidiFile
-import org.meshtastic.aether.music.Composer
 import org.meshtastic.aether.music.ComposerOutput
+import org.meshtastic.aether.music.MusicGenre
 
 private const val MIDI_SAMPLE_RATE = 48_000
 private const val MIDI_BLOCK = 512
@@ -20,12 +21,19 @@ data class MidiSpec(
     val seed: Long = 1L,
     val startEpochMs: Long = START_EPOCH_MS,
     val config: MidiConfig = MidiConfig(),
+    val genre: MusicGenre = Genres.default,
 )
 
 class MidiRender(val bytes: ByteArray, val stats: MidiStats)
 
-private val MIDI_FLAGS = setOf("nodes", "speed", "seed", "at", "range", "layout", "allowance")
+private val MIDI_FLAGS = setOf("nodes", "speed", "seed", "at", "range", "layout", "allowance", "genre")
 private val LAYOUTS = mapOf("one" to MidiLayout.OnePart, "two" to MidiLayout.BedAndOrnaments)
+
+/** Resolves `--genre <id>` to a [MusicGenre], defaulting to [Genres.default] when absent. */
+internal fun parseGenreFlag(value: String?): MusicGenre {
+    if (value == null) return Genres.default
+    return requireNotNull(Genres.byId(value)) { "--genre must be ${Genres.idList()}: '$value'" }
+}
 
 /** `midi <seconds> <out.mid>` followed by `--name value` flags; see [USAGE]. */
 internal fun parseMidiArgs(all: List<String>): Command.Midi {
@@ -52,6 +60,7 @@ internal fun parseMidiArgs(all: List<String>): Command.Midi {
         seed = seed ?: defaults.seed,
         startEpochMs = startEpochMs(all, if ("at" in flags) all.indexOf("--at") else -1),
         config = config,
+        genre = parseGenreFlag(flags["genre"]),
     )
     require(spec.speed > 0.0) { "--speed must be above zero" }
     return Command.Midi(spec, positional[1])
@@ -66,7 +75,7 @@ fun renderMidi(spec: MidiSpec, onOutput: (ComposerOutput) -> Unit = {}): MidiRen
     val frames = (spec.seconds * rate).toLong()
     val durationMs = (spec.seconds * MILLIS_PER_SECOND).toLong()
     val events = generateEvents(spec.nodes, spec.speed, spec.seed, durationMs, spec.startEpochMs)
-    val composer = Composer(spec.seed, rate)
+    val composer = spec.genre.createComposer(spec.seed, rate)
     val mapper = MidiMapper(rate, spec.config)
     val smf = StandardMidiFile(rate, spec.config.parts)
     val behind = (spec.config.dispatchAheadSeconds * rate).toLong()

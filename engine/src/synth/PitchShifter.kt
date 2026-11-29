@@ -4,7 +4,7 @@ package org.meshtastic.aether.synth
  * Port of the Clouds pitch shifter (Emilie Gillet, MIT): two read taps sweeping a delay line half a window apart,
  * crossfaded by a triangle, one line per channel.
  */
-internal class PitchShifter(sampleRate: Int) {
+class PitchShifter(sampleRate: Int) {
     private val windowSize = WINDOW_AT_32K * sampleRate / REF_RATE
     private val lineL = DelayLine(windowSize.toInt() + LINE_GUARD)
     private val lineR = DelayLine(windowSize.toInt() + LINE_GUARD)
