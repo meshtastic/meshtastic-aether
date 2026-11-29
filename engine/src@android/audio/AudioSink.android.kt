@@ -69,15 +69,11 @@ private fun takesLayout(layout: ChannelLayout, rate: Int): Boolean {
     val spatializer = manager.spatializer
     val spatial = spatializer.isAvailable && spatializer.isEnabled
     if (spatial && spatializer.canBeSpatialized(MEDIA_ATTRIBUTES, floatFormat(rate, channelMask(layout)))) return true
-    val outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-    return manager.getDevicesForAttributes(MEDIA_ATTRIBUTES).any { routed ->
-        outputs.any { d ->
-            // A PCM profile, not only a compressed one such as AC3 over ARC, since the track sends PCM.
-            d.type == routed.type && d.address == routed.address && d.type in MULTICHANNEL_TYPES &&
-                d.audioProfiles.any { p ->
-                    p.format in PCM_ENCODINGS &&
-                        (p.channelMasks.isEmpty() || p.channelMasks.any { Integer.bitCount(it) >= layout.channels })
-                }
+    // A PCM profile, not only a compressed one such as AC3 over ARC, since the track sends PCM.
+    return manager.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES).any { d ->
+        d.type in MULTICHANNEL_TYPES && d.audioProfiles.any { p ->
+            p.format in PCM_ENCODINGS &&
+                (p.channelMasks.isEmpty() || p.channelMasks.any { Integer.bitCount(it) >= layout.channels })
         }
     }
 }
