@@ -86,7 +86,7 @@ internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
 
 /** The halo layer is drawn at this fraction of the frame's width and height, then scaled back up. */
-private const val HALO_LAYER_SCALE = 4f
+private const val HALO_LAYER_SCALE = 1f
 
 private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
