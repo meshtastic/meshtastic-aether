@@ -61,4 +61,36 @@ class WavTest {
         assertEquals(44 + 4, wav.size)
         assertEquals(0, s16(wav, 44))
     }
+
+    // Regression: six channels under a plain PCM header play with guessed speakers or not at all.
+    @Test
+    fun `surround files carry a WAVE_FORMAT_EXTENSIBLE header with the channel mask`() {
+        val layout = org.meshtastic.aether.audio.ChannelLayout.Surround51
+        val wav = wavBytes(FloatArray(6 * 10) { if (it % 6 == 3) 0.5f else 0f }, 48000, layout)
+        assertEquals(68, wavHeaderBytes(layout))
+        assertEquals(68 + 120, wav.size)
+        assertEquals(68 - 8 + 120, u32(wav, 4))
+        assertEquals(40, u32(wav, 16))
+        assertEquals(0xFFFE, u16(wav, 20))
+        assertEquals(6, u16(wav, 22))
+        assertEquals(48000 * 12, u32(wav, 28))
+        assertEquals(12, u16(wav, 32))
+        assertEquals(16, u16(wav, 34))
+        assertEquals(22, u16(wav, 36))
+        assertEquals(16, u16(wav, 38))
+        assertEquals(0x60F, u32(wav, 40))
+        // KSDATAFORMAT_SUBTYPE_PCM begins 01 00 00 00 and ends 00 38 9B 71.
+        assertEquals(1, u32(wav, 44))
+        assertEquals(0x719B3800, u32(wav, 56))
+        assertEquals("data", tag(wav, 60))
+        assertEquals(120, u32(wav, 64))
+        assertTrue(s16(wav, 68 + 3 * 2) > 16000)
+        assertEquals(0, s16(wav, 68 + 4 * 2))
+    }
+
+    @Test
+    fun `a stereo header is the plain 44-byte one`() {
+        assertEquals(44, wavHeaderBytes())
+        assertEquals(wavBytes(FloatArray(0), 8000).toList(), wavHeader(0, 8000).toList())
+    }
 }

@@ -351,6 +351,9 @@ class MeshMood {
             directionStrength = choice.strength,
             gravity = gravity.coerceIn(0.0, 1.0),
             meanHops = decayedMean(hopsSum, hopsWeight),
+            breathPeriodScale = VisualClocks.breathScale(s.activity),
+            driftPeriodScale = VisualClocks.driftScale(s.activity, s.link),
+            anchorPeriodScale = VisualClocks.anchorScale(s.link),
         )
     }
 

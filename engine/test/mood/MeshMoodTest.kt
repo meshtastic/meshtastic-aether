@@ -120,6 +120,27 @@ class MeshMoodTest {
         assertEquals(0.0, s.linkQuality, 1e-9)
     }
 
+    // The scene's clocks follow the mood: a busy hour quickens the breathing, a strong link slows the anchor ring.
+    @Test
+    fun `the visual clocks follow activity and link quality and hold neutral without data`() {
+        val none = MeshMood().advance(0).params
+        assertEquals(1.0, none.breathPeriodScale)
+        assertEquals(1.0, none.driftPeriodScale)
+        assertEquals(1.0, none.anchorPeriodScale)
+        val busy = Sim()
+        busy.run(12 * 60, 1.0, snr = -10f)
+        val b = busy.run(90, 20.0, snr = 10f).params
+        assertTrue(b.breathPeriodScale < 1.0, "busy breath ${b.breathPeriodScale}")
+        assertTrue(b.anchorPeriodScale > 1.0, "strong link anchor ${b.anchorPeriodScale}")
+        assertEquals("activity", b.drivers.breath)
+        assertEquals("activity and link quality", b.drivers.drift)
+        val quiet = Sim()
+        quiet.run(12 * 60, 8.0, snr = 8f)
+        val q = quiet.run(90, 0.5, snr = -12f).params
+        assertTrue(q.breathPeriodScale > 1.0, "quiet breath ${q.breathPeriodScale}")
+        assertTrue(q.anchorPeriodScale < 1.0, "weak link anchor ${q.anchorPeriodScale}")
+    }
+
     @Test
     fun `gravity tightens with good links and loosens with poor ones and holds neutral without link data`() {
         assertEquals(0.5, MeshMood().advance(0).params.gravity, 1e-12)
