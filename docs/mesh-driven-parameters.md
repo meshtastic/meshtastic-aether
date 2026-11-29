@@ -73,7 +73,7 @@ Instruments, about 15, are built from the synth blocks (modal, Karplus-Strong, F
 
 Packet kind stays as articulation.
 
-Scales, 8: Ionian, Dorian, Mixolydian, Lydian, Aeolian, Phrygian, major pentatonic and minor pentatonic (no Locrian). The clock skeleton picks a base and the mesh moves it: valence (link quality and weather warmth) leans bright or dark by at most one step, many senders on a calm mesh (senders times one minus activity) open toward pentatonic, and a busy mesh stays modal. Changes happen at chord boundaries with hysteresis.
+Scales, 8: Ionian, Dorian, Mixolydian, Lydian, Aeolian, Phrygian, major pentatonic and minor pentatonic (no Locrian). The clock skeleton picks a base and the mesh moves it: valence (link quality and weather warmth) leans bright or dark by at most one step, many senders on a calm mesh (how far relative senders run ahead of relative activity) open toward pentatonic, and a busy mesh stays modal. Changes happen at chord boundaries with hysteresis.
 
 Tempo bands, 4: phrase speed (motif step length, answer gap, loop stretch) follows relative activity at 0.5x, 0.75x, 1x and 1.5x. The grid stays at 0.25 s, which is inaudible at this density.
 
@@ -98,13 +98,13 @@ Each signal is self-normalized to its own rolling 24 h range, with a stated smoo
 
 Landscape mappings: the chord interval runs 480 to 120 s from activity; loop periods stretch from silence (long when quiet); reverb size comes from humidity, reach and silence (renormalized, not additive past 1); reverb wet from silence and humidity; brightness from temperature, link quality and lux; detune from pressure and interference; ensemble depth from wind; echo delay and the visual echo-ring spacing from congestion (one driver for both); echo decay from reach; ornament slot TTL from congestion; pad level from senders; idle floor from silence; flash decay and ripple life from reach; stereo width from the spread of positioned senders; haze from the encrypted share; and background hue from temperature and saturation from humidity within the brand palette.
 
-Built: the signals turn the rotation, phrase speed, mode lean, the pull toward pentatonic and gravity. The other mappings in the paragraph above are not built; they wait on what the coverage log shows moves.
+Built: the signals turn the rotation, phrase speed, mode lean, the pull toward pentatonic and gravity, and the haze follows the encrypted share. The other mappings in the paragraph above are not built; they wait on what the coverage log shows moves.
 
 ## Layer 3: rotation
 
 Angular velocity is integrated state, never a closed-form phase.
 
-- Speed: the base comes from relative activity, one turn per 1200 s (quiet) down to 150 s (busy), plus a per-packet push. Each packet adds a small decaying angular impulse, visible within seconds of a packet, so it works at 3 packets a minute.
+- Speed: the base comes from relative activity, one turn per 1200 s (quiet) down to 150 s (busy), plus a per-packet push. Each packet adds a small decaying angular impulse, visible within seconds of a packet, so it works at 3 packets a minute; the push shrinks with the packets of the last few seconds, so a busy mesh turns harder than a calm one without pinning it.
 - Angle (axis tilt): tilt comes from the absolute pressure trend (median of per-node deltas over 3 h), 4 to 14 degrees, with wobble amplitude of 1 to 6 degrees from wind, else from the median channel use (0 to 50 percent), else from relative senders (neutral 3). Tilt plus wobble is capped at 20. With no weather data, relative reach drives the tilt.
 - Direction: the first signal with data wins: pressure trend (rising is clockwise), temperature trend (warming is clockwise), battery trend (only nodes whose level moved), then activity trend over 30 minutes. A flip decelerates to a stop and turns within 30 s, with hysteresis and a 30 minute minimum between flips.
 - Breathing, drift, anchor breath and orb breath each keep a phase accumulator, so a driven period never jumps their phase.

@@ -264,10 +264,10 @@ class MeshMoodTest {
         assertEquals(0.0, MeshMood().advance(0).params.modeLean)
         val good = Sim()
         good.run(12 * 60, 2.0, snr = -10f)
-        assertEquals(0.5, good.run(90, 2.0, snr = 10f).params.modeLean, 1e-9)
+        assertEquals(1.0, good.run(90, 2.0, snr = 10f).params.modeLean, 1e-9)
         val bad = Sim()
         bad.run(12 * 60, 2.0, snr = 10f)
-        assertEquals(-0.5, bad.run(90, 2.0, snr = -10f).params.modeLean, 1e-9)
+        assertEquals(-1.0, bad.run(90, 2.0, snr = -10f).params.modeLean, 1e-9)
     }
 
     @Test
@@ -276,7 +276,7 @@ class MeshMoodTest {
         for (h in 0..23) for (n in 1L..2L) m.onEvent(environment(n, h * HOUR, temperature = (h % 12).toFloat()))
         val s = m.advance(23 * HOUR + MINUTE)
         assertEquals(1.0, s.warmthConfidence, 1e-9)
-        assertEquals((s.warmth - 0.5), s.params.modeLean, 1e-9)
+        assertEquals((s.warmth - 0.5) * 2, s.params.modeLean, 1e-9)
     }
 
     @Test
@@ -476,5 +476,70 @@ class MeshMoodTest {
         val calm = Sim()
         calm.run(23 * 60, 12.0)
         assertTrue(calm.run(60, 3.0).quiet)
+    }
+
+    // Regression: the lean divided by two whatever the confidences, so link quality alone topped out at 0.5 and never
+    // crossed the scale picker's 0.6 entry threshold on a mesh without temperature reports.
+    @Test
+    fun `link quality alone at full confidence leans the mode past the scale picker threshold`() {
+        val good = Sim()
+        good.run(12 * 60, 2.0, snr = -10f)
+        val s = good.run(90, 2.0, snr = 10f)
+        assertEquals(1.0, s.linkQualityConfidence, 1e-9)
+        assertEquals(0.0, s.warmthConfidence)
+        assertTrue(s.params.modeLean > 0.6, "lean ${s.params.modeLean}")
+    }
+
+    @Test
+    fun `link and warmth at full confidence average their leans`() {
+        val m = MeshMood()
+        for (h in 0..23) for (n in 1L..2L) m.onEvent(environment(n, h * HOUR, temperature = (h % 12).toFloat()))
+        for (i in 0 until 40) m.onEvent(packet(1L + i % 4, 23 * HOUR + i * 1000L, snr = 5f))
+        val s = m.advance(23 * HOUR + MINUTE)
+        assertEquals(1.0, s.warmthConfidence, 1e-9)
+        assertEquals(1.0, s.linkQualityConfidence, 1e-9)
+        assertEquals((s.warmth - 0.5) + (s.linkQuality - 0.5), s.params.modeLean, 1e-9)
+    }
+
+    // Regression: the range observed the decayed rate from the first packet, while it was still climbing from zero, so
+    // its low end sat near zero for a day and a steady mesh read busy against it.
+    @Test
+    fun `a steady mesh reads the middle of its own range once the start up climb has passed`() {
+        val s = Sim().run(3 * 60, 6.0)
+        assertTrue(s.activity in 0.3..0.7, "activity ${s.activity}")
+        assertEquals(1.0, s.params.phraseSpeed)
+    }
+
+    // Regression: senders times one minus activity needed both near an extreme at once, so the pull toward pentatonic
+    // almost never reached the scale picker's 0.7 entry threshold.
+    @Test
+    fun `many more senders than usual at the usual pace open the scale past the pentatonic threshold`() {
+        val m = MeshMood()
+        var t = 0L
+        var next = 0L
+        var s = m.advance(t)
+        while (t < 12 * HOUR) {
+            t += 30_000L
+            m.onEvent(packet(1 + next++ % 2, t))
+            s = m.advance(t)
+        }
+        while (t < 12 * HOUR + 40 * MINUTE) {
+            t += 30_000L
+            m.onEvent(packet(100 + next++ % 30, t))
+            s = m.advance(t)
+        }
+        assertTrue(s.params.scalePentatonicBias > 0.7, "bias ${s.params.scalePentatonicBias}")
+    }
+
+    @Test
+    fun `a steady mesh holds the scale modal`() {
+        assertEquals(0.0, Sim().run(3 * 60, 6.0).params.scalePentatonicBias, 1e-9)
+    }
+
+    @Test
+    fun `the mean hop count is the mean of packets that carried one and unknown before any did`() {
+        assertNull(MeshMood().advance(0).params.meanHops)
+        assertNull(Sim().run(30, 4.0, hops = null).params.meanHops)
+        assertEquals(2.0, Sim().run(30, 4.0, hops = 2).params.meanHops!!, 1e-9)
     }
 }

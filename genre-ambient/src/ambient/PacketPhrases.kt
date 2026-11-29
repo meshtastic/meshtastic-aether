@@ -184,7 +184,7 @@ internal class PacketPhrases(
     private fun echoes(e: MeshEvent.PacketHeard, sound: PacketSound, pitch: Double, placed: Placed, deadline: Long) {
         val chord = score.chord
         val relay = nodes.relayFor(e)
-        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt)) {
+        for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, score.params.meanHops)) {
             val intended = placed.anchor + score.sec(Ornaments.ECHO_DELAY_SECONDS * k)
             val at = score.slots.allocate(intended, sound.durationFrames, deadline + placed.slack) ?: break
             val viaRelay = relay != null && k % 2 == 1
