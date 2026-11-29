@@ -1,5 +1,7 @@
 package org.meshtastic.aether.audio
 
+import org.meshtastic.aether.synth.wavHeader
+import org.meshtastic.aether.synth.wavHeaderBytes
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -14,20 +16,11 @@ private const val FLUSH_MILLIS = 1000L
 private const val POLL_MILLIS = 100L
 private const val CLOSE_TIMEOUT_MILLIS = 2000L
 
-// The canonical 44-byte RIFF/WAVE header for 16-bit stereo PCM.
-private const val HEADER_BYTES = 44
-private const val RIFF_SIZE_HEADER_PART = 36 // the header bytes after the RIFF size field
-private const val FMT_CHUNK_BYTES = 16
-private const val PCM_FORMAT: Short = 1
-private const val CHANNELS: Short = 2
-private const val BYTES_PER_FRAME: Short = 4
-private const val BITS_PER_SAMPLE: Short = 16
-
 /**
  * A RIFF size is 32 bits; past this (about 3 hours at 48 kHz) the header stays at the limit and the samples keep
  * coming.
  */
-private const val MAX_DATA_BYTES = Int.MAX_VALUE.toLong() - RIFF_SIZE_HEADER_PART
+private const val MAX_DATA_BYTES = Int.MAX_VALUE.toLong() - 128
 
 /**
  * Copies the 16-bit stereo blocks the sink plays into a WAV file on a writer thread, so the audio thread only
@@ -35,7 +28,13 @@ private const val MAX_DATA_BYTES = Int.MAX_VALUE.toLong() - RIFF_SIZE_HEADER_PAR
  * file, and [startMillis] is the wall clock at the first block, written to `<file>.start` to line the audio up
  * with a screen recording.
  */
-class PcmRecorder(private val file: File, private val sampleRate: Int) {
+class PcmRecorder(
+    private val file: File,
+    private val sampleRate: Int,
+    val layout: ChannelLayout = ChannelLayout.Stereo,
+) {
+    private val headerBytes = wavHeaderBytes(layout)
+
     private val queue = ArrayBlockingQueue<ByteArray>(QUEUE_BLOCKS)
 
     @Volatile private var open = true
@@ -107,18 +106,11 @@ class PcmRecorder(private val file: File, private val sampleRate: Int) {
     private fun rewriteHeader(f: RandomAccessFile, data: Long) {
         f.seek(0)
         f.write(header(data))
-        f.seek(HEADER_BYTES + data)
+        f.seek(headerBytes + data)
     }
 
-    private fun header(dataBytes: Long): ByteArray {
-        val b = java.nio.ByteBuffer.allocate(HEADER_BYTES).order(java.nio.ByteOrder.LITTLE_ENDIAN)
-        val data = dataBytes.coerceAtMost(MAX_DATA_BYTES)
-        b.put("RIFF".toByteArray()).putInt((RIFF_SIZE_HEADER_PART + data).toInt()).put("WAVE".toByteArray())
-        b.put("fmt ".toByteArray()).putInt(FMT_CHUNK_BYTES).putShort(PCM_FORMAT).putShort(CHANNELS)
-        b.putInt(sampleRate).putInt(sampleRate * BYTES_PER_FRAME)
-        b.putShort(BYTES_PER_FRAME).putShort(BITS_PER_SAMPLE).put("data".toByteArray()).putInt(data.toInt())
-        return b.array()
-    }
+    private fun header(dataBytes: Long): ByteArray =
+        wavHeader(dataBytes.coerceAtMost(MAX_DATA_BYTES).toInt(), sampleRate, layout)
 }
 
 /**
@@ -131,13 +123,14 @@ internal object ProcessRecorder {
     private var made = false
 
     @Synchronized
-    fun get(sampleRate: Int): PcmRecorder? {
+    fun get(sampleRate: Int, layout: ChannelLayout = ChannelLayout.Stereo): PcmRecorder? {
         if (!made) {
             made = true
             recorder = System.getenv(RECORD_AUDIO_ENV)
                 ?.takeIf { it.isNotBlank() }
-                ?.let { PcmRecorder(File(it), sampleRate).also(PcmRecorder::start) }
+                ?.let { PcmRecorder(File(it), sampleRate, layout).also(PcmRecorder::start) }
         }
-        return recorder
+        // One file holds one layout: a later session on other speakers is not recorded into it.
+        return recorder?.takeIf { it.layout == layout }
     }
 }

@@ -12,7 +12,8 @@ private const val LOOKAHEAD_MS = 250
 private const val RECOVER_WAIT_MS = 200L
 private const val STOP_JOIN_MS = 1000L
 
-actual fun createAudioSink(): AudioSink = AndroidAudioSink()
+/** Stereo for now: this platform's multichannel output comes in its own change, so [requested] is not yet used. */
+actual fun createAudioSink(requested: ChannelLayout): AudioSink = AndroidAudioSink()
 
 class AndroidAudioSink : AudioSink {
     override val sampleRate: Int = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 48_000

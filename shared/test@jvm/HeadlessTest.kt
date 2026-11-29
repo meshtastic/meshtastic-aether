@@ -99,4 +99,11 @@ class HeadlessTest {
         assertEquals("ambient", ready("--demo", "--genre", "Ambient").genre.id)
         assertTrue("--genre" in refused("--demo", "--genre", "polka"))
     }
+
+    // Regression: a stream serving stereo when 7.1 was asked for gives a receiver nothing behind the listener.
+    @Test
+    fun `the channels flag reaches the plan and stereo is the default`() {
+        assertEquals(org.meshtastic.aether.audio.ChannelLayout.Surround71, ready("--demo", "--stream", "--channels", "7.1").channels)
+        assertEquals(org.meshtastic.aether.audio.ChannelLayout.Stereo, ready("--demo", "--stream").channels)
+    }
 }
