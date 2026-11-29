@@ -279,7 +279,7 @@ internal fun ConnectScreen(
         banner = active?.let { p ->
             // A deep link's question connects to the link it names; a countdown's Connect now uses what is on screen.
             val now = if (p.confirm) {
-                { choose(p.link.kind() ?: selected, p.link) }
+                { choose(p.link.transport() ?: selected, p.link) }
             } else {
                 link?.let { l -> { choose(selected, l) } }
             }
