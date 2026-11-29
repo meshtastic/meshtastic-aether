@@ -189,8 +189,8 @@ class TechnoComposerTest {
         val out = composer.advance(frame, lookahead, moment(frame * 1000L / sr))
         val hits = out.notes.filter { it.node != null && it.node!! > 1000L && it.voice == Voice.Stab }
             .groupBy { it.node }.mapValues { (_, n) -> n.minOf { it.atFrame } }
-        val byFrame = hits.values.groupingBy { it }.eachCount().toSortedMap()
-        assertEquals(listOf(3, 3, 1), byFrame.values.toList(), "hits per step: $byFrame")
-        assertTrue(byFrame.firstKey() >= frame)
+        val byFrame = hits.values.groupingBy { it }.eachCount().entries.sortedBy { it.key }
+        assertEquals(listOf(3, 3, 1), byFrame.map { it.value }, "hits per step: $byFrame")
+        assertTrue(byFrame.first().key >= frame)
     }
 }
