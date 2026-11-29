@@ -177,7 +177,7 @@ internal class AppSession(
     fun open(link: DeepLink) {
         stop()
         failure = null
-        pending = (link as? DeepLink.Connect)?.let { PendingConnect.confirm(it.link) }
+        pending = (link as? DeepLink.Connect)?.let { PendingConnect(it.link) }
     }
 
     /** Back to the connect screen, with no reconnect pending. */

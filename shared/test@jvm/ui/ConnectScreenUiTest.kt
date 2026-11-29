@@ -202,16 +202,15 @@ class ConnectScreenUiTest {
         onNode(hasText("Scan again") and hasClickAction()).assertExists()
     }
 
-    // Regression: editing the host left the countdown running and it connected to the saved link.
     @Test
-    fun `typing in the host cancels the countdown`() = runComposeUiTest {
-        val pending = PendingConnect(LinkChoice.Tcp("node.local", 4403), Countdown(5))
+    fun `typing in the host dismisses a deep link's question`() = runComposeUiTest {
+        val pending = PendingConnect(LinkChoice.Tcp("node.local", 4403))
         show(pending)
-        assertFalse(pending.countdown.cancelled)
+        assertFalse(pending.cancelled)
         onNode(hasSetTextAction() and hasText("Address")).performTextInput("x")
         waitForIdle()
-        assertTrue(pending.countdown.cancelled)
-        onNodeWithText("Connect now").assertDoesNotExist()
+        assertTrue(pending.cancelled)
+        onNodeWithText("Connect to node.local:4403?").assertDoesNotExist()
     }
 
     // Regression: a field in error told a screen reader only Material's generic "Invalid input", while the real reason
@@ -225,11 +224,11 @@ class ConnectScreenUiTest {
     }
 
     @Test
-    fun `changing the link kind cancels the countdown`() = runComposeUiTest {
-        val pending = PendingConnect(LinkChoice.Demo, Countdown(5))
+    fun `changing the link kind dismisses a deep link's question`() = runComposeUiTest {
+        val pending = PendingConnect(LinkChoice.Demo)
         show(pending)
         onNodeWithContentDescription("MQTT").performClick()
-        assertTrue(pending.countdown.cancelled)
+        assertTrue(pending.cancelled)
     }
 
     // Regression: Enter did not submit on desktop.
@@ -268,23 +267,13 @@ class ConnectScreenUiTest {
         assertEquals(listOf<LinkChoice>(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats")), chosen)
     }
 
-    // Regression: Connect now used the saved link instead of the fields on screen.
-    @Test
-    fun `Connect now connects to what is on screen`() = runComposeUiTest {
-        val chosen = mutableListOf<LinkChoice>()
-        show(PendingConnect(LinkChoice.Tcp("saved.local", 1), Countdown(5)), chosen = chosen)
-        onNodeWithText("Connect now").performClick()
-        assertEquals(listOf<LinkChoice>(LinkChoice.Tcp("node.local", 4403)), chosen)
-    }
-
     // A deep link asks before connecting, like meshtastic-android, and Connect uses the link it named.
     @Test
     fun `a deep link asks and Connect uses its link`() = runComposeUiTest {
         val chosen = mutableListOf<LinkChoice>()
         val link = LinkChoice.WebSocket("wss://node.example/ws")
-        show(PendingConnect.confirm(link), chosen = chosen)
+        show(PendingConnect(link), chosen = chosen)
         onNodeWithText("Connect to wss://node.example/ws?").assertExists()
-        onNodeWithText("Connect now").assertDoesNotExist()
         // The banner's Connect comes before the pane's own.
         onAllNodesWithText("Connect").onFirst().performClick()
         assertEquals(listOf<LinkChoice>(link), chosen)
@@ -292,7 +281,7 @@ class ConnectScreenUiTest {
 
     @Test
     fun `a deep link to a tcp node fills the network fields`() = runComposeUiTest {
-        show(PendingConnect.confirm(LinkChoice.Tcp("10.1.2.3", 4404)))
+        show(PendingConnect(LinkChoice.Tcp("10.1.2.3", 4404)))
         onNodeWithText("10.1.2.3").assertExists()
         onNodeWithText("4404").assertExists()
     }
@@ -318,7 +307,7 @@ class ConnectScreenUiTest {
     // Regression: the screen overflowed the default 800x600 window.
     @Test
     fun `no pane needs vertical scrolling at 800 by 600`() = runComposeUiTest {
-        show(PendingConnect(LinkChoice.Demo, Countdown(5)), failure = "Could not reach the node")
+        show(PendingConnect(LinkChoice.Demo), failure = "Could not reach the node")
         for (label in listOf("Demo", "Network", "MQTT")) {
             onNodeWithContentDescription(label).performClick()
             waitForIdle()
@@ -381,7 +370,7 @@ class ConnectScreenUiTest {
     // Regression: touch targets under 44 dp are hard to hit with gloves or on a phone.
     @Test
     fun `every clickable is at least 44 dp`() = runComposeUiTest {
-        show(PendingConnect(LinkChoice.Demo, Countdown(5)))
+        show(PendingConnect(LinkChoice.Demo))
         for (node in onAllNodes(hasClickAction()).fetchSemanticsNodes().indices) {
             onAllNodes(hasClickAction())[node].assertHeightIsAtLeast(44.dp).assertWidthIsAtLeast(44.dp)
         }
