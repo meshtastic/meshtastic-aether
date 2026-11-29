@@ -20,16 +20,16 @@ Fill out each section and delete any that don't apply.
 
 ## Affirmations
 
-- [ ] Every commit is signed off (DCO, `git commit -s`).
+- [ ] Every commit is signed off (DCO, `git commit -s`), with no attribution trailers or tool notes.
 - [ ] I have read [`CONTRIBUTING.md`](https://github.com/meshtastic/meshtastic-aether/blob/main/CONTRIBUTING.md).
 - [ ] A listener-visible or operator-visible change adds a fragment to `changelog.d/` (`scripts/changelog.sh check` passes).
-- [ ] `./kotlin check` passes locally, and `./kotlin test -m engine -m shared -p wasmJs` passes if engine or shared code changed.
+- [ ] `./kotlin check` (including detekt) passes locally, and `./kotlin test -m engine -m shared -p wasmJs` passes if engine or shared code changed.
 
 ## How was this verified?
 
 <!--
 Unit tests, a desktop run (demo, TCP or replay), an Android, iOS or web run, a render with the tools module.
-Name the platforms you ran on and the link type.
+Name the platforms you ran on and the transport.
 -->
 
 ## Notes for reviewers

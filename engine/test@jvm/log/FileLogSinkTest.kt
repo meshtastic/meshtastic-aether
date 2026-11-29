@@ -40,6 +40,17 @@ class FileLogSinkTest {
         assertFalse(File(file.path + ".1").exists())
     }
 
+    @Test
+    fun `a log that passes the limit during a run rotates to dot one`() {
+        val d = dir()
+        val file = File(d, "aether.log")
+        val sink = FileLogSink(file, maxBytes = 20)
+        sink.write(Level.Info, "a".repeat(25))
+        sink.write(Level.Info, "after")
+        assertEquals(listOf("a".repeat(25)), File(d, "aether.log.1").readLines())
+        assertEquals(listOf("after"), file.readLines())
+    }
+
     // Regression: a read-only log directory must not take the app down.
     @Test
     fun `an unwritable location is swallowed`() {

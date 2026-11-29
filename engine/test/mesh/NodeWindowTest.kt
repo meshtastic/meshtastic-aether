@@ -37,6 +37,19 @@ class NodeWindowTest {
     }
 
     @Test
+    fun `a smaller capacity sheds idle members down to the new size`() {
+        var capacity = 3
+        val w = NodeWindow({ capacity }, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1, 0), 0)
+        w.admit(heard(2, 0), 0)
+        w.admit(heard(3, 10_000), 10_000)
+        capacity = 1
+        val out = w.admit(heard(3, 60_000), 60_000)
+        val gone = out.filterIsInstance<MeshEvent.NodeGone>().map { it.node }.toSet()
+        assertEquals(setOf(1L, 2L), gone)
+    }
+
+    @Test
     fun `a silent member makes room and leaves with NodeGone`() {
         val w = NodeWindow(capacity = 1, idleMillis = 60_000, packetsPerSecond = 1000.0, burst = 1000.0)
         w.admit(heard(1, 0), 0)

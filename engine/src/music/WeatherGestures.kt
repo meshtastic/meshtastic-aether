@@ -39,6 +39,22 @@ private const val COLOR_SEND = 0.8f
 private const val COLOR_SECONDS = 3.0
 private const val COLOR_BRIGHTNESS = 0.5f
 
+private const val TEMP_MIN_C = -60f
+private const val TEMP_MAX_C = 70f
+private const val HUMIDITY_MAX_PCT = 100f
+private const val PRESSURE_MIN_HPA = 800f
+private const val PRESSURE_MAX_HPA = 1100f
+private const val WIND_MAX_MPS = 100f
+private const val LUX_MAX = 200_000f
+
+private fun Quantity.accepts(v: Float): Boolean = when (this) {
+    Quantity.Temperature -> v in TEMP_MIN_C..TEMP_MAX_C
+    Quantity.Humidity -> v in 0f..HUMIDITY_MAX_PCT
+    Quantity.Pressure -> v in PRESSURE_MIN_HPA..PRESSURE_MAX_HPA
+    Quantity.Wind -> v in 0f..WIND_MAX_MPS
+    Quantity.Lux -> v in 0f..LUX_MAX
+}
+
 /**
  * The weather the mesh reports, kept per node and played as gestures: a pressure drop is a low pad swell, a wind gust
  * a breath of noise, a temperature crossing a bell on the new mode color.
@@ -80,7 +96,7 @@ internal class WeatherGestures(private val score: Score, private val mood: MeshM
     }
 
     private fun observe(node: Long, q: Quantity, v: Float?, at: Long) {
-        if (v == null || !v.isFinite()) return
+        if (v == null || !v.isFinite() || !q.accepts(v)) return
         scaler.observe(q, v, at)
         if (q == Quantity.Wind && !mood.warmingUp) {
             val prev = readings[node]?.get(q)

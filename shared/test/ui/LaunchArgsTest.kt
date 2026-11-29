@@ -121,4 +121,13 @@ class LaunchArgsTest {
         assertEquals("Cannot use --log-level \"loud\": expected debug, info, warn or error.", bad.error)
         assertEquals(null, bad.link)
     }
+
+    @Test
+    fun `parseTcp accepts bracketed and bare IPv6 addresses`() {
+        assertEquals(LinkChoice.Tcp("fe80::1", 4403), LinkChoice.parseTcp("[fe80::1]"))
+        assertEquals(LinkChoice.Tcp("fe80::1", 4404), LinkChoice.parseTcp("[fe80::1]:4404"))
+        assertEquals(LinkChoice.Tcp("fe80::1", 4403), LinkChoice.parseTcp("fe80::1"))
+        assertNull(LinkChoice.parseTcp("[fe80::1]:99999"))
+        assertNull(LinkChoice.parseTcp("[]"))
+    }
 }

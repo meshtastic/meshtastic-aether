@@ -19,7 +19,8 @@ import org.meshtastic.proto.User
  *
  * Not thread-safe: one collector feeds it.
  */
-internal class MqttMapper(private val keys: List<ByteArray> = listOf(ChannelKeys.DEFAULT)) {
+internal class MqttMapper(keys: List<ByteArray> = listOf(ChannelKeys.DEFAULT)) {
+    private val ciphers = keys.map { it to Aes(it) }
     private val recent = RecentPackets(DEDUP_WINDOW)
     private val nodes = NodeBook(MAX_NODES)
 
@@ -80,10 +81,10 @@ internal class MqttMapper(private val keys: List<ByteArray> = listOf(ChannelKeys
         val cipher = p.encrypted?.toByteArray()?.takeIf { it.isNotEmpty() && p.decoded == null && !p.pki_encrypted }
             ?: return p
         val nonce = packetNonce(p.id.toNodeNum(), p.from.toNodeNum())
-        val data = keys.asSequence()
-            .filter { ChannelKeys.hash(channelName, it) == (p.channel and HASH_MASK) }
-            .mapNotNull { key -> decodeOrNull(Data.ADAPTER, aesCtr(key, nonce, cipher)) }
-            .firstOrNull { it.portnum != PortNum.UNKNOWN_APP }
+        val data = ciphers.asSequence()
+            .filter { (key, _) -> ChannelKeys.hash(channelName, key) == (p.channel and HASH_MASK) }
+            .mapNotNull { (_, aes) -> decodeOrNull(Data.ADAPTER, aesCtr(aes, nonce, cipher)) }
+            .firstOrNull { it.portnum != PortNum.UNKNOWN_APP && it.unknownFields.size == 0 }
         return if (data == null) p else p.newBuilder().decoded(data).build()
     }
 
@@ -107,7 +108,7 @@ private enum class TopicKind { Encrypted, Map }
 private fun topicKind(topic: String): TopicKind? {
     val levels = topic.trimEnd('/').split('/')
     return when {
-        levels.endsWith(MAP_LEVELS) -> TopicKind.Map
+        levels.endsWith(MAP_LEVELS) || levels.dropLast(1).endsWith(MAP_LEVELS) -> TopicKind.Map
         levels.dropLast(2).endsWith(ENCRYPTED_LEVELS) -> TopicKind.Encrypted
         else -> null
     }
@@ -152,12 +153,17 @@ private class RecentPackets(private val capacity: Int) {
 
     fun firstSighting(from: Long, id: Long): Boolean {
         val key = (from shl ID_BITS) xor id
-        if (id != 0L && key in members) return false
-        if (filled == capacity) members.remove(ring[next]) else filled++
-        ring[next] = key
-        members += key
-        next = (next + 1) % capacity
-        return true
+        return when {
+            id == 0L -> true
+            key in members -> false
+            else -> {
+                if (filled == capacity) members.remove(ring[next]) else filled++
+                ring[next] = key
+                members += key
+                next = (next + 1) % capacity
+                true
+            }
+        }
     }
 
     private companion object {
@@ -236,10 +242,17 @@ private class NodeBook(private val capacity: Int) {
 private fun nameOf(long: String, short: String): String? =
     long.takeIf { it.isNotBlank() } ?: short.takeIf { it.isNotBlank() }
 
-/** A position from degrees times 1e7; null when either is absent or both are 0 (unset). */
+/** A position from degrees times 1e7; null when absent, both 0 (unset), or outside valid coordinates. */
 private fun geo(latE7: Int?, lonE7: Int?, altitude: Int?): GeoPoint? {
     val unset = latE7 == 0 && lonE7 == 0
-    return if (latE7 == null || lonE7 == null || unset) null else GeoPoint(latE7 * E7, lonE7 * E7, altitude)
+    if (latE7 == null || lonE7 == null || unset) return null
+    val lat = latE7 * E7
+    val lon = lonE7 * E7
+    return if (lat in MIN_LAT..MAX_LAT && lon in MIN_LON..MAX_LON) GeoPoint(lat, lon, altitude) else null
 }
 
 private const val E7 = 1e-7
+private const val MIN_LAT = -90.0
+private const val MAX_LAT = 90.0
+private const val MIN_LON = -180.0
+private const val MAX_LON = 180.0

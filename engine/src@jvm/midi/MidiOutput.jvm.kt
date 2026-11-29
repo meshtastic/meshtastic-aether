@@ -134,12 +134,22 @@ internal class JvmMidiOutput(
     /** Sends [data] unless the port is closed, keeping the sounding notes and the channels used. */
     private fun transmit(data: ByteArray) = wire.withLock {
         if (dead) return@withLock
-        receiver.send(ShortMessage(byte(data, 0), byte(data, 1), byte(data, 2)), -1)
+        try {
+            receiver.send(ShortMessage(byte(data, 0), byte(data, 1), byte(data, 2)), -1)
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "MIDI send failed on $name: ${e.message}")
+            dead = true
+            return@withLock
+        }
         val status = byte(data, 0) and STATUS_MASK
         val channel = byte(data, 0) and CHANNEL_MASK
         used += channel
         val id = (channel shl Byte.SIZE_BITS) or byte(data, 1)
-        if (status == NOTE_ON && byte(data, 2) > 0) sounding += id else if (status == NOTE_OFF) sounding -= id
+        if (status == NOTE_ON && byte(data, 2) > 0) {
+            sounding += id
+        } else if (status == NOTE_OFF || (status == NOTE_ON && byte(data, 2) == 0)) {
+            sounding -= id
+        }
     }
 
     /** The exit hook: drops what is queued, then ends what is sounding. */
@@ -156,15 +166,20 @@ internal class JvmMidiOutput(
     private fun endSounding() {
         wire.withLock {
             if (dead) return@withLock
-            for (id in sounding) {
-                receiver.send(ShortMessage(NOTE_OFF or (id shr Byte.SIZE_BITS), id and KEY_MASK, OFF_VELOCITY), -1)
+            try {
+                for (id in sounding) {
+                    receiver.send(ShortMessage(NOTE_OFF or (id shr Byte.SIZE_BITS), id and KEY_MASK, OFF_VELOCITY), -1)
+                }
+                for (ch in used) {
+                    receiver.send(ShortMessage(CONTROL or ch, SUSTAIN, 0), -1)
+                    receiver.send(ShortMessage(PITCH_BEND or ch, 0, CENTER_MSB), -1)
+                }
+            } catch (e: IllegalStateException) {
+                Log.w(TAG, "MIDI silence failed on $name: ${e.message}")
+            } finally {
+                sounding.clear()
+                dead = true
             }
-            for (ch in used) {
-                receiver.send(ShortMessage(CONTROL or ch, SUSTAIN, 0), -1)
-                receiver.send(ShortMessage(PITCH_BEND or ch, 0, CENTER_MSB), -1)
-            }
-            sounding.clear()
-            dead = true
         }
     }
 
@@ -184,7 +199,11 @@ internal class JvmMidiOutput(
             queue.popDue(System.nanoTime()) { due += it }
             if (due.isNotEmpty() || closing) return closing
             val next = queue.nextAt()
-            if (next == null) changed.await() else changed.awaitNanos(next - System.nanoTime())
+            try {
+                if (next == null) changed.await() else changed.awaitNanos(next - System.nanoTime())
+            } catch (_: InterruptedException) {
+                if (closing) return true
+            }
         }
     }
 

@@ -109,7 +109,11 @@ internal fun EntryProviderScope<Screen>.settingsEntries(
     }
     entry<Screen.SettingsDetail>(metadata = { ListDetailSceneStrategy.detailPane() }) { key ->
         val beside = twoPanes()
-        val pop: () -> Unit = { backStack.removeAt(backStack.lastIndex) }
+        val pop: () -> Unit = {
+            if (backStack.size > 1 && backStack.last() is Screen.SettingsDetail) {
+                backStack.removeAt(backStack.lastIndex)
+            }
+        }
         val topicInput = PaneInput(focusBack = input.focusBack && !beside, tooltips = input.tooltips)
         SettingsTopicPane(key.topic, content(), PaneChrome(pop, topicInput, showBack = !beside), modifier)
     }

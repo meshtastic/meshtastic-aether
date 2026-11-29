@@ -374,4 +374,28 @@ class MidiMapperTest {
         assertTrue(tail.contains(listOf(0xB0, 0x40, 0)), "no sustain off on the master channel")
         assertEquals(15, rx.events.count { (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 && it.frame == f })
     }
+
+    @Test
+    fun `a carried bed note restrikes when master gain rises more than 3 dB`() {
+        val mapper = MidiMapper(SR)
+        val rx = Receiver(48)
+        mapper.gain = 0.25f
+        mapper.schedule(ComposerOutput(listOf(note(0.0, C4_HZ, 20.0, Voice.Pad, node = null)), emptyList()))
+        drainTo(mapper, rx, 0L, sec(10.0), close = false)
+        mapper.gain = 1f
+        mapper.schedule(ComposerOutput(listOf(note(20.0, C4_HZ, 20.0, Voice.Pad, node = null)), emptyList()))
+        drainTo(mapper, rx, sec(10.1), sec(45.0))
+        assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
+        assertEquals(1, mapper.stats.restruck)
+        assertEquals(listOf(16, 64), rx.heard.map { it.velocity })
+    }
+
+    @Test
+    fun `silence before any drain emits nothing and drops pending notes`() {
+        val mapper = MidiMapper(SR)
+        val rx = Receiver(48)
+        mapper.schedule(ComposerOutput(listOf(note(0.0, C4_HZ, 2.0)), emptyList()))
+        mapper.silence(sec(1.0), rx::take)
+        assertTrue(rx.events.isEmpty(), "expected no preamble or note-on: ${rx.events.size}")
+    }
 }

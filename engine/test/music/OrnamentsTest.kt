@@ -92,6 +92,8 @@ class OrnamentsTest {
         assertEquals(0.6f, hi, 1e-6f)
         assertTrue(20 * kotlin.math.log10(hi / lo) < 9f, "the SNR span is under 9 dB of loudness")
         assertEquals((lo + hi) / 2, Ornaments.velocityFor(null), 1e-6f)
+        assertEquals((lo + hi) / 2, Ornaments.velocityFor(Float.NaN), 1e-6f)
+        assertEquals((lo + hi) / 2, Ornaments.velocityFor(Float.POSITIVE_INFINITY), 1e-6f)
         assertEquals(lo, Ornaments.velocityFor(-60f))
         assertEquals(hi, Ornaments.velocityFor(40f))
         assertTrue(lo > 0f && hi < 1f)

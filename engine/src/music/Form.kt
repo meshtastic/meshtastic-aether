@@ -38,13 +38,24 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
         return ends.mapIndexed { i, e -> (e - (if (i == 0) 0.0 else ends[i - 1])) / SECONDS_PER_MINUTE }
     }
 
+    /** Zero-based index of the section containing [tSec], found by binary search without allocating. */
+    fun sectionIndex(tSec: Double): Int {
+        extend(tSec)
+        var lo = 0
+        var hi = ends.size - 1
+        while (lo < hi) {
+            val mid = (lo + hi) ushr 1
+            if (tSec < ends[mid]) hi = mid else lo = mid + 1
+        }
+        return lo
+    }
+
     /** 0 at the quietest point of the arc, 1 at the fullest. */
     fun energy(tSec: Double): Double =
         if (pinnedFull) PINNED_ENERGY else (1 - cos(2 * PI * (tSec / ARC_SECONDS + phase))) / 2
 
     private fun sectionMultiplier(t: Double): Double {
-        extend(t)
-        val k = ends.indexOfFirst { t < it }
+        val k = sectionIndex(t)
         var m = mults[k]
         if (k > 0 && t < ends[k - 1] + FADE) m = lerp(mults[k - 1], m, smooth((t - (ends[k - 1] - FADE)) / (2 * FADE)))
         if (t > ends[k] - FADE) m = lerp(m, mults[k + 1], smooth((t - (ends[k] - FADE)) / (2 * FADE)))

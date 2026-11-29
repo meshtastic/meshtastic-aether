@@ -30,6 +30,14 @@ class Coverage {
                 known -= e.node
                 roleOf -= e.node
                 hardwareOf -= e.node
+                temp -= e.node
+                hum -= e.node
+                press -= e.node
+                lux -= e.node
+                wind -= e.node
+                batt -= e.node
+                volt -= e.node
+                chutil -= e.node
             }
             is MeshEvent.Environment -> addEnvironment(e)
             is MeshEvent.Health -> addHealth(e)

@@ -124,6 +124,7 @@ internal class NodeReadings {
     /** Keeps one sample per 5 minutes per node for the last 6 hours, the latest within a slot replacing the earlier. */
     private fun sample(map: HashMap<Long, Series>, node: Long, v: Double, at: Long) {
         val s = map.getOrPut(node) { Series() }
+        if (s.at.isNotEmpty() && at < s.at.last()) return
         if (s.at.isNotEmpty() && at - s.at.last() < SAMPLE_MS) {
             s.value[s.value.lastIndex] = v
         } else {
@@ -140,7 +141,7 @@ internal class NodeReadings {
         val r = map[node]
         if (r == null) {
             map[node] = Reading(v, at)
-        } else {
+        } else if (at >= r.at) {
             r.value = v
             r.at = at
         }

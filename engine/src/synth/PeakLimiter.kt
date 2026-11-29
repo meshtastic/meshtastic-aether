@@ -55,10 +55,16 @@ internal class PeakLimiter(sampleRate: Int) {
         // Instant attack, exponential release; never above the window minimum.
         releaseState = if (windowMin < releaseState) windowMin else windowMin + (releaseState - windowMin) * releaseCoef
         val gainNow = min(releaseState, windowMin)
-        boxSum += gainNow - released[pos]
+        boxSum += gainNow.toDouble() - released[pos].toDouble()
         released[pos] = gainNow
 
         val next = (pos + 1) % lookahead
+        // Recompute on wrap so billions of updates never drift the running sum.
+        if (next == 0) {
+            var sum = 0.0
+            for (i in 0 until lookahead) sum += released[i].toDouble()
+            boxSum = sum
+        }
         // delay[next] is the oldest stored frame: written lookahead - 1 frames ago.
         val g = min(1f, (boxSum / lookahead).toFloat())
         delayL[pos] = inL
