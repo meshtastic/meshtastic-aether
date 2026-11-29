@@ -133,14 +133,10 @@ class LaunchArgsTest {
 
     @Test
     fun `genre flag selects a registered genre and rejects an unknown one`() {
-        val techno = parseLaunchArgs(arrayOf("--demo", "--genre", "techno"))
-        assertNull(techno.error)
-        assertEquals("techno", techno.genre?.id)
-        assertEquals(LinkChoice.Demo, techno.link)
-
-        val ambient = parseLaunchArgs(arrayOf("--genre", "AMBIENT"))
+        val ambient = parseLaunchArgs(arrayOf("--demo", "--genre", "AMBIENT"))
         assertNull(ambient.error)
         assertEquals("ambient", ambient.genre?.id)
+        assertEquals(LinkChoice.Demo, ambient.link)
 
         val none = parseLaunchArgs(arrayOf("--demo"))
         assertNull(none.genre)

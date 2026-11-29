@@ -64,9 +64,9 @@ data class EngineStatus(
      * to the target.
      */
     val turningDirection: Int? = null,
-    /** Active music genre identifier (e.g. `ambient`, `techno`). */
+    /** Active music genre identifier (e.g. `ambient`). */
     val genreId: String = Genres.default.id,
-    /** Active music genre display name (e.g. `Ambient`, `Techno`). */
+    /** Active music genre display name (e.g. `Ambient`). */
     val genreName: String = Genres.default.name,
     /** Short serif headline for the HUD; when blank, the HUD formats `key` and `mode`. */
     val headline: String = "",

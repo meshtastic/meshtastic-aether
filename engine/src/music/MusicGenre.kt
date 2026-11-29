@@ -82,10 +82,10 @@ interface MusicSynth : NoteSink, BlockRenderer {
  * selection.
  */
 interface MusicGenre {
-    /** Stable lowercase identifier for CLI flags (`--genre`), settings, and tools (e.g. `ambient`, `techno`). */
+    /** Stable lowercase identifier for CLI flags (`--genre`), settings, and tools (e.g. `ambient`). */
     val id: String
 
-    /** Human-readable genre name (e.g. `Ambient`, `Techno`). */
+    /** Human-readable genre name (e.g. `Ambient`). */
     val name: String
 
     /** Short one-line description of the genre's sound. */

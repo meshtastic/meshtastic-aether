@@ -26,7 +26,6 @@ import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.techno.TechnoGenre
 import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -404,44 +403,5 @@ class AmbientEngineTest {
         job.cancel()
         assertEquals("activity", e.status.params.drivers.rotationSpeed, "overlay row names its driver")
         assertEquals(e.status.params, e.scene.params, "scene and overlay see the same values")
-    }
-
-    @Test
-    fun `engine runs with techno genre producing BPM status and finite audio`() = runTest {
-        val sink = FakeSink()
-        val source = flow {
-            emit(MeshEvent.Connection(ConnectionState.Connected, base))
-            emit(MeshEvent.PacketHeard(1L, PacketKind.Text, 5f, -80, 0, false, base + 100))
-            awaitCancellation()
-        }
-        val timing = EngineTiming(250, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler))
-        val e = AmbientEngine(
-            object : MeshSource {
-                override val events = source
-            },
-            sink,
-            seed = 7L,
-            timing = timing,
-            options = EngineOptions(pinFormFull = true, genre = TechnoGenre),
-        )
-        e.volume = 1f
-        val job = launch { e.run() }
-        runCurrent()
-        advanceTimeBy(600)
-        val buf = FloatArray(1024)
-        var peak = 0f
-        repeat(40) {
-            sink.renderer!!.render(buf, 512)
-            for (s in buf) {
-                assertTrue(s.isFinite())
-                val a = kotlin.math.abs(s)
-                if (a > peak) peak = a
-            }
-        }
-        job.cancel()
-        assertEquals("techno", e.status.genreId)
-        assertEquals("Techno", e.status.genreName)
-        assertTrue("BPM" in e.status.headline, "expected BPM in headline: ${e.status.headline}")
-        assertTrue(peak > 0.05f, "expected audible techno output, peak=$peak")
     }
 }

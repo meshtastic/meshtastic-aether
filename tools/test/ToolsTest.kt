@@ -176,13 +176,13 @@ class StartInstantTest {
     }
 
     @Test
-    fun `genre flag selects techno for wav midi and video and rejects unknown genres`() {
-        val wav = parseArgs(listOf("sparse", "0.01", "o.wav", "--genre", "techno")) as Command.Render
-        assertEquals("techno", wav.genre.id)
-        val midi = parseArgs(listOf("midi", "10", "o.mid", "--genre", "techno")) as Command.Midi
-        assertEquals("techno", midi.spec.genre.id)
-        val video = parseArgs(listOf("video", "5", "o.mp4", "--genre", "techno")) as Command.Video
-        assertEquals("techno", video.spec.genre.id)
+    fun `genre flag selects the genre for wav midi and video and rejects unknown genres`() {
+        val wav = parseArgs(listOf("sparse", "0.01", "o.wav", "--genre", "ambient")) as Command.Render
+        assertEquals("ambient", wav.genre.id)
+        val midi = parseArgs(listOf("midi", "10", "o.mid", "--genre", "ambient")) as Command.Midi
+        assertEquals("ambient", midi.spec.genre.id)
+        val video = parseArgs(listOf("video", "5", "o.mp4", "--genre", "ambient")) as Command.Video
+        assertEquals("ambient", video.spec.genre.id)
         assertFailsWith<IllegalArgumentException> { parseArgs(listOf("sparse", "1", "o.wav", "--genre", "unknown")) }
         assertFailsWith<IllegalArgumentException> { parseArgs(listOf("sparse", "1", "o.wav", "--genre")) }
     }

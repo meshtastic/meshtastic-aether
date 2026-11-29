@@ -88,7 +88,7 @@ class HeadlessTest {
     @Test
     fun `genre flag selects the genre for headless playback and refuses unknown ones`() {
         assertEquals("ambient", ready("--demo").genre.id)
-        assertEquals("techno", ready("--demo", "--genre", "techno").genre.id)
+        assertEquals("ambient", ready("--demo", "--genre", "Ambient").genre.id)
         assertTrue("--genre" in refused("--demo", "--genre", "polka"))
     }
 }

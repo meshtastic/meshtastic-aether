@@ -2,7 +2,6 @@ package org.meshtastic.aether
 
 import org.meshtastic.aether.ambient.AmbientGenre
 import org.meshtastic.aether.music.MusicGenre
-import org.meshtastic.aether.techno.TechnoGenre
 
 /**
  * All built-in music genres registered with Aether, in display order.
@@ -11,12 +10,12 @@ import org.meshtastic.aether.techno.TechnoGenre
 object Genres {
     val default: MusicGenre = AmbientGenre
 
-    val all: List<MusicGenre> = listOf(AmbientGenre, TechnoGenre)
+    val all: List<MusicGenre> = listOf(AmbientGenre)
 
     /** Looks up a genre by its CLI [id] (case-insensitive), or null when unknown. */
     fun byId(id: String): MusicGenre? = all.firstOrNull { it.id.equals(id.trim(), ignoreCase = true) }
 
-    /** Human-readable list of valid genre ids for CLI error messages (for example `ambient or techno`). */
+    /** Human-readable list of valid genre ids for CLI error messages (for example `ambient or dub`). */
     fun idList(): String = when (all.size) {
         0 -> ""
         1 -> all[0].id
