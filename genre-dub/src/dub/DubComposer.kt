@@ -107,7 +107,7 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
             is MeshEvent.Route ->
                 e.nodes.firstOrNull()?.takeIf { !mood.warmingUp }?.let { cast.claim(it, TOPOLOGY_ENERGY) }
             is MeshEvent.Connection, is MeshEvent.Environment, is MeshEvent.Health,
-            is MeshEvent.Stats, is MeshEvent.Vitals,
+            is MeshEvent.Stats, is MeshEvent.Vitals, is MeshEvent.Hearing,
             -> Unit
         }
     }
