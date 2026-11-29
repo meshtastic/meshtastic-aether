@@ -17,13 +17,17 @@ class ParamValuesTest {
         assertEquals(1.0, p.phraseSpeed)
         assertEquals(0.0, p.modeLean)
         assertEquals(0.0, p.scalePentatonicBias)
+        assertEquals(1.0, p.breathPeriodScale)
+        assertEquals(1.0, p.driftPeriodScale)
+        assertEquals(1.0, p.anchorPeriodScale)
     }
 
     @Test
     fun `describe lists every parameter with its driver or no data`() {
         val rows = ParamValues.NEUTRAL.describe()
         assertEquals(
-            listOf("turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean", "pentatonic bias", "gravity"),
+            listOf("turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean", "pentatonic bias", "gravity",
+                "breath period", "drift period", "anchor period"),
             rows.map { it.name },
         )
         assertTrue(rows.all { it.driver == null })

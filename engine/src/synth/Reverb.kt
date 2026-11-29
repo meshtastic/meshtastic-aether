@@ -44,6 +44,9 @@ class Reverb(private val sampleRate: Int) {
     private val offDel2 = DEL2_TAP * scale.toFloat()
     private val modDel2 = DEL2_DEPTH * scale.toFloat()
 
+    // The rear pair's taps, as offsets into the buffer from the write head, read after each pass through the tank.
+    private val rearAt = IntArray(REAR_LINES.size)
+
     init {
         var total = 0
         for (i in LENGTHS.indices) {
@@ -59,6 +62,10 @@ class Reverb(private val sampleRate: Int) {
         klp = (1.0 - (1.0 - LP).pow(REF_RATE / sampleRate)).toFloat()
         offAp1Write = (AP1_SMEAR_WRITE * scale).roundToInt().coerceAtMost(len[AP1] - 1)
         setRt60(START_RT60)
+        for (t in REAR_LINES.indices) {
+            val line = REAR_LINES[t]
+            rearAt[t] = base[line] + (REAR_TAP_SHARE[t] * len[line]).roundToInt().coerceIn(1, len[line] - 1)
+        }
     }
 
     /** Sets the feedback so the tail falls 60 dB in about [seconds] (the loop gain applies twice per round trip). */
@@ -118,8 +125,18 @@ class Reverb(private val sampleRate: Int) {
         return s
     }
 
-    /** Reads [n] mono input samples and writes the stereo wet signal (no dry) to [outL] and [outR]. */
+    /**
+     * Where [process] also writes a second wet pair, interleaved left and right, for the surround speakers behind the
+     * listener, or null for stereo: Dattorro-style output taps (three per side, alternating signs) read from points
+     * inside both loops that the front pair does not, so the rear tail has the same decay and color but is decorrelated
+     * from the front. The taps only read the tank, so the front pair is the same with or without them. It must hold
+     * two samples per frame of a whole [process] block.
+     */
+    var rear: FloatArray? = null
+
+    /** Reads [n] mono input samples and writes the stereo wet signal (no dry) to [outL] and [outR], and [rear]. */
     fun process(input: FloatArray, outL: FloatArray, outR: FloatArray, n: Int) {
+        val rearOut = rear
         val lfoInc1 = TWO_PI * LFO_1_HZ * LFO_PERIOD / sampleRate
         val lfoInc2 = TWO_PI * LFO_2_HZ * LFO_PERIOD / sampleRate
         for (k in 0 until n) {
@@ -173,6 +190,13 @@ class Reverb(private val sampleRate: Int) {
             writeAllPass(DAP2B, kap)
             write(DEL2, 0, 2.0f)
             outR[k] = acc
+
+            if (rearOut != null) {
+                val l = buf[(wp + rearAt[REAR_L0]) and mask] - buf[(wp + rearAt[REAR_L1]) and mask]
+                rearOut[k + k] = (l + buf[(wp + rearAt[REAR_L2]) and mask]) * REAR_GAIN
+                val r = buf[(wp + rearAt[REAR_R0]) and mask] - buf[(wp + rearAt[REAR_R1]) and mask]
+                rearOut[k + k + 1] = (r + buf[(wp + rearAt[REAR_R2]) and mask]) * REAR_GAIN
+            }
         }
     }
 
@@ -216,6 +240,23 @@ class Reverb(private val sampleRate: Int) {
         const val AP1_SMEAR_WRITE = 100.0
         const val DEL2_TAP = 4680.0f
         const val DEL2_DEPTH = 100.0f
+
+        // Rear taps: left reads DEL2, DAP1B, DEL1 and right DEL1, DAP2B, DEL2, at these shares of each line.
+        val REAR_LINES = intArrayOf(DEL2, DAP1B, DEL1, DEL1, DAP2B, DEL2)
+        val REAR_TAP_SHARE = doubleArrayOf(0.31, 0.47, 0.83, 0.29, 0.53, 0.77)
+        const val REAR_L0 = 0
+        const val REAR_L1 = 1
+        const val REAR_L2 = 2
+        const val REAR_R0 = 3
+        const val REAR_R1 = 4
+        const val REAR_R2 = 5
+
+        /**
+         * The lines hold half the level the front pair reads (each loop's output doubles after it is written), and
+         * three taps of about equal level and unrelated phase sum sqrt(3) louder than one: 2 / sqrt(3) matches the
+         * front.
+         */
+        val REAR_GAIN = (2.0 / kotlin.math.sqrt(3.0)).toFloat()
 
         /** Samples around one trip of the main loop at the original rate, over 32 kHz. */
         const val LOOP_SECONDS = (4680 + 1653 + 2038 + 3411 + 1913 + 1663) / 32000.0
