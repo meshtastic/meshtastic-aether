@@ -9,7 +9,7 @@ The HUD has a status card at the top left (the key and mode, the connection stat
 - Headphones: a toggle that places the dry voices to the side of the head instead of panning them for speakers. It is remembered and eases in over a fraction of a second. Leave it off for speakers, where the delay and shading sound wrong.
 - Fullscreen: on desktop, on web, and on Android phones and tablets, where it shows or hides the system bars. Hidden on a TV.
 - Settings: opens Settings over the scene while the session keeps playing. Back or closing Settings returns to the scene. A dot on the icon means a newer build is ready to install under Settings > About. While a session plays, Settings also lists the Debug Panel: the section, and each parameter with its live value and what moves it.
-- Disconnect: the session's transport icon struck through (Wi-Fi off for Network and WebSocket, Bluetooth disabled, USB off), or a stop icon in Demo Mode, in the error color.
+- Disconnect: the session's transport icon struck through (Wi-Fi off for Network, Bluetooth disabled, USB off), or a stop icon in Demo Mode, in the error color.
 
 Under 600 dp the toolbar splits into two rows, volume and brightness above the actions. With a keyboard each button shows a tooltip with its name.
 

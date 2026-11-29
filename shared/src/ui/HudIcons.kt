@@ -243,7 +243,7 @@ internal object HudIcons {
      * transport (Demo Mode, the replay) stops instead.
      */
     fun disconnect(transport: Transport?): ImageVector = when (transport) {
-        Transport.Network, Transport.WebSocket -> WifiOff
+        Transport.Network -> WifiOff
         Transport.Bluetooth -> BluetoothDisabled
         Transport.Serial -> UsbOff
         Transport.Mqtt -> CloudOff

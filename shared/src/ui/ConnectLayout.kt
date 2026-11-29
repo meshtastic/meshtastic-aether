@@ -190,7 +190,6 @@ internal fun paneHeading(kind: Transport): String = when (kind) {
     Transport.Network -> "Connect over Network"
     Transport.Bluetooth -> "Connect over Bluetooth"
     Transport.Serial -> "Connect over USB"
-    Transport.WebSocket -> "Connect over WebSocket"
     Transport.Mqtt -> "Connect over MQTT"
     Transport.Demo -> "Demo Mode"
 }
