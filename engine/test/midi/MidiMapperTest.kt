@@ -64,7 +64,7 @@ private class Receiver(private val range: Int, private val allowance: Long = sec
             }
             0x90 -> {
                 if (sounding.containsKey(ch to d1)) problems += "second note-on for key $d1 on channel $ch at ${e.frame}"
-                if (!bent[ch] && !(range == MidiConfig.PLAIN_BEND_RANGE && ch == 9)) {
+                if (!bent[ch] && ch != (if (range == MidiConfig.PLAIN_BEND_RANGE) 9 else 15)) {
                     problems += "note-on on channel $ch whose bend was never set"
                 }
                 val semis = d1 - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
@@ -123,7 +123,7 @@ class MidiMapperTest {
         assertEquals(8192 - 561, plain.bend)
     }
 
-    // A channel per note runs out of MPE's 15 channels on a busy mesh; a channel per pitch offset does not.
+    // A channel per note runs out of MPE's 14 channels on a busy mesh; a channel per pitch offset does not.
     @Test
     fun `notes with one offset share a channel and another offset takes another`() {
         val third = C4_HZ * 5 / 4
@@ -255,7 +255,7 @@ class MidiMapperTest {
     // another offset, and a note that could have had it falls back to a wrong bend.
     @Test
     fun `a channel whose long note a retrigger cut is free again after its release`() {
-        val long = List(15) { note(0.0, C4_HZ, 100.0, node = it.toLong()) }
+        val long = List(14) { note(0.0, C4_HZ, 100.0, node = it.toLong()) }
         val cut = note(1.0, C4_HZ, 1.0, node = 99L)
         val other = note(5.0, C4_HZ * 2.0.pow(25.0 / 1200), 1.0, node = 98L)
         val (mapper, rx) = run(long + cut + other, until = 10.0)
@@ -308,7 +308,7 @@ class MidiMapperTest {
         assertEquals(1, mapper.stats.restruck)
     }
 
-    // RP-053: the MPE Configuration Message is RPN 6 on the master channel, here 15 members in the lower zone; each
+    // RP-053: the MPE Configuration Message is RPN 6 on the master channel, here 14 members in the lower zone (channel 16 is for drums); each
     // member's bend range is RPN 0, then the null RPN.
     @Test
     fun `an MPE output opens with the configuration and the bend range of each member`() {
@@ -316,10 +316,10 @@ class MidiMapperTest {
         val bytes = rx.events.map { e -> e.data.map { it.toInt() and 0xFF } }
         assertEquals(listOf(0xB0, 0x65, 0), bytes[0])
         assertEquals(listOf(0xB0, 0x64, 6), bytes[1])
-        assertEquals(listOf(0xB0, 0x06, 15), bytes[2])
+        assertEquals(listOf(0xB0, 0x06, 14), bytes[2])
         assertEquals(listOf(0xB0, 0x65, 0x7F), bytes[3])
         assertEquals(listOf(0xB0, 0x64, 0x7F), bytes[4])
-        for (ch in 1..15) {
+        for (ch in 1..14) {
             val i = 5 + (ch - 1) * 6
             assertEquals(listOf(0xB0 or ch, 0x64, 0), bytes[i + 1])
             assertEquals(listOf(0xB0 or ch, 0x06, 48), bytes[i + 2])
@@ -374,7 +374,7 @@ class MidiMapperTest {
         assertEquals(2, rx.heard.size)
         val tail = rx.events.takeLast(16).map { e -> e.data.map { it.toInt() and 0xFF } }
         assertTrue(tail.contains(listOf(0xB0, 0x40, 0)), "no sustain off on the master channel")
-        assertEquals(15, rx.events.count { (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 && it.frame == f })
+        assertEquals(14, rx.events.count { (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 && it.frame == f })
     }
 
     @Test
@@ -421,16 +421,22 @@ class MidiMapperTest {
         assertEquals(1, melodic.size)
     }
 
+    // A zone member plays a drum key as a pitched note on the melodic patch, so MPE sends drums outside the zone.
     @Test
-    fun `MPE MIDI plays percussion voices at their drum key with centred bend`() {
+    fun `MPE MIDI routes percussion voices to channel 16 outside the zone at their drum key`() {
         val mapper = MidiMapper(SR, MidiConfig(bendRange = MidiConfig.MPE_BEND_RANGE))
         val rx = Receiver(MidiConfig.MPE_BEND_RANGE)
-        mapper.schedule(ComposerOutput(listOf(note(1.0, 55.0, 0.2, Voice.Kick, node = null)), emptyList()))
-        drainTo(mapper, rx, 0L, sec(2.0))
+        val notes = listOf(
+            note(1.0, 55.0, 0.2, Voice.Kick, node = null),
+            note(1.25, 200.0, 0.15, Voice.Snare, node = null),
+            note(1.5, 110.0, 0.3, Voice.Acid, node = 42L),
+        )
+        mapper.schedule(ComposerOutput(notes, emptyList()))
+        drainTo(mapper, rx, 0L, sec(3.0))
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
         assertEquals(0, rx.stillSounding)
-        assertEquals(1, rx.heard.size)
-        assertEquals(36, rx.heard[0].key)
+        assertEquals(listOf(36, 38), rx.heard.filter { it.channel == 15 }.map { it.key })
+        assertTrue(rx.heard.single { it.channel != 15 }.channel in 1..14)
         assertEquals(0, mapper.stats.fallbacks)
     }
 }
