@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.ble.BleRadio
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 import kotlin.test.Test
@@ -90,6 +91,16 @@ class SettingsTest {
         assertTrue(Settings(store).headphones)
         Settings(store).headphones = false
         assertFalse(Settings(store).headphones)
+    }
+
+    @Test
+    fun `the speakers read back and default to stereo when nothing valid is saved`() {
+        val store = MemoryStore()
+        assertEquals(ChannelLayout.Stereo, Settings(store).speakers)
+        Settings(store).speakers = ChannelLayout.Surround71
+        assertEquals(ChannelLayout.Surround71, Settings(store).speakers)
+        store.put("speakers", "9.2")
+        assertEquals(ChannelLayout.Stereo, Settings(store).speakers)
     }
 
     // Regression: volume and mute were forgotten on every launch, so the app always started at full.

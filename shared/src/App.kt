@@ -58,6 +58,7 @@ import org.meshtastic.aether.ui.PaneInput
 import org.meshtastic.aether.ui.PendingConnect
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.SettingsContent
+import org.meshtastic.aether.ui.SpeakersState
 import org.meshtastic.aether.ui.TrackedUpdates
 import org.meshtastic.aether.ui.Transport
 import org.meshtastic.aether.ui.UpdateChecks
@@ -87,7 +88,7 @@ data class LaunchOptions(
     val prompt: LinkChoice? = null,
     /** The `--genre` flag's genre, in place of the saved one for this launch; null plays the saved one. */
     val genre: MusicGenre? = null,
-    /** The `--channels` flag's speakers; null plays stereo. */
+    /** The `--channels` flag's speakers; null plays the ones chosen in Settings. */
     val channels: ChannelLayout? = null,
 )
 
@@ -115,9 +116,12 @@ internal class AppEnvironment(
     val platform: Platform,
     val midi: String? = null,
     val genre: MusicGenre? = null,
-    /** The speakers to ask the output for: the `--channels` flag's, else stereo. */
-    val channels: ChannelLayout = ChannelLayout.Stereo,
+    /** The `--channels` flag's speakers, in place of the saved ones for this launch; null asks for the saved ones. */
+    val channels: ChannelLayout? = null,
 ) {
+    /** The speakers a session asks the output for: the `--channels` flag's, else the ones chosen in Settings. */
+    fun speakers(): ChannelLayout = channels ?: settings.speakers
+
     /** The saved MIDI choices, with a `--midi` launch flag naming the output in place of the saved one. */
     fun midiChoice(): MidiChoice = settings.midi.let { saved -> if (midi != null) saved.copy(output = midi) else saved }
 
@@ -156,7 +160,7 @@ internal fun AppRoot(
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
         val env = remember {
-            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels ?: ChannelLayout.Stereo)
+            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels)
         }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
@@ -206,11 +210,19 @@ internal fun AppRoot(
     }
 }
 
-/** What the settings panes edit: the MIDI choices, saved as they change. */
+/** What the settings panes edit: the speakers and the MIDI choices, saved as they change. */
 @Stable
 private class SettingsState(private val settings: Settings) {
     var midi by mutableStateOf(settings.midi)
         private set
+
+    var speakers by mutableStateOf(settings.speakers)
+        private set
+
+    fun chooseSpeakers(next: ChannelLayout) {
+        speakers = next
+        settings.speakers = next
+    }
 
     fun chooseMidi(next: MidiChoice) {
         midi = next
@@ -242,6 +254,7 @@ private fun rememberSettingsContent(
     return SettingsContent(
         updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
+        speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
         debug = engine?.let { running -> { running.status } },
         logExport = Diagnostics.logExport,
     )
@@ -283,7 +296,7 @@ private fun rememberOpening(
         val app = AppSession(
             settings,
             sessions,
-            { createEngine(it, platform, env.midiChoice(), env.startingGenre(), env.channels) },
+            { createEngine(it, platform, env.midiChoice(), env.startingGenre(), env.speakers()) },
             failure,
             pending,
         )

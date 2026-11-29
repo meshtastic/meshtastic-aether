@@ -77,6 +77,7 @@ internal class TrackedUpdates(
  * a session plays.
  */
 internal enum class SettingsTopic(val title: String) {
+    Speakers("Speakers"),
     Midi("MIDI output"),
     Debug("Debug Panel"),
     About("About"),
@@ -92,12 +93,15 @@ internal class SettingsContent(
     val updates: TrackedUpdates?,
     val midi: MidiSettingsState?,
     val debug: (() -> EngineStatus)? = null,
+    /** The speakers chosen and the ones the running session's output took; null leaves the topic out. */
+    val speakers: SpeakersState? = null,
     /** A snapshot or local build's way to get the log out, shown in About; null in a release or where there is none. */
     val logExport: LogExport? = null,
 ) {
     val topics: List<SettingsTopic>
         get() = SettingsTopic.entries.filter {
             when (it) {
+                SettingsTopic.Speakers -> speakers != null
                 SettingsTopic.Midi -> midi != null
                 SettingsTopic.Debug -> debug != null
                 SettingsTopic.About -> true
@@ -107,6 +111,7 @@ internal class SettingsContent(
 
 /** The one-line summary under a topic in the list. */
 internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): String = when (topic) {
+    SettingsTopic.Speakers -> content.speakers?.choice?.let(::speakersLabel).orEmpty()
     SettingsTopic.Midi -> content.midi?.choice?.output ?: "Off"
     SettingsTopic.Debug -> "Each parameter's live value"
     SettingsTopic.About -> "Version, updates, licenses and links"
@@ -174,6 +179,7 @@ internal fun SettingsTopicPane(
 ) {
     SettingsScaffold(topic.title, chrome, modifier) {
         when (topic) {
+            SettingsTopic.Speakers -> content.speakers?.let { SpeakerSettings(it) }
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
             SettingsTopic.Debug -> content.debug?.let { DebugPanel(it()) }
             SettingsTopic.About -> AboutSection(content.updates, content.logExport)
