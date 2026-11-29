@@ -59,7 +59,9 @@ fun resumeAudioFromGesture() {
     resumeContextQuietly(ctx)
 }
 
-actual fun createAudioSink(): AudioSink = WebAudioSink(gestureContext?.also { gestureContext = null } ?: newAudioContext())
+/** Stereo for now: this platform's multichannel output comes in its own change, so [requested] is not yet used. */
+actual fun createAudioSink(requested: ChannelLayout): AudioSink =
+    WebAudioSink(gestureContext?.also { gestureContext = null } ?: newAudioContext())
 
 class WebAudioSink internal constructor(private val ctx: AudioContext) : AudioSink {
     override val sampleRate: Int = ctx.sampleRate.toInt()

@@ -12,7 +12,8 @@ private const val STOP_JOIN_MILLIS = 1000L
  * A sink with no sound card: the playback frame is the monotonic clock [nanos] counted in frames since [start], and a
  * thread keeps the renderer [aheadMillis] in front of it, as a real sink's buffer would, throwing the blocks away. It
  * keeps the engine's clock for an output that is not the speaker, such as MIDI with no window and no audio device,
- * or a network stream: [tap] sees each block as it is rendered, interleaved stereo, before it is reused.
+ * or a network stream: [tap] sees each block as it is rendered, interleaved in [layout]'s channels, before it is
+ * reused.
  * Tests pass a fake [nanos] and [ownThread] false, and call [fill] themselves.
  */
 class ClockSink(
@@ -21,9 +22,10 @@ class ClockSink(
     private val nanos: () -> Long = System::nanoTime,
     private val ownThread: Boolean = true,
     private val tap: ((block: FloatArray, frames: Int) -> Unit)? = null,
+    override val layout: ChannelLayout = ChannelLayout.Stereo,
 ) : AudioSink {
     private val aheadFrames = aheadMillis.toLong() * sampleRate / MILLIS_PER_SECOND
-    private val block = FloatArray(PUMP_BLOCK_FRAMES * 2)
+    private val block = FloatArray(PUMP_BLOCK_FRAMES * layout.channels)
     private val blockNanos = PUMP_BLOCK_FRAMES * NANOS_PER_SECOND / sampleRate
 
     @Volatile private var startNanos = 0L

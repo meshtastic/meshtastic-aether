@@ -3,6 +3,7 @@ package org.meshtastic.aether.audio
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
 import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.synth.wavHeader
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.util.concurrent.CopyOnWriteArrayList
@@ -14,15 +15,12 @@ import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.locks.LockSupport
 
 private const val TAG = "stream"
-private const val BYTES_PER_FRAME = 4
-private const val WAV_HEADER_BYTES = 44
 private const val UNKNOWN_LENGTH = -1 // 0xFFFFFFFF: a stream with no end
 private const val INT_BYTES = 4
-private const val SHORT_BYTES = 2
-private const val FMT_CHUNK_BYTES = 16
-private const val FORMAT_PCM = 1
-private const val CHANNELS = 2
-private const val BITS = 16
+
+/** Where the RIFF chunk's size sits, after its tag. */
+private const val RIFF_SIZE_AT = 4
+private const val BYTES_PER_SAMPLE = 2
 private const val HTTP_OK = 200
 private const val HTTP_BAD_METHOD = 405
 private const val HTTP_BUSY = 503
@@ -41,40 +39,34 @@ private const val EXTRA_WORKERS = 4
 private const val MAX_PENDING_REQUESTS = 32
 
 /**
- * The 44-byte header of a 16-bit stereo PCM WAV at [sampleRate] with no length: the RIFF and data sizes are
- * 0xFFFFFFFF, which players read as a stream that goes on.
+ * The header of a 16-bit PCM WAV of [layout] (plain for stereo, WAVE_FORMAT_EXTENSIBLE with its channel mask for
+ * surround) at [sampleRate] with no length: the RIFF and data sizes are 0xFFFFFFFF, which players read as a stream
+ * that goes on.
  */
-fun wavStreamHeader(sampleRate: Int): ByteArray {
-    val b = ByteArray(WAV_HEADER_BYTES)
-    var at = 0
-    fun text(s: String) = s.forEach { b[at++] = it.code.toByte() }
-    fun int(v: Int, bytes: Int) = repeat(bytes) { i -> b[at++] = (v shr (Byte.SIZE_BITS * i)).toByte() }
-    text("RIFF")
-    int(UNKNOWN_LENGTH, INT_BYTES)
-    text("WAVE")
-    text("fmt ")
-    int(FMT_CHUNK_BYTES, INT_BYTES)
-    int(FORMAT_PCM, SHORT_BYTES)
-    int(CHANNELS, SHORT_BYTES)
-    int(sampleRate, INT_BYTES)
-    int(sampleRate * BYTES_PER_FRAME, INT_BYTES)
-    int(BYTES_PER_FRAME, SHORT_BYTES)
-    int(BITS, SHORT_BYTES)
-    text("data")
-    int(UNKNOWN_LENGTH, INT_BYTES)
+fun wavStreamHeader(sampleRate: Int, layout: ChannelLayout = ChannelLayout.Stereo): ByteArray {
+    val b = wavHeader(0, sampleRate, layout)
+    for (at in listOf(RIFF_SIZE_AT, b.size - INT_BYTES)) {
+        for (i in 0 until INT_BYTES) b[at + i] = (UNKNOWN_LENGTH shr (Byte.SIZE_BITS * i)).toByte()
+    }
     return b
 }
 
 /**
- * Serves the music over HTTP on [port], on every interface, as an endless 16-bit stereo WAV that VLC, mpv, ffplay and
- * most browsers play. [offer] takes each rendered block on the sink's thread and allocates nothing: blocks go into a
- * ring that outlasts every listener's queue, and a listener whose queue fills is dropped. With no listener it does no
- * work.
+ * Serves the music over HTTP on [port], on every interface, as an endless 16-bit WAV of [layout] that VLC, mpv,
+ * ffplay and most browsers play. [offer] takes each rendered block on the sink's thread and allocates nothing: blocks
+ * go into a ring that outlasts every listener's queue, and a listener whose queue fills is dropped. With no listener
+ * it does no work.
  */
-class AudioStreamServer(port: Int, private val sampleRate: Int) : AutoCloseable {
+class AudioStreamServer(
+    port: Int,
+    private val sampleRate: Int,
+    private val layout: ChannelLayout = ChannelLayout.Stereo,
+) : AutoCloseable {
+    private val bytesPerFrame = layout.channels * BYTES_PER_SAMPLE
+
     /** SPSC ring owned by one HTTP listener: producer writes [tail] only while unconsumed slots < [QUEUE_BLOCKS]. */
-    private class Listener {
-        val slots = Array(QUEUE_BLOCKS) { ByteArray(PUMP_BLOCK_FRAMES * BYTES_PER_FRAME) }
+    private class Listener(blockBytes: Int) {
+        val slots = Array(QUEUE_BLOCKS) { ByteArray(blockBytes) }
         val sizes = IntArray(QUEUE_BLOCKS)
         val head = AtomicLong(0L)
         val tail = AtomicLong(0L)
@@ -100,8 +92,8 @@ class AudioStreamServer(port: Int, private val sampleRate: Int) : AutoCloseable 
 
     private val admissionLock = Any()
     private val listeners = CopyOnWriteArrayList<Listener>()
-    private val encoded = ByteArray(PUMP_BLOCK_FRAMES * BYTES_PER_FRAME)
-    private val header = wavStreamHeader(sampleRate)
+    private val encoded = ByteArray(PUMP_BLOCK_FRAMES * bytesPerFrame)
+    private val header = wavStreamHeader(sampleRate, layout)
     private val executor: ExecutorService = ThreadPoolExecutor(
         0,
         MAX_LISTENERS + EXTRA_WORKERS,
@@ -120,12 +112,12 @@ class AudioStreamServer(port: Int, private val sampleRate: Int) : AutoCloseable 
     /** The port it listens on: the one asked for, or the one the system picked for port 0. */
     val port: Int get() = server.address.port
 
-    /** The sink's thread: hands [frames] interleaved stereo frames of [block] to every listener. */
+    /** The sink's thread: hands [frames] interleaved frames of [block], in [layout]'s channels, to every listener. */
     fun offer(block: FloatArray, frames: Int) {
         if (listeners.isEmpty()) return
         val n = minOf(frames, PUMP_BLOCK_FRAMES)
-        val byteCount = n * BYTES_PER_FRAME
-        for (i in 0 until n * 2) {
+        val byteCount = n * bytesPerFrame
+        for (i in 0 until n * layout.channels) {
             val s = BlockPump.toPcm16(block[i]).toInt()
             encoded[2 * i] = s.toByte()
             encoded[2 * i + 1] = (s shr Byte.SIZE_BITS).toByte()
@@ -157,7 +149,7 @@ class AudioStreamServer(port: Int, private val sampleRate: Int) : AutoCloseable 
         if (listeners.size >= MAX_LISTENERS) {
             null
         } else {
-            Listener().also {
+            Listener(PUMP_BLOCK_FRAMES * bytesPerFrame).also {
                 it.reader = Thread.currentThread()
                 listeners += it
             }
