@@ -59,6 +59,28 @@ private const val READ_TIMEOUT_MS = 30_000
 /** A release object lists every file with its uploader and the whole changelog section; a few tens of KB today. */
 private const val MAX_RESPONSE_BYTES = 1024 * 1024
 
+/** Hard upper bound on a downloaded APK or desktop JAR so a rogue server cannot fill disk before checksum check. */
+private const val MAX_DOWNLOAD_BYTES = 256L * 1024 * 1024
+
+private fun pumpDownload(
+    input: java.io.InputStream,
+    out: java.io.OutputStream,
+    digest: MessageDigest,
+    progress: DownloadProgress,
+) {
+    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+    var bytes = 0L
+    var read = input.read(buffer)
+    while (read != -1) {
+        bytes += read
+        if (bytes > MAX_DOWNLOAD_BYTES) throw IOException("download exceeds size limit")
+        out.write(buffer, 0, read)
+        digest.update(buffer, 0, read)
+        progress.add(read)
+        read = input.read(buffer)
+    }
+}
+
 private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
 private const val READ_BUFFER_BYTES = 8 * 1024
 private const val FULL_PERCENT = 100
@@ -215,19 +237,11 @@ internal abstract class HttpUpdater(
 
         private fun copyAndDigest(connection: HttpURLConnection, file: File, onProgress: (Int?) -> Unit): String {
             val total = connection.contentLengthLong.takeIf { it > 0 }
+            if (total != null && total > MAX_DOWNLOAD_BYTES) throw IOException("download exceeds size limit")
             val digest = MessageDigest.getInstance("SHA-256")
-            val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
             val progress = DownloadProgress(total, onProgress)
             connection.inputStream.use { input ->
-                file.outputStream().use { out ->
-                    var read = input.read(buffer)
-                    while (read != -1) {
-                        out.write(buffer, 0, read)
-                        digest.update(buffer, 0, read)
-                        progress.add(read)
-                        read = input.read(buffer)
-                    }
-                }
+                file.outputStream().use { out -> pumpDownload(input, out, digest, progress) }
             }
             progress.checkComplete()
             return digest.digest().joinToString("") { "%02x".format(it) }

@@ -34,12 +34,13 @@ import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.synth.Synth
 import org.meshtastic.aether.visual.SceneModel
-import org.meshtastic.sdk.MeshtasticException
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /** What the hidden overlay shows. */
@@ -157,6 +158,8 @@ class AmbientEngine(
     private val outbound = Channel<TickResult>(Channel.UNLIMITED)
     private val link = MutableStateFlow(ConnectionState.Connecting)
     private val tally = Tally()
+
+    @Volatile
     private var batteryMoved = 0
     private val coverage = CoverageReporter(write = { Log.i(TAG, it) }, extra = { " batt_moved=$batteryMoved" })
     private var notesThisMinute = 0
@@ -188,17 +191,28 @@ class AmbientEngine(
             synth.headphones = v
         }
 
+    private val gainGlide = (1.0 - exp(-1.0 / (sampleRate * GAIN_GLIDE_SECONDS))).toFloat()
+
+    @Volatile
+    private var orbCount = 0
+
+    @Volatile
+    private var pendingFramesReport: String? = null
+
+    private var lastSummaryAppliedMs = Long.MIN_VALUE
+
     private val renderer = BlockRenderer { out, frames ->
-        if (!builtInSynth) {
+        val target = if (!builtInSynth || builtInSilent) 0f else Float.fromBits(gainBits.load())
+        var g = smoothedGain
+        if (!builtInSynth || (g == 0f && target == 0f)) {
             out.fill(0f, 0, 2 * frames)
             rendered.addAndFetch(frames.toLong())
             return@BlockRenderer
         }
         synth.render(out, frames)
-        val target = if (builtInSilent) 0f else Float.fromBits(gainBits.load())
-        var g = smoothedGain
         for (i in 0 until frames) {
-            g += (target - g) * GAIN_GLIDE
+            g += (target - g) * gainGlide
+            if (abs(target - g) < GAIN_SNAP) g = target
             out[2 * i] *= g
             out[2 * i + 1] *= g
         }
@@ -262,11 +276,15 @@ class AmbientEngine(
     private suspend fun keepLinkOpen(open: suspend () -> Unit) {
         val backoff = Backoff()
         while (true) {
+            // Transports vary per platform; a failure retries with backoff instead of tearing down audio.
+            @Suppress("TooGenericExceptionCaught")
             try {
                 open()
                 status = status.copy(error = null)
                 break
-            } catch (e: MeshtasticException) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
                 Log.e(TAG, "link open failed", e)
                 status = status.copy(error = failureText(e))
                 delay(backoff.next())
@@ -279,9 +297,12 @@ class AmbientEngine(
                 ConnectionState.Lost -> while (true) {
                     delay(backoff.next())
                     Log.i(TAG, "link lost, reopening")
+                    @Suppress("TooGenericExceptionCaught")
                     try {
                         open()
-                    } catch (e: MeshtasticException) {
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
                         Log.w(TAG, "reopen failed", e)
                     }
                 }
@@ -313,8 +334,17 @@ class AmbientEngine(
         scene.minuteOfDay = r.minuteOfDay
         scene.onParams(r.params)
         batteryMoved = r.batteryMoved
+        val nodes = scene.orbs.size
+        orbCount = nodes
+        val nowMs = now()
+        if (lastSummaryAppliedMs == Long.MIN_VALUE) {
+            lastSummaryAppliedMs = nowMs
+        } else if (nowMs - lastSummaryAppliedMs >= SUMMARY_MILLIS) {
+            lastSummaryAppliedMs = nowMs
+            pendingFramesReport = scene.frameStats.takeReport()?.let { " " + it.format() }
+        }
         status = status.copy(
-            nodes = scene.orbs.size, key = r.labels.key, mode = r.labels.mode, section = r.labels.section,
+            nodes = nodes, key = r.labels.key, mode = r.labels.mode, section = r.labels.section,
             params = r.params, turningDirection = scene.rotation.direction,
         )
     }
@@ -367,10 +397,11 @@ class AmbientEngine(
         if (nextSummaryMillis == Long.MIN_VALUE) nextSummaryMillis = ms + SUMMARY_MILLIS
         if (ms < nextSummaryMillis) return
         nextSummaryMillis = ms + SUMMARY_MILLIS
-        val frames = scene.frameStats.takeReport()?.let { " " + it.format() } ?: ""
+        val frames = pendingFramesReport.orEmpty()
+        pendingFramesReport = null
         Log.i(
             TAG,
-            "minute heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute nodes=${scene.orbs.size} " +
+            "minute heard=${tally.total} (${tally.describe()}) notes=$notesThisMinute nodes=$orbCount " +
                 "link=${link.value} ${labels.key} ${labels.mode} section=${labels.section} volume=$volume$frames",
         )
         tally.reset()
@@ -383,7 +414,8 @@ class AmbientEngine(
     }
 
     private companion object {
-        const val GAIN_GLIDE = 0.002f
+        const val GAIN_GLIDE_SECONDS = 0.0104
+        const val GAIN_SNAP = 1e-6f
         const val MILLIS_PER_SECOND = 1000
         const val SUMMARY_MILLIS = 60_000L
         const val TAG = "engine"

@@ -122,9 +122,9 @@ private class DesktopUpdater(release: String) :
             Log.i(TAG, "installing ${latest.version}; restarting")
             replace(target, backup)
             try {
-                Files.move(file.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                replace(file, target)
             } catch (e: IOException) {
-                Files.move(backup.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                replace(backup, target)
                 throw e
             }
             try {
@@ -146,9 +146,13 @@ private class DesktopUpdater(release: String) :
         }
     }
 
-    /** Atomically moves [from] over [to]. */
+    /** Moves [from] over [to], preferring an atomic move when the filesystem supports it. */
     private fun replace(from: File, to: File) {
-        Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        try {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            Files.move(from.toPath(), to.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        }
     }
 
     /**

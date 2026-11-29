@@ -204,6 +204,7 @@ private fun PopoutTrack(slider: PopoutSlider, modifier: Modifier, onTouch: () ->
         slider.toggle.toggle()
         onTouch()
     }
+    val currentToggle by rememberUpdatedState(toggle)
     Box(modifier) {
         PopoutSliderBar(
             state,
@@ -228,7 +229,7 @@ private fun PopoutTrack(slider: PopoutSlider, modifier: Modifier, onTouch: () ->
             tint = if (covered) colors.onPrimary else colors.onSurfaceVariant,
             modifier = Modifier.align(Alignment.BottomCenter)
                 .size(TRACK_WIDTH)
-                .pointerInput(Unit) { detectTapGestures { toggle() } }
+                .pointerInput(Unit) { detectTapGestures { currentToggle() } }
                 .padding((TRACK_WIDTH - ICON_SIZE) / 2)
                 .clearAndSetSemantics {},
         )

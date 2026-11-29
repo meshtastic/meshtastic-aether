@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -62,7 +61,7 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
         DisconnectButton(controls, host.onDisconnect, host.transport, tooltips)
     }
     Column(
-        Modifier.holdsHud(controls).selectableGroup(),
+        Modifier.holdsHud(controls),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {

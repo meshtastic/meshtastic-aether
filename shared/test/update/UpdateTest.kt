@@ -65,6 +65,14 @@ class UpdateTest {
         assertNull(build.assets["android"])
     }
 
+    @Test
+    fun `an asset missing the version label prefix is ignored`() {
+        val build = PublishedBuild.parse(
+            release(assets = listOf(asset("android.apk", apkSha), asset("desktop-linux-x64.jar", jarSha))),
+        )!!
+        assertTrue(build.assets.isEmpty())
+    }
+
     // Regression: a tag with a slash would point the download anywhere on github.com.
     @Test
     fun `a tag or title the workflows do not write is no build`() {

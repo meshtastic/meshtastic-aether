@@ -55,7 +55,7 @@ private val SettingsWidth = 640.dp
 
 /** What the check row says about [state] for the build that is running as [runningCode]. */
 internal fun checkStatus(state: UpdateState, runningCode: Long = BuildInfo.CODE): String = when (state) {
-    UpdateState.Idle -> "Not checked yet"
+    UpdateState.Idle -> "Not checked"
     UpdateState.Checking -> "Checking"
     // A build newer than its channel's newest (a dispatch rebuilt it, or the release lags) is not "up to date with" it.
     is UpdateState.UpToDate -> if (state.latest.code < runningCode) {
@@ -64,7 +64,7 @@ internal fun checkStatus(state: UpdateState, runningCode: Long = BuildInfo.CODE)
         "Up to date with ${state.latest.version}"
     }
     is UpdateState.Available -> "Aether ${state.latest.version} is ready"
-    UpdateState.NothingPublished -> "Nothing is published for this build yet"
+    UpdateState.NothingPublished -> "Nothing is published for this build"
     UpdateState.Failed -> "Couldn't check for updates. Check the network connection and try again."
 }
 
@@ -229,7 +229,7 @@ private fun VersionSection(updates: TrackedUpdates?) {
     if (updates == null) {
         val uriHandler = LocalUriHandler.current
         SegmentedListItem(
-            onClick = { uriHandler.openUri("$SOURCE_URL/releases") },
+            onClick = { runCatching { uriHandler.openUri("$SOURCE_URL/releases") } },
             shapes = ListItemDefaults.segmentedShapes(0, 1),
             supportingContent = { Text("Aether ${BuildInfo.VERSION}") },
             content = { Text("Version") },
@@ -291,7 +291,7 @@ private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         links.forEachIndexed { index, (title, detail) ->
             SegmentedListItem(
-                onClick = { uriHandler.openUri(detail.second) },
+                onClick = { runCatching { uriHandler.openUri(detail.second) } },
                 shapes = ListItemDefaults.segmentedShapes(index, links.size),
                 supportingContent = { Text(detail.first) },
                 content = { Text(title) },

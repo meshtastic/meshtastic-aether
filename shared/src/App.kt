@@ -312,7 +312,11 @@ private fun TapToStart(onStart: () -> Unit) {
             .semantics { contentDescription = "Tap to start" },
         contentAlignment = Alignment.Center,
     ) {
-        Text("Tap to start", style = MaterialTheme.typography.headlineSmall, color = LocalAmbientPalette.current.text)
+        Text(
+            "Tap to start",
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
