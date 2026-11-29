@@ -17,7 +17,7 @@ The Android app installs on Android TV and Google TV with a launcher banner. Use
 ```sh
 adb shell am start -n org.meshtastic.aether/.MainActivity --es tcp 192.168.1.20:4403
 # also: --es serial <port>, --ez demo true, --ez replay true, --ez mqtt true (or --es mqtt <broker>, --es mqtt_topic <root>),
-#       --es look oled, --ez ask true, --es genre ambient, --es log_level debug
+#       --es look oled, --ez ask true, --es genre ambient|dub|trance|house, --es log_level debug
 ```
 
 After the first connect the saved connection reconnects on its own. tvOS is not possible: Compose Multiplatform and meshtastic-sdk publish no tvOS variants. On an Apple TV, mirror the iOS app with AirPlay.
@@ -26,7 +26,7 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
-./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --look standard|projector|oled, --midi NAME, --midi-list, --genre ambient, --genre-list, --log-level debug|info|warn|error
+./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --look standard|projector|oled, --midi NAME, --midi-list, --genre ambient|dub|trance|house, --genre-list, --log-level debug|info|warn|error
 ./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator

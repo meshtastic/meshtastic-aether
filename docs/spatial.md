@@ -14,7 +14,7 @@ The first press checks that the phone can run AR, asks for the camera, and offer
 
 The cloud starts below the phone and settles onto the first floor ARCore finds. Move the phone slowly to look around. When the room is too dark to track, or the camera sees only a blank wall, the cloud stays in view and turns with the phone, and the hint says so; once there is light enough, it holds its place in the room again.
 
-Tap to show the bar at the bottom: volume and headphones (the same controls as the HUD), a brightness slider for the camera image, and Leave spatial view. The slider is remembered, and the sun inset at the bottom of its track blacks the camera out, leaving only the glows. Back also leaves. The cloud follows the HUD's brightness and blackout while the view is open.
+Tap to show the bar at the bottom: volume, genre and headphones (the same controls as the HUD), a brightness slider for the camera image, and Leave spatial view. The slider is remembered, and the sun inset at the bottom of its track blacks the camera out, leaving only the glows. Back also leaves. The cloud follows the HUD's brightness and blackout while the view is open.
 
 A phone's web AR session has the same brightness slider and blackout over the camera, without volume and headphones.
 
