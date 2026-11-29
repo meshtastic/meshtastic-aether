@@ -12,9 +12,16 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One snapshot builds at a time and the newest waiting one goes next, so a run of quick merges cannot starve the
+# snapshot and no publish is cut off halfway. A run that will skip (CI failed or was cancelled, a pull request, a fork)
+# would still take the waiting slot, so it gets a group of its own. The condition matches prepare's.
 concurrency:
-  group: snapshot
-  cancel-in-progress: true
+  group: >-
+    ${{ (!github.event.repository.private && (github.event_name == 'workflow_dispatch' ||
+    (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.head_repository.full_name == github.repository))) && 'snapshot' ||
+    format('snapshot-skipped-{0}', github.run_id) }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
