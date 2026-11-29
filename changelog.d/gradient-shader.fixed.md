@@ -1,0 +1,1 @@
+- The background gradient no longer bands on TVs and projectors whose GPU ignores dithering. On Android 13 and later, desktop, web and iOS it is also drawn in one pass instead of two.
