@@ -1,6 +1,7 @@
 package org.meshtastic.aether.tools
 
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.midi.MidiConfig
 import org.meshtastic.aether.midi.MidiLayout
 import org.meshtastic.aether.midi.MidiMapper
@@ -30,6 +31,12 @@ private val MIDI_FLAGS = setOf("nodes", "speed", "seed", "at", "range", "layout"
 private val LAYOUTS = mapOf("one" to MidiLayout.OnePart, "two" to MidiLayout.BedAndOrnaments)
 
 /** Resolves `--genre <id>` to a [MusicGenre], defaulting to [Genres.default] when absent. */
+/** The speaker layout `--channels` names, or stereo when the flag is absent ([value] null). */
+internal fun parseChannelsFlag(value: String?): ChannelLayout {
+    if (value == null) return ChannelLayout.Stereo
+    return requireNotNull(ChannelLayout.parse(value)) { "--channels must be 2.0, 5.1 or 7.1: '$value'" }
+}
+
 internal fun parseGenreFlag(value: String?): MusicGenre {
     if (value == null) return Genres.default
     return requireNotNull(Genres.byId(value)) { "--genre must be ${Genres.idList()}: '$value'" }

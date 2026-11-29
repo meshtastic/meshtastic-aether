@@ -57,7 +57,7 @@ class MqttMapperTest {
         val e = MqttMapper().map(TOPIC, envelope(p), 1_000L).heard()
         assertEquals(PacketKind.Text, e.kind)
         assertEquals(0x1234L, e.from)
-        assertEquals(5, e.textLength)
+        assertEquals(5, e.payloadBytes)
         assertEquals(2, e.hopsTaken)
         assertEquals(1_000L, e.atMillis)
     }
@@ -80,7 +80,6 @@ class MqttMapperTest {
         val p = sealed(0x55, 1, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()), key = secret, hash = hash)
         val e = MqttMapper().map("msh/US/2/e/Secret/!0000beef", envelope(p, "Secret"), 0L).heard()
         assertEquals(PacketKind.Encrypted, e.kind)
-        assertNull(e.textLength)
     }
 
     // The PSK field: a private channel decrypts once its key is given.
@@ -229,5 +228,63 @@ class MqttMapperTest {
         val copy = mapper.map("msh/US/2/e/Secret/!0000cafe", envelope(decodedCopy, "Secret", "!0000cafe"), 1L)
         assertEquals("Hilltop", copy.filterIsInstance<MeshEvent.NodeSeen>().single().name)
         assertTrue(copy.none { it is MeshEvent.PacketHeard })
+    }
+
+    private fun overAir(p: MeshPacket, snr: Float = 0f, rssi: Int = 0, relay: Int = 0): MeshPacket =
+        p.newBuilder().rx_snr(snr).rx_rssi(rssi).relay_node(relay).build()
+
+    private fun List<MeshEvent>.hearings() = filterIsInstance<MeshEvent.Hearing>()
+
+    // A gateway that heard a packet at hop 0 heard its origin directly: that is a real edge, the topic's gateway end.
+    @Test
+    fun `a packet a gateway heard at hop 0 is a hearing of its origin by the gateway`() {
+        val p = overAir(sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3), snr = 6.25f, rssi = -90)
+        val events = MqttMapper().map(TOPIC, envelope(p), 5L)
+        assertEquals(listOf(MeshEvent.Hearing(0x1234L, 0xbeefL, 6.25f, 5L)), events.hearings())
+        assertEquals(1, events.filterIsInstance<MeshEvent.PacketHeard>().size)
+    }
+
+    // Regression: the de-duplication drops a second gateway's copy for sound, but that gateway's hearing is its own.
+    @Test
+    fun `every gateway's copy is a hearing though only the first sounds`() {
+        val mapper = MqttMapper()
+        val p = overAir(sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3))
+        mapper.map(TOPIC, envelope(p), 0L)
+        val second = mapper.map("msh/US/2/e/LongFast/!0000cafe", envelope(p, gateway = "!0000cafe"), 1L)
+        assertEquals(listOf(MeshEvent.Hearing(0x1234L, 0xcafeL, null, 1L)), second.hearings())
+        assertTrue(second.none { it is MeshEvent.PacketHeard })
+    }
+
+    @Test
+    fun `a relayed packet is a hearing of the relay its byte names and nothing when no known node matches`() {
+        val mapper = MqttMapper()
+        mapper.map(TOPIC, envelope(sealed(0x5501, 1, data(PortNum.POSITION_APP, ByteArray(0)))), 0L)
+        val relayed = overAir(sealed(0x1234, 2, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2), snr = -4f, relay = 0x01)
+        assertEquals(listOf(MeshEvent.Hearing(0x5501L, 0xbeefL, -4f, 2L)), mapper.map(TOPIC, envelope(relayed), 2L).hearings())
+        val unknown = overAir(sealed(0x1234, 3, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2), relay = 0x77)
+        assertTrue(mapper.map(TOPIC, envelope(unknown), 3L).hearings().isEmpty())
+    }
+
+    // via_mqtt means the gateway's node took the packet from MQTT, not the air; a gateway's own packet is no hearing.
+    @Test
+    fun `a packet that reached the gateway over MQTT or that the gateway sent itself is no hearing`() {
+        val viaMqtt = sealed(0x1234, 4, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3, viaMqtt = true)
+        assertTrue(MqttMapper().map(TOPIC, envelope(viaMqtt), 0L).hearings().isEmpty())
+        val own = sealed(0xbeef, 5, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3)
+        assertTrue(MqttMapper().map(TOPIC, envelope(own), 0L).hearings().isEmpty())
+        val unknownHops = sealed(0x1234, 6, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 0, hopLimit = 0)
+        assertTrue(MqttMapper().map(TOPIC, envelope(unknownHops), 0L).hearings().isEmpty())
+    }
+
+    @Test
+    fun `a gateway id is a bang and eight hex digits`() {
+        assertEquals(0xdeadbeefL, gatewayNode("!deadbeef"))
+        assertEquals(0xbeefL, gatewayNode("!0000beef"))
+        assertNull(gatewayNode(""))
+        assertNull(gatewayNode("deadbeef"))
+        assertNull(gatewayNode("!beef"))
+        assertNull(gatewayNode("!zzzzzzzz"))
+        assertNull(gatewayNode("!00000000"))
+        assertNull(gatewayNode("!ffffffff"))
     }
 }

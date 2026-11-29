@@ -11,6 +11,19 @@ private const val MIN_FORCED_SECONDS = 45.0
 private const val CHORD_MIN_SECONDS = 120.0
 private const val CHORD_MAX_SECONDS = 480.0
 
+/**
+ * A chord's length: centered on 480 s for a mesh quiet against its own history down to 120 s for a busy one, drawn
+ * as widely as the 120..480 s bounds allow around that center. With no trusted activity it is the full 120..480 s.
+ */
+internal fun chordSeconds(activity: Double, confidence: Double, rng: Rng): Double {
+    val a = (MID_ACTIVITY + (activity - MID_ACTIVITY) * confidence.coerceIn(0.0, 1.0)).coerceIn(0.0, 1.0)
+    val center = CHORD_MAX_SECONDS + (CHORD_MIN_SECONDS - CHORD_MAX_SECONDS) * a
+    val half = minOf(center - CHORD_MIN_SECONDS, CHORD_MAX_SECONDS - center)
+    return rng.range(center - half, center + half)
+}
+
+private const val MID_ACTIVITY = 0.5
+
 private const val REGISTER_FIRST_SPLIT = -0.5
 private const val REGISTER_ENTER_LOW = -0.65
 private const val REGISTER_ENTER_HIGH = -0.35
@@ -26,7 +39,8 @@ private const val PAD_VOICES = 4
  * The drone and pad struck at every tick in the current chord, and the chord and key changes between them. Every
  * [Score.SWELL_SECONDS] the bed is struck again and each bed note ends at the next tick, so a chord or key change
  * never sits on top of the one before. A chord changes when its one duration draw has run out, when the day's key
- * has changed, or when a text asked for it and the last change was at least [MIN_FORCED_SECONDS] ago.
+ * has changed, or when a text that ended a lull in texts asked for it and the last change was at least
+ * [MIN_FORCED_SECONDS] ago.
  */
 internal class Bed(
     private val score: Score,
@@ -34,7 +48,7 @@ internal class Bed(
     private val sessionVoices: SessionVoices,
     private val mixer: TextureMixer,
 ) {
-    /** Set by a text: change the chord at the next tick that is far enough from the last change. */
+    /** Set by a text that ended a lull: change the chord at the next tick that is far enough from the last change. */
     var chordRequested = false
 
     private val scales = ScalePicker()
@@ -88,7 +102,7 @@ internal class Bed(
         chordStarted = true
         chordRequested = false
         lastChordFrame = at
-        nextChordFrame = at + score.sec(rng.range(CHORD_MIN_SECONDS, CHORD_MAX_SECONDS))
+        nextChordFrame = at + score.sec(chordSeconds(score.mood.activity, score.mood.activityConfidence, rng))
         nextTextureFrame = at + score.sec(TEXTURE_SECONDS)
         setTexture(at, day, moment)
     }

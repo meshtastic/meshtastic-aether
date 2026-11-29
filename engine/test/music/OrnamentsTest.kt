@@ -138,6 +138,21 @@ class OrnamentsTest {
         assertEquals(0f, Ornaments.panFor(here, here))
     }
 
+    // Regression: the stereo pan kept only east-west, so a node due south sounded like one due north.
+    @Test
+    fun `bearing tells north from south and keeps the pan as its sine`() {
+        val here = GeoPoint(45.0, 10.0)
+        assertEquals(0f, bearingFor(GeoPoint(45.5, 10.0), here), 1e-6f)
+        assertEquals(kotlin.math.PI.toFloat(), kotlin.math.abs(bearingFor(GeoPoint(44.5, 10.0), here)), 1e-6f)
+        assertEquals((kotlin.math.PI / 2).toFloat(), bearingFor(GeoPoint(45.0, 10.5), here), 1e-6f)
+        assertEquals((-kotlin.math.PI / 2).toFloat(), bearingFor(GeoPoint(45.0, 9.5), here), 1e-6f)
+        val ne = GeoPoint(45.3, 10.4)
+        assertEquals(Ornaments.panFor(ne, here), Ornaments.MAX_PAN * kotlin.math.sin(bearingFor(ne, here)), 1e-6f)
+        assertTrue(bearingFor(null, here).isNaN())
+        assertTrue(bearingFor(here, null).isNaN())
+        assertTrue(bearingFor(here, here).isNaN())
+    }
+
     @Test
     fun `articulation changes length and brightness but stays in the bell mallet pluck family`() {
         val pitched = PacketKind.entries - PacketKind.Encrypted

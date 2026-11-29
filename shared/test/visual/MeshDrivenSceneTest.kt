@@ -9,6 +9,7 @@ import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.mood.RotationIntegrator
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -33,8 +34,8 @@ class MeshDrivenSceneTest {
         }
     }
 
-    private fun heard(node: Long, kind: PacketKind = PacketKind.Text, rssi: Int? = -80, viaMqtt: Boolean = false, payload: Int? = null, text: Int? = null, channel: Int? = null) =
-        MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload, textLength = text, channel = channel)
+    private fun heard(node: Long, kind: PacketKind = PacketKind.Text, rssi: Int? = -80, viaMqtt: Boolean = false, payload: Int? = null, channel: Int? = null) =
+        MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload, channel = channel)
 
     private fun driven(period: Double = 600.0, dir: Int = 1, tilt: Double = 0.0, wobble: Double = 8.0, strength: Double = 1.0) = ParamValues(
         rotationPeriodSeconds = period, rotationDirection = dir, tiltDegrees = tilt, wobbleDegrees = wobble,
@@ -219,18 +220,22 @@ class MeshDrivenSceneTest {
         assertEquals(quiet.rotation.angularVelocity, busy.rotation.angularVelocity, 1e-6)
     }
 
+    /** Feeds [p] and runs from [from] to [to] seconds so every period scale has settled on it (ten time constants). */
+    private fun SceneModel.settle(p: ParamValues, from: Double, to: Double = from + 120.0) {
+        onParams(p)
+        run(from, to, 0.5)
+    }
+
     // Regression: sin(2 pi t / period) jumps when the period changes at t=100; an accumulator only changes its rate.
     @Test
-    fun `the cloud breath orb breath and drift never jump when their period changes`() {
+    fun `the cloud breath orb breath and drift never jump when the mood moves their period`() {
         val s = scene()
         s.at(0.0)
         s.run(0.0, 100.0, 0.1)
         val cloud = s.cloudBreath
         val orb = s.breath(0x1234)
         val dx = s.driftX(7)
-        s.cloudBreathPeriodScale = 2.0
-        s.orbBreathPeriodScale = 2.0
-        s.driftPeriodScale = 2.0
+        s.onParams(ParamValues(breathPeriodScale = 4.0, driftPeriodScale = 4.0))
         s.at(100.1)
         assertTrue(abs(s.cloudBreath - cloud) < 0.001, "cloud ${s.cloudBreath - cloud}")
         assertTrue(abs(s.breath(0x1234) - orb) < 0.01, "orb ${s.breath(0x1234) - orb}")
@@ -238,33 +243,73 @@ class MeshDrivenSceneTest {
     }
 
     @Test
-    fun `doubling the period scale makes the cloud breathe over a hundred twenty seconds`() {
+    fun `a breath period scale of two makes the cloud breathe over a hundred twenty seconds`() {
         val s = scene()
         s.at(0.0)
-        s.run(0.0, 17.0, 0.5)
-        s.cloudBreathPeriodScale = 2.0
-        s.at(17.5)
+        s.settle(ParamValues(breathPeriodScale = 2.0), 0.0, 150.0)
+        assertEquals(2.0, s.cloudBreathPeriodScale, 1e-4)
+        assertEquals(2.0, s.orbBreathPeriodScale, 1e-4)
+        assertEquals(1.0, s.driftPeriodScale, 1e-9)
         val start = s.cloudBreath
-        s.run(17.5, 137.5, 0.5)
-        assertEquals(start, s.cloudBreath, 1e-9)
-        s.run(137.5, 167.5, 0.5)
+        s.run(150.0, 270.0, 0.5)
+        assertEquals(start, s.cloudBreath, 1e-5)
+        s.run(270.0, 300.0, 0.5)
         assertTrue(abs(s.cloudBreath - start) > 0.02, "half a period later it is on the other side")
     }
 
+    // Regression: setting the clock straight to the mood's scale snaps the pace; it eases over about ten seconds.
     @Test
-    fun `the anchor breath never jumps when its period scale changes`() {
+    fun `a period scale eases toward the mood rather than snapping`() {
+        val s = scene()
+        s.at(0.0)
+        s.onParams(ParamValues(breathPeriodScale = 2.0, anchorPeriodScale = 2.0))
+        s.at(1.0)
+        assertTrue(s.cloudBreathPeriodScale in 1.05..1.15, "one second in: ${s.cloudBreathPeriodScale}")
+        assertTrue(s.anchorPeriodScale in 1.05..1.15, "one second in: ${s.anchorPeriodScale}")
+        s.run(1.0, 10.0, 0.5)
+        assertEquals(1.0 + (1 - exp(-1.0)), s.cloudBreathPeriodScale, 0.01, "one time constant")
+    }
+
+    @Test
+    fun `the anchor breath never jumps when the mood moves its period`() {
         val s = scene()
         s.at(0.0)
         s.run(0.0, 50.0, 0.1)
         val before = s.anchorBreath
-        s.anchorPeriodScale = 3.0
+        s.onParams(ParamValues(anchorPeriodScale = 3.0))
         s.at(50.1)
         assertTrue(abs(s.anchorBreath - before) < 0.05, "anchor ${s.anchorBreath - before}")
+        s.run(50.1, 200.0, 0.1)
         val now = s.anchorBreath
-        s.run(50.1, 58.1, 0.1)
+        s.run(200.0, 208.0, 0.1)
         assertTrue(abs(s.anchorBreath - now) > 0.05, "a third of a 24 s cycle on it has moved: ${s.anchorBreath - now}")
-        s.run(58.1, 74.1, 0.1)
-        assertEquals(now, s.anchorBreath, 1e-6, "the linked 8 s cycle at scale 3 takes 24 s")
+        s.run(208.0, 224.0, 0.1)
+        assertEquals(now, s.anchorBreath, 1e-4, "the linked 8 s cycle at scale 3 takes 24 s")
+    }
+
+    @Test
+    fun `neutral params keep every visual clock at its base period`() {
+        val s = scene()
+        s.at(0.0)
+        s.settle(ParamValues.NEUTRAL, 0.0)
+        assertEquals(1.0, s.cloudBreathPeriodScale)
+        assertEquals(1.0, s.orbBreathPeriodScale)
+        assertEquals(1.0, s.driftPeriodScale)
+        assertEquals(1.0, s.anchorPeriodScale)
+    }
+
+    // A bad reading must never stop a clock or run it away: the scale stays inside 0.25..4.
+    @Test
+    fun `a period scale outside the clock's range or not finite is held inside it`() {
+        val s = scene()
+        s.at(0.0)
+        s.settle(ParamValues(breathPeriodScale = 100.0, driftPeriodScale = 0.0, anchorPeriodScale = 100.0), 0.0, 300.0)
+        assertEquals(PhaseClock.MAX_SCALE, s.cloudBreathPeriodScale)
+        assertEquals(PhaseClock.MIN_SCALE, s.driftPeriodScale)
+        assertEquals(PhaseClock.MAX_SCALE, s.anchorPeriodScale)
+        s.settle(ParamValues(breathPeriodScale = Double.NaN, anchorPeriodScale = Double.NaN), 300.0)
+        assertTrue(s.cloudBreathPeriodScale.isFinite() && s.anchorPeriodScale.isFinite())
+        assertTrue(s.cloudBreath.isFinite() && s.anchorBreath.isFinite())
     }
 
     // The cloud breath is 1 plus or minus 0.03 over 60 s and the drift at most 0.012 (the design); neither may leave that.
@@ -302,7 +347,6 @@ class MeshDrivenSceneTest {
         assertEquals(1.0, o.flicker, 0.0)
         assertEquals(0.0, o.zOffset, 0.0)
         assertEquals(1.0, r.widthTrim, 0.0)
-        assertEquals(1, r.ringCount)
         assertEquals(0, r.hueDegrees)
         assertEquals(0f, r.coolMix)
         assertEquals(RingStyle.Solid, r.style)
@@ -411,11 +455,6 @@ class MeshDrivenSceneTest {
     @Test
     fun `payload size reaches the ripple width trim`() {
         assertEquals(1.2, ripple(heard(1, payload = 233)).widthTrim, 1e-9)
-    }
-
-    @Test
-    fun `text length reaches the ripple ring count`() {
-        assertEquals(3, ripple(heard(1, PacketKind.Text, text = 120)).ringCount)
     }
 
     @Test

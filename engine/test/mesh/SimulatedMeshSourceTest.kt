@@ -223,12 +223,11 @@ class SimulatedMeshSourceTest {
     }
 
     @Test
-    fun `packets carry payload sizes and channels and only text has a length`() = runTest {
+    fun `packets carry payload sizes and channels`() = runTest {
         val heard = run(SimulatedMeshSource(35L, nodeCount = 60) { currentTime }, 12 * HOUR).filterIsInstance<MeshEvent.PacketHeard>()
         val text = heard.filter { it.kind == PacketKind.Text }
         assertTrue(text.size > 20 && heard.size > 200)
-        assertTrue(text.all { it.textLength!! in 4..200 && it.payloadBytes == it.textLength })
-        assertTrue(heard.filter { it.kind != PacketKind.Text }.all { it.textLength == null })
+        assertTrue(text.all { it.payloadBytes!! in 4..200 })
         assertTrue(heard.all { it.payloadBytes!! in 2..200 })
         assertTrue(heard.filter { it.kind == PacketKind.Encrypted }.all { it.channel == null })
         val channels = heard.filter { it.kind != PacketKind.Encrypted }.map { it.channel }
@@ -271,6 +270,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.Self -> copy(atMillis = atMillis + by)
         is MeshEvent.Neighbors -> copy(atMillis = atMillis + by)
         is MeshEvent.Route -> copy(atMillis = atMillis + by)
+        is MeshEvent.Hearing -> copy(atMillis = atMillis + by)
         is MeshEvent.Health -> copy(atMillis = atMillis + by)
         is MeshEvent.Stats -> copy(atMillis = atMillis + by)
     }
@@ -285,6 +285,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.Self -> "S$node"
         is MeshEvent.Neighbors -> "B$node"
         is MeshEvent.Route -> "R${nodes.joinToString(",")}"
+        is MeshEvent.Hearing -> "H$from>$by"
         is MeshEvent.Health -> "H$node"
         is MeshEvent.Stats -> "T"
     }
