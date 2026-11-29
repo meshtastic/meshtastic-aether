@@ -1,7 +1,6 @@
 package org.meshtastic.aether.tools
 
 import org.meshtastic.aether.audio.BlockRenderer
-import org.meshtastic.aether.theme.PaletteChoice
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -102,12 +101,12 @@ class VideoArgsTest {
         assertEquals("out.mp4", v.out)
         assertEquals(VideoSpec(90.0), v.spec)
         val w = parseArgs(
-            listOf("video", "--nodes", "40", "12", "--size", "640x400", "o.mp4", "--look", "oled", "--fps", "24",
+            listOf("video", "--nodes", "40", "12", "--size", "640x400", "o.mp4", "--brightness", "30", "--fps", "24",
                 "--warmup", "0", "--at", "2026-11-29T23:00:00Z"),
         ) as Command.Video
         assertEquals(40, w.spec.nodes)
         assertContentEquals(intArrayOf(640, 400), intArrayOf(w.spec.width, w.spec.height))
-        assertEquals(PaletteChoice.OledNight, w.spec.look)
+        assertEquals(0.3f, w.spec.brightness)
         assertEquals(24, w.spec.fps)
         assertEquals(0.0, w.spec.warmupSeconds)
         assertEquals(1_795_636_800_000L + 4 * 86_400_000L + 3 * 3_600_000L, w.spec.startEpochMs)
@@ -120,7 +119,7 @@ class VideoArgsTest {
             listOf("video", "0", "o.mp4"),
             listOf("video", "90", "o.mp4", "--fps", "7"),
             listOf("video", "90", "o.mp4", "--size", "640"),
-            listOf("video", "90", "o.mp4", "--look", "neon"),
+            listOf("video", "90", "o.mp4", "--brightness", "neon"),
             listOf("video", "90", "o.mp4", "--loud", "1"),
             listOf("video", "90", "o.mp4", "--nodes"),
             listOf("video", "90", "o.mp4", "--speed", "0"),

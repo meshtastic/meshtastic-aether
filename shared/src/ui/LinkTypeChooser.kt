@@ -16,20 +16,11 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -72,9 +63,9 @@ private fun labeledContentWidth(labels: List<String>): Dp {
 
 /**
  * A connected single-select group of toggle buttons. Each shows its icon and label when every segment has room, and
- * only its icon otherwise, named by the label for a screen reader and in a tooltip. The selected one
- * reports `selected`; while [onStartFocus] is set it takes focus and then calls it, so a D-pad or keyboard user starts
- * on the current choice.
+ * only its icon otherwise, named by the label for a screen reader; the pane's heading names the selected one, so there
+ * is no tooltip. The selected one reports `selected`. Nothing here takes focus on its own: the first D-pad or arrow
+ * press does.
  */
 @Composable
 internal fun LinkTypeChooser(
@@ -82,15 +73,7 @@ internal fun LinkTypeChooser(
     selected: Transport,
     onSelect: (Transport) -> Unit,
     modifier: Modifier = Modifier,
-    onStartFocus: (() -> Unit)? = null,
 ) {
-    val selectedFocus = remember { FocusRequester() }
-    if (onStartFocus != null) {
-        LaunchedEffect(Unit) {
-            selectedFocus.requestFocus()
-            onStartFocus()
-        }
-    }
     val content = labeledContentWidth(kinds.map { it.label })
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val labeled = segmentsFitLabels(maxWidth, kinds.size, content)
@@ -105,17 +88,15 @@ internal fun LinkTypeChooser(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
                 val checked = kind == selected
-                ChooserTooltip(kind.label, !labeled, Modifier.weight(1f)) {
+                Box(Modifier.weight(1f)) {
                     ToggleButton(
                         checked = checked,
                         onCheckedChange = { onSelect(kind) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = ChooserHeight)
-                            .then(if (checked) Modifier.focusRequester(selectedFocus) else Modifier)
-                            .semantics {
-                                role = Role.RadioButton
-                                this.selected = checked
-                                contentDescription = kind.label
-                            },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = ChooserHeight).semantics {
+                            role = Role.RadioButton
+                            this.selected = checked
+                            contentDescription = kind.label
+                        },
                         shapes = shapes,
                         // The default unchecked container is surfaceContainer, the same as the form's pane.
                         colors = ToggleButtonDefaults.toggleButtonColors(
@@ -138,23 +119,6 @@ internal fun LinkTypeChooser(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ChooserTooltip(label: String, enabled: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
-    // The Box takes the row's weight: TooltipBox does not pass a weight through to its anchor.
-    Box(modifier) {
-        if (enabled) {
-            TooltipBox(
-                positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-                tooltip = { PlainTooltip { Text(label, style = MaterialTheme.typography.bodyLarge) } },
-                state = rememberTooltipState(),
-                content = content,
-            )
-        } else {
-            content()
         }
     }
 }

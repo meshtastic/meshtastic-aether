@@ -145,7 +145,7 @@ fun main(args: Array<String>) {
                 launch = LaunchOptions(
                     link = launch.link,
                     startupError = launch.error,
-                    look = launch.look,
+                    brightness = launch.brightness,
                     launchedFullscreen = launch.fullscreen,
                     ask = launch.ask,
                     midi = launch.midi,
