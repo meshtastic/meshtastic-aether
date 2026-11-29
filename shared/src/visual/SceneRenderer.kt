@@ -186,7 +186,7 @@ internal class SceneRenderer {
         for (e in scene.edges) {
             if (!screen.resolve(e.a, pa) || !screen.resolve(e.b, pb)) continue
             drawLine(
-                palette.edge.copy(alpha = (0.12 * scene.edgeFade(e) * dim).toFloat()),
+                palette.edge.copy(alpha = (0.12 * scene.edgeStrength(e) * dim).toFloat()),
                 Offset(pa.x.toFloat(), pa.y.toFloat()),
                 Offset(pb.x.toFloat(), pb.y.toFloat()),
                 strokeWidth = dp1 * ((pa.scale + pb.scale) / 2).toFloat(),

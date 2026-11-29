@@ -44,6 +44,7 @@ internal class NodeWindow(
         is MeshEvent.Health -> if (e.node in members) listOf(e) else emptyList()
         is MeshEvent.Neighbors -> neighbors(e)
         is MeshEvent.Route -> if (e.nodes.all { it in members }) listOf(e) else emptyList()
+        is MeshEvent.Hearing -> if (e.from in members && e.by in members) listOf(e) else emptyList()
         else -> listOf(e)
     }
 
@@ -99,7 +100,8 @@ internal class NodeWindow(
 
     private fun neighbors(e: MeshEvent.Neighbors): List<MeshEvent> {
         val kept = e.neighbors.filter { it in members }
-        return if (e.node in members && kept.isNotEmpty()) listOf(e.copy(neighbors = kept)) else emptyList()
+        if (e.node !in members || kept.isEmpty()) return emptyList()
+        return listOf(e.copy(neighbors = kept, snrDb = e.snrDb.filterKeys { it in members }))
     }
 
     /**
