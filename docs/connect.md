@@ -10,7 +10,7 @@ The connect screen opens on a connected group of toggle buttons that picks one t
 - A connect button stays disabled while its fields are invalid, and the field says why. The Go key on the keyboard submits from the Port field, or from the address when the port is hidden.
 - An unreachable host shows `Couldn't reach host:port. Retrying.` in the status line, and the raw error goes to the log. A connection that fails to start shows its reason on the connect screen.
 
-Desktop, Android, and iOS remember the last Demo Mode, Network, USB, WebSocket, or MQTT connection and reconnect to it as soon as the app opens, with no countdown; Disconnect returns to the connect screen. A Bluetooth pick and `--replay` aren't saved and leave the saved connection as it was.
+Desktop, Android, and iOS remember the last Demo Mode, Network, USB, WebSocket, or MQTT connection and reconnect to it as soon as the app opens, with no countdown. Disconnect (or Back) returns to the connect screen and the next launch opens there too, with the saved connection still filled in; choosing a connection turns reconnecting at launch back on. A Bluetooth pick and `--replay` aren't saved and leave the saved connection as it was. Launch flags apply to that launch only: `--demo`, `--tcp`, `--serial`, `--mqtt` and the others never replace the saved connection or any setting.
 
 `--ask` shows the connect screen without reconnecting: it ignores the saved connection and any `--demo`, `--replay`, `--tcp`, `--serial` or `--mqtt` on the same command line. A bad `--tcp`, `--serial`, `--mqtt`, `--mqtt-topic`, `--brightness` or `--log-level` value shows its error and doesn't connect.
 

@@ -75,6 +75,21 @@ class SettingsTest {
         assertEquals(LinkChoice.WebSocket("ws://b.local/ws"), settings.link)
     }
 
+    // Regression: after Disconnect, picking the replay turned reconnecting back on for the TCP node left behind.
+    @Test
+    fun `remembering a choice that cannot be saved leaves reconnecting off`() {
+        val settings = Settings(MemoryStore())
+        settings.remember(LinkChoice.Tcp("a.local", 4403))
+        assertTrue(settings.reconnects)
+        settings.reconnects = false
+        settings.remember(LinkChoice.Replay)
+        assertFalse(settings.reconnects)
+        assertEquals(LinkChoice.Tcp("a.local", 4403), settings.link)
+        settings.remember(LinkChoice.Demo)
+        assertTrue(settings.reconnects)
+        assertEquals(LinkChoice.Demo, settings.link)
+    }
+
     @Test
     fun `an unsaveable choice with nothing saved leaves no link`() {
         val settings = Settings(MemoryStore())

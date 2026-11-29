@@ -197,7 +197,7 @@ internal fun AppRoot(
                 settingsEntries(backStack, { content }, { showsTwoPanes(directive) }, input, safeArea)
                 entry<Screen.Playing> { key ->
                     sessions.running?.takeIf { it.session === key.session }?.let { running ->
-                        val exits = RunningExits(app::stop) { backStack.add(Screen.SettingsHome) }
+                        val exits = RunningExits(app::disconnect) { backStack.add(Screen.SettingsHome) }
                         Running(running, env, brightness, host, exits)
                     }
                 }
@@ -272,7 +272,9 @@ private fun rememberOpening(
         val saved = if (resumed) {
             null
         } else {
-            autoConnectLink(settings.link, launch.ask, platform.autoConnects, decided, launchError != null)
+            // After Disconnect the saved connection waits on the connect screen instead of reconnecting.
+            val reconnectTo = settings.link?.takeIf { settings.reconnects }
+            autoConnectLink(reconnectTo, launch.ask, platform.autoConnects, decided, launchError != null)
         }
         launchLink ?: saved
     }
@@ -290,11 +292,11 @@ private fun rememberOpening(
         Opening(app, startup?.getOrNull())
     }
     // Started from an effect, not while composing, so an abandoned composition leaves no session running; and only
-    // once the app has started, so a browser hears nothing before its tap.
+    // once the app has started, so a browser hears nothing before its tap. A launch flag's link is for this launch
+    // only: it never replaces the saved connection.
     LaunchedEffect(started) {
         val launched = opening.launched?.takeIf { started } ?: return@LaunchedEffect
         if (!sessions.isRunning) opening.app.begin(launched)
-        if (initialLink != null) settings.link = initialLink
     }
     return opening
 }

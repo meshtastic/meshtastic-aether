@@ -150,7 +150,7 @@ internal class AppSession(
             begin(sessionFor(choice))
             failure = null
             pending = null
-            settings.link = choice
+            settings.remember(choice)
         } catch (e: IllegalArgumentException) {
             failStart(e) // an address the endpoint parsers reject (sessionFor's and the SDK's require())
         } catch (e: IllegalStateException) {
@@ -184,5 +184,14 @@ internal class AppSession(
     fun stop() {
         host.stop()
         pending = null
+    }
+
+    /**
+     * The person's Disconnect: back to the connect screen, and the next launch stays there too, with the saved
+     * connection still filled in to choose again.
+     */
+    fun disconnect() {
+        stop()
+        settings.reconnects = false
     }
 }
