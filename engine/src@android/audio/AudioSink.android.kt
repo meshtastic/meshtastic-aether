@@ -49,21 +49,36 @@ private val MULTICHANNEL_TYPES = buildSet {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) add(AudioDeviceInfo.TYPE_HDMI_EARC)
 }
 
+private val PCM_ENCODINGS = setOf(
+    AudioFormat.ENCODING_PCM_8BIT,
+    AudioFormat.ENCODING_PCM_16BIT,
+    AudioFormat.ENCODING_PCM_24BIT_PACKED,
+    AudioFormat.ENCODING_PCM_32BIT,
+    AudioFormat.ENCODING_PCM_FLOAT,
+)
+
 /**
- * Whether [layout] reaches the listener as surround rather than as Android's own fold-down to stereo. True when the
- * spatializer would render it (Android 13 and later, head-tracked on supported earbuds), when an HDMI or USB output
- * reports that many channels. With no context to ask where audio goes, it plays stereo.
+ * Whether [layout] reaches the listener as surround rather than as Android's own fold-down to stereo, asked on
+ * Android 13 and later only: the spatializer would render it (head-tracked on supported earbuds), or the output media
+ * is routed to is an HDMI or USB device with a PCM profile of that many channels. An empty mask list is a device that
+ * takes any count. Older versions, and a sink with no context to ask, play stereo.
  */
 private fun takesLayout(layout: ChannelLayout, rate: Int): Boolean {
-    val format = floatFormat(rate, channelMask(layout))
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
     val manager = AndroidAudioRoute.context?.getSystemService(AudioManager::class.java) ?: return false
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        val spatializer = manager.spatializer
-        val spatial = spatializer.isAvailable && spatializer.isEnabled
-        if (spatial && spatializer.canBeSpatialized(MEDIA_ATTRIBUTES, format)) return true
-    }
-    return manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { d ->
-        d.type in MULTICHANNEL_TYPES && d.channelCounts.any { it >= layout.channels }
+    val spatializer = manager.spatializer
+    val spatial = spatializer.isAvailable && spatializer.isEnabled
+    if (spatial && spatializer.canBeSpatialized(MEDIA_ATTRIBUTES, floatFormat(rate, channelMask(layout)))) return true
+    val outputs = manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+    return manager.getDevicesForAttributes(MEDIA_ATTRIBUTES).any { routed ->
+        outputs.any { d ->
+            // A PCM profile, not only a compressed one such as AC3 over ARC, since the track sends PCM.
+            d.type == routed.type && d.address == routed.address && d.type in MULTICHANNEL_TYPES &&
+                d.audioProfiles.any { p ->
+                    p.format in PCM_ENCODINGS &&
+                        (p.channelMasks.isEmpty() || p.channelMasks.any { Integer.bitCount(it) >= layout.channels })
+                }
+        }
     }
 }
 
