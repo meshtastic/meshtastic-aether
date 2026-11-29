@@ -8,27 +8,27 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.nativePaint
 
-internal actual val canDrawQuads: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+internal actual val canDrawFans: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 
-// The framework multiplies the vertex colors with the shader, and its offsets let a chunk be drawn in place.
-internal actual fun DrawScope.drawQuads(batch: QuadBatch, paint: Paint) {
+// The framework's offsets let a chunk be drawn in place.
+internal actual fun DrawScope.drawFans(batch: FanBatch, paint: Paint) {
     drawIntoCanvas { canvas ->
         val native = canvas.nativeCanvas
         var first = 0
         while (first < batch.count) {
-            val n = minOf(QuadBatch.CHUNK, batch.count - first)
+            val n = minOf(FanBatch.CHUNK, batch.count - first)
             native.drawVertices(
                 Canvas.VertexMode.TRIANGLES,
-                n * QuadBatch.FLOATS_PER_QUAD,
+                n * FanBatch.FLOATS_PER_FAN,
                 batch.positions,
-                first * QuadBatch.FLOATS_PER_QUAD,
-                batch.texCoords,
-                first * QuadBatch.FLOATS_PER_QUAD,
+                first * FanBatch.FLOATS_PER_FAN,
+                null,
+                0,
                 batch.colors,
-                first * QuadBatch.VERTICES_PER_QUAD,
+                first * FanBatch.VERTICES_PER_FAN,
                 batch.indices,
                 0,
-                n * QuadBatch.INDICES_PER_QUAD,
+                n * FanBatch.INDICES_PER_FAN,
                 paint.nativePaint,
             )
             first += n
