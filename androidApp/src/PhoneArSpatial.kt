@@ -357,7 +357,7 @@ internal class PhoneArView(
             Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
             return source.close()
         }
-        renderer.stage(source.frame())
+        renderer.stage(source.frame(frameTimeNanos))
         val shown = renderer.shown
         if (shown != shownState) {
             hint.setText(
