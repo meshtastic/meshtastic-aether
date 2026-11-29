@@ -1,5 +1,6 @@
 package org.meshtastic.aether.dub
 
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
@@ -15,5 +16,5 @@ object DubGenre : MusicGenre {
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         DubComposer(seed, sampleRate, options.pinFormFull)
 
-    override fun createSynth(sampleRate: Int): MusicSynth = DubSynth(sampleRate)
+    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth = DubSynth(sampleRate, layout)
 }
