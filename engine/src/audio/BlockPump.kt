@@ -6,32 +6,36 @@ import kotlin.math.roundToInt
 const val PUMP_BLOCK_FRAMES = 512
 
 /**
- * Pulls interleaved stereo blocks from a [BlockRenderer] and converts them to 16-bit PCM.
- * Preallocates its scratch buffer so the pump loop allocates nothing.
+ * Pulls interleaved blocks of [channels] channels (stereo by default) from a [BlockRenderer] and converts them to
+ * 16-bit PCM. Preallocates its scratch buffer so the pump loop allocates nothing.
  */
-class BlockPump(private val renderer: BlockRenderer, private val blockFrames: Int = PUMP_BLOCK_FRAMES) {
-    private val scratch = FloatArray(blockFrames * 2)
+class BlockPump(
+    private val renderer: BlockRenderer,
+    private val blockFrames: Int = PUMP_BLOCK_FRAMES,
+    private val channels: Int = 2,
+) {
+    private val scratch = FloatArray(blockFrames * channels)
 
-    /** Renders exactly [frames] stereo frames into [out] (2 shorts per frame), clamped to 16-bit range. */
+    /** Renders exactly [frames] frames into [out] ([channels] shorts per frame), clamped to 16-bit range. */
     fun renderPcm16(out: ShortArray, frames: Int) {
         var done = 0
         while (done < frames) {
             val n = minOf(blockFrames, frames - done)
             renderer.render(scratch, n)
-            for (i in 0 until n * 2) out[done * 2 + i] = toPcm16(scratch[i])
+            for (i in 0 until n * channels) out[done * channels + i] = toPcm16(scratch[i])
             done += n
         }
     }
 
-    /** Same as [renderPcm16] but writes little-endian bytes (4 per frame) for byte-oriented lines. */
+    /** Same as [renderPcm16] but writes little-endian bytes (2 per sample) for byte-oriented lines. */
     fun renderPcm16Bytes(out: ByteArray, frames: Int) {
         var done = 0
         while (done < frames) {
             val n = minOf(blockFrames, frames - done)
             renderer.render(scratch, n)
-            for (i in 0 until n * 2) {
+            for (i in 0 until n * channels) {
                 val s = toPcm16(scratch[i]).toInt()
-                val o = (done * 2 + i) * 2
+                val o = (done * channels + i) * 2
                 out[o] = s.toByte()
                 out[o + 1] = (s shr Byte.SIZE_BITS).toByte()
             }
@@ -39,13 +43,13 @@ class BlockPump(private val renderer: BlockRenderer, private val blockFrames: In
         }
     }
 
-    /** Renders [frames] stereo float frames straight into [out] for sinks that take float PCM. */
+    /** Renders [frames] float frames straight into [out] for sinks that take float PCM. */
     fun renderFloat(out: FloatArray, frames: Int) {
         var done = 0
         while (done < frames) {
             val n = minOf(blockFrames, frames - done)
             renderer.render(scratch, n)
-            scratch.copyInto(out, done * 2, 0, n * 2)
+            scratch.copyInto(out, done * channels, 0, n * channels)
             done += n
         }
     }

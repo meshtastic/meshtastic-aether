@@ -8,6 +8,7 @@ private const val NOTE_ON = 0x90
 private const val NOTE_OFF = 0x80
 private const val CONTROL = 0xB0
 private const val PITCH_BEND = 0xE0
+private const val PROGRAM = 0xC0
 private const val OFF_VELOCITY = 0x40
 private const val SEVEN_BITS = 0x7F
 private const val BITS_PER_BYTE = 7
@@ -55,6 +56,9 @@ internal class Sounding(val note: NoteEvent, var end: Long, var level: Float)
 internal class MidiChannel(val number: Int) {
     var bend = MidiPitch.CENTER_BEND
     var bendSet = false
+
+    /** The General MIDI program set on this channel in plain mode, null before the first. */
+    var program: Int? = null
     val notes = HashMap<Int, Sounding>()
 
     /** The latest end of any note this channel carried: the channel may be re-bent only well after it. */
@@ -89,7 +93,10 @@ private fun EventQueue.rpn(frame: Long, part: Int, channel: Int, parameter: Int,
 /**
  * The channels of one output port. A channel holds one pitch bend, so every note on it shares one offset from equal
  * temperament; a note takes a channel already at its bend, else a channel silent for the release allowance, else
- * (counted as a fallback) the channel with the nearest bend. A sounding channel is never re-bent.
+ * (counted as a fallback) the channel with the nearest bend. A sounding channel is never re-bent. In plain mode a
+ * channel also holds one General MIDI program: a note takes a channel at its bend and program, else one at its bend
+ * whose notes have ended, re-programmed, else (counted) one at its bend with another program, since tuning comes
+ * before the patch. MPE plays one patch across the zone, so it sends no program.
  */
 internal class MidiPart(
     private val index: Int,
@@ -126,15 +133,20 @@ internal class MidiPart(
                 holder.extend(holder.notes.getValue(s.key), s.end)
                 stats.held++
             } else {
-                val target = channels.filter {
-                    it !== holder && it.bend == s.tuned.bend && it.sounding(s.key, s.at) == null
-                }.maxByOrNull { c -> c.notes.values.count { it.end > s.at } }
-                    ?: free(s.at)?.also { bend(it, s.tuned.bend, s.at) }
-                    ?: holder
-                    ?: fallback(s.tuned, s.at)
-                start(target, s)
+                start(pick(s, holder), s)
             }
         }
+    }
+
+    /** The channel a struck note goes to, with its bend and, in plain mode, its program set first when they differ. */
+    private fun pick(s: Strike, holder: MidiChannel?): MidiChannel {
+        val program = if (config.mpe) null else gmProgram(s.note.voice)
+        return channels.busiestAt(s, holder) { it.program == program }
+            ?: program?.let { p -> channels.endedAt(s, s.at - lead)?.also { tune(it, null, p, s.at) } }
+            ?: channels.busiestAt(s, holder) { true }?.also { stats.otherProgram++ }
+            ?: channels.silentSince(s.at - lead - allowance)?.also { tune(it, s.tuned.bend, program, s.at) }
+            ?: holder
+            ?: fallback(s.tuned, program, s.at)
     }
 
     /**
@@ -168,21 +180,29 @@ internal class MidiPart(
         }
     }
 
-    /** The silent channel whose last note ended longest ago, if it has been silent for the release allowance. */
-    private fun free(at: Long): MidiChannel? =
-        channels.filter { it.lastEnd + allowance <= at - lead }.minByOrNull { it.lastEnd }
-
-    private fun bend(channel: MidiChannel, bend: Int, at: Long) {
-        if (channel.bendSet && channel.bend == bend) return
-        channel.bend = bend
-        channel.bendSet = true
-        queue.add(at - lead, index, PITCH_BEND or channel.number, bend and SEVEN_BITS, bend shr BITS_PER_BYTE)
+    /**
+     * Sets [bend] and [program] on [channel] ahead of a note at [at], each only when given and different. A program
+     * change leaves a sounding note's patch alone, so it needs no release allowance as a re-bend does.
+     */
+    private fun tune(channel: MidiChannel, bend: Int?, program: Int?, at: Long) {
+        if (bend != null && !(channel.bendSet && channel.bend == bend)) {
+            channel.bend = bend
+            channel.bendSet = true
+            queue.add(at - lead, index, PITCH_BEND or channel.number, bend and SEVEN_BITS, bend shr BITS_PER_BYTE)
+        }
+        if (program != null && channel.program != program) {
+            channel.program = program
+            queue.add(at - lead, index, PROGRAM or channel.number, program)
+        }
     }
 
-    /** No channel at the note's bend and none free: the nearest bend, mistuning the note by a counted amount. */
-    private fun fallback(tuned: TunedNote, at: Long): MidiChannel {
-        val open = channels.filter { it.sounding(tuned.key, at) == null }
-        val pick = open.ifEmpty { channels }.minBy { abs(it.bend - tuned.bend) }
+    /**
+     * No channel at the note's bend and none free: the nearest bend, mistuning the note by a counted amount. A channel
+     * with the note's program is preferred, so a mistuned note at least keeps its patch.
+     */
+    private fun fallback(tuned: TunedNote, program: Int?, at: Long): MidiChannel {
+        val open = channels.filter { it.sounding(tuned.key, at) == null }.ifEmpty { channels }
+        val pick = open.filter { it.program == program }.ifEmpty { open }.minBy { abs(it.bend - tuned.bend) }
         val cents = MidiPitch.bendCents(pick.bend, tuned.bend, config.bendRange)
         stats.fallbacks++
         stats.maxFallbackCents = maxOf(stats.maxFallbackCents, cents)
@@ -215,6 +235,7 @@ internal class MidiPart(
             c.notes.clear()
             c.bend = MidiPitch.CENTER_BEND
             c.bendSet = false
+            c.program = null
             c.lastEnd = Long.MIN_VALUE / 2
             queue.add(at, index, PITCH_BEND or c.number, 0, MidiPitch.CENTER_BEND shr BITS_PER_BYTE)
         }
@@ -222,6 +243,18 @@ internal class MidiPart(
         for (ch in sustainChannels) queue.add(at, index, CONTROL or ch, SUSTAIN, 0)
     }
 }
+
+/** The channel whose last note ended longest ago, if that was by [by]: silent for the release allowance. */
+private fun List<MidiChannel>.silentSince(by: Long) = filter { it.lastEnd <= by }.minByOrNull { it.lastEnd }
+
+/** The busiest channel at [s]'s bend that [accept]s, other than [holder] and not sounding [s]'s key. */
+private fun List<MidiChannel>.busiestAt(s: Strike, holder: MidiChannel?, accept: (MidiChannel) -> Boolean) =
+    filter { it !== holder && it.bend == s.tuned.bend && accept(it) && it.sounding(s.key, s.at) == null }
+        .maxByOrNull { c -> c.notes.values.count { it.end > s.at } }
+
+/** The channel at [s]'s bend whose notes have all ended by [by] (maybe still releasing), quiet longest. */
+private fun List<MidiChannel>.endedAt(s: Strike, by: Long) =
+    filter { c -> c.bend == s.tuned.bend && c.notes.values.none { it.end > by } }.minByOrNull { it.lastEnd }
 
 private fun endDueOn(queue: EventQueue, part: Int, c: MidiChannel, upTo: Long) {
     val it = c.notes.entries.iterator()

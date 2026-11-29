@@ -45,7 +45,8 @@ private const val POOL_SIZE = BUFFERS_IN_FLIGHT + 1
 private const val WAIT_SECONDS = 0.005
 private const val STOP_JOIN_SECONDS = 1.0
 
-actual fun createAudioSink(): AudioSink = IosAudioSink()
+/** Stereo for now: this platform's multichannel output comes in its own change, so [requested] is not yet used. */
+actual fun createAudioSink(requested: ChannelLayout): AudioSink = IosAudioSink()
 
 class IosAudioSink : AudioSink {
     private val engine = AVAudioEngine()

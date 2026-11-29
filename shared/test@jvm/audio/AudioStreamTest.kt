@@ -63,4 +63,50 @@ class AudioStreamTest {
             }
         }
     }
+
+    // Regression: a surround stream under a plain stereo header plays as noise or with guessed speakers.
+    @Test
+    fun `a five point one stream header is extensible with no length`() {
+        val h = wavStreamHeader(48_000, ChannelLayout.Surround51)
+        assertEquals(68, h.size)
+        assertEquals(0xFFFFFFFFL, h.int(4, 4))
+        assertEquals(0xFFFEL, h.int(20, 2), "WAVE_FORMAT_EXTENSIBLE")
+        assertEquals(6L, h.int(22, 2), "channels")
+        assertEquals(12L, h.int(32, 2), "block align")
+        assertEquals(0x60FL, h.int(40, 4), "channel mask")
+        assertEquals("data", h.text(60))
+        assertEquals(0xFFFFFFFFL, h.int(64, 4))
+    }
+
+    @Test
+    fun `a surround listener gets every channel of each frame in order`() {
+        val layout = ChannelLayout.Surround71
+        AudioStreamServer(0, 48_000, layout).use { server ->
+            val block = FloatArray(PUMP_BLOCK_FRAMES * 8) { (it % 8) / 8f }
+            val conn = URI("http://127.0.0.1:${server.port}/").toURL().openConnection() as HttpURLConnection
+            val feeder = thread {
+                while (!Thread.currentThread().isInterrupted) {
+                    server.offer(block, PUMP_BLOCK_FRAMES)
+                    try {
+                        Thread.sleep(10)
+                    } catch (_: InterruptedException) {
+                        break
+                    }
+                }
+            }
+            try {
+                assertEquals(200, conn.responseCode)
+                val got = conn.inputStream.readNBytes(68 + 32)
+                assertContentEquals(wavStreamHeader(48_000, layout), got.copyOfRange(0, 68))
+                for (c in 0 until 8) {
+                    val expected = Math.round(c / 8.0 * 32_767)
+                    assertEquals(expected, got.int(68 + 2 * c, 2), "channel $c")
+                }
+            } finally {
+                feeder.interrupt()
+                feeder.join()
+                conn.disconnect()
+            }
+        }
+    }
 }

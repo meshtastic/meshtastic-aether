@@ -12,6 +12,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.createAudioSink
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.openLiveOutput
@@ -114,16 +115,20 @@ internal class RunningSession(
     internal var fade = 0f
 }
 
-/** The engine for [session], with [midi]'s output when one is chosen and [genre] as its music generator. */
+/**
+ * The engine for [session], with [midi]'s output when one is chosen, [genre] as its music generator, and the output
+ * asked for [channels] (stereo where the device has fewer).
+ */
 internal fun createEngine(
     session: Session,
     platform: Platform,
     midi: MidiChoice,
     genre: MusicGenre = Genres.default,
+    channels: ChannelLayout = ChannelLayout.Stereo,
 ): AmbientEngine =
     AmbientEngine(
         session.source,
-        createAudioSink(),
+        createAudioSink(channels),
         session.seed,
         EngineTiming(platform.lookaheadMillis),
         EngineOptions(
