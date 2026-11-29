@@ -39,8 +39,18 @@ class NodeBudgetTest {
     fun `slipping frames drop it to just under the orbs on screen`() {
         run(20, orbs = { budget.nodes })
         val grown = budget.nodes
-        run(4, orbs = { grown }, slowEvery = 4)
+        run(6, orbs = { grown }, slowEvery = 4)
         assertEquals((grown * 0.9).toInt(), budget.nodes)
+    }
+
+    // Regression: one burst of packets after an MQTT reconnect slowed one window and shed hundreds of orbs.
+    @Test
+    fun `one slow window leaves it alone`() {
+        run(20, orbs = { budget.nodes })
+        val grown = budget.nodes
+        run(1, orbs = { grown }, slowEvery = 4)
+        run(10, orbs = { grown })
+        assertTrue(budget.nodes >= grown, "dropped from $grown to ${budget.nodes}")
     }
 
     // A TV that runs every frame on alternate vsyncs is slow, not a 30 Hz screen.
