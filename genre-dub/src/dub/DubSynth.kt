@@ -283,6 +283,6 @@ class DubSynth(val sampleRate: Int, override val layout: ChannelLayout = Channel
         private const val SIDECHAIN_DEPTH = 0.25f
         private const val SIDECHAIN_RELEASE_SECONDS = 0.3
         private const val BUS_DRIVE = 1.05f
-        private const val MASTER_GAIN = 1.02f
+        private const val MASTER_GAIN = 0.72f
     }
 }

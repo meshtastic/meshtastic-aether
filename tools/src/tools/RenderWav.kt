@@ -110,17 +110,14 @@ private fun parseRenderOrAnalyze(all: List<String>): Command {
     return Command.Render(density, hours, args[2], seed, startEpochMs, genre, layout)
 }
 
-private const val SAMPLE_RATE = 48_000
+/** The offline render's sample rate. */
+internal const val RENDER_SAMPLE_RATE = 48_000
 private const val STEREO = 2
-private const val BLOCK = 512
-private const val LOOKAHEAD = 12_000L
 internal const val START_EPOCH_MS = 1_795_636_800_000L // 2026-11-25T20:00:00Z, a Wednesday evening
 
-private const val MILLIS_PER_SECOND = 1000L
 private const val MILLIS_PER_MINUTE = 60_000L
 private const val MILLIS_PER_DAY = 86_400_000L
-private const val SECONDS_PER_HOUR = 3600.0
-private const val MILLIS_PER_HOUR = 3_600_000.0
+internal const val SECONDS_PER_HOUR = 3600.0
 private const val NANOS_PER_SECOND = 1e9
 private const val DAYS_PER_WEEK = 7L
 
@@ -188,61 +185,46 @@ private class SampleHealth {
 
 /** Appends samples to the WAV data chunk, converting and writing one second of audio at a time. */
 private class PcmChunkWriter(private val raf: RandomAccessFile, private val layout: ChannelLayout) {
-    private val chunk = FloatArray(SAMPLE_RATE * layout.channels)
+    private val chunk = FloatArray(RENDER_SAMPLE_RATE * layout.channels)
     private val headerBytes = wavHeaderBytes(layout)
     private var fill = 0
 
     fun add(x: Float) {
         chunk[fill++] = x
         if (fill == chunk.size) {
-            raf.write(wavBytes(chunk, SAMPLE_RATE, layout), headerBytes, chunk.size * BYTES_PER_SAMPLE)
+            raf.write(wavBytes(chunk, RENDER_SAMPLE_RATE, layout), headerBytes, chunk.size * BYTES_PER_SAMPLE)
             fill = 0
         }
     }
 
     fun flush() {
         if (fill > 0) {
-            raf.write(wavBytes(chunk.copyOf(fill), SAMPLE_RATE, layout), headerBytes, fill * BYTES_PER_SAMPLE)
+            raf.write(wavBytes(chunk.copyOf(fill), RENDER_SAMPLE_RATE, layout), headerBytes, fill * BYTES_PER_SAMPLE)
         }
     }
 }
 
 fun render(cmd: Command.Render): RenderSummary {
-    val frames = (cmd.hours * SECONDS_PER_HOUR * SAMPLE_RATE).toLong()
-    val durationMs = (cmd.hours * MILLIS_PER_HOUR).toLong()
-    val events = generateEvents(cmd.density.nodes, cmd.density.speed, cmd.seed, durationMs, cmd.startEpochMs)
-    val composer = cmd.genre.createComposer(cmd.seed, SAMPLE_RATE)
-    val synth = cmd.genre.createSynth(SAMPLE_RATE, cmd.layout)
+    val frames = (cmd.hours * SECONDS_PER_HOUR * RENDER_SAMPLE_RATE).toLong()
     val channels = cmd.layout.channels
-    val buf = FloatArray(BLOCK * channels)
-    var next = 0
-    var notes = 0L
     val health = SampleHealth()
+    var counts: Pair<Int, Long>
     RandomAccessFile(cmd.out, "rw").use { raf ->
         raf.setLength(0)
-        raf.write(wavHeader(0, SAMPLE_RATE, cmd.layout))
+        raf.write(wavHeader(0, RENDER_SAMPLE_RATE, cmd.layout))
         val writer = PcmChunkWriter(raf, cmd.layout)
-        var done = 0L
-        while (done < frames) {
-            val n = minOf(BLOCK.toLong(), frames - done).toInt()
-            val epoch = cmd.startEpochMs + done * MILLIS_PER_SECOND / SAMPLE_RATE
-            while (next < events.size && events[next].atMillis <= epoch) composer.onEvent(events[next++])
-            val out = composer.advance(done, LOOKAHEAD, momentAt(epoch))
-            notes += out.notes.size
-            synth.schedule(out)
-            synth.render(buf, n)
+        counts = renderStream(cmd) { buf, n ->
             for (i in 0 until n * channels) {
                 health.check(buf[i])
                 writer.add(buf[i])
             }
-            done += n
         }
         writer.flush()
         val dataBytes = (frames * channels * BYTES_PER_SAMPLE).coerceAtMost(MAX_DATA_BYTES).toInt()
         raf.seek(0)
-        raf.write(wavHeader(dataBytes, SAMPLE_RATE, cmd.layout))
+        raf.write(wavHeader(dataBytes, RENDER_SAMPLE_RATE, cmd.layout))
     }
-    return RenderSummary(frames, events.size, notes, health.nonFinite, health.clipped)
+    return RenderSummary(frames, counts.first, counts.second, health.nonFinite, health.clipped)
 }
 
 private fun ByteArray.u8(offset: Int): Int = this[offset].toUByte().toInt()
@@ -292,7 +274,7 @@ fun main(args: Array<String>) {
             val s = render(cmd)
             val secs = (System.nanoTime() - t0) / NANOS_PER_SECOND
             println(
-                "rendered ${cmd.density} ${s.frames / SAMPLE_RATE} s audio in ${"%.1f".format(secs)} s: " +
+                "rendered ${cmd.density} ${s.frames / RENDER_SAMPLE_RATE} s audio in ${"%.1f".format(secs)} s: " +
                     "events=${s.events} notes=${s.notes} nonFinite=${s.nonFinite} clipped=${s.clipped} -> ${cmd.out}",
             )
         }
