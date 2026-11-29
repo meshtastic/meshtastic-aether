@@ -1,14 +1,14 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
-import org.meshtastic.aether.theme.PaletteChoice
+import org.meshtastic.aether.theme.Brightness
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class NodeColorTest {
-    private val backgrounds = PaletteChoice.entries.map { it.palette.backgroundTop.toRgb() }
+    private val backgrounds = everyStop().map { Brightness.light(it).backgroundTop.toRgb() }
 
     // Regression: the scene must show the color every other Meshtastic client shows for the same node.
     // The low 24 bits of !0a40c8f0 are (64, 200, 240), which already clear 4.5:1 on Neutral 950.
@@ -31,7 +31,7 @@ class NodeColorTest {
 
     // Regression: a node whose bits are near black would be invisible on the dark scene (design standards 9: 4.5:1).
     @Test
-    fun `every node color reaches 4 and a half to 1 on every palette background`() {
+    fun `every node color reaches 4 and a half to 1 on the background at every brightness`() {
         val rng = Rng(5)
         val nodes = (0L..255L).flatMap { listOf(it, it shl 8, it shl 16, it * 0x010101L) } +
             List(3000) { (rng.nextDouble() * 0xFFFFFF).toLong() }

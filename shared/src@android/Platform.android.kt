@@ -56,7 +56,7 @@ internal actual suspend fun ensureLocalNetworkPermission(ask: Boolean): Boolean 
 }
 
 /**
- * Set by the host activity before the first composition; the saved link and palette need a [Context], and the audio
+ * Set by the host activity before the first composition; the saved link and brightness need a [Context], and the audio
  * sink asks it where sound is going.
  */
 object AndroidAppContext {

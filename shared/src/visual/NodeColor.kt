@@ -94,7 +94,7 @@ private const val LIFT_STEPS = 24
 private const val RED_SHIFT = 16
 private const val GREEN_SHIFT = 8
 
-/** The brand Neutral 950, the darkest background any palette uses; the default for [nodeRgb]. */
+/** The brand Neutral 950, the darkest background any brightness level uses; the default for [nodeRgb]. */
 val NEUTRAL_950 = Rgb(15, 16, 23)
 
 /**

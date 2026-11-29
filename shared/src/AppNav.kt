@@ -114,8 +114,7 @@ internal fun EntryProviderScope<Screen>.settingsEntries(
                 backStack.removeAt(backStack.lastIndex)
             }
         }
-        val topicInput = PaneInput(focusBack = input.focusBack && !beside, tooltips = input.tooltips)
-        SettingsTopicPane(key.topic, content(), PaneChrome(pop, topicInput, showBack = !beside), modifier)
+        SettingsTopicPane(key.topic, content(), PaneChrome(pop, input, showBack = !beside), modifier)
     }
 }
 

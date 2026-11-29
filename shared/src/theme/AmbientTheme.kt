@@ -87,11 +87,11 @@ fun ambientColorScheme(): ColorScheme = darkColorScheme(
 )
 
 /**
- * Every color the ambient scene and its overlay draw. [dimFloor] is the dimmest the scene gets at the deepest night
- * (1.0 is never dimmed). [trueBlack] marks a look whose black must stay off, so it is drawn without dither. [gain]
- * scales the whole scene's light, 0 to 1, so the brightness slider dims a look without leaving its colors.
+ * Every color the ambient scene draws at one brightness level ([Brightness.light]). [dimFloor] is the dimmest the scene
+ * gets at the deepest night (1.0 is never dimmed). [keepBlack] marks a level whose black must stay off, so it is drawn
+ * without dither. [gain] scales the whole scene's light, 0 to 1.
  */
-data class AmbientPalette(
+data class SceneLight(
     val backgroundTop: Color,
     val backgroundBottom: Color,
     val haze: Color,
@@ -99,7 +99,7 @@ data class AmbientPalette(
     val anchor: Color,
     val text: Color,
     val dimFloor: Double,
-    val trueBlack: Boolean = false,
+    val keepBlack: Boolean = false,
     val gain: Double = 1.0,
 ) {
     /**
@@ -113,69 +113,17 @@ data class AmbientPalette(
     }
 }
 
-/** The three looks the brightness slider runs through, from OLED night at the bottom to Projector at the top. */
-enum class PaletteChoice(val label: String) {
-    Standard("Standard"),
-    Projector("Projector"),
-    OledNight("OLED night"),
-    ;
-
-    val palette: AmbientPalette
-        get() = when (this) {
-            Standard -> STANDARD
-            Projector -> PROJECTOR
-            OledNight -> OLED_NIGHT
-        }
-}
-
-/** Neutral 900 at the top, down to Neutral 950. */
-private val STANDARD = AmbientPalette(
-    backgroundTop = Brand.Neutral900,
-    backgroundBottom = Brand.Neutral950,
-    haze = Brand.Neutral100,
-    edge = Brand.Neutral300,
-    anchor = Brand.Accent,
-    text = Brand.Neutral100,
-    dimFloor = 0.65,
-)
-
-/** Brighter background value and a high dim floor: a projector washes out a dark picture and a lit room adds to it. */
-private val PROJECTOR = AmbientPalette(
-    backgroundTop = Brand.Primary,
-    backgroundBottom = Brand.Neutral900,
-    haze = Brand.Neutral100,
-    edge = Brand.Neutral200,
-    anchor = Brand.Accent,
-    text = Brand.Neutral100,
-    dimFloor = 0.8,
-)
-
-/**
- * Neutral 950 over true black (standards section 2 allows pure black in dark mode) so an OLED pixel is off, and a deep
- * dim at night.
- */
-private val OLED_NIGHT = AmbientPalette(
-    backgroundTop = Brand.Neutral950,
-    backgroundBottom = Color.Black,
-    haze = Brand.Neutral400,
-    edge = Brand.Neutral400,
-    anchor = Brand.Accent,
-    text = Brand.Neutral200,
-    dimFloor = 0.25,
-    trueBlack = true,
-)
-
-val LocalAmbientPalette = compositionLocalOf { PaletteChoice.Standard.palette }
+val LocalSceneLight = compositionLocalOf { Brightness.light(Brightness.DEFAULT) }
 
 /**
  * Expressive Material theme with the standards' dark scheme, the brand type scale, the stock shape scale, the calm
- * standard motion scheme, and the [palette] the brightness slider sets for the scene. `docs/brand.md` is the spec each
+ * standard motion scheme, and the scene [light] the brightness slider sets. `docs/brand.md` is the spec each
  * slot follows.
  */
 @Composable
-fun AmbientTheme(palette: AmbientPalette = PaletteChoice.Standard.palette, content: @Composable () -> Unit) {
+fun AmbientTheme(light: SceneLight = Brightness.light(Brightness.DEFAULT), content: @Composable () -> Unit) {
     val scheme = remember { ambientColorScheme() }
-    CompositionLocalProvider(LocalAmbientPalette provides palette) {
+    CompositionLocalProvider(LocalSceneLight provides light) {
         MaterialExpressiveTheme(
             colorScheme = scheme,
             motionScheme = MotionScheme.standard(),

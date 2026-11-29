@@ -23,16 +23,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -116,9 +112,9 @@ internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): Strin
     SettingsTopic.About -> "Version, updates, licenses and links"
 }
 
-/** How Settings is driven: [focusBack] puts focus on Back for a remote or keyboard, [tooltips] for a pointer. */
+/** How Settings is driven: [tooltips] for a keyboard and pointer. */
 @Immutable
-internal class PaneInput(val focusBack: Boolean = false, val tooltips: Boolean = false)
+internal class PaneInput(val tooltips: Boolean = false)
 
 /**
  * How a settings pane sits: [onBack] leaves it, [input] says how it is driven, and [showBack] is false for a topic
@@ -189,8 +185,6 @@ internal fun SettingsTopicPane(
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifier, body: @Composable () -> Unit) {
-    val backFocus = remember { FocusRequester() }
-    LaunchedEffect(chrome.showBack) { if (chrome.input.focusBack && chrome.showBack) backFocus.requestFocus() }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Column(modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
         LargeFlexibleTopAppBar(
@@ -200,7 +194,7 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
                     HudTooltip("Back", chrome.input.tooltips) {
                         IconButton(
                             chrome.onBack,
-                            Modifier.focusRequester(backFocus).semantics { contentDescription = "Back" },
+                            Modifier.semantics { contentDescription = "Back" },
                         ) { HudIcon(HudIcons.Back) }
                     }
                 }
