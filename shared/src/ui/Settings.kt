@@ -45,6 +45,14 @@ internal class Settings(private val store: KeyValueStore) {
         }
 
     /**
+     * Whether the app reconnects to [link] at launch. Disconnect turns it off, so the next launch opens on the connect
+     * screen with [link] still filled in; choosing a connection turns it on again. On when never saved.
+     */
+    var reconnects: Boolean
+        get() = store.get(KEY_RECONNECTS) != "0"
+        set(value) = store.put(KEY_RECONNECTS, if (value) "1" else "0")
+
+    /**
      * The brightness the person set, 0..1, or null when none was ever saved. A look saved before the slider replaced
      * the Look menu reads as that look's place on the slider.
      */
@@ -103,6 +111,7 @@ internal class Settings(private val store: KeyValueStore) {
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"
         const val KEY_TRANSPORT = "link_kind"
+        const val KEY_RECONNECTS = "reconnects"
         const val KEY_PALETTE = "palette"
         const val KEY_BRIGHTNESS = "brightness"
         const val KEY_VOLUME = "volume"
