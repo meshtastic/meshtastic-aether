@@ -114,7 +114,7 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
             is MeshEvent.Route -> meshPhrases.onRoute(e)
             is MeshEvent.PacketHeard -> onPacket(e)
             is MeshEvent.Health -> traits.health(e)
-            is MeshEvent.Stats, is MeshEvent.Vitals -> Unit
+            is MeshEvent.Stats, is MeshEvent.Vitals, is MeshEvent.Hearing -> Unit
         }
     }
 

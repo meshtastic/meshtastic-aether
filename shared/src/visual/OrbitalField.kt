@@ -42,8 +42,8 @@ internal object OrbitalField {
     internal const val DAMPING = 1.4
 
     /**
-     * Pull per unit of edge length. The steady lean is `EDGE_PULL / SPRING * gravity * fade * min(d, EDGE_REACH)`, at
-     * most 0.1 at full gravity, so with the ring it stays under [MAX_OFFSET] and the orbit keeps turning.
+     * Pull per unit of edge length. The steady lean is `EDGE_PULL / SPRING * gravity * strength * min(d, EDGE_REACH)`,
+     * at most 0.1 at full gravity, so with the ring it stays under [MAX_OFFSET] and the orbit keeps turning.
      */
     internal const val EDGE_PULL = 0.16
     internal const val EDGE_REACH = 0.5
@@ -99,12 +99,12 @@ internal object OrbitalField {
 
     /**
      * The first half of a step: adds to each orb's acceleration the pull of the fresh edges, which draw their two ends
-     * together under [gravity] 0..1. [edgeFade] is each edge's freshness 0..1; [orbOf] finds an edge's ends and
-     * [anchorNode] is the one end that is fixed at the origin. [advance] then integrates and clears it.
+     * together under [gravity] 0..1. [edgeStrength] is each edge's freshness times its weight, 0..1; [orbOf] finds an
+     * edge's ends and [anchorNode] is the one end that is fixed at the origin. [advance] then integrates and clears it.
      */
     inline fun pullAlongEdges(
         edges: Collection<Edge>,
-        edgeFade: (Edge) -> Double,
+        edgeStrength: (Edge) -> Double,
         orbOf: (Long) -> Orb?,
         anchorNode: Long?,
         gravity: Double,
@@ -112,8 +112,8 @@ internal object OrbitalField {
         val g = clampGravity(gravity)
         if (g <= 0.0) return
         for (e in edges) {
-            val fade = edgeFade(e)
-            if (fade > 0.0) pullEdge(e, orbOf(e.a), orbOf(e.b), anchorNode, EDGE_PULL * g * fade)
+            val strength = edgeStrength(e)
+            if (strength > 0.0) pullEdge(e, orbOf(e.a), orbOf(e.b), anchorNode, EDGE_PULL * g * strength)
         }
     }
 
