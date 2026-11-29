@@ -43,6 +43,11 @@ import org.meshtastic.aether.update.Updater
 internal const val SHORTCUTS =
     "H HUD - F fullscreen - M mute - P headphones - Up and Down volume - D twice to disconnect - Esc close"
 
+/** The shortcut line while there is a choice of genre, with G for the genre list. */
+internal const val SHORTCUTS_WITH_GENRE =
+    "H HUD - F fullscreen - G genre - M mute - P headphones - Up and Down volume - D twice to disconnect - " +
+        "Esc close"
+
 /** The line that appears after the first Disconnect press. */
 internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 
@@ -72,8 +77,8 @@ internal data class HudInput(val hasKeyboard: Boolean, val isTelevision: Boolean
 
 /**
  * The hidden HUD, filling its parent and drawing nothing while closed: a floating toolbar at bottom-center (volume,
- * brightness, headphones, fullscreen, Settings, Disconnect), a small status surface at top-start, and the Disconnect
- * hint. Opens and closes on [Controls.overlayOpen]; not part of the scene.
+ * brightness, genre, headphones, fullscreen, Settings, Disconnect), a small status surface at top-start, and the
+ * Disconnect hint. Opens and closes on [Controls.overlayOpen]; not part of the scene.
  */
 @Composable
 internal fun StatusOverlay(
@@ -102,7 +107,7 @@ internal fun StatusOverlay(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.slowEffectsSpec()),
         ) {
-            StatusSurface(status, input)
+            StatusSurface(status, input, showGenre = controls.choosesGenre)
         }
 
         Column(
@@ -161,7 +166,7 @@ private fun DisconnectHint(armed: Boolean) {
  * The app's name and glyph stay off the HUD (`docs/brand.md`, Glyph).
  */
 @Composable
-private fun StatusSurface(status: EngineStatus, input: HudInput) {
+private fun StatusSurface(status: EngineStatus, input: HudInput, showGenre: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.padding(ScreenGutter / 2).widthIn(max = MaxContentWidth),
@@ -173,14 +178,18 @@ private fun StatusSurface(status: EngineStatus, input: HudInput) {
             val title = status.headline.ifEmpty { "${status.key} ${status.mode.lowercase()}" }
             Text(title, style = MaterialTheme.typography.headlineSmallEmphasized)
             Text(
-                "${linkStatusText(status.link)} · ${nodeCount(status.nodes)}",
+                listOfNotNull(
+                    linkStatusText(status.link),
+                    nodeCount(status.nodes),
+                    status.genreName.takeIf { showGenre },
+                ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyLarge,
             )
             status.error?.let { Text("Error: $it", style = MaterialTheme.typography.bodyLarge, color = colors.error) }
             Text(
                 when {
                     input.isTelevision -> "Back to hide"
-                    input.hasKeyboard -> SHORTCUTS
+                    input.hasKeyboard -> if (showGenre) SHORTCUTS_WITH_GENRE else SHORTCUTS
                     else -> "Tap to hide"
                 },
                 style = MaterialTheme.typography.bodyLarge,

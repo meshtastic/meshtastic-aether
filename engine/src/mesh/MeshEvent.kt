@@ -37,8 +37,6 @@ sealed interface MeshEvent {
         val toUs: Boolean = false,
         /** Payload size in bytes; null when unknown. */
         val payloadBytes: Int? = null,
-        /** Length of a text message in characters (never the text itself); null for other kinds. */
-        val textLength: Int? = null,
         /** Channel index the packet arrived on; null when unknown. */
         val channel: Int? = null,
     ) : MeshEvent

@@ -102,7 +102,7 @@ class MainActivity : ComponentActivity() {
                     look = launch.look,
                     ask = launch.ask,
                     prompt = launchPrompt(launchArgs),
-                    genre = launch.genre ?: Genres.default,
+                    genre = launch.genre,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {

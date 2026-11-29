@@ -54,7 +54,6 @@ Every `PacketHeard` carries these, and each drives note and visual parameters di
 | voltage, powered externally | brightness | orb brightness |
 | uptime | note length (an old node rings longer) | halo size |
 | payload size | velocity trim | ripple width |
-| text length (never the text) | phrase length | ring count |
 | toUs | call articulation | direct pulse |
 | firstThisSession | swell | arrival bloom |
 | channel index | stereo offset | hue offset |

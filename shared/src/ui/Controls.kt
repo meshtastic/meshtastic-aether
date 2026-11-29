@@ -7,6 +7,8 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
+import org.meshtastic.aether.Genres
+import org.meshtastic.aether.music.MusicGenre
 
 /** What a key press asks for; [keyActionFor] is the one table that maps keys to these. */
 internal enum class KeyAction(
@@ -21,11 +23,12 @@ internal enum class KeyAction(
     ToggleMute,
     Disconnect,
     ToggleHeadphones,
+    ChooseGenre,
 }
 
 /**
- * H overlay, F fullscreen, Esc close or leave fullscreen, Up and Down volume, M mute, P headphones, D disconnect; null
- * for any other key.
+ * H overlay, F fullscreen, Esc close or leave fullscreen, Up and Down volume, M mute, P headphones, D disconnect, G
+ * the genre list; null for any other key.
  * A TV remote has no letters: Select (D-pad center) opens the HUD and Play/Pause mutes. A focused HUD button
  * consumes Select first, so the HUD's own buttons still work.
  */
@@ -38,6 +41,7 @@ internal fun keyActionFor(key: Key): KeyAction? = when (key) {
     Key.M, Key.MediaPlayPause -> KeyAction.ToggleMute
     Key.D -> KeyAction.Disconnect
     Key.P -> KeyAction.ToggleHeadphones
+    Key.G -> KeyAction.ChooseGenre
     else -> null
 }
 
@@ -81,12 +85,26 @@ internal class DisconnectConfirm {
 }
 
 /**
- * The viewer's controls: overlay, volume, mute and headphones. Plain state, so a key table can be tested without a
- * window.
+ * The viewer's controls: overlay, volume, mute, headphones and genre. Plain state, so a key table can be tested without
+ * a window. [genres] is what the genre list offers; with fewer than two there is no list.
  */
-internal class Controls(volume: Float = 1f, headphones: Boolean = false) {
+internal class Controls(
+    volume: Float = 1f,
+    headphones: Boolean = false,
+    genre: MusicGenre = Genres.default,
+    val genres: List<MusicGenre> = emptyList(),
+) {
     /** Whether the sound is placed for headphones; the engine and the saved setting follow it. */
     var headphones by mutableStateOf(headphones)
+
+    /** The genre chosen; the engine fades to it and the saved setting follows. */
+    var genre by mutableStateOf(genre)
+
+    /** Whether there is a choice of genre to offer. */
+    val choosesGenre: Boolean get() = genres.size > 1
+
+    /** Whether the genre list is open over its HUD button. */
+    var genreListOpen by mutableStateOf(false)
 
     var overlayOpen by mutableStateOf(false)
 
@@ -138,7 +156,16 @@ internal class Controls(volume: Float = 1f, headphones: Boolean = false) {
                 Result(true, Effect.None)
             }
             KeyAction.Disconnect -> disconnectPress(now)
+            KeyAction.ChooseGenre -> chooseGenre()
         }
+
+    /** G opens the HUD with the genre list over its button; unused when there is no choice to offer. */
+    private fun chooseGenre(): Result {
+        if (!choosesGenre) return Result(false, Effect.None)
+        overlayOpen = true
+        genreListOpen = true
+        return Result(true, Effect.None)
+    }
 
     private fun fullscreenSwitch(canFullscreen: Boolean): Result =
         if (canFullscreen) Result(true, Effect.ToggleFullscreen) else Result(false, Effect.None)

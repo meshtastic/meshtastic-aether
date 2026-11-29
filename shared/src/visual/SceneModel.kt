@@ -174,7 +174,6 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
 internal data class PacketTraits(
     val viaMqtt: Boolean = false,
     val payloadBytes: Int? = null,
-    val textLength: Int? = null,
     val channel: Int? = null,
 ) {
     companion object {
@@ -196,7 +195,6 @@ class Ripple internal constructor(
 ) {
     val viaMqtt: Boolean = traits.viaMqtt
     val widthTrim: Double = RippleLook.payloadWidthTrim(traits.payloadBytes)
-    val ringCount: Int = RippleLook.ringCount(kind, traits.textLength)
     val hueDegrees: Int = RippleLook.channelHueDegrees(traits.channel)
     val style: RingStyle = RippleLook.ringStyle(kind)
     val coolMix: Float = RippleLook.mqttMix(viaMqtt)
@@ -444,7 +442,7 @@ class SceneModel(internal val sampleRate: Int) {
         }
         roster.ensure(e.from, lastFrame)
         e.rssi?.let { r -> roster.orb(e.from)?.hear(r) }
-        val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.textLength, e.channel)
+        val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.channel)
         add(Pending(dueFrame, e.from, e.kind, strength, 0, traits))
         if (e.from != roster.selfNode) pulseQueue.packet(e, dueFrame, strength, roster)
         for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, params.meanHops)) {
