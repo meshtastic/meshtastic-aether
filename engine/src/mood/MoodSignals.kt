@@ -44,6 +44,7 @@ internal fun driversFor(s: MoodSignals, choice: RotationTargets.DirectionChoice)
     lean?.let { shown["mode lean"] = it.reading }
     if (s.senders.known) shown["pentatonic bias"] = reading(s.senders)
     if (s.link.known) shown["gravity"] = reading(s.link)
+    val clocks = clockDrivers(s, shown)
     return ParamDrivers(
         rotationSpeed = if (s.activity.known) "activity" else null,
         rotationDirection = choice.source.label,
@@ -53,6 +54,9 @@ internal fun driversFor(s: MoodSignals, choice: RotationTargets.DirectionChoice)
         modeLean = lean?.label,
         scalePentatonicBias = if (s.senders.known) "senders" else null,
         gravity = if (s.link.known) "link quality" else null,
+        breath = clocks.breath,
+        drift = clocks.drift,
+        anchor = clocks.anchor,
         readings = shown,
     )
 }
@@ -78,6 +82,29 @@ private fun leanDriver(s: MoodSignals): Driver? = when {
     s.link.known && s.warmth.known -> Driver("link quality and warmth", "${reading(s.link)} and ${reading(s.warmth)}")
     s.link.known -> Driver("link quality", reading(s.link))
     s.warmth.known -> Driver("warmth", reading(s.warmth))
+    else -> null
+}
+
+private class ClockDrivers(val breath: String?, val drift: String?, val anchor: String?)
+
+/** The drivers of the scene's clock periods, adding each one's reading to [shown]. */
+private fun clockDrivers(s: MoodSignals, shown: MutableMap<String, String>): ClockDrivers {
+    val drift = driftDriver(s)
+    if (s.activity.known) shown["breath period"] = reading(s.activity)
+    drift?.let { shown["drift period"] = it.reading }
+    if (s.link.known) shown["anchor period"] = reading(s.link)
+    return ClockDrivers(
+        breath = if (s.activity.known) "activity" else null,
+        drift = drift?.label,
+        anchor = if (s.link.known) "link quality" else null,
+    )
+}
+
+private fun driftDriver(s: MoodSignals): Driver? = when {
+    s.activity.known && s.link.known ->
+        Driver("activity and link quality", "${reading(s.activity)} and ${reading(s.link)}")
+    s.activity.known -> Driver("activity", reading(s.activity))
+    s.link.known -> Driver("link quality", reading(s.link))
     else -> null
 }
 
