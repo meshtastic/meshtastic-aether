@@ -17,7 +17,6 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
     private var count = 0
     private var lastNanos = Long.MIN_VALUE
     private var windowStart = Long.MIN_VALUE
-    private var period = Long.MAX_VALUE
     private var allowance = NodeAllowance.FLOOR
 
     /** The allowance as last published. */
@@ -44,7 +43,7 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
     private fun judge(orbs: Int) {
         if (count < MIN_FRAMES) return
         deltas.sort(0, count)
-        period = minOf(period, deltas[count / TENTH].coerceIn(MIN_PERIOD_NANOS, MAX_PERIOD_NANOS))
+        val period = deltas[count / TENTH].coerceIn(MIN_PERIOD_NANOS, MAX_PERIOD_NANOS)
         val late = period * LATE_PERIODS
         var slow = 0
         for (i in 0 until count) if (deltas[i] > late) slow++

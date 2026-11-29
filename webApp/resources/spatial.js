@@ -128,15 +128,31 @@ void main() {
 
   function program(gl, vs, fs) {
     const p = gl.createProgram();
+    const shaders = [];
     for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
       const s = gl.createShader(type);
       gl.shaderSource(s, source);
       gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('spatial: ' + gl.getShaderInfoLog(s));
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+        const msg = gl.getShaderInfoLog(s);
+        gl.deleteShader(s);
+        shaders.forEach((sh) => gl.deleteShader(sh));
+        gl.deleteProgram(p);
+        throw new Error('spatial: ' + msg);
+      }
       gl.attachShader(p, s);
+      shaders.push(s);
     }
     gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('spatial: ' + gl.getProgramInfoLog(p));
+    shaders.forEach((sh) => {
+      gl.detachShader(p, sh);
+      gl.deleteShader(sh);
+    });
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      const msg = gl.getProgramInfoLog(p);
+      gl.deleteProgram(p);
+      throw new Error('spatial: ' + msg);
+    }
     return p;
   }
 
@@ -152,7 +168,8 @@ void main() {
     const spriteProg = program(gl, SPRITE_VS, SPRITE_FS);
     const spriteVao = gl.createVertexArray();
     gl.bindVertexArray(spriteVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    const quadBuf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     attribute(gl, spriteProg, 'aCorner', 2, 2, 0, 0);
     const spriteBuf = gl.createBuffer();
@@ -164,8 +181,7 @@ void main() {
     const ringProg = program(gl, RING_VS, RING_FS);
     const ringVao = gl.createVertexArray();
     gl.bindVertexArray(ringVao);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
     attribute(gl, ringProg, 'aCorner', 2, 2, 0, 0);
     const ringBuf = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, ringBuf);
@@ -204,7 +220,8 @@ void main() {
       draw(proj, view, drop) {
         gl.disable(gl.DEPTH_TEST);
         gl.enable(gl.BLEND);
-        gl.blendFunc(gl.ONE, gl.ONE);
+        // Add RGB over the cleared dimming alpha without increasing fb.a, so halos never darken passthrough camera pixels.
+        gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
         gl.useProgram(lineProg);
         gl.uniformMatrix4fv(lineU.proj, false, proj);
         gl.uniformMatrix4fv(lineU.view, false, view);
@@ -224,6 +241,18 @@ void main() {
         gl.bindVertexArray(spriteVao);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, spriteCount);
         gl.bindVertexArray(null);
+      },
+      dispose() {
+        gl.deleteBuffer(quadBuf);
+        gl.deleteBuffer(spriteBuf);
+        gl.deleteBuffer(ringBuf);
+        gl.deleteBuffer(lineBuf);
+        gl.deleteVertexArray(spriteVao);
+        gl.deleteVertexArray(ringVao);
+        gl.deleteVertexArray(lineVao);
+        gl.deleteProgram(spriteProg);
+        gl.deleteProgram(ringProg);
+        gl.deleteProgram(lineProg);
       },
     };
   }
@@ -359,9 +388,19 @@ void main() {
       throw e;
     }
     session = xr;
+    let gl = null;
+    let scene = null;
     xr.addEventListener('end', () => {
       session = null;
       if (hud) hud.close();
+      if (scene) {
+        scene.dispose();
+        scene = null;
+      }
+      if (gl) {
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        gl = null;
+      }
       onEnd();
     });
     // Only a phone-like view gets the controls: one that shows the page over the camera image and blends with alpha,
@@ -372,13 +411,13 @@ void main() {
     }
     if (hud) hud.show();
     if (stopAsked) {
-      xr.end();
+      xr.end().catch(() => {});
       return;
     }
     const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: true });
+    gl = canvas.getContext('webgl2', { xrCompatible: true, alpha: true, antialias: true });
     await gl.makeXRCompatible();
-    const scene = renderer(gl);
+    scene = renderer(gl);
     xr.updateRenderState({ baseLayer: new XRWebGLLayer(xr, gl) });
     let drop = 0;
     const base = await xr.requestReferenceSpace('local-floor').catch(() => {
@@ -392,7 +431,7 @@ void main() {
     let tracked = false;
     const frame = (_time, xrFrame) => {
       if (!onFrame()) {
-        xr.end();
+        xr.end().catch(() => {});
         return;
       }
       xr.requestAnimationFrame(frame);
@@ -401,8 +440,13 @@ void main() {
         if (!first) return;
         const p = first.transform.position;
         const q = first.transform.orientation;
-        const fx = -2 * (q.x * q.z + q.w * q.y);
-        const fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
+        let fx = -2 * (q.x * q.z + q.w * q.y);
+        let fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
+        if (Math.hypot(fx, fz) < 0.2) {
+          // Looking nearly straight up or down: fall back to the viewer's up vector for heading.
+          fx = 2 * (q.x * q.y - q.w * q.z);
+          fz = 2 * (q.y * q.z + q.w * q.x);
+        }
         const yaw = Math.atan2(-fx, -fz);
         space = base.getOffsetReferenceSpace(new XRRigidTransform(
           { x: p.x, y: 0, z: p.z },

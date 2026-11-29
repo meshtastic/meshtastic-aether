@@ -96,15 +96,8 @@ internal class ScreenProjector {
     }
 
     private fun resolveAnchor(scene: SceneModel, out: Projected) {
-        val a = scene.anchor
-        if (a == null) {
-            out.x = cx.toDouble()
-            out.y = cy.toDouble()
-            out.scale = 1.0
-            out.depth = 0.0
-        } else {
-            project(scene.driftX(a.node), scene.driftY(a.node), 0.0, out)
-        }
+        val node = scene.anchor?.node ?: 0L
+        project(scene.driftX(node), scene.driftY(node), 0.0, out)
     }
 }
 

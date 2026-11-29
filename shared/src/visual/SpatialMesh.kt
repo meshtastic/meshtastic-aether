@@ -110,9 +110,8 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
         vertex(s[at], s[at + 1], s[at + 2], rgba(r, g, b, a))
         val rim = rgba(r, g, b, if (crisp) a else 0f)
         for (k in 0 until FAN_SEGMENTS) {
-            val angle = 2 * PI * k / FAN_SEGMENTS
-            val c = (cos(angle) * radius).toFloat()
-            val n = (sin(angle) * radius).toFloat()
+            val c = FAN_COS[k] * radius
+            val n = FAN_SIN[k] * radius
             vertex(
                 s[at] + right[0] * c + up[0] * n,
                 s[at + 1] + right[1] * c + up[1] * n,
@@ -141,9 +140,8 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
         val dashed = r[at + SpatialFrame.RING_DASHES] >= HALF
         val first = vertexCount
         for (k in 0 until RING_SEGMENTS) {
-            val angle = 2 * PI * k / RING_SEGMENTS
-            val c = cos(angle).toFloat()
-            val n = sin(angle).toFloat()
+            val c = RING_COS[k]
+            val n = RING_SIN[k]
             val dx = right[0] * c + up[0] * n
             val dy = right[1] * c + up[1] * n
             val dz = right[2] * c + up[2] * n
@@ -241,6 +239,11 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
         const val RING_SEGMENTS = 2 * DASH_COUNT
         const val RING_VERTICES = 2 * RING_SEGMENTS
         const val RING_INDICES = 6 * RING_SEGMENTS
+
+        private val FAN_COS = FloatArray(FAN_SEGMENTS) { cos(2 * PI * it / FAN_SEGMENTS).toFloat() }
+        private val FAN_SIN = FloatArray(FAN_SEGMENTS) { sin(2 * PI * it / FAN_SEGMENTS).toFloat() }
+        private val RING_COS = FloatArray(RING_SEGMENTS) { cos(2 * PI * it / RING_SEGMENTS).toFloat() }
+        private val RING_SIN = FloatArray(RING_SEGMENTS) { sin(2 * PI * it / RING_SEGMENTS).toFloat() }
 
         /** A line is drawn this wide, about a pixel at the cloud's far edge on a headset. */
         const val LINE_WIDTH_METERS = 0.006f

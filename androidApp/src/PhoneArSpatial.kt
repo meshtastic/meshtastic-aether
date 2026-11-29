@@ -143,6 +143,7 @@ internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLif
     }
 
     override fun onPause(owner: LifecycleOwner) {
+        handler.removeCallbacks(::proceed)
         view?.pause()
     }
 
@@ -344,13 +345,12 @@ internal class PhoneArView(
         resume()
         if (closed) return false
         showControls()
-        Choreographer.getInstance().postFrameCallback(this)
         Log.i(TAG, "view open")
         return true
     }
 
     override fun doFrame(frameTimeNanos: Long) {
-        if (closed) return
+        if (closed || !resumed) return
         if (source.closed) return close()
         if (renderer.cameraLost) {
             // Another app took the camera: end the view rather than leave a black screen until Back.
@@ -395,17 +395,24 @@ internal class PhoneArView(
             Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
             source.close()
             return
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "AR resume failed: $e")
+            Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
+            source.close()
+            return
         }
         renderer.forgetRotation()
         surface.onResume()
         rotationSensor?.let { sensors?.registerListener(rotationListener, it, SensorManager.SENSOR_DELAY_GAME) }
         resumed = true
+        Choreographer.getInstance().postFrameCallback(this)
     }
 
     /** The GL thread first: onPause blocks until it has stopped, so no frame updates a paused session. */
     fun pause() {
         if (!resumed) return
         resumed = false
+        Choreographer.getInstance().removeFrameCallback(this)
         sensors?.unregisterListener(rotationListener)
         surface.onPause()
         session.pause()
@@ -579,6 +586,21 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+        synchronized(lock) {
+            uploaded = -1L
+            spriteCount = 0
+            lineCount = 0
+            ringCount = 0
+        }
+        try {
+            initGl()
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "AR GL setup failed: $e")
+            cameraLost = true
+        }
+    }
+
+    private fun initGl() {
         val tex = IntArray(1)
         GLES30.glGenTextures(1, tex, 0)
         cameraTexture = tex[0]
@@ -645,6 +667,7 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     }
 
     override fun onDrawFrame(gl: GL10?) {
+        if (cameraLost) return
         GLES30.glClearColor(0f, 0f, 0f, 1f)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         if (displayChanged) {
@@ -656,6 +679,11 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             session.update()
         } catch (e: CameraNotAvailableException) {
             if (!cameraLost) Log.w(TAG, "camera lost: $e")
+            cameraLost = true
+            shown = ArShown.NONE
+            return
+        } catch (e: RuntimeException) {
+            if (!cameraLost) Log.w(TAG, "AR update failed: $e")
             cameraLost = true
             shown = ArShown.NONE
             return
@@ -692,20 +720,28 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             val pose = camera.displayOrientedPose
             if (anchor == null) {
                 pose.toMatrix(scratchA, 0)
-                anchor = session.createAnchor(if (hasShown) carried(scratchA) else placement(scratchA, pose.ty() - SpatialLayout.EYE_METERS.toFloat()))
+                anchor = try {
+                    session.createAnchor(if (hasShown) carried(scratchA) else placement(scratchA, pose.ty() - SpatialLayout.EYE_METERS.toFloat()))
+                } catch (e: RuntimeException) {
+                    Log.w(TAG, "anchor creation failed: $e")
+                    null
+                }
             }
-            if (!floorLocked) findFloor(frame, pose)
             val placed = anchor
             if (placed != null && placed.trackingState == TrackingState.TRACKING) {
-                anchorLostAt = 0L
-                placed.pose.toMatrix(shownModel, 0)
-                pose.toMatrix(shownCamera, 0)
-                if (sensed) hold.tracked(shownCamera, device, turns)
-                hasShown = true
-                camera.getViewMatrix(view, 0)
-                if (sensed && shown != ArShown.TRACKED) logTilt()
-                present(camera, ArShown.TRACKED)
-                return
+                if (!floorLocked) findFloor(frame, pose)
+                val current = anchor ?: placed
+                if (current.trackingState == TrackingState.TRACKING) {
+                    anchorLostAt = 0L
+                    current.pose.toMatrix(shownModel, 0)
+                    pose.toMatrix(shownCamera, 0)
+                    if (sensed) hold.tracked(shownCamera, device, turns)
+                    hasShown = true
+                    camera.getViewMatrix(view, 0)
+                    if (sensed && shown != ArShown.TRACKED) logTilt()
+                    present(camera, ArShown.TRACKED)
+                    return
+                }
             }
             // The camera tracks but the anchor waits to be found again: hold the cloud, then anchor it afresh.
             if (anchorLostAt == 0L) {
@@ -804,9 +840,17 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         floorLocked = true
         if (!floor.isNaN()) {
             val at = placed.pose
-            anchor = session.createAnchor(Pose(floatArrayOf(at.tx(), floor, at.tz()), at.rotationQuaternion))
-            placed.detach()
-            Log.i(TAG, "floor at ${pose.ty() - floor} m under the phone")
+            val moved = try {
+                session.createAnchor(Pose(floatArrayOf(at.tx(), floor, at.tz()), at.rotationQuaternion))
+            } catch (e: RuntimeException) {
+                Log.w(TAG, "floor anchor failed: $e")
+                null
+            }
+            if (moved != null) {
+                anchor = moved
+                placed.detach()
+                Log.i(TAG, "floor at ${pose.ty() - floor} m under the phone")
+            }
         } else {
             Log.i(TAG, "no floor found; keeping the assumed eye height")
         }
@@ -889,19 +933,35 @@ internal class PhoneArRenderer(private val session: Session, private val activit
 
         fun program(vs: String, fs: String): Int {
             val p = GLES30.glCreateProgram()
+            val shaders = ArrayList<Int>(2)
             for ((type, source) in listOf(GLES30.GL_VERTEX_SHADER to vs, GLES30.GL_FRAGMENT_SHADER to fs)) {
                 val s = GLES30.glCreateShader(type)
                 GLES30.glShaderSource(s, source)
                 GLES30.glCompileShader(s)
                 val ok = IntArray(1)
                 GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
-                check(ok[0] != 0) { "phonear shader: ${GLES30.glGetShaderInfoLog(s)}" }
+                if (ok[0] == 0) {
+                    val info = GLES30.glGetShaderInfoLog(s)
+                    GLES30.glDeleteShader(s)
+                    shaders.forEach(GLES30::glDeleteShader)
+                    GLES30.glDeleteProgram(p)
+                    error("phonear shader: $info")
+                }
                 GLES30.glAttachShader(p, s)
+                shaders += s
             }
             GLES30.glLinkProgram(p)
+            for (s in shaders) {
+                GLES30.glDetachShader(p, s)
+                GLES30.glDeleteShader(s)
+            }
             val ok = IntArray(1)
             GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
-            check(ok[0] != 0) { "phonear program: ${GLES30.glGetProgramInfoLog(p)}" }
+            if (ok[0] == 0) {
+                val info = GLES30.glGetProgramInfoLog(p)
+                GLES30.glDeleteProgram(p)
+                error("phonear program: $info")
+            }
             return p
         }
 

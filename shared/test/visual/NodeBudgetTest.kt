@@ -60,6 +60,20 @@ class NodeBudgetTest {
         assertTrue(budget.nodes >= before)
     }
 
+    // Regression: an LTPO display idling from 120 Hz back to 60 Hz must not pin the allowance to the floor.
+    @Test
+    fun `stepping from 120 Hz to steady 60 Hz keeps growing the allowance`() {
+        val fast = 8_333_333L
+        val end120 = now + 4_000_000_000L
+        while (now < end120) {
+            now += fast
+            budget.record(now, budget.nodes)
+        }
+        val after120 = budget.nodes
+        run(10, orbs = { budget.nodes })
+        assertTrue(budget.nodes > after120, "dropped from $after120 to ${budget.nodes} at steady 60 Hz")
+    }
+
     private companion object {
         const val FRAME = 16_666_667L
     }

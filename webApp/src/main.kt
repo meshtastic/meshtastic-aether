@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
+import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.ui.DEEP_LINK_HOST
 import org.meshtastic.aether.ui.DEEP_LINK_SCHEME
 import org.meshtastic.aether.ui.parseDeepLink
@@ -14,7 +15,7 @@ import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseLaunchArgs
 import kotlin.js.ExperimentalWasmJsInterop
 
-@JsFun("() => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); }")
+@JsFun("() => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }")
 private external fun toggleBrowserFullscreen()
 
 @JsFun(
@@ -58,6 +59,7 @@ private fun pageLaunch(): LaunchOptions {
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    Diagnostics.install()
     keepAwake()
     val launch = pageLaunch()
     var spatialMode by mutableIntStateOf(SPATIAL_NONE)
