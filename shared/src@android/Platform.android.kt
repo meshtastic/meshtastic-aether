@@ -8,6 +8,7 @@ import android.os.Build
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import org.meshtastic.aether.audio.AndroidAudioRoute
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.aether.ui.MemoryStore
 import org.meshtastic.sdk.RadioTransport
@@ -54,9 +55,16 @@ internal actual suspend fun ensureLocalNetworkPermission(ask: Boolean): Boolean 
     return ask && AndroidLocalNetworkPermission.request?.invoke() == true
 }
 
-/** Set by the host activity before the first composition; the saved link and palette need a [Context]. */
+/**
+ * Set by the host activity before the first composition; the saved link and brightness need a [Context], and the audio
+ * sink asks it where sound is going.
+ */
 object AndroidAppContext {
     var context: Context? = null
+        set(value) {
+            field = value
+            AndroidAudioRoute.context = value
+        }
 }
 
 private class SharedPreferencesStore(context: Context) : KeyValueStore {

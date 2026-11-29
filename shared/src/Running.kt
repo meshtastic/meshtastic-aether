@@ -41,7 +41,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import org.meshtastic.aether.mesh.ConnectionState
-import org.meshtastic.aether.theme.LocalAmbientPalette
+import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.Controls
@@ -68,7 +68,7 @@ private const val HINT_SHOW_MS = 8_000L
 private const val STATUS_TICK_MS = 1_000L
 private val StatusShift = 12.dp
 
-/** The status line's and the hint's alpha over the scene; text at either must still reach 4.5:1 on every palette. */
+/** The status line's and the hint's alpha over the scene; text at either must still reach 4.5:1 on every light. */
 internal const val STATUS_ALPHA = 0.6f
 internal const val HINT_ALPHA = 0.6f
 
@@ -132,7 +132,7 @@ internal fun Running(
         StatusLine(link, error, Modifier.align(Alignment.TopCenter))
         ControlsHint(platform.hasKeyboard, platform.isTelevision, Modifier.align(Alignment.BottomCenter))
         if (controls.overlayOpen) {
-            val openSpatial = { spatial.open(engine, brightness::palette, controls) }
+            val openSpatial = { spatial.open(engine, brightness::light, controls) }
             StatusOverlay(
                 status = engine.status,
                 controls = controls,
@@ -275,7 +275,7 @@ private fun StatusLine(link: ConnectionState, error: String?, modifier: Modifier
                 .padding(top = ScreenGutter + StatusShift * statusLineShiftSteps(elapsed))
                 .clearAndSetSemantics {},
             style = MaterialTheme.typography.bodyLarge,
-            color = LocalAmbientPalette.current.text.copy(alpha = alpha),
+            color = LocalSceneLight.current.text.copy(alpha = alpha),
         )
     }
 }
@@ -296,7 +296,7 @@ private fun ControlsHint(hasKeyboard: Boolean, isTelevision: Boolean, modifier: 
             controlsHint(hasKeyboard, isTelevision),
             modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = ScreenGutter + 4.dp),
             style = MaterialTheme.typography.bodyLarge,
-            color = LocalAmbientPalette.current.text.copy(alpha = alpha),
+            color = LocalSceneLight.current.text.copy(alpha = alpha),
         )
     }
 }

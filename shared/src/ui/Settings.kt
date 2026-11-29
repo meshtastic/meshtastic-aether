@@ -2,7 +2,6 @@ package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
-import org.meshtastic.aether.theme.PaletteChoice
 
 /** A small persistent string store; the platform supplies the real one. Implementations must not throw. */
 internal interface KeyValueStore {
@@ -30,6 +29,10 @@ internal class MemoryStore : KeyValueStore {
 
 /** What the app remembers between launches: the last link choice, the brightness, the volume and the mute. */
 internal class Settings(private val store: KeyValueStore) {
+    init {
+        migrateOldBrightness()
+    }
+
     /**
      * The link to reconnect to; null when none was saved. A choice that cannot be encoded leaves the saved link as it
      * was.
@@ -44,13 +47,20 @@ internal class Settings(private val store: KeyValueStore) {
             encodeLink(value)?.let { store.put(KEY_CONNECTION, it) }
         }
 
-    /**
-     * The brightness the person set, 0..1, or null when none was ever saved. A look saved before the slider replaced
-     * the Look menu reads as that look's place on the slider.
-     */
+    /** The brightness the person set, 0..1, or null when none was ever saved. */
     val savedBrightness: Float?
         get() = store.get(KEY_BRIGHTNESS)?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(0f, 1f)
-            ?: PaletteChoice.entries.firstOrNull { it.name == store.get(KEY_PALETTE) }?.let(Brightness::preset)
+
+    /**
+     * Builds before the brightness slider saved one of three named settings instead of a level. The first launch of
+     * this build turns it into the level that draws the same scene and forgets the name; a saved level is kept as it
+     * is, since each level still draws what it did.
+     */
+    private fun migrateOldBrightness() {
+        val old = store.get(KEY_OLD_SCENE) ?: return
+        if (store.get(KEY_BRIGHTNESS) == null) OLD_SCENE_LEVELS[old]?.let { store.put(KEY_BRIGHTNESS, it.toString()) }
+        store.remove(KEY_OLD_SCENE)
+    }
 
     /** The link type last chosen on the connect screen, by name; the screen opens on it next time. */
     var lastTransport: String?
@@ -58,7 +68,7 @@ internal class Settings(private val store: KeyValueStore) {
         set(value) = if (value == null) store.remove(KEY_TRANSPORT) else store.put(KEY_TRANSPORT, value)
 
     var brightness: Float
-        get() = savedBrightness ?: Brightness.preset(PaletteChoice.Standard)
+        get() = savedBrightness ?: Brightness.DEFAULT
         set(value) = store.put(KEY_BRIGHTNESS, value.coerceIn(0f, 1f).toString())
 
     /** Master volume 0..1 before muting; full when nothing valid is saved. */
@@ -109,7 +119,17 @@ internal class Settings(private val store: KeyValueStore) {
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"
         const val KEY_TRANSPORT = "link_kind"
-        const val KEY_PALETTE = "palette"
+
+        /** Where builds before the brightness slider saved their named setting; read once to migrate it. */
+        const val KEY_OLD_SCENE = "palette"
+
+        /** The level each of those names draws the same scene at. */
+        val OLD_SCENE_LEVELS = mapOf(
+            "OledNight" to Brightness.BLACK_UNTIL,
+            "Standard" to Brightness.DEFAULT,
+            "Projector" to 1f,
+        )
+
         const val KEY_BRIGHTNESS = "brightness"
         const val KEY_VOLUME = "volume"
         const val KEY_MUTED = "muted"
