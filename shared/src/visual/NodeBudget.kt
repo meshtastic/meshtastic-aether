@@ -8,9 +8,11 @@ import org.meshtastic.aether.mesh.NodeAllowance
  * frames just drawn: when almost none ran past one and a half refresh periods and the scene is near the allowance, the
  * allowance grows by a quarter; when many did, it drops to just under the orbs on screen, never below the floor.
  *
- * The refresh period is the shortest tenth-percentile frame time seen this session, the vsync a frame hits when it
- * has room, and never longer than a 60 Hz frame: a device that only ever manages 30 fps is slow, not a 30 Hz screen,
- * and stays at the floor.
+ * The refresh period is the display's, when the render loop reports its refresh rate: a 120 Hz phone is judged against
+ * 8.3 ms frames, so the allowance grows only while it holds 120 fps and shrinks once frames fall back to 60. With no
+ * reported rate the period is guessed as the window's tenth-percentile frame time, the vsync a frame hits when it has
+ * room, and never longer than a 60 Hz frame: a device that only ever manages 30 fps is slow, not a 30 Hz screen, and
+ * stays at the floor.
  */
 internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.nodes = it }) {
     private val deltas = LongArray(MAX_FRAMES)
@@ -18,6 +20,7 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
     private var lastNanos = Long.MIN_VALUE
     private var windowStart = Long.MIN_VALUE
     private var allowance = NodeAllowance.FLOOR
+    private var refreshHz = 0f
 
     /** The allowance as last published. */
     val nodes: Int get() = allowance
@@ -27,8 +30,12 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
         lastNanos = Long.MIN_VALUE
     }
 
-    /** Takes a frame drawn at [nowNanos] with [orbs] on screen. */
-    fun record(nowNanos: Long, orbs: Int) {
+    /**
+     * Takes a frame drawn at [nowNanos] with [orbs] on screen, on a display refreshing at [refreshHz], or 0 when the
+     * loop cannot tell.
+     */
+    fun record(nowNanos: Long, orbs: Int, refreshHz: Float = 0f) {
+        this.refreshHz = refreshHz
         val last = lastNanos
         lastNanos = nowNanos
         if (last == Long.MIN_VALUE || nowNanos - last > PAUSE_NANOS) {
@@ -48,7 +55,12 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
     private fun judge(orbs: Int) {
         if (count < MIN_FRAMES) return
         deltas.sort(0, count)
-        val period = deltas[count / TENTH].coerceIn(MIN_PERIOD_NANOS, MAX_PERIOD_NANOS)
+        val hz = refreshHz
+        val period = if (hz in MIN_HZ..MAX_HZ) {
+            (NANOS_PER_SECOND / hz).toLong()
+        } else {
+            deltas[count / TENTH].coerceIn(MIN_PERIOD_NANOS, MAX_PERIOD_NANOS)
+        }
         val late = period * LATE_PERIODS
         var slow = 0
         for (i in 0 until count) if (deltas[i] > late) slow++
@@ -75,6 +87,11 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
         const val MIN_PERIOD_NANOS = 4_000_000L
         const val MAX_PERIOD_NANOS = 16_666_667L
         const val LATE_PERIODS = 1.5
+
+        /** The range of reported refresh rates taken as real; anything outside it falls back to the guess. */
+        const val MIN_HZ = 23f
+        const val MAX_HZ = 250f
+        const val NANOS_PER_SECOND = 1_000_000_000.0
         const val GROW_SHARE = 0.03
         const val SHRINK_SHARE = 0.15
         const val NEAR_FULL = 0.9
