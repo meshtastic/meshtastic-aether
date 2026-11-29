@@ -130,7 +130,8 @@ class ExpressionTest {
         val c = malletComposer(3L, sr)
         c.advance(0, lookahead, moment(0))
         c.onEvent(heard(4242L, atMs = t0 + 100))
-        val notes = c.drive(step, 8).filter { it.voice == Voice.Mallet }.sortedBy { it.atFrame }
+        // A quiet mesh also replays the node from memory in the same voice, softer.
+        val notes = c.drive(step, 8).filter { it.voice == Voice.Mallet && it.velocity != 0.15f }.sortedBy { it.atFrame }
         val m = Motifs.of(4242L)
         assertEquals(m.size, notes.size)
         val band = Ornaments.band(4242L)
@@ -151,28 +152,31 @@ class ExpressionTest {
         assertEquals(14, notes.map { it.node }.toSet().size)
     }
 
+    // Regression: memory loops played every node as a Bell, so a remembered node lost the timbre its packets had.
     @Test
-    fun `memory bells replay fragments of the recent nodes' motifs and carry their node`() {
-        val c = malletComposer(13L, sr)
+    fun `memory loops replay fragments of the recent nodes' motifs in each node's own voice`() {
+        val c = voicedComposer(13L, sr, mapOf(555L to Voice.Glass))
         c.advance(0, lookahead, moment(0))
         c.onEvent(heard(555L, atMs = t0 + 100))
         c.drive(step, 4)
         val chord = c.chord
         val m = Motifs.of(555L)
         val allowed = m.roles.map { Ornaments.pitchHz(it, Ornaments.band(555L), chord, key()) }.toSet()
-        val bells = c.drive(5L * sr, 90).filter { it.voice == Voice.Bell && it.velocity == 0.15f }
-        assertTrue(bells.size >= 4, "only ${bells.size} memory bells")
-        assertTrue(bells.all { it.node == 555L })
-        assertTrue(bells.all { it.pitchHz in allowed }, "a memory bell left the motif")
-        assertTrue(bells.map { it.pitchHz }.toSet().size >= 2, "memory bells never moved")
+        val memory = c.drive(5L * sr, 90).filter { it.velocity == 0.15f }
+        assertTrue(memory.size >= 4, "only ${memory.size} memory notes")
+        assertTrue(memory.all { it.node == 555L })
+        assertTrue(memory.all { it.voice == Voice.Glass }, "a memory note left the node's voice")
+        assertTrue(memory.all { it.pitchHz in allowed }, "a memory note left the motif")
+        assertTrue(memory.map { it.pitchHz }.toSet().size >= 2, "memory notes never moved")
     }
 
     @Test
     fun `an echo through a relay carries the relay's node and the rest the source`() {
-        val c = malletComposer(24L, sr)
-        c.advance(0, lookahead, moment(0))
         val source = 1000L
         val relay = 2000L
+        // The relay sings, so its answer stays out of the Mallet echoes.
+        val c = voicedComposer(24L, sr, mapOf(relay to Voice.Choir))
+        c.advance(0, lookahead, moment(0))
         c.know(source)
         c.know(relay)
         c.onEvent(heard(source, atMs = t0 + 100, hops = 6, relay = (relay and 0xFF).toInt()))
@@ -186,20 +190,26 @@ class ExpressionTest {
     private val near = GeoPoint(45.01, 10.0)
     private val far = GeoPoint(46.0, 11.0)
 
-    private fun answers(notes: List<NoteEvent>, who: Long) = notes.filter { it.voice == Voice.Bell && it.node == who }
+    /** The relay in these tests sings, so its answer stands apart from the packet's Mallet notes and their echoes. */
+    private val relay = 3L
+    private val relayByte = (relay and 0xFF).toInt()
+
+    private fun answers(notes: List<NoteEvent>, who: Long) = notes.filter { it.voice == Voice.Choir && it.node == who }
+
+    private fun answering(seed: Long = 5L) = voicedComposer(seed, sr, mapOf(relay to Voice.Choir, 2L to Voice.Choir))
 
     @Test
-    fun `the nearest known node answers a packet a third or fifth up two to four seconds later`() {
-        val c = malletComposer(5L, sr)
+    fun `the relay that carried a packet answers it in its own voice a third or fifth up two to four seconds later`() {
+        val c = answering()
         c.advance(0, lookahead, moment(0))
         c.know(1L, home)
-        c.know(2L, far)
-        c.know(3L, near)
-        c.onEvent(heard(1L, atMs = t0 + 100))
+        c.know(2L, near)
+        c.know(relay, far)
+        c.onEvent(heard(1L, atMs = t0 + 100, hops = 1, relay = relayByte))
         val notes = c.drive(step, 12)
-        val reply = answers(notes, 3L)
+        val reply = answers(notes, relay)
         assertEquals(1, reply.size)
-        assertTrue(answers(notes, 2L).isEmpty(), "the far node answered")
+        assertTrue(answers(notes, 2L).isEmpty(), "a node that did not relay the packet answered")
         val first = notes.filter { it.voice == Voice.Mallet }.minOf { it.atFrame }
         val wait = (reply[0].atFrame - first) / sr.toDouble()
         assertTrue(wait in 2.0..4.0, "answer after $wait s")
@@ -212,33 +222,29 @@ class ExpressionTest {
 
     @Test
     fun `answers come at most once every twenty seconds`() {
-        val c = malletComposer(5L, sr)
+        val c = answering()
         c.advance(0, lookahead, moment(0))
         c.know(1L, home)
-        c.know(3L, near)
-        c.onEvent(heard(1L, atMs = t0 + 100))
-        c.onEvent(heard(1L, atMs = t0 + 7_000))
-        c.onEvent(heard(1L, atMs = t0 + 14_000))
-        val early = answers(c.drive(step, 22), 3L)
+        c.know(relay, near)
+        c.onEvent(heard(1L, atMs = t0 + 100, hops = 1, relay = relayByte))
+        c.onEvent(heard(1L, atMs = t0 + 7_000, hops = 1, relay = relayByte))
+        c.onEvent(heard(1L, atMs = t0 + 14_000, hops = 1, relay = relayByte))
+        val early = answers(c.drive(step, 22), relay)
         assertEquals(1, early.size)
-        c.onEvent(heard(1L, atMs = t0 + 40_000))
-        val later = answers(c.drive(22L * sr, 30), 3L)
+        c.onEvent(heard(1L, atMs = t0 + 40_000, hops = 1, relay = relayByte))
+        val later = answers(c.drive(22L * sr, 30), relay)
         assertEquals(1, later.size)
     }
 
+    // Regression: the nearest node on the map answered, though nothing says it heard the packet.
     @Test
-    fun `with no positions the resolved relay answers and with no neighbor nobody does`() {
-        val relay = 2000L
-        val c = malletComposer(5L, sr)
+    fun `with no resolved relay nobody answers even a neighbor next door`() {
+        val c = answering()
         c.advance(0, lookahead, moment(0))
-        c.know(1L)
-        c.know(relay)
-        c.onEvent(heard(1L, atMs = t0 + 100, relay = (relay and 0xFF).toInt()))
-        assertEquals(1, answers(c.drive(step, 12), relay).filter { it.velocity == 0.3f }.size)
-        val alone = malletComposer(5L, sr)
-        alone.advance(0, lookahead, moment(0))
-        alone.onEvent(heard(1L, atMs = t0 + 100))
-        assertTrue(alone.drive(step, 12).none { it.voice == Voice.Bell && it.velocity == 0.3f })
+        c.know(1L, home)
+        c.know(relay, near)
+        c.onEvent(heard(1L, atMs = t0 + 100))
+        assertTrue(answers(c.drive(step, 12), relay).isEmpty())
     }
 
     private fun chimes(notes: List<NoteEvent>, key: Double) = notes.filter {
