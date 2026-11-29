@@ -29,6 +29,7 @@ import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.ControlEvent
+import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicStatus
 import org.meshtastic.aether.music.NoteEvent
@@ -134,6 +135,9 @@ class AmbientEngine(
     private val openMidi = options.midi
 
     @Volatile private var midi: MidiLiveOutput? = null
+
+    /** The composer whose notes MIDI last took; another means the genre changed and its tempo ends. */
+    private var midiComposer: MusicComposer? = null
 
     @Volatile private var builtInSilent = false
     private val midiMutesBuiltIn = options.midiMutesBuiltIn
@@ -377,6 +381,10 @@ class AmbientEngine(
         if (builtInSynth) deck.schedule(out, leaving)
         midi?.let {
             it.gain = Float.fromBits(gainBits.load())
+            if (composer !== midiComposer) {
+                if (midiComposer != null) it.endTempo()
+                midiComposer = composer
+            }
             it.schedule(out)
             it.pump(renderedNow, sink.playbackTimestamp())
         }

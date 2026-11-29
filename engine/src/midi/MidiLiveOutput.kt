@@ -20,7 +20,7 @@ private const val NANOS_PER_MILLI = 1_000_000L
 class MidiLiveOutput(
     private val output: MidiOutput,
     sampleRate: Int,
-    config: MidiConfig = MidiConfig(dispatchAheadSeconds = LIVE_AHEAD_SECONDS),
+    config: MidiConfig = MidiConfig(dispatchAheadSeconds = LIVE_AHEAD_SECONDS, clock = true),
     private val latencyNanos: Long = 0L,
 ) : NoteSink {
     private val mapper = MidiMapper(sampleRate, config)
@@ -39,12 +39,18 @@ class MidiLiveOutput(
         if (gain > 0f) mapper.schedule(output) else mapper.scheduleTextures(output)
     }
 
+    /** The genre changed: the old genre's timing clock stops until the new one sends a tempo. */
+    fun endTempo() = mapper.endTempo()
+
     /** Anchors the clock on [played] and sends every message due up to the horizon behind [renderedTo]. */
     fun pump(renderedTo: Long, played: FrameTime?) {
         played?.let(clock::anchor)
         if (!clock.anchored) return
         drained = renderedTo - behind
-        val send = { e: MidiEvent -> output.send(e.data, clock.nanosAt(e.frame) + latencyNanos) }
+        // A tempo meta event belongs in a file; the port gets the tempo as timing clock.
+        val send = { e: MidiEvent ->
+            if (!e.isMeta) output.send(e.data, clock.nanosAt(e.frame) + latencyNanos)
+        }
         if (gain <= 0f) {
             if (!silent) mapper.silence(drained, send)
             silent = true
@@ -59,7 +65,9 @@ class MidiLiveOutput(
     /** Drops what is queued, ends every note the port was sent, centres the bends and releases the port. */
     fun close() {
         output.cancel()
-        if (drained != Long.MIN_VALUE) mapper.silence(drained) { e -> output.send(e.data, Long.MIN_VALUE) }
+        if (drained != Long.MIN_VALUE) {
+            mapper.silence(drained) { e -> if (!e.isMeta) output.send(e.data, Long.MIN_VALUE) }
+        }
         output.close()
     }
 }
@@ -75,6 +83,10 @@ fun openLiveOutput(name: String, sampleRate: Int, choice: MidiChoice = MidiChoic
         return null
     }
     Log.i(TAG, "playing to ${output.name}")
-    val config = MidiConfig(dispatchAheadSeconds = LIVE_AHEAD_SECONDS, releaseAllowanceSeconds = choice.releaseSeconds)
+    val config = MidiConfig(
+        dispatchAheadSeconds = LIVE_AHEAD_SECONDS,
+        releaseAllowanceSeconds = choice.releaseSeconds,
+        clock = true,
+    )
     return MidiLiveOutput(output, sampleRate, config, choice.latencyMillis * NANOS_PER_MILLI)
 }

@@ -1,5 +1,7 @@
 package org.meshtastic.aether.midi
 
+import kotlin.math.roundToLong
+
 private const val TICKS_PER_QUARTER = 960
 private const val MICROS_PER_QUARTER = 500_000
 private const val MICROS_PER_SECOND = 1_000_000L
@@ -13,6 +15,7 @@ private const val META_END = 0x2F
 private const val TEMPO_BYTES = 3
 private const val HEADER_LENGTH = 6
 private const val INT_BYTES = 4
+private const val TIMING_CLOCK = 0xF8
 
 /** A growable byte buffer: the common standard library has no stream to write into. */
 private class Bytes {
@@ -40,13 +43,18 @@ private class Bytes {
 
 /**
  * A Standard MIDI File of the mapper's output: format 0 for one part, format 1 with one track per part. The file runs
- * at 960 ticks per quarter at 120 bpm, so a tick is 1/1920 s, exactly 25 frames at 48 kHz. The parts share channel
+ * at 960 ticks per quarter at 120 bpm, so a tick is 1/1920 s, exactly 25 frames at 48 kHz, until a genre's tempo meta
+ * event arrives: from its frame the ticks follow that tempo, so a DAW's bars line up with the genre's. Timing clock is
+ * left out, since a file carries tempo instead. The parts share channel
  * numbers and each sets its own bends, so each track must play on its own output: a player that sends both tracks to
  * one output mistunes the second part's notes.
  */
 class StandardMidiFile(private val sampleRate: Int, private val parts: Int) {
     private val tracks = List(parts) { Bytes() }
     private val lastTick = LongArray(parts)
+    private var baseFrame = 0L
+    private var baseTick = 0L
+    private var framesPerTick = framesPerTick(MICROS_PER_QUARTER.toLong())
 
     init {
         tracks[0].apply {
@@ -60,7 +68,18 @@ class StandardMidiFile(private val sampleRate: Int, private val parts: Int) {
 
     /** Appends [event]; events must come in non-decreasing frame order, and a frame before 0 is written at 0. */
     fun add(event: MidiEvent) {
-        val tick = maxOf(0L, tickOf(event.frame))
+        val d = event.data
+        if (d.size == 1 && (d[0].toInt() and BYTE_MASK) == TIMING_CLOCK) return
+        val exact = tickOf(event.frame)
+        if (d.size == TEMPO_BYTES * 2 && (d[0].toInt() and BYTE_MASK) == META && d[1].toInt() == META_TEMPO) {
+            baseFrame = event.frame
+            baseTick = exact
+            val micros = (0 until TEMPO_BYTES).fold(0L) { acc, i ->
+                (acc shl Byte.SIZE_BITS) or (d[TEMPO_BYTES + i].toLong() and BYTE_MASK.toLong())
+            }
+            framesPerTick = framesPerTick(micros)
+        }
+        val tick = maxOf(0L, exact)
         val track = tracks[event.part]
         varLength(track, tick - lastTick[event.part])
         lastTick[event.part] = tick
@@ -68,7 +87,10 @@ class StandardMidiFile(private val sampleRate: Int, private val parts: Int) {
     }
 
     private fun tickOf(frame: Long): Long =
-        (frame * TICKS_PER_SECOND + sampleRate / 2) / sampleRate
+        baseTick + ((frame - baseFrame) / framesPerTick).roundToLong()
+
+    private fun framesPerTick(microsPerQuarter: Long): Double =
+        microsPerQuarter.toDouble() * sampleRate / (TICKS_PER_QUARTER * MICROS_PER_SECOND)
 
     /** The file: the header chunk, then each track chunk closed by its end-of-track event. */
     fun bytes(): ByteArray {
