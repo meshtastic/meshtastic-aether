@@ -147,12 +147,20 @@ class MainActivity : ComponentActivity() {
 /**
  * The desktop flags, from intent extras, so a TV with no keyboard can be started from adb:
  * `am start -n org.meshtastic.aether/.MainActivity --es tcp host:port` (also `--es serial <port>`, `--ez demo true`, `--ez replay true`,
- * `--es look oled`, `--ez ask true`, `--es log_level debug`). A deep link's URI comes along as it would on the desktop command line.
+ * `--es look oled`, `--ez ask true`, `--es log_level debug`, `--es mqtt <broker>` or `--ez mqtt true` for the public broker, with
+ * `--es mqtt_topic msh/US`). A deep link's URI comes along as it would on the desktop command line.
  */
 internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = buildList {
     intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { add(it) }
     intent?.getStringExtra("tcp")?.let { add("--tcp"); add(it) }
     intent?.getStringExtra("serial")?.let { add("--serial"); add(it) }
+    val mqtt = intent?.getStringExtra("mqtt")
+    if (mqtt != null) {
+        add("--mqtt"); add(mqtt)
+    } else if (intent?.getBooleanExtra("mqtt", false) == true) {
+        add("--mqtt")
+    }
+    intent?.getStringExtra("mqtt_topic")?.let { add("--mqtt-topic"); add(it) }
     intent?.getStringExtra("look")?.let { add("--look"); add(it) }
     intent?.getStringExtra("log_level")?.let { add("--log-level"); add(it) }
     intent?.getStringExtra("genre")?.let { add("--genre"); add(it) }

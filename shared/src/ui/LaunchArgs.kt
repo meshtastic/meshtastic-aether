@@ -46,12 +46,13 @@ fun resolveBrightness(flag: PaletteChoice?, saved: Float?, fullscreenLaunch: Boo
 
 /**
  * `--demo` starts the demo, `--serial PORT` opens a USB serial radio, `--tcp host[:port]` connects at launch (port
- * defaults to the phone API's 4403), `--replay` loops the bundled capture, `--fullscreen` opens fullscreen,
- * `--look standard|projector|oled` picks the look, `--ask` ignores the saved link and any `--demo`, `--replay` or
- * `--tcp` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name is or contains NAME,
- * `--log-level debug|info|warn|error` overrides the build's log level. A bad `--tcp`, `--look` or `--log-level` value
- * is an error to show, not a choice. A deep link ([parseDeepLink]) among the arguments shows the connect screen, as
- * `--ask` does; [launchPrompt] reads the connection it asks about.
+ * defaults to the phone API's 4403), `--mqtt [BROKER]` listens to an MQTT broker (the public one when no broker
+ * follows) under `--mqtt-topic ROOT` (`msh/US` by default), `--replay` loops the bundled capture, `--fullscreen` opens
+ * fullscreen, `--look standard|projector|oled` picks the look, `--ask` ignores the saved link and any `--demo`,
+ * `--replay`, `--tcp` or `--mqtt` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name
+ * is or contains NAME, `--log-level debug|info|warn|error` overrides the build's log level. A bad `--tcp`, `--mqtt`,
+ * `--look` or `--log-level` value is an error to show, not a choice. A deep link ([parseDeepLink]) among the arguments
+ * shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val fullscreen = "--fullscreen" in args
@@ -84,13 +85,17 @@ private fun valueAfter(args: Array<String>, flag: String): String? {
     return if (at >= 0) args.getOrNull(at + 1).orEmpty() else null
 }
 
-/** `--serial` wins over `--tcp`, which wins over `--demo` and then `--replay`. */
+/** `--serial` wins over `--tcp`, then `--mqtt`, `--demo` and `--replay`. */
 private fun launchLink(args: Array<String>): LaunchLink {
     val serial = valueAfter(args, "--serial")
     val tcp = valueAfter(args, "--tcp")
     return when {
         serial != null -> serialLink(serial.trim())
         tcp != null -> tcpLink(tcp)
+        "--mqtt" in args -> {
+            val broker = valueAfter(args, "--mqtt")?.trim()?.takeUnless { it.isEmpty() || it.startsWith("--") }
+            mqttLaunchLink(broker, valueAfter(args, "--mqtt-topic")).let { (link, error) -> LaunchLink(link, error) }
+        }
         "--demo" in args -> LaunchLink(LinkChoice.Demo, null)
         "--replay" in args -> LaunchLink(LinkChoice.Replay, null)
         else -> LaunchLink(null, null)

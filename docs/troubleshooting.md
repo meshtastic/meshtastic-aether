@@ -28,4 +28,4 @@ adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aethe
 adb logcat -s MeshtasticAether
 ```
 
-A transport is picked the same way as at launch, with `am start -n org.meshtastic.aether.snapshot/org.meshtastic.aether.MainActivity --es tcp host:port` (or `--ez demo true`). A snapshot stays an optimized, non-debuggable build, since a debuggable one runs several times slower on a TV.
+A transport is picked the same way as at launch, with `am start -n org.meshtastic.aether.snapshot/org.meshtastic.aether.MainActivity --es tcp host:port` (or `--ez demo true`, or `--ez mqtt true` for the public MQTT broker). A snapshot stays an optimized, non-debuggable build, since a debuggable one runs several times slower on a TV.
