@@ -21,6 +21,17 @@ class NodeWindowTest {
         assertEquals(1, w.admit(heard(1), 20).size, "members still pass")
     }
 
+    // Regression: with a 15 minute idle time a full window heard nothing new for a quarter hour.
+    @Test
+    fun `a full window gives a new talker the place of a member silent for two minutes`() {
+        val w = NodeWindow(capacity = { 1 }, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1), 0)
+        assertTrue(w.admit(heard(2), 60_000).isEmpty(), "a minute of silence is not idle")
+        val out = w.admit(heard(2), NodeWindow.IDLE_MILLIS)
+        assertIs<MeshEvent.NodeGone>(out.first())
+        assertEquals(1L, (out.first() as MeshEvent.NodeGone).node)
+    }
+
     // The renderer's measured allowance moves the capacity while the window runs.
     @Test
     fun `a capacity that grows lets more in and one that shrinks lets no member go`() {
