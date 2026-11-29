@@ -29,12 +29,34 @@ internal class MqttMapper(keys: List<ByteArray> = listOf(ChannelKeys.DEFAULT)) {
         val kind = topicKind(topic)
         val envelope = kind?.let { decodeOrNull(ServiceEnvelope.ADAPTER, payload) }
         val raw = envelope?.packet?.takeIf { it.from != 0 }
-        return when {
-            kind == null || envelope == null || raw == null -> emptyList()
+        val events = when {
+            kind == null || envelope == null || raw == null -> return emptyList()
             !recent.firstSighting(raw.from.toNodeNum(), raw.id.toNodeNum()) -> copyFacts(kind, raw, nowMillis)
             kind == TopicKind.Map -> listOfNotNull(mapReport(decrypt(raw, envelope.channel_id), nowMillis))
             else -> packetEvents(decrypt(raw, envelope.channel_id), nowMillis)
         }
+        val hearing = if (kind == TopicKind.Encrypted) hearing(raw, envelope.gateway_id, nowMillis) else null
+        return if (hearing == null) events else events + hearing
+    }
+
+    /**
+     * Who the gateway [gatewayId] heard over the air when it published [p]: the origin when the packet took no hops,
+     * else the last relay when its byte names one known node. Every gateway's copy counts, the duplicates too, since
+     * each is a separate hearing. Null for a packet the gateway's node took from MQTT itself, its own packets, and an
+     * unknown or ambiguous relay.
+     */
+    private fun hearing(p: MeshPacket, gatewayId: String, nowMillis: Long): MeshEvent.Hearing? {
+        val gateway = gatewayNode(gatewayId)?.takeIf { !p.via_mqtt && it != p.from.toNodeNum() } ?: return null
+        val speaker = speakerTo(p, gateway)
+        val snr = if (p.rx_snr == 0f && (p.rx_rssi ?: 0) == 0) null else p.rx_snr
+        return speaker?.let { MeshEvent.Hearing(it, gateway, snr, nowMillis) }
+    }
+
+    /** The node [listener] took [p] from: its origin at hop 0, else the one known node its relay byte names. */
+    private fun speakerTo(p: MeshPacket, listener: Long): Long? {
+        val from = p.from.toNodeNum()
+        val hops = if (p.hop_start == 0) null else (p.hop_start - p.hop_limit).coerceAtLeast(0)
+        return if (hops == 0) from else resolveRelay(nodes.known, p.relay_node.toNodeNum().lowByte(), from, listener)
     }
 
     /**
@@ -187,6 +209,9 @@ private data class NodeFacts(
 private class NodeBook(private val capacity: Int) {
     private val facts = LinkedHashMap<Long, NodeFacts>()
 
+    /** Every node remembered. */
+    val known: Collection<Long> get() = facts.keys
+
     /** A NodeSeen for a node heard for the first time with nothing to say about it yet; null for a known node. */
     fun firstHeard(node: Long, nowMillis: Long): MeshEvent.NodeSeen? {
         if (touch(node) != null) return null
@@ -238,6 +263,15 @@ private class NodeBook(private val capacity: Int) {
         if (facts.size > capacity) facts.remove(facts.keys.first())
     }
 }
+
+/** A gateway id as MQTT spells it, `!` and eight hex digits, as a node number; null for anything else. */
+internal fun gatewayNode(id: String): Long? {
+    if (id.length != GATEWAY_ID_LENGTH || id[0] != '!') return null
+    return id.substring(1).toLongOrNull(HEX)?.takeIf { it != 0L && it != BROADCAST_NUM }
+}
+
+private const val GATEWAY_ID_LENGTH = 9
+private const val HEX = 16
 
 private fun nameOf(long: String, short: String): String? =
     long.takeIf { it.isNotBlank() } ?: short.takeIf { it.isNotBlank() }
