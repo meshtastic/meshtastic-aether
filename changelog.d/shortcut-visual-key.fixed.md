@@ -1,0 +1,1 @@
+- The HUD's shortcut line lists V for the visual list.
