@@ -1,0 +1,17 @@
+# Constellation: a draft second visual. Fixed points of light on a night sky, placed by bearing and distance around
+# our node and joined by faint lines, filled into the display list in visual-api. No Compose, so any host draws it.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+dependencies:
+  - //visual-api: exported
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it
