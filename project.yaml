@@ -13,6 +13,7 @@ modules:
   - shared
   - tools
   - visual-ambient
+  - visual-constellation
   - visual-api
   - webApp
 
