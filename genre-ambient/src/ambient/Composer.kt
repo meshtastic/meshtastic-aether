@@ -8,7 +8,6 @@ import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.Chord
 import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.Day
-import org.meshtastic.aether.music.FactorOracle
 import org.meshtastic.aether.music.Harmony
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicComposer
@@ -63,11 +62,10 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
     private val textLull = TextLull()
     private val nodes = NodeRegistry()
     private val motifs = MotifMemory()
-    private val oracle = FactorOracle()
     private val traits = TraitBook()
     private val voicing =
         PacketVoicing(score, traits, nodes) { node, role, hardware -> voicePicker(node, role, hardware) }
-    private val loops = Loops(score, rng, nodes, motifs, oracle, voicing::voiceOf)
+    private val loops = Loops(score, rng, nodes, motifs, voicing::voiceOf)
     private val weather = WeatherGestures(score, mood, nodes)
     private val sessionVoices = SessionVoices(score, mood, nodes)
     private val bed = Bed(score, rng, sessionVoices, TextureMixer(score, weather))
@@ -76,7 +74,6 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         rng,
         nodes,
         motifs,
-        oracle,
         voicing,
     )
     private val meshPhrases = MeshPhrases(score, mood, nodes)

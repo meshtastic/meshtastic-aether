@@ -1,5 +1,9 @@
 package org.meshtastic.aether.music
 
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sqrt
+
 /** SplitMix64: small, seedable and identical on every target. */
 class Rng(seed: Long) {
     private var state = seed
@@ -50,16 +54,18 @@ class Rng(seed: Long) {
 }
 
 /**
- * Voss-McCartney 1/f (pink noise) generator: sums [octaves] uniform streams updated on binary bit flips, producing
- * locally correlated yet globally drifting contours in [0, 1) with no per-call allocation.
+ * Voss-McCartney 1/f (pink noise) generator: sums [octaves] uniform streams updated on binary bit flips, then maps
+ * the Irwin-Hall sum through a normal CDF so its marginal distribution is uniform on [0, 1) (every discrete bucket
+ * appears equally often) while keeping 1/f correlation across steps, with no per-call allocation.
  */
 class PinkNoise(seed: Long, private val octaves: Int = DEFAULT_OCTAVES) {
     private val rng = Rng(seed)
     private val rows = DoubleArray(octaves) { rng.nextDouble() }
     private var runningSum = rows.sum()
     private var counter = 0L
+    private val invSigmaSqrt2 = sqrt(6.0 / octaves)
 
-    /** Next 1/f sample in [0, 1). */
+    /** Next 1/f sample with uniform marginal in [0, 1). */
     fun nextDouble(): Double {
         counter++
         var diff = counter xor (counter - 1L)
@@ -73,18 +79,35 @@ class PinkNoise(seed: Long, private val octaves: Int = DEFAULT_OCTAVES) {
             diff = diff ushr 1
             k++
         }
-        return (runningSum / octaves).coerceIn(0.0, 1.0 - EPSILON)
+        val z = (runningSum - octaves * HALF) * invSigmaSqrt2
+        val u = HALF * (1.0 + erf(z))
+        return u.coerceIn(0.0, 1.0 - EPSILON)
     }
 
     /** Next 1/f sample centered in [-0.5, 0.5). */
     fun centered(): Double = nextDouble() - HALF
 
-    /** Next 1/f integer in [0, bound). */
+    /** Next 1/f integer in [0, bound), visiting every bucket evenly over time. */
     fun nextInt(bound: Int): Int = (nextDouble() * bound).toInt().coerceIn(0, bound - 1)
+
+    /** Abramowitz & Stegun 7.1.26 rational approximation to erf(x), max error 1.5e-7. */
+    private fun erf(x: Double): Double {
+        val sign = if (x < 0.0) -1.0 else 1.0
+        val ax = abs(x)
+        val t = 1.0 / (1.0 + ERF_P * ax)
+        val poly = ((((ERF_A5 * t + ERF_A4) * t + ERF_A3) * t + ERF_A2) * t + ERF_A1) * t
+        return sign * (1.0 - poly * exp(-ax * ax))
+    }
 
     companion object {
         const val DEFAULT_OCTAVES = 8
         private const val HALF = 0.5
         private const val EPSILON = 1e-12
+        private const val ERF_P = 0.3275911
+        private const val ERF_A1 = 0.254829592
+        private const val ERF_A2 = -0.284496736
+        private const val ERF_A3 = 1.421413741
+        private const val ERF_A4 = -1.453152027
+        private const val ERF_A5 = 1.061405429
     }
 }

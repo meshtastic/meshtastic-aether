@@ -2,11 +2,9 @@ package org.meshtastic.aether.ambient
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Chord
-import org.meshtastic.aether.music.FactorOracle
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
-import org.meshtastic.aether.music.OracleEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Tempo
@@ -27,7 +25,6 @@ private const val CONTOUR_SHAPES = 3
 private const val CONTOUR_SALT = 0xC047042L
 private const val ARCH_DIP = 0.25f
 private const val SWELL_FLOOR = 0.72f
-private const val ORACLE_DEFAULT_GAP = 0.75
 private const val MIN_TWIN_CENTS = 1.0
 private const val MQTT_SHIMMER_LENGTH_SCALE = 2L
 private const val MQTT_SHIMMER_SEND = 0.9f
@@ -64,7 +61,6 @@ internal class PacketPhrases(
     private val rng: Rng,
     private val nodes: NodeRegistry,
     private val motifs: MotifMemory,
-    private val oracle: FactorOracle,
     private val voicing: PacketVoicing,
 ) {
     private val pending = ArrayDeque<Queued>()
@@ -160,7 +156,6 @@ internal class PacketPhrases(
             place(sound, start, pitch, sound.velocity, deadline)?.let { Placed(it, it, 0L) }
         }
         if (placed == null) return
-        oracle.add(OracleEvent(Ornaments.role(e.from), sound.band, sound.voice, ORACLE_DEFAULT_GAP, e.from))
         mqttShimmer(sound, placed.firstAt, pitch)
         echoes(e, sound, pitch, placed, deadline)
         answer(e, start, chord)

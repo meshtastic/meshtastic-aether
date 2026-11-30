@@ -128,8 +128,8 @@ internal class Bed(
     /**
      * The pad's chord tones. On a new chord the voices that move enter [staggered], one after another; every tone that
      * holds its pitch strikes at the tick, where its predecessor ends, so the synth carries it on without a dip. On
-     * roughly 40% of chord changes one moving inner voice holds its previous pitch briefly as a suspension before
-     * resolving into the new chord tone.
+     * half of chord changes one moving inner voice holds its previous pitch briefly as a suspension before resolving
+     * into the new chord tone.
      */
     private fun playPads(at: Long, day: DayState, staggered: Boolean) {
         val tones = score.chord.voiceSemitones

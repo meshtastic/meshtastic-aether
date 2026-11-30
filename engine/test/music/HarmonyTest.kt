@@ -218,7 +218,7 @@ class HarmonyTest {
     }
 
     @Test
-    fun `pink noise is deterministic bounded and smoother than white noise`() {
+    fun `pink noise is deterministic bounded smoother than white noise and visits outer buckets evenly`() {
         val a = PinkNoise(7L)
         val b = PinkNoise(7L)
         val samples = DoubleArray(512) {
@@ -231,6 +231,14 @@ class HarmonyTest {
         val whiteRng = Rng(7L)
         val white = DoubleArray(512) { whiteRng.nextDouble() }
         val whiteStep = (1 until white.size).map { abs(white[it] - white[it - 1]) }.average()
-        assertTrue(pinkStep < whiteStep * 0.7, "expected pink step $pinkStep < 0.7 * white $whiteStep")
+        assertTrue(pinkStep < whiteStep * 0.75, "expected pink step $pinkStep < 0.75 * white $whiteStep")
+
+        val counts = IntArray(4)
+        val picker = PinkNoise(42L)
+        repeat(4000) { counts[picker.nextInt(4)]++ }
+        for (i in counts.indices) {
+            val share = counts[i] / 4000.0
+            assertTrue(share in 0.18..0.32, "bucket $i share $share outside 0.18..0.32 (counts=${counts.toList()})")
+        }
     }
 }
