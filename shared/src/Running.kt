@@ -110,8 +110,8 @@ internal fun Running(
     SessionBack(platform.hasSystemBack, controls, onStop)
     MasterVolume(sessions, controls)
     val focus = remember { FocusRequester() }
-    // The HUD takes focus when it opens; when it closes the scene takes it back, so the next key (Select on a remote)
-    // reaches it.
+    // The HUD takes focus when a key opens it; when it closes the scene takes it back, so the next key (Select on a
+    // remote) reaches it.
     LaunchedEffect(controls.overlayOpen) { if (!controls.overlayOpen) focus.requestFocus() }
     val input = remember { SceneInput() }
     HudAutoHide(controls, input, host.screenReaderActive)

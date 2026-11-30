@@ -124,7 +124,7 @@ internal fun Modifier.scenePointer(controls: Controls, input: SceneInput): Modif
             }
         }
     }
-    .pointerInput(Unit) { detectTapGestures { controls.overlayOpen = !controls.overlayOpen } }
+    .pointerInput(Unit) { detectTapGestures { controls.togglePointer() } }
 
 /**
  * The scene as a screen reader sees it: a button whose click shows or hides the HUD, the same as a tap, and whose
@@ -137,6 +137,7 @@ internal fun Modifier.sceneSemantics(controls: Controls, status: String?): Modif
     if (status != null) stateDescription = status
     liveRegion = LiveRegionMode.Polite
     onClick(label = if (controls.overlayOpen) "Hide controls" else "Show controls") {
+        controls.focusOnOpen = true
         controls.overlayOpen = !controls.overlayOpen
         true
     }
