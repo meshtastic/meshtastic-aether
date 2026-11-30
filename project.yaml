@@ -12,6 +12,7 @@ modules:
   - plugins/detekt
   - shared
   - tools
+  - visual-api
   - webApp
 
 plugins:
