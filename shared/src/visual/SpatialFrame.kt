@@ -91,13 +91,16 @@ object SpatialLayout {
     }
 
     /** Writes where [o] stands this frame into [out]; returns its layout radius. */
-    internal fun placeOrb(scene: SceneModel, o: Orb, out: FloatArray): Double = place(
-        o.shownX + o.phOx + scene.driftX(o.node),
-        o.shownY + o.phOy + scene.driftY(o.node),
-        o.shownZ + o.zOffset + scene.driftZ(o.node),
-        scene.cloudBreath,
-        out,
-    )
+    internal fun placeOrb(scene: SceneModel, o: Orb, out: FloatArray): Double {
+        val pl = scene.look.place(o)
+        return place(
+            pl.shownX + pl.phOx + scene.driftX(o.node),
+            pl.shownY + pl.phOy + scene.driftY(o.node),
+            pl.shownZ + pl.zOffset + scene.driftZ(o.node),
+            scene.cloudBreath,
+            out,
+        )
+    }
 }
 
 /**
@@ -135,14 +138,14 @@ class SpatialFrame internal constructor() {
     internal fun fill(scene: SceneModel, light: SceneLight, tSeconds: Double) {
         space.begin(scene)
         emitter.emit(scene, light, tSeconds, space, list)
-        background[0] = list.top.red
-        background[1] = list.top.green
-        background[2] = list.top.blue
+        background[0] = DisplayList.red(list.top)
+        background[1] = DisplayList.green(list.top)
+        background[2] = DisplayList.blue(list.top)
     }
 
     companion object {
-        const val SPRITE_STRIDE = 9
-        const val LINE_STRIDE = 7
+        const val SPRITE_STRIDE = DisplayList.SPRITE_STRIDE
+        const val LINE_STRIDE = DisplayList.LINE_STRIDE
 
         // Offsets into a sprite after its x, y, z.
         const val SPRITE_RADIUS = 3
@@ -158,7 +161,7 @@ class SpatialFrame internal constructor() {
         const val LINE_BLUE = 5
         const val LINE_ALPHA = 6
 
-        const val RING_STRIDE = 10
+        const val RING_STRIDE = DisplayList.RING_STRIDE
 
         // Offsets into a ring after its centre's x, y, z.
         const val RING_RADIUS = 3

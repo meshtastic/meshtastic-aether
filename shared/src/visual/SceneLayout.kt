@@ -31,8 +31,8 @@ private const val CENTERED_EPSILON = 1e-9
  * true bearings with a percentile distance fit, seeded places for nodes with no position, then orbs kept apart in
  * screen terms.
  */
-internal class SceneLayout {
-    private val placement = ArrayList<Orb>()
+internal class SceneLayout(private val look: AmbientLook) {
+    private val placement = ArrayList<OrbPlace>()
     private val grid = SeparationGrid()
     private var aspect = 1.0
     private var separation = SceneModel.MIN_SEPARATION
@@ -40,12 +40,16 @@ internal class SceneLayout {
     fun layout(orbs: Collection<Orb>, origin: GeoPoint?, aspect: Double) {
         this.aspect = aspect
         val ref = origin ?: centroid(orbs)
-        val placed = ArrayList<Orb>()
+        val placed = ArrayList<OrbPlace>()
         val radii = ArrayList<Double>()
-        for (orb in orbs) {
-            val pos = orb.position
+        val list = placement
+        list.clear()
+        for (o in orbs) {
+            val orb = look.place(o)
+            list += orb
+            val pos = o.position
             if (pos == null || ref == null) {
-                val seeded = SceneModel.seededPosition(orb.node)
+                val seeded = SceneModel.seededPosition(o.node)
                 orb.x = seeded.first
                 orb.y = seeded.second
             } else {
@@ -58,10 +62,10 @@ internal class SceneLayout {
             }
         }
         if (placed.isNotEmpty()) fitToDisc(placed, SceneModel.fitRadius(radii))
-        separate(orbs)
+        separate()
     }
 
-    private fun fitToDisc(placed: List<Orb>, fit: Double) {
+    private fun fitToDisc(placed: List<OrbPlace>, fit: Double) {
         for (orb in placed) {
             val r = hypot(orb.x, orb.y)
             if (r < CENTERED_EPSILON) {
@@ -80,11 +84,9 @@ internal class SceneLayout {
      * in node order, along a golden-angle spiral to the nearest free place inside the unit ellipse; orbs that are apart
      * stay put.
      */
-    private fun separate(orbs: Collection<Orb>) {
+    private fun separate() {
         val list = placement
-        list.clear()
-        list.addAll(orbs)
-        list.sortBy { it.node }
+        list.sortBy { it.orb.node }
         separation = separationFor(list.size, aspect)
         grid.reset(list.size, aspect, separation)
         for (i in list.indices) {
@@ -93,7 +95,7 @@ internal class SceneLayout {
             grid.add(i, o.x, o.y)
         }
         for (o in list) {
-            o.z = SceneModel.depthFor(o.node, o.x * o.x + o.y * o.y)
+            o.z = SceneModel.depthFor(o.orb.node, o.x * o.x + o.y * o.y)
             if (!o.placed) {
                 o.shownX = o.x
                 o.shownY = o.y
@@ -103,7 +105,7 @@ internal class SceneLayout {
         }
     }
 
-    private fun moveToFreePlace(list: List<Orb>, o: Orb) {
+    private fun moveToFreePlace(list: List<OrbPlace>, o: OrbPlace) {
         val shrink = SceneModel.MIN_SEPARATION / separation
         for (k in 1..ceil(SPIRAL_STEPS * shrink * shrink).toInt()) {
             val r = separation * sqrt(k.toDouble()) * SPIRAL_STEP_FRACTION
@@ -119,7 +121,7 @@ internal class SceneLayout {
     }
 
     /** Whether no orb already placed lies within [separation] of ([x], [y]) in screen terms. */
-    private fun isFree(list: List<Orb>, x: Double, y: Double): Boolean = grid.none(x, y) { j ->
+    private fun isFree(list: List<OrbPlace>, x: Double, y: Double): Boolean = grid.none(x, y) { j ->
         val dx = (list[j].x - x) * aspect
         val dy = list[j].y - y
         dx * dx + dy * dy < separation * separation

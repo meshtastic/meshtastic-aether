@@ -19,7 +19,7 @@ import kotlin.math.sin
  *   freshness, so linked nodes lean together;
  * - a packet kicks its node (see [kick]) and the spring to its ring eases it back.
  *
- * Per-orb state lives on [Orb]; the field itself is stateless, so a step is a pure function of that state and its
+ * Per-orb state lives on [OrbPlace]; the field itself is stateless, so a step is a pure function of that state and its
  * inputs and is the same on every target.
  */
 internal object OrbitalField {
@@ -85,11 +85,11 @@ internal object OrbitalField {
      * Gives [orb] a speed of [strength] (0..1) of [KICK_SPEED] in a direction that is a fixed function of its node and
      * kick count.
      */
-    fun kick(orb: Orb, strength: Float) {
+    fun kick(orb: OrbPlace, strength: Float) {
         val s = strength.coerceIn(0f, 1f).toDouble()
         if (s <= 0.0) return
         orb.phKicks++
-        val angle = (orb.node * GOLDEN_FRACTION + orb.phKicks * GOLDEN_ANGLE).mod(2 * PI)
+        val angle = (orb.orb.node * GOLDEN_FRACTION + orb.phKicks * GOLDEN_ANGLE).mod(2 * PI)
         orb.phVx += cos(angle) * KICK_SPEED * s
         orb.phVy += sin(angle) * KICK_SPEED * s
     }
@@ -105,7 +105,7 @@ internal object OrbitalField {
     inline fun pullAlongEdges(
         edges: Collection<Edge>,
         edgeStrength: (Edge) -> Double,
-        orbOf: (Long) -> Orb?,
+        orbOf: (Long) -> OrbPlace?,
         anchorNode: Long?,
         gravity: Double,
     ) {
@@ -121,7 +121,7 @@ internal object OrbitalField {
      * Pulls the ends [a] and [b] of edge [e] toward each other with [strength] per unit of length up to [EDGE_REACH]. A
      * missing end is the anchor at the origin when its node is [anchorNode]; any other missing end drops the edge.
      */
-    internal fun pullEdge(e: Edge, a: Orb?, b: Orb?, anchorNode: Long?, strength: Double) {
+    internal fun pullEdge(e: Edge, a: OrbPlace?, b: OrbPlace?, anchorNode: Long?, strength: Double) {
         val aDropped = a == null && e.a != anchorNode
         val bDropped = b == null && e.b != anchorNode
         if (aDropped || bDropped) return
@@ -151,20 +151,20 @@ internal object OrbitalField {
      * accelerations it used. [direction] is +1 or -1 for the way the rings turn, [gravity] 0..1 the tightness of the
      * rings.
      */
-    fun advance(dtSeconds: Double, orbs: Collection<Orb>, direction: Int, gravity: Double) {
+    fun advance(dtSeconds: Double, orbs: Collection<Orb>, look: AmbientLook, direction: Int, gravity: Double) {
         if (!canStep(dtSeconds)) return
         val dt = min(dtSeconds, MAX_STEP_SECONDS)
         val g = clampGravity(gravity)
         val sign = if (direction >= 0) 1.0 else -1.0
-        for (o in orbs) advanceOrb(o, dt, g, sign)
+        for (o in orbs) advanceOrb(look.place(o), dt, g, sign)
     }
 
-    private fun advanceOrb(o: Orb, dt: Double, g: Double, sign: Double) {
+    private fun advanceOrb(o: OrbPlace, dt: Double, g: Double, sign: Double) {
         val home = hypot(o.x, o.y)
         o.phPhase = (o.phPhase + sign * angularRate(home) * dt).mod(2 * PI)
-        val ring = ringRadius(binding(o.rssi), g)
+        val ring = ringRadius(binding(o.orb.rssi), g)
         // Where on its ring the orb starts: a fixed function of the node number, so orbs do not move in lockstep.
-        val start = (o.node * PLASTIC_FRACTION).mod(1.0) * 2 * PI
+        val start = (o.orb.node * PLASTIC_FRACTION).mod(1.0) * 2 * PI
         val tx = ring * cos(o.phPhase + start)
         val ty = ring * sin(o.phPhase + start)
         val ax = SPRING * (tx - o.phOx) - DAMPING * o.phVx + o.phAx
@@ -190,6 +190,6 @@ internal object OrbitalField {
 }
 
 /** Where an edge end sits with its physics offset; a missing end is the anchor at the origin. */
-private fun Orb?.shownAtX(): Double = if (this == null) 0.0 else x + phOx
+private fun OrbPlace?.shownAtX(): Double = if (this == null) 0.0 else x + phOx
 
-private fun Orb?.shownAtY(): Double = if (this == null) 0.0 else y + phOy
+private fun OrbPlace?.shownAtY(): Double = if (this == null) 0.0 else y + phOy

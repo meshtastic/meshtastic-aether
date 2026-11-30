@@ -1,6 +1,5 @@
 package org.meshtastic.aether.visual
 
-import androidx.compose.ui.graphics.Color
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -31,12 +30,12 @@ internal interface ViewSpace {
     /** Places [node] into [out] (null or our own node is the anchor); false when it is not in the scene. */
     fun resolve(scene: SceneModel, node: Long?, out: Placed): Boolean
 
-    /** Adds the haze, [color] at [alpha] at its heart, where this view draws it as primitives. */
-    fun haze(out: DisplayList, color: Color, alpha: Float)
+    /** Adds the haze, [argb] at [alpha] at its heart, where this view draws it as primitives. */
+    fun haze(out: DisplayList, argb: Int, alpha: Float)
 
     /** Adds the anchor ring, [breathing] its rest size, and its soft fill where this view has one. */
     @Suppress("LongParameterList")
-    fun anchor(scene: SceneModel, out: DisplayList, breathing: Float, color: Color, ringAlpha: Float, fillAlpha: Float)
+    fun anchor(scene: SceneModel, out: DisplayList, breathing: Float, argb: Int, ringAlpha: Float, fillAlpha: Float)
 }
 
 /** The ring's radius as a fraction of the scene radius, and how far past it the soft fill spreads. */
@@ -68,11 +67,12 @@ internal class ScreenSpace : ViewSpace {
     override fun orbAt(index: Int): Orb? = projector.orbAt(index)
 
     override fun placeOrb(scene: SceneModel, o: Orb, out: Placed): Double {
-        out.x = o.projX
-        out.y = o.projY
+        val pl = scene.look.place(o)
+        out.x = pl.projX
+        out.y = pl.projY
         out.z = 0.0
-        out.scale = o.projScale
-        return CloudMotion.depthT(o.projDepth)
+        out.scale = pl.projScale
+        return CloudMotion.depthT(pl.projDepth)
     }
 
     override fun resolve(scene: SceneModel, node: Long?, out: Placed): Boolean {
@@ -85,13 +85,13 @@ internal class ScreenSpace : ViewSpace {
     }
 
     /** The flat scene's haze is part of its backdrop. */
-    override fun haze(out: DisplayList, color: Color, alpha: Float) = Unit
+    override fun haze(out: DisplayList, argb: Int, alpha: Float) = Unit
 
     override fun anchor(
         scene: SceneModel,
         out: DisplayList,
         breathing: Float,
-        color: Color,
+        argb: Int,
         ringAlpha: Float,
         fillAlpha: Float,
     ) {
@@ -100,10 +100,10 @@ internal class ScreenSpace : ViewSpace {
         val y = p.y.toFloat()
         val s = p.scale.toFloat()
         val radius = unit * ANCHOR_RING * breathing * s
-        out.sprite(x, y, 0f, radius * ANCHOR_FILL_SPREAD, color, fillAlpha, crisp = false)
+        out.sprite(x, y, 0f, radius * ANCHOR_FILL_SPREAD, argb, fillAlpha, crisp = false)
         anchorAt.x = p.x
         anchorAt.y = p.y
-        out.ring(anchorAt, radius, dp * s, color, ringAlpha, dashes = 0)
+        out.ring(anchorAt, radius, dp * s, argb, ringAlpha, dashes = 0)
     }
 
     private companion object {
@@ -152,13 +152,13 @@ internal class MetricSpace : ViewSpace {
     }
 
     /** A band of halos at eye height around the viewer, close enough that neighbours read as one glow. */
-    override fun haze(out: DisplayList, color: Color, alpha: Float) {
+    override fun haze(out: DisplayList, argb: Int, alpha: Float) {
         val step = 2 * PI / SpatialLayout.HAZE_SPRITES
         val y = SpatialLayout.EYE_METERS.toFloat()
         for (i in 0 until SpatialLayout.HAZE_SPRITES) {
             val x = (SpatialLayout.FAR_METERS * cos(i * step)).toFloat()
             val z = (SpatialLayout.FAR_METERS * sin(i * step)).toFloat()
-            out.sprite(x, y, z, HAZE_SPREAD * unit, color, alpha, crisp = false)
+            out.sprite(x, y, z, HAZE_SPREAD * unit, argb, alpha, crisp = false)
         }
     }
 
@@ -167,7 +167,7 @@ internal class MetricSpace : ViewSpace {
         scene: SceneModel,
         out: DisplayList,
         breathing: Float,
-        color: Color,
+        argb: Int,
         ringAlpha: Float,
         fillAlpha: Float,
     ) {
@@ -177,7 +177,7 @@ internal class MetricSpace : ViewSpace {
             out.line(
                 (radius * cos(i * step)).toFloat(), 0f, (radius * sin(i * step)).toFloat(),
                 (radius * cos((i + 1) * step)).toFloat(), 0f, (radius * sin((i + 1) * step)).toFloat(),
-                color, ringAlpha, dp,
+                argb, ringAlpha, dp,
             )
         }
     }

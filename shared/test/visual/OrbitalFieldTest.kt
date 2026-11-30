@@ -22,8 +22,8 @@ class OrbitalFieldTest {
 
     private fun step(orbs: List<Orb>, edges: List<Edge> = emptyList(), fade: Double = 1.0, dir: Int = 1, gravity: Double = 0.5, dtSeconds: Double = dt) {
         if (!OrbitalField.canStep(dtSeconds)) return
-        OrbitalField.pullAlongEdges(edges, { fade }, { n -> orbs.firstOrNull { it.node == n } }, null, gravity)
-        OrbitalField.advance(dtSeconds, orbs, dir, gravity)
+        OrbitalField.pullAlongEdges(edges, { fade }, { n -> orbs.firstOrNull { it.node == n }?.at }, null, gravity)
+        OrbitalField.advance(dtSeconds, orbs, AmbientLook(), dir, gravity)
     }
 
     private fun run(orbs: List<Orb>, seconds: Double, edges: List<Edge> = emptyList(), fade: Double = 1.0, dir: Int = 1, gravity: Double = 0.5, each: () -> Unit = {}) {
@@ -105,7 +105,7 @@ class OrbitalFieldTest {
         val still = orb(7, 0.5, 0.0)
         run(listOf(kicked), 5.0)
         run(listOf(still), 5.0)
-        OrbitalField.kick(kicked, 1f)
+        OrbitalField.kick(kicked.at, 1f)
         var apart = 0.0
         repeat(36) {
             step(listOf(kicked))
@@ -124,7 +124,7 @@ class OrbitalFieldTest {
         val edges = listOf(Edge(1, 2, 0), Edge(2, 3, 0), Edge(1, 3, 0))
         for (d in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY, 100.0, 0.016)) {
             for (k in 0 until 200) {
-                OrbitalField.kick(orbs[k % 3], 1f)
+                OrbitalField.kick(orbs[k % 3].at, 1f)
                 step(orbs, edges, 1.0, 1, 1.0, d)
             }
         }

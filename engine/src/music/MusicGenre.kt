@@ -79,6 +79,13 @@ interface MusicSynth : NoteSink, BlockRenderer {
 
     /** Notes dropped because a ring was full or no voice could be taken. */
     val droppedNotes: Int
+
+    /**
+     * Render thread: lets [frames] pass unheard, moving the clock on as [render] would, for silence and for a synth
+     * that joins a session already under way. Notes that fell due meanwhile are dropped, not played late; a texture
+     * still takes effect.
+     */
+    fun skip(frames: Long)
 }
 
 /**

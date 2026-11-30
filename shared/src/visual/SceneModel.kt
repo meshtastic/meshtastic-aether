@@ -22,50 +22,8 @@ import kotlin.math.sqrt
 /** The weight of each new RSSI reading in an orb's smoothed one. */
 private const val RSSI_SMOOTHING = 0.3
 
-/** One node on screen. [x] and [y] are laid out in the unit disc around our node, x right, y down. */
+/** One node the scene knows: what the mesh has told us about it. Where and how it is drawn is the visual's own. */
 class Orb internal constructor(val node: Long, var name: String?, internal var position: GeoPoint?) {
-    var x = 0.0
-        internal set
-    var y = 0.0
-        internal set
-
-    /** Depth -1..1 across the cloud, from the node number and the radius in the plane; see [SceneModel.depthFor]. */
-    var z = 0.0
-        internal set
-
-    /**
-     * Where the orb is drawn: eased toward the laid-out [x], [y], [z] so a relayout glides; a new orb starts at its
-     * place.
-     */
-    internal var shownX = 0.0
-    internal var shownY = 0.0
-    internal var shownZ = 0.0
-    internal var placed = false
-
-    /** Physics offset from the laid-out place and its speed, in unit-disc units; see [OrbitalField]. */
-    internal var phOx = 0.0
-    internal var phOy = 0.0
-    internal var phVx = 0.0
-    internal var phVy = 0.0
-    internal var phAx = 0.0
-    internal var phAy = 0.0
-    internal var phPhase = 0.0
-    internal var phKicks = 0
-
-    internal fun resetPhysics() {
-        phOx = 0.0
-        phOy = 0.0
-        phVx = 0.0
-        phVy = 0.0
-    }
-
-    internal fun physicsFinite(): Boolean = phOx.isFinite() && phOy.isFinite() && phVx.isFinite() && phVy.isFinite()
-
-    /** The last projected screen offset, scale and depth, written by the scene each frame. */
-    internal var projX = 0.0
-    internal var projY = 0.0
-    internal var projScale = 1.0
-    internal var projDepth = 0.0
     internal var lastActiveFrame = NEVER
     internal var seenFrame = 0L
     internal var notePulseFrame = NEVER
@@ -96,10 +54,6 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
     /** The visual's own state for this node, which only that visual reads or writes. */
     internal var visualState: Any? = null
 
-    /** Eased layout z offset from signal strength and altitude; negative is toward the camera. */
-    var zOffset = 0.0
-        internal set
-
     /** Takes the name, place, role and hardware a [MeshEvent.NodeSeen] carries. */
     internal fun see(e: MeshEvent.NodeSeen) {
         name = e.name
@@ -125,18 +79,6 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
     /** Folds a packet's RSSI into the smoothed [rssi]. */
     internal fun hear(rssiDbm: Int) {
         rssi = rssi?.let { prev -> prev + (rssiDbm - prev) * RSSI_SMOOTHING } ?: rssiDbm.toDouble()
-    }
-
-    /**
-     * Eases the drawn place toward the laid-out one by [glide] and the depth offset toward signal and altitude by
-     * [ease]; [refAltitude] is the mean altitude of the nodes.
-     */
-    internal fun ease(ease: Double, glide: Double, refAltitude: Int?) {
-        shownX += (x - shownX) * glide
-        shownY += (y - shownY) * glide
-        shownZ += (z - shownZ) * glide
-        val target = EventLook.rssiDepthBias(rssi) + EventLook.altitudeLift(position?.altitudeM, refAltitude)
-        zOffset += (target - zOffset) * ease
     }
 
     companion object {
@@ -285,6 +227,12 @@ class SceneModel(internal val sampleRate: Int) {
 
     /** The integrated rotation as of the last [update]: yaw is the unwrapped angle, pitch is tilt plus wobble. */
     val rotation: RotationState get() = turning.rotation
+
+    /** The eased pull of the rings, 0..1. */
+    internal val gravity: Double get() = turning.gravity
+
+    /** The mean altitude of the nodes that report one, as of the last relayout; see [OrbRoster.meanAltitude]. */
+    internal val meanAltitude: Int? get() = roster.meanAltitude
 
     // The background gradient sways around the centre, faster with a rougher texture; the rate eases and the phase
     // integrates, so a texture change bends the motion and never jumps it.
@@ -435,17 +383,8 @@ class SceneModel(internal val sampleRate: Int) {
         saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
         clocks.step(dtSeconds, params, linked)
         turning.step(dtSeconds, params)
-        val ease = 1 - exp(-dtSeconds / DEPTH_EASE_SECONDS)
-        val glide = 1 - exp(-dtSeconds / RELAYOUT_GLIDE_SECONDS)
-        val refAltitude = roster.meanAltitude
-        for (o in roster.orbs) o.ease(ease, glide, refAltitude)
-        look.step(roster.orbs, dtSeconds)
         turning.easeGravity(dtSeconds, params.gravity)
-        if (OrbitalField.canStep(dtSeconds)) {
-            val g = turning.gravity
-            OrbitalField.pullAlongEdges(edgeSet.values, { edgeSet.glow(it, lastFrame) }, roster::orb, anchor?.node, g)
-            OrbitalField.advance(dtSeconds, roster.orbs, rotation.direction, g)
-        }
+        look.step(this, dtSeconds)
 
         var i = 0
         while (i < pending.size) {
@@ -473,7 +412,10 @@ class SceneModel(internal val sampleRate: Int) {
         active.removeAll { (playbackFrame - it.startFrame).toDouble() / sampleRate > RIPPLE_LIFE_SECONDS }
         pulseQueue.advance(playbackFrame)
         edgeSet.expire(playbackFrame)
-        if (roster.dirty) roster.relayout(origin, aspect)
+        if (roster.dirty) {
+            roster.relayout(origin)
+            look.relayout(roster.orbs, origin, aspect)
+        }
     }
 
     private fun spawn(p: Pending) {
@@ -481,7 +423,7 @@ class SceneModel(internal val sampleRate: Int) {
         if (p.kind == PacketKind.Encrypted) return
         roster.orb(p.node)?.let {
             it.lastActiveFrame = p.dueFrame
-            if (p.echo == 0) OrbitalField.kick(it, p.strength)
+            if (p.echo == 0) look.kick(it, p.strength)
         }
         if (p.echo == 0) turning.kick()
         active += Ripple(p.node, p.dueFrame, p.kind, p.strength, p.echo, p.traits)
@@ -511,10 +453,10 @@ class SceneModel(internal val sampleRate: Int) {
 
         /** Each packet adds this much (of 1.0) to the rotation impulse, which decays over ten seconds. */
         const val PACKET_IMPULSE = 0.2
-        private const val DEPTH_EASE_SECONDS = 5.0
+        internal const val DEPTH_EASE_SECONDS = 5.0
 
         /** Time constant of an orb gliding to a new laid-out place when another node joins or leaves. */
-        private const val RELAYOUT_GLIDE_SECONDS = 2.5
+        internal const val RELAYOUT_GLIDE_SECONDS = 2.5
 
         /** A hop echo's ripple is this fraction of the packet's strength. */
         private const val ECHO_STRENGTH = 0.5f

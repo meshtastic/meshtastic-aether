@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** The flat scene and the spatial views draw one display list, filled once by the same emitter. */
-class DisplayListTest {
+class AmbientEmitterTest {
     private fun DisplayList.g(index: Int): Group = Group().also { group(index, it) }
 
     private val sr = 48_000
@@ -97,7 +97,7 @@ class DisplayListTest {
         val scene = busy()
         val f = flat(scene)
         val m = spatial(scene)
-        assertTrue(f.haze.alpha > 0f)
+        assertTrue(DisplayList.alpha(f.haze) > 0f)
         assertEquals(f.haze, m.haze)
         assertEquals(0, f.g(0).spriteEnd, "the flat scene draws no haze sprites")
         assertEquals(SpatialLayout.HAZE_SPRITES, m.g(0).spriteEnd)

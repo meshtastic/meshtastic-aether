@@ -1,12 +1,9 @@
 package org.meshtastic.aether.synth
 
 import org.meshtastic.aether.audio.ChannelLayout
-import org.meshtastic.aether.music.ComposerOutput
-import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Voice
-import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.exp
 import kotlin.math.tanh
@@ -25,16 +22,13 @@ class StepSynth(
     val sampleRate: Int,
     private val tuning: StepTuning,
     override val layout: ChannelLayout = ChannelLayout.Stereo,
-) : MusicSynth {
+) : QueuedSynth(sampleRate) {
     private val channels = layout.channels
     private val bus = SpeakerBus(sampleRate, layout, MAX_CHUNK)
     private val panner = SpeakerPanner(layout)
     private val voices = Array(VOICE_COUNT) {
         StepVoice(sampleRate, tuning.voiceSeed + it * VOICE_SEED_STRIDE, tuning, panner)
     }
-    private val notes = NoteQueue(NOTE_RING, PENDING_NOTES)
-    private val controls = TextureQueue(CONTROL_RING, PENDING_CONTROLS)
-    private val texture = SmoothedTexture(sampleRate)
     private val limiter = PeakLimiter(sampleRate, channels)
     private val reverb = Reverb(sampleRate)
 
@@ -63,14 +57,10 @@ class StepSynth(
     private val earR = FloatArray(MAX_CHUNK)
     private val frame = FloatArray(channels)
 
-    private var nowFrame = 0L
-    private val dropped = AtomicInt(0)
     private var binauralMix = 0f
     private var sidechainEnv = 0f
     private val sidechainDecay = exp(-1.0 / (sampleRate * tuning.sidechainReleaseSeconds)).toFloat()
     private var denormalSign = 1f
-
-    override val droppedNotes: Int get() = dropped.load()
 
     @kotlin.concurrent.Volatile
     override var headphones = false
@@ -86,32 +76,7 @@ class StepSynth(
         reverb.rear = rearWet
     }
 
-    override fun schedule(output: ComposerOutput) {
-        for (n in output.notes) {
-            if (!notes.offer(n)) dropped.addAndFetch(1)
-        }
-        for (c in output.controls) {
-            if (c is ControlEvent.SetTexture) controls.offer(c)
-        }
-    }
-
-    override fun render(out: FloatArray, frames: Int) {
-        dropped.addAndFetch(notes.drain())
-        controls.drain()
-        var done = 0
-        while (done < frames) {
-            while (notes.isDue(nowFrame)) trigger(notes.pop())
-            while (controls.isDue(nowFrame)) texture.setTargets(controls.pop().texture)
-            var chunk = minOf(frames - done, MAX_CHUNK)
-            chunk = notes.clampChunk(chunk, nowFrame)
-            chunk = controls.clampChunk(chunk, nowFrame)
-            renderChunk(chunk, out, done)
-            nowFrame += chunk
-            done += chunk
-        }
-    }
-
-    private fun trigger(note: NoteEvent) {
+    override fun trigger(note: NoteEvent) {
         if (note.voice == Voice.HiHatClosed) {
             for (v in voices) if (v.active && v.kind == Voice.HiHatOpen) v.choke()
         }
@@ -126,7 +91,7 @@ class StepSynth(
             }
         }
         if (pick < 0) pick = pickVictim()
-        if (pick < 0 || !voices[pick].begin(note)) dropped.addAndFetch(1)
+        if (pick < 0 || !voices[pick].begin(note)) dropNote()
     }
 
     private fun pickVictim(): Int {
@@ -148,7 +113,7 @@ class StepSynth(
     private fun isBetterVictim(candidate: StepVoice, current: StepVoice): Boolean =
         if (candidate.isReleasing) candidate.age > current.age else candidate.loudness < current.loudness
 
-    private fun renderChunk(n: Int, out: FloatArray, offset: Int) {
+    override fun renderChunk(n: Int, out: FloatArray, offset: Int) {
         texture.ease(n)
         easeOutputMode(n)
 
@@ -245,11 +210,6 @@ class StepSynth(
 
     companion object {
         const val VOICE_COUNT = 24
-        private const val MAX_CHUNK = 64
-        private const val NOTE_RING = 4096
-        private const val CONTROL_RING = 256
-        private const val PENDING_NOTES = 2048
-        private const val PENDING_CONTROLS = 128
         private const val VOICE_SEED_STRIDE = 7919
         private const val OUTPUT_MODE_SECONDS = 0.25f
         private const val MIX_SNAP = 1.0e-4f

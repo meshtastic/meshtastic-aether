@@ -54,6 +54,20 @@ class HouseSynthTest {
         return sqrt(sum / count)
     }
 
+    // A skipped stretch moves the clock as rendering would: a note that fell due in it is dropped, not played late, and
+    // a later one still sounds on its own frame.
+    @Test
+    fun `skip drops the notes it passes and keeps later ones on time`() {
+        val synth = StepSynth(rate, HouseTuning)
+        val passed = NoteEvent(100L, Voice.Pluck, 220.0, 0.9f, 0f, 0f, (0.2 * rate).toLong(), 0.7f)
+        val later = NoteEvent(rate + rate / 2L, Voice.Pluck, 220.0, 0.9f, 0f, 0f, (0.2 * rate).toLong(), 0.7f)
+        synth.schedule(ComposerOutput(listOf(passed, later), emptyList()))
+        synth.skip(rate.toLong())
+        val out = synth.renderAll(rate)
+        assertTrue(out.peak(0, rate / 2 - 1) < 1e-6f, "a note the skip passed played late")
+        assertTrue(out.peak(rate / 2, rate) > 0.01f, "the note after the skip did not sound")
+    }
+
     @Test
     fun `every house voice makes sound and falls silent after release`() {
         val houseVoices = listOf(

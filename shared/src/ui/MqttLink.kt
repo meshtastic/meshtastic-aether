@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.io.bytestring.encodeToByteString
 import org.meshtastic.aether.getPlatform
+import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.mesh.BrokerState
 import org.meshtastic.aether.mesh.ChannelKeys
 import org.meshtastic.aether.mesh.MqttFeed
@@ -31,6 +32,9 @@ import kotlin.random.Random
 /** The schemes a broker address may start with; a bare host or `host:port` is plain TCP, as the firmware connects. */
 private val MqttSchemes = listOf("tcp://", "mqtt://", "tls://", "ssl://", "mqtts://", "ws://", "wss://")
 private val WebSocketSchemes = listOf("ws://", "wss://")
+
+private const val HEX_RADIX = 16
+private const val TAG = "mqtt"
 
 internal const val MQTT_BLANK_ERROR = "Enter the broker's address"
 internal const val MQTT_SCHEME_ERROR = "Use a host, host:port, or a tcp://, tls://, ws:// or wss:// address"
@@ -97,6 +101,16 @@ internal fun mqttEndpoint(broker: String): MqttEndpoint {
     return endpoint
 }
 
+/**
+ * Why the broker or network ended a connection, as the log shows it: the MQTT 5 reason code names a broker's own
+ * decision, such as another client taking over the session, while a network drop has none.
+ */
+internal fun dropReason(reason: MqttException?): String {
+    if (reason == null) return "no reason given"
+    val code = reason.reasonCode
+    return "${code.name} (0x${code.value.toString(HEX_RADIX)}) ${reason.message.orEmpty()}".trim()
+}
+
 /** The host of [broker], for the local network check. */
 internal fun mqttHost(broker: String): String = when (val e = mqttEndpoint(broker)) {
     is MqttEndpoint.Tcp -> e.host
@@ -110,7 +124,10 @@ internal fun mqttHost(broker: String): String = when (val e = mqttEndpoint(broke
 internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, SessionLink {
     private val endpoint = mqttEndpoint(choice.broker)
 
-    private val client = MqttClient("aether-${Random.nextInt().toUInt().toString(HEX)}") {
+    /** Fresh for each link, so two installs on one broker never take over each other's session. */
+    private val clientId = "aether-${Random.nextInt().toUInt().toString(HEX)}"
+
+    private val client = MqttClient(clientId) {
         transportFactory = OnlyEndpoint(endpoint, mqttTransports())
         autoReconnect = false
         cleanStart = true
@@ -132,7 +149,12 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
         when (c) {
             ConnectionState.Connecting, is ConnectionState.Reconnecting -> BrokerState.Connecting
             ConnectionState.Connected -> if (sub) BrokerState.Connected else BrokerState.Connecting
-            is ConnectionState.Disconnected -> if (sub) BrokerState.Lost else BrokerState.Disconnected
+            is ConnectionState.Disconnected -> if (sub) {
+                Log.w(TAG, "broker dropped the link: ${dropReason(c.reason)}")
+                BrokerState.Lost
+            } else {
+                BrokerState.Disconnected
+            }
         }
     }
 
@@ -144,6 +166,7 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
     /** Connects and subscribes; a broker that refuses or cannot be reached throws the SDK's transport error. */
     override suspend fun connect() {
         subscribed.value = false
+        Log.i(TAG, "connecting as $clientId")
         try {
             client.connect(endpoint)
             client.subscribe(mqttSubscriptions(choice.rootTopic).associateWith { QoS.AT_MOST_ONCE })

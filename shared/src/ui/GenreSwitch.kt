@@ -38,6 +38,9 @@ internal class GenreFade(private val fadeFrames: Long, private val channels: Int
     private val scratch = FloatArray(channels * FADE_CHUNK_FRAMES)
     private var pair: SynthPair? = null
     private var position = 0L
+
+    /** The frames rendered or skipped so far: the engine's clock, which the composers schedule on. */
+    private var frame = 0L
     private val stepSin = sin(PI / 2 / fadeFrames)
     private val stepCos = cos(PI / 2 / fadeFrames)
 
@@ -49,6 +52,7 @@ internal class GenreFade(private val fadeFrames: Long, private val channels: Int
     /** Renders [frames] of [current] into [out]: the active synth, plus the fading one while its fade lasts. */
     fun render(current: SynthPair, out: FloatArray, frames: Int) {
         follow(current)
+        frame += frames
         current.active.render(out, frames)
         val fading = current.fading ?: return
         if (position >= fadeFrames) return
@@ -63,16 +67,24 @@ internal class GenreFade(private val fadeFrames: Long, private val channels: Int
         if (position >= fadeFrames) finished = current
     }
 
-    /** Lets [frames] pass unheard, as while the engine renders silence, so a fade still ends. */
+    /** Lets [frames] pass unheard, as while the engine renders silence: the synths keep time and a fade still ends. */
     fun skip(current: SynthPair, frames: Int) {
         follow(current)
+        frame += frames
+        current.active.skip(frames.toLong())
         if (current.fading == null || position >= fadeFrames) return
+        current.fading.skip(frames.toLong())
         position += frames
         if (position >= fadeFrames) finished = current
     }
 
+    /**
+     * A synth counts time in the frames it has rendered, from zero, and the composers schedule on the engine's frame,
+     * so a synth that joins mid-session first skips to the engine's frame or its notes would wait a whole session.
+     */
     private fun follow(current: SynthPair) {
         if (current !== pair) {
+            if (current.active !== pair?.active) current.active.skip(frame)
             pair = current
             position = 0L
         }
