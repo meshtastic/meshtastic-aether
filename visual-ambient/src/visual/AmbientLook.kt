@@ -154,7 +154,7 @@ internal class AmbientLook(private val visual: SceneVisual = AmbientVisual) {
         val satTarget = if (scene.linked) 1.0 else UNLINKED_SATURATION
         saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
         clocks.step(dtSeconds, scene.params, scene.linked)
-        turning.step(dtSeconds, scene.params)
+        turning.step(dtSeconds, scene.params, scene.turnScale)
         turning.easeGravity(dtSeconds, scene.params.gravity)
     }
 

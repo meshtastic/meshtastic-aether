@@ -11,6 +11,7 @@
 # jpackage needs a numeric version: the leading X.Y.Z of <label>, with the major raised by one on macOS, which rejects 0.
 # With AETHER_BUILD_CHANNEL=snapshot (set by CI) the installer is its own app, "Aether Snapshot": its own deb package,
 # bundle identifier and Windows upgrade code, so it installs beside a release and never upgrades or replaces one.
+# A snapshot deb's version also carries $AETHER_BUILD_CODE (0.2.0+180), so apt sees each snapshot as newer than the last.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -28,6 +29,11 @@ case $id in
   *) echo "not a platform id: '$id'" >&2; exit 2 ;;
 esac
 version="$((10#$major)).$((10#$minor)).$((10#$patch))"
+deb_version=$version
+if [ "${AETHER_BUILD_CHANNEL:-}" = snapshot ] && [ "$type" = deb ]; then
+  [[ ${AETHER_BUILD_CODE:-} =~ ^[0-9]+$ ]] || { echo "a snapshot deb needs AETHER_BUILD_CODE, got '${AETHER_BUILD_CODE:-}'" >&2; exit 2; }
+  deb_version="$version+$AETHER_BUILD_CODE"
+fi
 
 if [ "${AETHER_BUILD_CHANNEL:-}" = snapshot ]; then
   name="Aether Snapshot" deb_name=aether-snapshot bundle_id=org.meshtastic.aether.snapshot
@@ -69,9 +75,11 @@ common=(--input "$work/in" --main-jar aether.jar --runtime-image "$work/runtime"
 
 # jpackage names each dependency by running `dpkg -S` on the build host, so a deb built on Ubuntu 24.04 or later
 # requires libasound2t64 and libpng16-16t64, which Debian 12 and Raspberry Pi OS lack; the plain names resolve on both.
-fix_deb_depends() {
+# jpackage takes only a numeric version, so a snapshot's build code goes into the control file here.
+fix_deb_control() {
   local deb=$1 tree=$work/debtree
   dpkg-deb -R "$deb" "$tree"
+  sed -i -E "s/^Version: .*/Version: $deb_version/" "$tree/DEBIAN/control"
   sed -i -E '/^(Depends|Pre-Depends|Recommends):/ s/(lib[a-z0-9.+-]*)t64([,( ]|$)/\1\2/g' "$tree/DEBIAN/control"
   ! grep -E '^(Depends|Pre-Depends|Recommends):.*t64' "$tree/DEBIAN/control" || { echo "a t64 dependency survived" >&2; return 1; }
   dpkg-deb -b --root-owner-group "$tree" "$deb" >/dev/null
@@ -81,7 +89,7 @@ case $type in
   deb)
     "$jdk/bin/jpackage" --type deb "${common[@]}" --license-file "$root/LICENSE" --linux-package-name "$deb_name" --linux-shortcut \
       --linux-menu-group "Audio;Network" --linux-app-category sound --linux-deb-maintainer developers@meshtastic.org
-    fix_deb_depends "$(find "$work/dist" -maxdepth 1 -name '*.deb')"
+    fix_deb_control "$(find "$work/dist" -maxdepth 1 -name '*.deb')"
     ;;
   dmg)
     # The Bluetooth and local-network strings are keys jpackage cannot add, and macOS ends the app on its first BLE use
@@ -105,4 +113,4 @@ esac
 built=$(find "$work/dist" -maxdepth 1 -name "*.$ext")
 [ "$(echo "$built" | wc -l)" -eq 1 ] && [ -n "$built" ] || { echo "expected one .$ext in $work/dist, got: $built" >&2; exit 1; }
 cp "$built" "$out/aether-$label-desktop-$id.$ext"
-echo "packaged $out/aether-$label-desktop-$id.$ext (app version $version)"
+echo "packaged $out/aether-$label-desktop-$id.$ext (app version $version${deb_version#"$version"})"

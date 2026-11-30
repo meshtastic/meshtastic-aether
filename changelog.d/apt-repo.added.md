@@ -1,0 +1,1 @@
+- The Linux deb updates through apt: each release and the snapshot are a signed apt repository to add once.

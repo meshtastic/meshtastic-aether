@@ -14,6 +14,7 @@ import org.meshtastic.aether.ui.DEEP_LINK_SCHEME
 import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseLaunchArgs
+import org.meshtastic.aether.visual.ReducedMotion
 import kotlin.js.ExperimentalWasmJsInterop
 
 @JsFun("() => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }")
@@ -37,6 +38,17 @@ private external fun toggleBrowserFullscreen()
 }""",
 )
 private external fun keepAwake()
+
+/** Calls [onChange] with the browser's `prefers-reduced-motion` now and on each change. */
+@JsFun(
+    """(onChange) => {
+  if (!window.matchMedia) return;
+  const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+  onChange(query.matches);
+  query.addEventListener('change', (e) => onChange(e.matches));
+}""",
+)
+private external fun watchReducedMotion(onChange: (Boolean) -> Unit)
 
 @JsFun("() => window.location.pathname + window.location.search")
 private external fun pagePath(): String
@@ -67,6 +79,7 @@ private fun pageLaunch(): LaunchOptions {
 fun main() {
     Diagnostics.install()
     keepAwake()
+    watchReducedMotion { ReducedMotion.enabled = it }
     val launch = pageLaunch()
     var spatialMode by mutableIntStateOf(SPATIAL_NONE)
     probeSpatial { spatialMode = it }

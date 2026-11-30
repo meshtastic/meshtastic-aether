@@ -8,6 +8,7 @@ import org.meshtastic.aether.midi.MidiLayout
 import org.meshtastic.aether.midi.MidiMapper
 import org.meshtastic.aether.midi.MidiStats
 import org.meshtastic.aether.midi.StandardMidiFile
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.visual.SceneVisual
@@ -25,6 +26,7 @@ data class MidiSpec(
     val startEpochMs: Long = START_EPOCH_MS,
     val config: MidiConfig = MidiConfig(),
     val genre: MusicGenre = Genres.default,
+    val pins: ParamPins = ParamPins.NONE,
 )
 
 class MidiRender(val bytes: ByteArray, val stats: MidiStats)
@@ -84,7 +86,7 @@ fun renderMidi(spec: MidiSpec, onOutput: (ComposerOutput) -> Unit = {}): MidiRen
     val frames = (spec.seconds * rate).toLong()
     val durationMs = (spec.seconds * MILLIS_PER_SECOND).toLong()
     val events = generateEvents(spec.nodes, spec.speed, spec.seed, durationMs, spec.startEpochMs)
-    val composer = spec.genre.createComposer(spec.seed, rate)
+    val composer = spec.genre.createComposer(spec.seed, rate).also { it.pins = spec.pins }
     val mapper = MidiMapper(rate, spec.config)
     val smf = StandardMidiFile(rate, spec.config.parts)
     val behind = (spec.config.dispatchAheadSeconds * rate).toLong()

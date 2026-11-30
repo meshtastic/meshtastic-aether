@@ -7,9 +7,14 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.text.TextLayoutResult
+import org.meshtastic.aether.mood.ParamKey
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.theme.AmbientTheme
 import kotlin.test.Test
@@ -66,4 +71,29 @@ class DebugPanelUiTest {
     }
 
     private fun content(status: () -> EngineStatus) = SettingsContent(updates = null, midi = null, debug = status)
+
+    // The pins: Pin holds a row at its live value, Lower steps it within its range, and pressing Pin again lets go.
+    @Test
+    fun `a pinned row holds its value and steps within its range`() = runComposeUiTest {
+        var pins by mutableStateOf(ParamPins.NONE)
+        val live = ParamValues(tiltDegrees = 9.0)
+        val content = SettingsContent(
+            updates = null,
+            midi = null,
+            debug = { EngineStatus(params = pins.applyTo(live)) },
+            pins = DebugPins({ pins }, { pins = it }),
+        )
+        setContent { AmbientTheme { SettingsTopicPane(SettingsTopic.Debug, content, PaneChrome({})) } }
+        onNodeWithContentDescription("Pin tilt").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(9.0, pins[ParamKey.Tilt])
+        onNodeWithContentDescription("Lower tilt").performScrollTo().performClick()
+        waitForIdle()
+        assertEquals(8.0, pins[ParamKey.Tilt])
+        onNodeWithText("pinned").assertExists()
+        onNodeWithContentDescription("Pin tilt").performScrollTo().performClick()
+        waitForIdle()
+        assertTrue(pins.isEmpty)
+        onNodeWithContentDescription("Lower tilt").assertDoesNotExist()
+    }
 }

@@ -16,7 +16,7 @@ internal fun renderStream(spec: Command.Render, onBlock: (buf: FloatArray, frame
     val startEpochMs = spec.startEpochMs
     val durationMs = frames * STREAM_MILLIS_PER_SECOND / RENDER_SAMPLE_RATE
     val events = generateEvents(spec.density.nodes, spec.density.speed, spec.seed, durationMs, startEpochMs)
-    val composer = spec.genre.createComposer(spec.seed, RENDER_SAMPLE_RATE)
+    val composer = spec.genre.createComposer(spec.seed, RENDER_SAMPLE_RATE).also { it.pins = spec.pins }
     val synth = spec.genre.createSynth(RENDER_SAMPLE_RATE, spec.layout)
     val buf = FloatArray(STREAM_BLOCK * spec.layout.channels)
     var next = 0

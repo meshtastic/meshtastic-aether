@@ -21,6 +21,7 @@ import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.ui.AppCommands
+import org.meshtastic.aether.ui.DesktopMotion
 import org.meshtastic.aether.ui.launchLogLevel
 import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseDeepLink
@@ -117,6 +118,7 @@ fun main(args: Array<String>) {
     DesktopLaunch.args = appArgs.filter { parseDeepLink(it) == null }
     val launch = parseLaunchArgs(appArgs.toTypedArray())
     KeepAwake.start()
+    DesktopMotion.start()
     val icon = loadIcon()
     icon?.let(::setDockIcon)
     val windowIcon = icon?.let { BitmapPainter(it.toComposeImageBitmap()) }
@@ -154,6 +156,7 @@ fun main(args: Array<String>) {
                     genre = launch.genre,
                     channels = launch.channels,
                     visual = launch.visual,
+                    tune = launch.tune,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,

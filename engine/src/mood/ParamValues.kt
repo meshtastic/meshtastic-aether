@@ -2,7 +2,8 @@ package org.meshtastic.aether.mood
 
 /**
  * One overlay row. [driver] is the signal that moves it, or null when there is no data and the value is the neutral
- * constant; [reading] is that signal's own value; [hold] is the sentence for the no-data case; [note] is an aside.
+ * constant; [reading] is that signal's own value; [hold] is the sentence for the no-data case; [note] is an aside;
+ * [key] is the parameter a pin holds.
  */
 data class ParamInfo(
     val name: String,
@@ -12,6 +13,7 @@ data class ParamInfo(
     val reading: String? = null,
     val hold: String? = null,
     val note: String? = null,
+    val key: ParamKey? = null,
 ) {
     /** What the driver column says: the driver with its value and note, or the holding sentence, or "no data". */
     val driverText: String
@@ -87,6 +89,7 @@ data class ParamValues(
                 drivers.readings[name],
                 if (driver == null) "holding $hold" else null,
                 note,
+                ParamKey.entries.firstOrNull { it.label == name },
             )
         val turnTime = formatDecimal(rotationPeriodSeconds, 0)
         val tilt = formatDecimal(tiltDegrees, 1)
