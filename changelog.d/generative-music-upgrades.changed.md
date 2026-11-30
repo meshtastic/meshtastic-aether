@@ -1,0 +1,1 @@
+- Richer generative harmony, phrasing and timbre: suspended voicings, chord-change suspensions, slower breathing pads with subtle ornament-driven unmasking, feedback shimmer, Factor Oracle quiet-mesh memory, Kuramoto-coupled bed loops, and evolving Euclidean/shift-register grooves in Dub.

@@ -73,7 +73,12 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
             return current
         }
         val scale = n / DIATONIC_NOTES.toDouble()
-        val candidates = (0 until n).filter { it != prev.rootStep && (n != DIATONIC_NOTES || !diminished(mode, it)) }
+        val allCandidates = (0 until n).filter { it != prev.rootStep && (n != DIATONIC_NOTES || !diminished(mode, it)) }
+        val stepwiseCandidates = allCandidates.filter { root ->
+            val res = leadResult(prev.voicing, IntArray(VOICES) { (root + 2 * it).mod(n) }, n)
+            res.stepwise && res.held
+        }
+        val candidates = if (stepwiseCandidates.isNotEmpty()) stepwiseCandidates else allCandidates
         val weights = candidates.map { root ->
             val mean = lead(prev.voicing, root, n).average()
             val drift = maxOf(0.0, kotlin.math.abs(mean - CENTRE * scale) - 2.0 * scale)
@@ -89,9 +94,47 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
                 break
             }
         }
-        current = Chord(mode, root, lead(prev.voicing, root, n))
+        val baseTargets = IntArray(VOICES) { (root + 2 * it).mod(n) }
+        val voicing = pickVoicing(prev.voicing, mode, root, n, baseTargets)
+        current = Chord(mode, root, voicing)
         sinceTonic = if (root == 0) 0 else sinceTonic + 1
         return current
+    }
+
+    /**
+     * Picks the voicing for [root] in [mode]: usually a stacked seventh, and occasionally a suspended (sus2 or sus4)
+     * voicing in 7-note modes when that voicing still satisfies strict stepwise motion with a held common tone and
+     * avoids minor-second or tritone rubs against the root.
+     */
+    private fun pickVoicing(prev: List<Int>, mode: Mode, root: Int, n: Int, seventhTargets: IntArray): List<Int> {
+        val base = leadResult(prev, seventhTargets, n)
+        if (n != DIATONIC_NOTES || rng.nextDouble() >= SUSPENDED_CHANCE) return base.voicing
+        val colors = ArrayList<IntArray>(2)
+        val second = (mode.semitoneOfStep(root + 1) - mode.semitoneOfStep(root)).mod(Theory.SEMITONES_PER_OCTAVE)
+        val fourth = (mode.semitoneOfStep(root + FOURTH_STEP) - mode.semitoneOfStep(root)).mod(Theory.SEMITONES_PER_OCTAVE)
+        if (second == MAJOR_SECOND_SEMITONES) {
+            colors += intArrayOf(root.mod(n), (root + 1).mod(n), (root + FIFTH_STEPS).mod(n), (root + SEVENTH_STEP).mod(n))
+        }
+        if (fourth == PERFECT_FOURTH_SEMITONES) {
+            colors += intArrayOf(root.mod(n), (root + FOURTH_STEP).mod(n), (root + FIFTH_STEPS).mod(n), (root + SEVENTH_STEP).mod(n))
+        }
+        if (colors.isEmpty()) return base.voicing
+        val pick = colors[rng.nextInt(colors.size)]
+        val alt = leadResult(prev, pick, n)
+        if (!alt.stepwise || !alt.held || alt.voicing.any { it < MIN_SUS_STEP || it > MAX_SUS_STEP }) return base.voicing
+        val candidate = Chord(mode, root, alt.voicing)
+        return if (wolfFree(candidate)) alt.voicing else base.voicing
+    }
+
+    /** True when no pair of chord tones sits a syntonic comma off a simple interval. */
+    private fun wolfFree(chord: Chord): Boolean {
+        val ratios = chord.voiceSemitones.map { chord.ratio(it) }
+        for (i in ratios.indices) for (j in i + 1 until ratios.size) {
+            var interval = maxOf(ratios[i], ratios[j]) / minOf(ratios[i], ratios[j])
+            while (interval >= 2.0) interval /= 2.0
+            for (wolf in WOLVES) if (kotlin.math.abs(interval - wolf) < WOLF_EPS) return false
+        }
+        return true
     }
 
     private fun rescaled(chord: Chord, n: Int): Chord {
@@ -107,17 +150,23 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
         return fifth.mod(Theory.SEMITONES_PER_OCTAVE) != PERFECT_FIFTH_SEMITONES
     }
 
+    private class LeadResult(val voicing: List<Int>, val stepwise: Boolean, val held: Boolean)
+
     /**
      * Each voice holds or moves one scale step, at least one holds, and the voicing is kept near [CENTRE] (scaled to
      * [n] notes per octave).
      */
-    private fun lead(prev: List<Int>, root: Int, n: Int): List<Int> {
+    private fun lead(prev: List<Int>, root: Int, n: Int): List<Int> =
+        leadResult(prev, IntArray(VOICES) { (root + 2 * it).mod(n) }, n).voicing
+
+    private fun leadResult(prev: List<Int>, targets: IntArray, n: Int): LeadResult {
         val scale = n / DIATONIC_NOTES.toDouble()
         val reach = n / 2
-        val targets = IntArray(VOICES) { (root + 2 * it).mod(n) }
         var best: List<Int> = prev
         var bestCost = Double.MAX_VALUE
         var bestRank = -1
+        var bestStepwise = false
+        var bestHeld = false
         for (perm in PERMUTATIONS) {
             var cost = 0.0
             var held = false
@@ -137,18 +186,29 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
             if (rank > bestRank || (rank == bestRank && cost < bestCost)) {
                 bestCost = cost
                 bestRank = rank
+                bestStepwise = stepwise
+                bestHeld = held
                 best = out
             }
         }
-        return best
+        return LeadResult(best, bestStepwise, bestHeld)
     }
 
     private companion object {
-        /** Voices in a chord: the four notes of a seventh chord. */
+        /** Voices in a chord: the four notes of a seventh or suspended chord. */
         const val VOICES = 4
         const val DIATONIC_NOTES = 7
+        const val FOURTH_STEP = 3
         const val FIFTH_STEPS = 4
+        const val SEVENTH_STEP = 6
+        const val MAJOR_SECOND_SEMITONES = 2
+        const val PERFECT_FOURTH_SEMITONES = 5
         const val PERFECT_FIFTH_SEMITONES = 7
+        const val SUSPENDED_CHANCE = 0.35
+        const val MIN_SUS_STEP = 3
+        const val MAX_SUS_STEP = 17
+        const val WOLF_EPS = 1e-6
+        val WOLVES = doubleArrayOf(40.0 / 27.0, 27.0 / 20.0, 32.0 / 27.0, 27.0 / 16.0)
 
         /** The first chord: the tonic seventh an octave above the key root, scale steps 7, 9, 11 and 13. */
         val INITIAL_VOICING = listOf(7, 9, 11, 13)

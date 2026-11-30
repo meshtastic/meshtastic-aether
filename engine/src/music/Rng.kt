@@ -48,3 +48,43 @@ class Rng(seed: Long) {
         fun stream(seed: Long, n: Int): Rng = Rng(mix(seed + GOLDEN * (n + 1)))
     }
 }
+
+/**
+ * Voss-McCartney 1/f (pink noise) generator: sums [octaves] uniform streams updated on binary bit flips, producing
+ * locally correlated yet globally drifting contours in [0, 1) with no per-call allocation.
+ */
+class PinkNoise(seed: Long, private val octaves: Int = DEFAULT_OCTAVES) {
+    private val rng = Rng(seed)
+    private val rows = DoubleArray(octaves) { rng.nextDouble() }
+    private var runningSum = rows.sum()
+    private var counter = 0L
+
+    /** Next 1/f sample in [0, 1). */
+    fun nextDouble(): Double {
+        counter++
+        var diff = counter xor (counter - 1L)
+        var k = 0
+        while (k < octaves && diff != 0L) {
+            if ((diff and 1L) != 0L) {
+                val next = rng.nextDouble()
+                runningSum += next - rows[k]
+                rows[k] = next
+            }
+            diff = diff ushr 1
+            k++
+        }
+        return (runningSum / octaves).coerceIn(0.0, 1.0 - EPSILON)
+    }
+
+    /** Next 1/f sample centered in [-0.5, 0.5). */
+    fun centered(): Double = nextDouble() - HALF
+
+    /** Next 1/f integer in [0, bound). */
+    fun nextInt(bound: Int): Int = (nextDouble() * bound).toInt().coerceIn(0, bound - 1)
+
+    companion object {
+        const val DEFAULT_OCTAVES = 8
+        private const val HALF = 0.5
+        private const val EPSILON = 1e-12
+    }
+}

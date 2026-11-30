@@ -2,6 +2,7 @@ package org.meshtastic.aether.ambient
 
 import org.meshtastic.aether.music.Chord
 import org.meshtastic.aether.music.Ornaments
+import org.meshtastic.aether.music.PinkNoise
 import org.meshtastic.aether.music.Rng
 /** A node's signature: [roles] are chord roles 0..4 and [gaps] the seconds before each note (the first is 0). */
 class Motif(val roles: IntArray, val gaps: DoubleArray) {
@@ -48,7 +49,7 @@ object Motifs {
  * stream, so they change no other choice.
  */
 internal class MotifMemory {
-    private class State(var motif: Motif, var plays: Int)
+    private class State(var motif: Motif, var plays: Int, val contour: PinkNoise)
 
     private val states = HashMap<Long, State>()
 
@@ -57,24 +58,24 @@ internal class MotifMemory {
 
     /** Records that [node] was heard playing [current]; the next play may hear it changed. */
     fun advance(node: Long) {
-        val s = states.getOrPut(node) { State(Motifs.of(node), 0) }
+        val s = states.getOrPut(node) { State(Motifs.of(node), 0, PinkNoise(Rng.mix(node xor CONTOUR_SALT))) }
         s.plays++
-        s.motif = if (s.plays % RETURN_EVERY == 0) Motifs.of(node) else mutate(node, s.motif, s.plays)
+        s.motif = if (s.plays % RETURN_EVERY == 0) Motifs.of(node) else mutate(node, s.motif, s.plays, s.contour)
     }
 
     fun forget(node: Long) {
         states.remove(node)
     }
 
-    private fun mutate(node: Long, from: Motif, plays: Int): Motif {
+    private fun mutate(node: Long, from: Motif, plays: Int, contour: PinkNoise): Motif {
         val rng = Rng(Rng.mix(node xor SALT xor plays.toLong() * PLAY_STRIDE))
         val roles = from.roles.copyOf()
         val gaps = from.gaps.copyOf()
         for (i in 1 until roles.size) {
             val step = (from.roles[i] - from.roles[i - 1]).mod(Chord.ROLES)
-            val newStep = if (rng.nextDouble() < CHANGE) 1 + rng.nextInt(Chord.ROLES - 1) else step
+            val newStep = if (rng.nextDouble() < CHANGE) 1 + contour.nextInt(Chord.ROLES - 1) else step
             roles[i] = (roles[i - 1] + newStep).mod(Chord.ROLES)
-            if (rng.nextDouble() < CHANGE) gaps[i] = Motifs.GAPS_SECONDS[rng.nextInt(Motifs.GAPS_SECONDS.size)]
+            if (rng.nextDouble() < CHANGE) gaps[i] = Motifs.GAPS_SECONDS[contour.nextInt(Motifs.GAPS_SECONDS.size)]
         }
         return Motif(roles, gaps)
     }
@@ -86,6 +87,7 @@ internal class MotifMemory {
         /** The original motif returns on every this many plays. */
         const val RETURN_EVERY = 8
         private const val SALT = 0x44454A41L
+        private const val CONTOUR_SALT = 0x1F1F1F1FL
         private const val PLAY_STRIDE = 0x7F4A7C15L
     }
 }

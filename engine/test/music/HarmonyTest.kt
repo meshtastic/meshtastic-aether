@@ -194,4 +194,43 @@ class HarmonyTest {
             chord.voiceSemitones.forEach { assertTrue(it.mod(12) in mode.semitones) }
         }
     }
+
+    @Test
+    fun `suspended voicings appear in diatonic modes and stay wolf free`() {
+        val wolves = listOf(40.0 / 27, 27.0 / 20, 32.0 / 27, 27.0 / 16)
+        var suspendedCount = 0
+        for (mode in listOf(Mode.Ionian, Mode.Dorian, Mode.Lydian, Mode.Mixolydian)) {
+            val chords = run(mode, 42L, 200)
+            for (chord in chords) {
+                val rel = chord.voicing.map { (it - chord.rootStep).mod(7) }.toSet()
+                if (2 !in rel) suspendedCount++
+                val r = chord.voiceSemitones.map { chord.ratio(it) }
+                for (i in r.indices) for (j in i + 1 until r.size) {
+                    val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
+                    assertTrue(
+                        wolves.none { abs(interval - it) < 1e-6 },
+                        "${mode.name} root ${chord.rootStep} voicing ${chord.voicing} has wolf $interval",
+                    )
+                }
+            }
+        }
+        assertTrue(suspendedCount > 10, "expected suspended voicings, saw $suspendedCount")
+    }
+
+    @Test
+    fun `pink noise is deterministic bounded and smoother than white noise`() {
+        val a = PinkNoise(7L)
+        val b = PinkNoise(7L)
+        val samples = DoubleArray(512) {
+            val v = a.nextDouble()
+            assertEquals(v, b.nextDouble(), 1e-12)
+            assertTrue(v in 0.0..<1.0)
+            v
+        }
+        val pinkStep = (1 until samples.size).map { abs(samples[it] - samples[it - 1]) }.average()
+        val whiteRng = Rng(7L)
+        val white = DoubleArray(512) { whiteRng.nextDouble() }
+        val whiteStep = (1 until white.size).map { abs(white[it] - white[it - 1]) }.average()
+        assertTrue(pinkStep < whiteStep * 0.7, "expected pink step $pinkStep < 0.7 * white $whiteStep")
+    }
 }

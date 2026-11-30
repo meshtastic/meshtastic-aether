@@ -1,5 +1,6 @@
 package org.meshtastic.aether.house
 
+import org.meshtastic.aether.music.PinkNoise
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Voice
 
@@ -20,8 +21,9 @@ internal class MelodyNote(val node: Long, val voice: Voice, val degree: Int, val
  * up or down the scale from the note before it (its node picks which), so a run of packets becomes a phrase. The loop
  * repeats it, quieter each time round, and a new packet on a taken 16th replaces the note there.
  */
-internal class HouseMelody {
+internal class HouseMelody(seed: Long = 0x405E1L) {
     private val notes = arrayOfNulls<MelodyNote>(HousePatterns.MELODY_STEPS)
+    private val contour = PinkNoise(seed)
     private var lastDegree = 0
 
     val size: Int get() = notes.count { it != null }
@@ -32,7 +34,12 @@ internal class HouseMelody {
 
     /** Writes [node]'s note at total 16th [step] and returns it. */
     fun write(node: Long, voice: Voice, step: Long, energy: Float): MelodyNote {
-        val move = MOVES[(Rng.mix(node + step) ushr STEP_SHIFT).mod(MOVES.size.toLong()).toInt()]
+        val idx = if (size == 0) {
+            (Rng.mix(node + step) ushr STEP_SHIFT).mod(MOVES.size.toLong()).toInt()
+        } else {
+            contour.nextInt(MOVES.size)
+        }
+        val move = MOVES[idx]
         var degree = lastDegree + move
         if (degree < 0 || degree > TOP_DEGREE) degree = lastDegree - move
         lastDegree = degree

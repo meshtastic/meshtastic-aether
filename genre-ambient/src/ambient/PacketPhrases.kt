@@ -2,9 +2,11 @@ package org.meshtastic.aether.ambient
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Chord
+import org.meshtastic.aether.music.FactorOracle
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
+import org.meshtastic.aether.music.OracleEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Tempo
@@ -21,6 +23,11 @@ private const val MS_PER_SECOND = 1000
 private const val GRID_JITTER_SECONDS = 0.02
 
 private const val MOTIF_FALLOFF = 0.85f
+private const val CONTOUR_SHAPES = 3
+private const val CONTOUR_SALT = 0xC047042L
+private const val ARCH_DIP = 0.25f
+private const val SWELL_FLOOR = 0.72f
+private const val ORACLE_DEFAULT_GAP = 0.75
 private const val MIN_TWIN_CENTS = 1.0
 private const val MQTT_SHIMMER_LENGTH_SCALE = 2L
 private const val MQTT_SHIMMER_SEND = 0.9f
@@ -57,6 +64,7 @@ internal class PacketPhrases(
     private val rng: Rng,
     private val nodes: NodeRegistry,
     private val motifs: MotifMemory,
+    private val oracle: FactorOracle,
     private val voicing: PacketVoicing,
 ) {
     private val pending = ArrayDeque<Queued>()
@@ -152,16 +160,21 @@ internal class PacketPhrases(
             place(sound, start, pitch, sound.velocity, deadline)?.let { Placed(it, it, 0L) }
         }
         if (placed == null) return
+        oracle.add(OracleEvent(Ornaments.role(e.from), sound.band, sound.voice, ORACLE_DEFAULT_GAP, e.from))
         mqttShimmer(sound, placed.firstAt, pitch)
         echoes(e, sound, pitch, placed, deadline)
         answer(e, start, chord)
     }
 
-    /** The node's motif, each note softer than the last; null when its first note found no slot. */
+    /**
+     * The node's motif with a node-seeded dynamic contour (decrescendo, arch or swell) and gentle phrase-end rubato;
+     * null when its first note found no slot.
+     */
     private fun motifPhrase(sound: PacketSound, start: Long, deadline: Long): Placed? {
         val motif = motifs.current(sound.node)
         val chord = score.chord
         val speed = score.phraseSpeed()
+        val contour = (Rng.mix(sound.node xor CONTOUR_SALT) ushr 33).mod(CONTOUR_SHAPES.toLong()).toInt()
         var offset = 0.0
         var played = 0
         var firstAt = -1L
@@ -171,7 +184,8 @@ internal class PacketPhrases(
             val intended = start + score.sec(offset)
             val hz = Ornaments.pitchHz(motif.roles[i], sound.band, chord, score.keyHz)
             val noteDeadline = if (i == 0) deadline else intended + score.sec(Ornaments.TTL_SECONDS)
-            val at = place(sound, intended, hz, sound.velocity * MOTIF_FALLOFF.pow(played), noteDeadline)
+            val vel = sound.velocity * contourGain(contour, i, motif.size, played)
+            val at = place(sound, intended, hz, vel, noteDeadline)
             if (at != null) {
                 if (firstAt < 0) firstAt = at
                 played++
@@ -183,6 +197,24 @@ internal class PacketPhrases(
         if (firstAt < 0) return null
         motifs.advance(sound.node)
         return Placed(firstAt, anchor, anchor - start)
+    }
+
+    private fun contourGain(shape: Int, index: Int, size: Int, played: Int): Float {
+        if (index == 0) return 1f
+        return when (shape) {
+            1 -> {
+                // Arch: peaks in the middle, tapers at the end.
+                val mid = (size - 1) / 2f
+                val dist = kotlin.math.abs(index - mid) / maxOf(1f, mid)
+                1f - ARCH_DIP * dist
+            }
+            2 -> {
+                // Swell: dips slightly on step 1 then rises toward the final note.
+                val u = if (size <= 1) 1f else index.toFloat() / (size - 1)
+                SWELL_FLOOR + (1f - SWELL_FLOOR) * u
+            }
+            else -> MOTIF_FALLOFF.pow(played)
+        }
     }
 
     /** Echoes by hop count after the last note, each softer and wetter; odd ones sound from the relay when known. */

@@ -1,5 +1,7 @@
 package org.meshtastic.aether.ambient
 import org.meshtastic.aether.music.DayState
+import org.meshtastic.aether.music.FactorOracle
+import org.meshtastic.aether.music.KuramotoField
 import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
@@ -25,15 +27,19 @@ private const val PAD_LOOP_LEVEL = 0.03f
 private const val SHIMMER_LOOP_LEVEL = 0.05f
 private const val PAD_LOOP_HOLD = 0.4
 private const val SHIMMER_LOOP_HOLD = 0.3
-private const val PAD_LOOP_VELOCITY = 0.4f
-private const val SHIMMER_LOOP_VELOCITY = 0.3f
+private const val PAD_LOOP_VELOCITY = 0.48f
+private const val SHIMMER_LOOP_VELOCITY = 0.36f
 private const val LOOP_PAN_SPREAD = 0.4f
 
-/** Memory loops recall a fragment of one of the most recently heard nodes' motifs while the mesh is quiet. */
+/** Memory loops recall recent mesh phrasing via [FactorOracle] or node motifs while the mesh is quiet. */
 private const val REMEMBERED_NODES = 3
 private const val FRAGMENT_NOTES = 2
+private const val MIN_ORACLE_EVENTS = 4
 private const val MEMORY_VELOCITY = 0.15f
-private const val MEMORY_SECONDS = 3.0
+private const val MEMORY_SECONDS = 3.2
+
+/** Maximum Kuramoto coupling (rad/s) for bed loops when link quality is strong and trusted. */
+private const val KURAMOTO_MAX_COUPLING = 0.045
 
 private fun <T> MutableList<T>.swap(i: Int, j: Int) {
     val t = this[i]
@@ -50,6 +56,7 @@ internal class Loops(
     private val rng: Rng,
     private val nodes: NodeRegistry,
     private val motifs: MotifMemory,
+    private val oracle: FactorOracle,
     private val voiceOf: (Long) -> Voice,
 ) {
     private class Loop(var nextFrame: Long, val baseSeconds: Double, val index: Int)
@@ -59,11 +66,18 @@ internal class Loops(
     }
     private val bed = ArrayList<Loop>()
     private val memory = ArrayList<Loop>()
+    private var field: KuramotoField? = null
+    private var fieldFrame = 0L
 
     fun start(nowFrame: Long) {
-        for (i in 0 until BED_LOOPS) {
-            bed += Loop(nowFrame + score.sec(rng.range(BED_FIRST_SECONDS, periods[i])), periods[i], i)
+        val bedPeriods = DoubleArray(BED_LOOPS) { periods[it] }
+        val initPhases = DoubleArray(BED_LOOPS) { i ->
+            val firstSec = rng.range(BED_FIRST_SECONDS, periods[i])
+            bed += Loop(nowFrame + score.sec(firstSec), periods[i], i)
+            (1.0 - firstSec / periods[i]).coerceIn(0.0, 0.999)
         }
+        field = KuramotoField(bedPeriods, initPhases)
+        fieldFrame = nowFrame
         for (i in BED_LOOPS until BED_LOOPS + MEMORY_LOOPS) {
             memory += Loop(nowFrame + score.sec(rng.range(MEMORY_FIRST_SECONDS, periods[i])), periods[i], i)
         }
@@ -72,13 +86,24 @@ internal class Loops(
     /** Fires every loop due before [to]. */
     fun run(nowFrame: Long, to: Long, day: DayState) {
         val active = (LOOP_DAY_WEIGHT * day.density + (1 - LOOP_DAY_WEIGHT) * score.mood.density).coerceIn(0.0, 1.0)
-        for (loop in bed) {
-            while (loop.nextFrame < to) {
-                val at = max(loop.nextFrame, nowFrame)
-                val fires = rng.nextDouble() < LOOP_FIRE_BASE + (1 - LOOP_FIRE_BASE) * active
-                if (fires) fireBed(loop, at, day)
-                loop.nextFrame = at + score.sec(period(loop.baseSeconds, day))
+        val kuramoto = field
+        val dtSec = (to - fieldFrame).coerceAtLeast(0L) / score.sampleRate.toDouble()
+        if (kuramoto != null && dtSec > 0.0) {
+            val coupling = KURAMOTO_MAX_COUPLING * score.mood.linkQuality * score.mood.linkQualityConfidence
+            val scale = Tempo.loopPeriodSeconds(periods[0], day.density, score.phraseSpeed()) / periods[0]
+            val startFrame = fieldFrame
+            var elapsed = 0.0
+            val stepSec = 0.25
+            while (elapsed < dtSec) {
+                val h = minOf(stepSec, dtSec - elapsed)
+                val fireAt = max(startFrame + score.sec(elapsed + h), nowFrame)
+                kuramoto.advance(h, coupling, scale) { idx ->
+                    val fires = rng.nextDouble() < LOOP_FIRE_BASE + (1 - LOOP_FIRE_BASE) * active
+                    if (fires) fireBed(bed[idx], fireAt, day)
+                }
+                elapsed += h
             }
+            fieldFrame = to
         }
         for (loop in memory) {
             while (loop.nextFrame < to) {
@@ -115,13 +140,29 @@ internal class Loops(
     private fun fireMemory(loop: Loop, at: Long) {
         val recent = nodes.recentlyHeard(REMEMBERED_NODES)
         if (!score.mood.quiet || recent.isEmpty()) return
+        val chord = score.chord
+        if (oracle.size >= MIN_ORACLE_EVENTS) {
+            val phrase = oracle.phrase(FRAGMENT_NOTES, rng)
+            var offset = 0.0
+            for (j in phrase.indices) {
+                val ev = phrase[j]
+                if (j > 0) offset += ev.gapSeconds
+                score.emit(
+                    NoteEvent(
+                        at + score.sec(offset), ev.voice, Ornaments.pitchHz(ev.role, ev.band, chord, score.keyHz),
+                        MEMORY_VELOCITY, nodes.panOf(ev.node), Score.LOOP_SEND, score.sec(MEMORY_SECONDS),
+                        Score.MEMORY_BRIGHTNESS, ev.node, nodes.azimuthOf(ev.node),
+                    ),
+                )
+            }
+            return
+        }
         val id = recent[loop.index % recent.size]
         val motif = motifs.current(id)
         val from = loop.index % (motif.size - FRAGMENT_NOTES + 1)
         val band = Ornaments.band(id)
         val pan = nodes.panOf(id)
         val azimuth = nodes.azimuthOf(id)
-        val chord = score.chord
         for (j in 0 until FRAGMENT_NOTES) {
             val k = from + j
             val intended = at + score.sec(if (j == 0) 0.0 else motif.gaps[k])
