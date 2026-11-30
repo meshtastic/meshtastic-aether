@@ -21,6 +21,11 @@ private const val MS_PER_SECOND = 1000
 private const val GRID_JITTER_SECONDS = 0.02
 
 private const val MOTIF_FALLOFF = 0.85f
+private const val CONTOUR_SHAPES = 3
+private const val CONTOUR_SALT = 0xC047042L
+private const val CONTOUR_SHIFT = 33
+private const val ARCH_DIP = 0.25f
+private const val SWELL_FLOOR = 0.72f
 private const val MIN_TWIN_CENTS = 1.0
 private const val MQTT_SHIMMER_LENGTH_SCALE = 2L
 private const val MQTT_SHIMMER_SEND = 0.9f
@@ -40,6 +45,25 @@ private const val ANSWER_VELOCITY = 0.3f
 private const val ANSWER_SEND = 0.5f
 private const val ANSWER_SECONDS = 1.4
 private const val ANSWER_BRIGHTNESS = 0.45f
+
+/** Velocity scale for note [index] of [size] under contour [shape]: decrescendo, arch or swell. */
+private fun contourGain(shape: Int, index: Int, size: Int, played: Int): Float {
+    if (index == 0) return 1f
+    return when (shape) {
+        1 -> {
+            // Arch: peaks in the middle, tapers at the end.
+            val mid = (size - 1) / 2f
+            val dist = kotlin.math.abs(index - mid) / maxOf(1f, mid)
+            1f - ARCH_DIP * dist
+        }
+        2 -> {
+            // Swell: dips slightly on step 1 then rises toward the final note.
+            val u = if (size <= 1) 1f else index.toFloat() / (size - 1)
+            SWELL_FLOOR + (1f - SWELL_FLOOR) * u
+        }
+        else -> MOTIF_FALLOFF.pow(played)
+    }
+}
 
 /** A heard packet waiting for its slot, and for a text the notes its phrase will play. */
 private class Queued(val packet: MeshEvent.PacketHeard, val textNotes: Int)
@@ -157,11 +181,15 @@ internal class PacketPhrases(
         answer(e, start, chord)
     }
 
-    /** The node's motif, each note softer than the last; null when its first note found no slot. */
+    /**
+     * The node's motif with a node-seeded dynamic contour (decrescendo, arch or swell) and gentle phrase-end rubato;
+     * null when its first note found no slot.
+     */
     private fun motifPhrase(sound: PacketSound, start: Long, deadline: Long): Placed? {
         val motif = motifs.current(sound.node)
         val chord = score.chord
         val speed = score.phraseSpeed()
+        val contour = (Rng.mix(sound.node xor CONTOUR_SALT) ushr CONTOUR_SHIFT).mod(CONTOUR_SHAPES.toLong()).toInt()
         var offset = 0.0
         var played = 0
         var firstAt = -1L
@@ -171,7 +199,8 @@ internal class PacketPhrases(
             val intended = start + score.sec(offset)
             val hz = Ornaments.pitchHz(motif.roles[i], sound.band, chord, score.keyHz)
             val noteDeadline = if (i == 0) deadline else intended + score.sec(Ornaments.TTL_SECONDS)
-            val at = place(sound, intended, hz, sound.velocity * MOTIF_FALLOFF.pow(played), noteDeadline)
+            val vel = sound.velocity * contourGain(contour, i, motif.size, played)
+            val at = place(sound, intended, hz, vel, noteDeadline)
             if (at != null) {
                 if (firstAt < 0) firstAt = at
                 played++

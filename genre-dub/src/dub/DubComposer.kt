@@ -11,6 +11,7 @@ import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.Day
 import org.meshtastic.aether.music.DayState
+import org.meshtastic.aether.music.Euclidean
 import org.meshtastic.aether.music.Harmony
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicComposer
@@ -21,6 +22,7 @@ import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.StepGrid
 import org.meshtastic.aether.music.TempoSender
+import org.meshtastic.aether.music.TuringRegister
 import org.meshtastic.aether.music.keyNameFor
 import kotlin.concurrent.Volatile
 import kotlin.math.max
@@ -33,6 +35,11 @@ private const val MAX_PENDING_PACKETS = 64
 private const val HEARD_ENERGY = 1f
 private const val WELCOME_ENERGY = 0.6f
 private const val TOPOLOGY_ENERGY = 0.7f
+private const val REGISTER_SALT = 0xD0B1L
+private const val REGISTER_BASE_MUTATION = 0.04
+private const val REGISTER_ACTIVITY_MUTATION = 0.22
+private const val EUCLID_MIN_PULSES = 2
+private const val EUCLID_EXTRA_PULSES = 3
 
 /** Frames per 16th at [bpm]. */
 private fun stepFramesAt(sampleRate: Int, bpm: Double): Double =
@@ -49,6 +56,7 @@ private fun stepFramesAt(sampleRate: Int, bpm: Double): Double =
  */
 class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFull: Boolean = false) : MusicComposer {
     private val rng = Rng.stream(seed, RNG_STREAM)
+    private val register = TuringRegister(seed xor REGISTER_SALT)
     private val harmony = Harmony(seed)
     private val mood = MeshMood()
     private val nodes = NodeRegistry()
@@ -121,7 +129,10 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
         val keep = !e.limited && (mood.fastRate <= limit || rng.nextDouble() < limit / mood.fastRate)
         // The mood took it already; a sender over its rate is still alive but plays nothing, text or not.
         if (!keep && (e.limited || e.kind != PacketKind.Text)) return
-        if (!DubPatterns.isBreath(e.kind)) cast.claim(e.from, HEARD_ENERGY)
+        if (!DubPatterns.isBreath(e.kind)) {
+            cast.claim(e.from, HEARD_ENERGY)
+            register.perturb(e.from)
+        }
         pending.addLast(e)
         if (pending.size > MAX_PENDING_PACKETS) pending.removeFirst()
     }
@@ -155,6 +166,15 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
             if (stepIndex == 0) controls += ControlEvent.SetTexture(s.at, emitter.buildTexture(s, snapshot))
             if (newChord) emitter.emitChord(s, DubPatterns.BARS_PER_CHORD, notes)
             emitter.emitPulse(s, notes)
+            val mutation = REGISTER_BASE_MUTATION + REGISTER_ACTIVITY_MUTATION * snapshot.activity
+            val regGate = register.step(rng, mutation)
+            val pulses = EUCLID_MIN_PULSES + (snapshot.density * EUCLID_EXTRA_PULSES).toInt()
+            if (
+                cast.loops.size > 0 && regGate &&
+                Euclidean.hit(totalSteps, pulses, DubPatterns.STEPS_PER_BAR, rotation = barIndex / 4)
+            ) {
+                emitter.emitGhostPerc(s, register.level, notes)
+            }
             cast.loops.forEachHit(totalSteps) { emitter.emitLoopHit(s, it, notes) }
             stepsOnGrid++
             totalSteps++

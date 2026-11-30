@@ -25,15 +25,15 @@ private const val PAD_LOOP_LEVEL = 0.03f
 private const val SHIMMER_LOOP_LEVEL = 0.05f
 private const val PAD_LOOP_HOLD = 0.4
 private const val SHIMMER_LOOP_HOLD = 0.3
-private const val PAD_LOOP_VELOCITY = 0.4f
-private const val SHIMMER_LOOP_VELOCITY = 0.3f
+private const val PAD_LOOP_VELOCITY = 0.48f
+private const val SHIMMER_LOOP_VELOCITY = 0.36f
 private const val LOOP_PAN_SPREAD = 0.4f
 
 /** Memory loops recall a fragment of one of the most recently heard nodes' motifs while the mesh is quiet. */
 private const val REMEMBERED_NODES = 3
 private const val FRAGMENT_NOTES = 2
 private const val MEMORY_VELOCITY = 0.15f
-private const val MEMORY_SECONDS = 3.0
+private const val MEMORY_SECONDS = 3.2
 
 private fun <T> MutableList<T>.swap(i: Int, j: Int) {
     val t = this[i]

@@ -33,6 +33,14 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
     private val shifter = PitchShifter(sampleRate)
     private val noiseRng = Rng(NOISE_SEED)
     private val noiseFilter = Svf()
+    private val airFilter1 = Svf()
+    private val airFilter2 = Svf()
+    private val shimmerLp = Svf()
+    private val shimmerFbRing = FloatArray(SHIMMER_FB_DELAY)
+    private var shimmerFbPos = 0
+    private var ornamentEnv = 0f
+    private val duckAttack = 1f - exp(-1f / (sampleRate * DUCK_ATTACK_SEC))
+    private val duckRelease = 1f - exp(-1f / (sampleRate * DUCK_RELEASE_SEC))
 
     private val mono = FloatArray(MAX_CHUNK)
     private val dryL = bus.dry[0]
@@ -72,6 +80,9 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
     init {
         reverb.rear = rearWet
         noiseFilter.setFq((NOISE_CUTOFF_HZ / sampleRate).toFloat(), NOISE_Q)
+        airFilter1.setFq((AIR_DEFAULT_HZ1 / sampleRate).toFloat(), AIR_Q)
+        airFilter2.setFq((AIR_DEFAULT_HZ2 / sampleRate).toFloat(), AIR_Q)
+        shimmerLp.setFq((SHIMMER_FB_LP_HZ / sampleRate).toFloat(), NOISE_Q)
         reverb.inputGain = INPUT_GAIN
         texture.applyNow()
     }
@@ -171,28 +182,55 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
 
     private fun addNoise(n: Int) {
         val level = texture.noise * NOISE_LEVEL
+        val root = texture.rootHz.toDouble().coerceIn(AIR_ROOT_MIN_HZ, AIR_ROOT_MAX_HZ)
+        val f1 = (root * AIR_FIFTH_HARMONIC).coerceIn(AIR_MIN_HZ, AIR_MAX_HZ)
+        val f2 = (root * AIR_OCTAVE_HARMONIC).coerceIn(AIR_MIN_HZ, AIR_MAX_HZ)
+        airFilter1.setFq((f1 / sampleRate).toFloat(), AIR_Q)
+        airFilter2.setFq((f2 / sampleRate).toFloat(), AIR_Q)
         for (i in 0 until n) {
-            val s = noiseFilter.lowPass(noiseRng.nextSigned()) * level
+            val raw = noiseRng.nextSigned()
+            val lp = noiseFilter.lowPass(raw)
+            val air = (airFilter1.bandPass(raw) + airFilter2.bandPass(raw)) * AIR_PAIR_SCALE
+            val s = (lp * NOISE_LP_SHARE + air * NOISE_AIR_SHARE) * level
             dryL[i] += s
             dryR[i] += s
             sendBus[i] += s * NOISE_SEND
         }
     }
 
-    /** Chorus on the pads, reverb and shimmer on the send, then the sum through the limiter into [out]. */
+    /** Chorus on the pads, soft warmth, reverb and feedback shimmer on the send, then limiter into [out]. */
     private fun mixMaster(n: Int, out: FloatArray, offset: Int) {
         val detune = texture.detune
         ensemble.amount = detune * ENSEMBLE_AMOUNT
         ensemble.depth = ENSEMBLE_DEPTH_FLOOR + ENSEMBLE_DEPTH_RANGE * detune
         ensemble.process(padL, padR, n)
 
+        val warmth = PAD_WARMTH_BASE + PAD_WARMTH_RANGE * detune
+        val shFb = texture.shimmer * SHIMMER_FEEDBACK
+        for (i in 0 until n) {
+            val dryMag = maxOf(abs(dryL[i]), abs(dryR[i]))
+            val coeff = if (dryMag > ornamentEnv) duckAttack else duckRelease
+            ornamentEnv += (dryMag - ornamentEnv) * coeff
+            val duck = (1f / (1f + DUCK_DEPTH * ornamentEnv)).coerceAtLeast(DUCK_FLOOR)
+            padL[i] = softWarm(padL[i], warmth) * duck
+            padR[i] = softWarm(padR[i], warmth) * duck
+            if (shFb > 0f) {
+                sendBus[i] += shimmerFbRing[shimmerFbPos] * shFb
+            }
+            shimmerFbPos = (shimmerFbPos + 1) and SHIMMER_FB_MASK
+        }
+
         reverb.setRt60(rt60ForSize(texture.reverbSize))
         reverb.process(sendBus, wetL, wetR, n)
 
         val wet = texture.reverbWet * WET_GAIN
         val sh = texture.shimmer * wet
+        var writePos = (shimmerFbPos - n) and SHIMMER_FB_MASK
         for (i in 0 until n) {
             shifter.process(wetL[i], wetR[i], shifted)
+            val fbSample = shimmerLp.lowPass((shifted[0] + shifted[1]) * SHIMMER_FB_MONO + DENORMAL_FLOOR)
+            shimmerFbRing[writePos] = fbSample.coerceIn(-1f, 1f)
+            writePos = (writePos + 1) and SHIMMER_FB_MASK
             val l = dryL[i] + padL[i] + wetL[i] * wet + shifted[0] * sh
             val r = dryR[i] + padR[i] + wetR[i] * wet + shifted[1] * sh
             if (rearWet == null) {
@@ -210,6 +248,8 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
             limiter.processFrame(frame, 0, out, (offset + i) * channels)
         }
     }
+
+    private fun softWarm(x: Float, drive: Float): Float = x / (1f + drive * abs(x))
 
     companion object {
         const val VOICE_COUNT = 24
@@ -231,14 +271,42 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
          * Ahead of the limiter: a busy mesh lands near -16 LUFS and a sparse one near -19 (docs/tools.md, Loudness),
          * so the limiter catches only the loudest peaks instead of holding the whole mix down.
          */
-        private const val MASTER_GAIN = 0.53f
+        private const val MASTER_GAIN = 0.58f
 
-        // The noise texture: a low-passed hiss, skipped while its level is inaudible, half as loud into the reverb.
+        // The noise texture: a low-passed hiss blended with harmonic air tuned to the key's fifth and octave.
         private const val NOISE_LEVEL = 0.08f
         private const val NOISE_CUTOFF_HZ = 3000.0
         private const val NOISE_Q = 0.7f
         private const val NOISE_GATE = 1.0e-4f
         private const val NOISE_SEND = 0.5f
+        private const val AIR_DEFAULT_HZ1 = 392.0
+        private const val AIR_DEFAULT_HZ2 = 523.0
+        private const val AIR_MIN_HZ = 250.0
+        private const val AIR_ROOT_MIN_HZ = 80.0
+        private const val AIR_ROOT_MAX_HZ = 600.0
+        private const val AIR_FIFTH_HARMONIC = 3.0
+        private const val AIR_OCTAVE_HARMONIC = 4.0
+        private const val AIR_MAX_HZ = 3200.0
+        private const val AIR_Q = 2.0f
+        private const val AIR_PAIR_SCALE = 0.65f
+        private const val NOISE_LP_SHARE = 0.45f
+        private const val NOISE_AIR_SHARE = 0.55f
+
+        // Shimmer feedback: fixed-length delay ring so block size never changes the tail.
+        private const val SHIMMER_FB_DELAY = 2048
+        private const val SHIMMER_FB_MASK = SHIMMER_FB_DELAY - 1
+        private const val SHIMMER_FEEDBACK = 0.11f
+        private const val SHIMMER_FB_MONO = 0.5f
+        private const val SHIMMER_FB_LP_HZ = 2600.0
+        private const val DENORMAL_FLOOR = 1.0e-20f
+
+        // Subtle pad-bus warmth and ornament-driven ducking for spectral clarity on busy meshes.
+        private const val PAD_WARMTH_BASE = 0.10f
+        private const val PAD_WARMTH_RANGE = 0.14f
+        private const val DUCK_ATTACK_SEC = 0.02f
+        private const val DUCK_RELEASE_SEC = 0.65f
+        private const val DUCK_DEPTH = 1.5f
+        private const val DUCK_FLOOR = 0.78f
 
         // The pad chorus follows the detune: wetter and deeper as it rises.
         private const val ENSEMBLE_AMOUNT = 0.6f
