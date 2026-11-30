@@ -5,6 +5,7 @@ import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mood.MeshMood
 import org.meshtastic.aether.mood.MoodSnapshot
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.Chord
 import org.meshtastic.aether.music.ComposerOutput
@@ -94,6 +95,8 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
     override fun moodSnapshot(): MoodSnapshot = snapshot
 
     override fun params(): ParamValues = snapshot.params
+
+    override var pins: ParamPins by mood::pins
 
     override fun onEvent(e: MeshEvent) {
         mood.onEvent(e)

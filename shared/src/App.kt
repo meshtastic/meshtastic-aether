@@ -43,6 +43,7 @@ import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.midiSupported
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.LocalSceneLight
@@ -51,6 +52,7 @@ import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
+import org.meshtastic.aether.ui.DebugPins
 import org.meshtastic.aether.ui.FocusVisibilityBox
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
@@ -96,6 +98,8 @@ data class LaunchOptions(
     val channels: ChannelLayout? = null,
     /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
     val visual: SceneVisual? = null,
+    /** The `--tune` flags' pins, held for every session this launch starts. */
+    val tune: ParamPins = ParamPins.NONE,
 )
 
 /**
@@ -117,6 +121,7 @@ data class HostWindow(
 )
 
 /** The app's saved settings and the platform it runs on; a test supplies a fake store. */
+@Suppress("LongParameterList") // One per launch flag, each with a default; callers name the few they set.
 internal class AppEnvironment(
     val settings: Settings,
     val platform: Platform,
@@ -126,6 +131,8 @@ internal class AppEnvironment(
     val channels: ChannelLayout? = null,
     /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
     val visual: SceneVisual? = null,
+    /** The `--tune` flags' pins, which every session this launch starts begins with. */
+    val tune: ParamPins = ParamPins.NONE,
 ) {
     /** The speakers a session asks the output for: the `--channels` flag's, else the ones chosen in Settings. */
     fun speakers(): ChannelLayout = channels ?: settings.speakers
@@ -171,7 +178,7 @@ internal fun AppRoot(
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
         val env = remember {
-            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels, launch.visual)
+            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels, launch.visual, launch.tune)
         }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
@@ -270,6 +277,7 @@ private fun rememberSettingsContent(
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
         speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
         debug = engine?.let { running -> { running.status } },
+        pins = engine?.let { running -> DebugPins({ running.pins }, { running.pins = it }) },
         logExport = Diagnostics.logExport,
     )
 }

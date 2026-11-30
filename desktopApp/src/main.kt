@@ -154,6 +154,7 @@ fun main(args: Array<String>) {
                     genre = launch.genre,
                     channels = launch.channels,
                     visual = launch.visual,
+                    tune = launch.tune,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,

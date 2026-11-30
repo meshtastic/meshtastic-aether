@@ -5,6 +5,7 @@ import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mood.MoodSnapshot
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.mood.ParamValues
 import kotlin.math.roundToInt
 
@@ -49,6 +50,15 @@ interface MusicComposer {
 
     /** The mesh-driven parameters as of the last [advance]: handed to the scene and Debug Panel. */
     fun params(): ParamValues
+
+    /**
+     * The parameters held for this session in place of what the mesh drives (`--tune` and the Debug Panel's pins),
+     * taking effect at the next [advance]. A genre whose composer has a [org.meshtastic.aether.mood.MeshMood] hands
+     * them to it; the default ignores them.
+     */
+    var pins: ParamPins
+        get() = ParamPins.NONE
+        set(_) = Unit
 
     /** Musical status at [nowFrame] and [moment] for the HUD, Debug Panel, and minute log. */
     fun statusAt(nowFrame: Long, moment: LocalMoment): MusicStatus
