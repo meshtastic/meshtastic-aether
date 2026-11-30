@@ -73,19 +73,29 @@ class ConstellationTest {
         for (i in 0 until out.spriteCount) assertEquals(0f, out.sprites[i * DisplayList.SPRITE_STRIDE + SPRITE_ALPHA])
     }
 
-    @Test
-    fun `two thousand stars fill a frame without walking every pair`() {
-        val s = scene(*Array(2000) { (it + 1L) to GeoPoint((it % 50) * 0.003, (it / 50) * 0.003) })
+    /** Milliseconds a frame for [count] stars on a 1920 x 1080 view, after a few frames to warm up. */
+    private fun msPerFrame(count: Int): Double {
+        val s = scene(*Array(count) { (it + 1L) to GeoPoint((it % 50) * 0.003, (it / 50) * 0.003) })
         val view = FlatScene()
         val out = DisplayList()
         repeat(5) { view.emit(s, light, it.toDouble(), 1920f, 1080f, 2f, out) }
         val start = TimeSource.Monotonic.markNow()
         repeat(20) { view.emit(s, light, it.toDouble(), 1920f, 1080f, 2f, out) }
-        val perFrame = start.elapsedNow().inWholeMicroseconds / 20.0 / 1000
-        assertEquals(4000, out.spriteCount)
-        // Under 1 ms on a desktop JVM and about 10 ms under CI's coverage agent; Wasm and iOS test builds are slower
-        // still. The bound catches a frame that walks every pair of nodes, not a few percent of tuning.
-        assertTrue(perFrame < 50.0, "$perFrame ms a frame")
+        assertEquals(count * 2, out.spriteCount)
+        return start.elapsedNow().inWholeMicroseconds / 20.0 / 1000
+    }
+
+    @Test
+    fun `two thousand stars fill a frame without walking every pair`() {
+        val perFrame = msPerFrame(2000)
+        // Under 1 ms on a desktop JVM and about 10 ms under CI's coverage agent. Wasm and iOS simulator test builds are
+        // unoptimized and run on shared runners, so an absolute bound there only measures the runner. Where the frame
+        // misses the bound, the test compares it with a quarter of the stars instead. Walking every pair makes four
+        // times the stars cost sixteen times as much; a frame that grows with the stars costs about four times as much.
+        if (perFrame >= 50.0) {
+            val quarter = msPerFrame(500)
+            assertTrue(perFrame < quarter * 8, "$perFrame ms a frame for 2000 stars, $quarter ms for 500")
+        }
         println("Constellation 2000 stars: $perFrame ms a frame")
     }
 
