@@ -1,11 +1,19 @@
 package org.meshtastic.aether
 
+import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.music.MusicGenre
+import org.meshtastic.aether.theme.SceneLight
+import org.meshtastic.aether.visual.DisplayList
+import org.meshtastic.aether.visual.FlatScene
+import org.meshtastic.aether.visual.SceneModel
+import org.meshtastic.aether.visual.SpatialScene
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class VisualsTest {
     @Test
@@ -44,5 +52,37 @@ class VisualsTest {
     fun `ids are looked up without regard to case or spaces`() {
         assertSame(Visuals.default, Visuals.byId("  AMBIENT "))
         assertNull(Visuals.byId("lava"))
+    }
+
+    @Test
+    fun `a draft visual is reached by its id but never listed or kept as a pin`() {
+        val drafts = Visuals.all.filter { it.experimental }
+        for (d in drafts) {
+            assertSame(d, Visuals.byId(d.id))
+            assertTrue(d !in Visuals.listed)
+            assertNull(Visuals.pinned(d.id))
+        }
+        assertTrue(Visuals.default in Visuals.listed)
+    }
+
+    @Test
+    fun `every registered visual draws on both sides of a handover with the default`() {
+        val light = SceneLight(-0x1000000, -0x1000000, 0, -1, -1, -1, dimFloor = 1.0)
+        for (other in Visuals.all - Visuals.default) {
+            for ((from, to) in listOf(Visuals.default to other, other to Visuals.default)) {
+                val s = SceneModel(1000, from)
+                for (n in 1L..40) {
+                    s.onEvent(MeshEvent.NodeSeen(n, null, GeoPoint(n * 0.001, n * 0.0005), true, 0), 0)
+                }
+                s.update(0)
+                s.switchTo(to, seconds = 4.0)
+                s.update(2000)
+                val flat = DisplayList()
+                FlatScene().emit(s, light, 2.0, 400f, 300f, 1f, flat)
+                val spatial = DisplayList()
+                SpatialScene().emit(s, light, 2.0, spatial)
+                assertTrue(flat.spriteCount > 0 && spatial.spriteCount > 0, "${from.id} to ${to.id}")
+            }
+        }
     }
 }

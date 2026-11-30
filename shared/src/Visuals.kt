@@ -2,6 +2,7 @@ package org.meshtastic.aether
 
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.visual.AmbientVisual
+import org.meshtastic.aether.visual.ConstellationVisual
 import org.meshtastic.aether.visual.SceneVisual
 
 /**
@@ -11,7 +12,10 @@ import org.meshtastic.aether.visual.SceneVisual
 object Visuals {
     val default: SceneVisual = AmbientVisual
 
-    val all: List<SceneVisual> = listOf(AmbientVisual)
+    val all: List<SceneVisual> = listOf(AmbientVisual, ConstellationVisual)
+
+    /** The visuals the picker offers: every one but the drafts, which only `--visual` and the tools reach. */
+    val listed: List<SceneVisual> get() = all.filterNot { it.experimental }
 
     /**
      * The visual a session starts on: [launch] (the `--visual` flag) when given, else the [saved] pick, else the one
@@ -21,7 +25,7 @@ object Visuals {
         launch ?: pinned(saved) ?: matching(genre)
 
     /** The visual the viewer pinned by its saved id; null when they left it on Match genre or it is gone. */
-    fun pinned(saved: String?): SceneVisual? = all.firstOrNull { it.id == saved }
+    fun pinned(saved: String?): SceneVisual? = listed.firstOrNull { it.id == saved }
 
     /** The visual Match genre draws for [genre]: its suggestion when this build has it, else the default. */
     fun matching(genre: MusicGenre): SceneVisual = genre.suggestedVisual?.let(::byId) ?: default

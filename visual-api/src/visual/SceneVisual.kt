@@ -12,6 +12,9 @@ interface SceneVisual {
     val name: String
     val description: String
 
+    /** True while the visual is a draft: only the `--visual` flag and the tools reach it, never the picker. */
+    val experimental: Boolean get() = false
+
     /** A fresh instance for one scene, with its own layout, motion and look state. */
     fun create(): VisualInstance
 }
