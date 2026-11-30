@@ -110,12 +110,23 @@ private const val GLASS_PARTIAL_3_LEVEL = 0.12f
 
 private const val BOW_VIBRATO_HZ = 5.2
 private const val BOW_VIBRATO_DEPTH = 0.004
+private const val BOW_VIBRATO_DELAY_SEC = 0.35
+private const val BOW_VIBRATO_RAMP_SEC = 0.85
 private const val BOWED_GAIN = 0.5f
 
 private const val CHOIR_DETUNE = 1.0035
 private const val CHOIR_FORMANT_HZ = 900.0
-private const val CHOIR_FORMANT_LEVEL = 0.5f
+private const val CHOIR_FORMANT_LEVEL = 0.45f
+private const val CHOIR_FORMANT2_LEVEL = 0.35f
 private const val CHOIR_GAIN = 0.5f
+
+/** Vowel formant targets (F1, F2 in Hz) for slow choir morphing: /u/, /o/, /a/, /e/. */
+private val VOWEL_F1 = doubleArrayOf(320.0, 480.0, 700.0, 500.0)
+private val VOWEL_F2 = doubleArrayOf(800.0, 900.0, 1150.0, 1750.0)
+
+/** Prime periods in seconds for each voice slot's internal spectral breath. */
+private val VOICE_BREATH_PERIODS = doubleArrayOf(13.0, 17.0, 19.0, 23.0, 29.0, 31.0, 37.0)
+private const val VOICE_BREATH_DEPTH = 0.34
 
 private const val SUB_FUNDAMENTAL_LEVEL = 0.8f
 private const val SUB_OCTAVE_LEVEL = 0.15f
@@ -154,6 +165,11 @@ internal class SynthVoice(
     private val env = Adsr(sampleRate)
     private val filter = Svf()
     private val formant = Svf()
+    private val formant2 = Svf()
+    private val breathPeriod = VOICE_BREATH_PERIODS[(seed and 0x7FFFFFFF) % VOICE_BREATH_PERIODS.size]
+    private var breathPhase = ((rng.nextSigned() + 1f) * 0.5f).toDouble()
+    private var breathScale = 1.0
+    private var noteAgeFrames = 0L
     private val burst = NoiseBurst(sampleRate, rng)
     private val fm1 = FmPair()
     private val fm2 = FmPair()
@@ -372,6 +388,7 @@ internal class SynthVoice(
                 )
                 saw1.reset(0.0)
                 sine1.reset(0.0)
+                noteAgeFrames = 0L
             }
             else -> {
                 env.gate(
@@ -433,7 +450,9 @@ internal class SynthVoice(
                 saw2.reset(startPhase = 0.33)
                 saw3.reset(startPhase = 0.66)
                 formant.reset()
+                formant2.reset()
                 formant.setFq((CHOIR_FORMANT_HZ / sr).toFloat(), q = 3f)
+                formant2.setFq((VOWEL_F2[0] / sr).toFloat(), q = 3.5f)
             }
         }
     }
@@ -449,7 +468,9 @@ internal class SynthVoice(
         val detuneCents = 2.0 + DETUNE_RANGE_CENTS * detune
         ratioUp = semitonesToRatio(detuneCents / CENTS_PER_SEMITONE)
         ratioDown = 1.0 / ratioUp
+        breathScale = 1.0 + VOICE_BREATH_DEPTH * sin(2.0 * PI * breathPhase)
         tuneFilter(tex)
+        breathPhase = (breathPhase + n / (sr * breathPeriod)) % 1.0
         var fadeDone = false
         fmIndex = (FM_INDEX_FLOOR + FM_INDEX_RANGE * tex) * (FM_VELOCITY_FLOOR + FM_VELOCITY_RANGE * amp)
 
@@ -473,17 +494,38 @@ internal class SynthVoice(
         endBlock(fadeDone)
     }
 
-    /** Points the tone filter of the voices that have one at a cutoff that follows the timbre [tex]. */
+    /** Points the tone filter of the voices that have one at a cutoff that follows the timbre [tex] and slow breath. */
     private fun tuneFilter(tex: Float) {
         when (kind) {
             Voice.Pad ->
-                filter.setFq(cutoff(PAD_CUTOFF_HZ + PAD_CUTOFF_RANGE_HZ * tex * tex + freq * 2.0, sr), q = 0.8f)
+                filter.setFq(
+                    cutoff((PAD_CUTOFF_HZ + PAD_CUTOFF_RANGE_HZ * tex * tex + freq * 2.0) * breathScale, sr),
+                    q = 0.8f,
+                )
             Voice.Drone ->
-                filter.setFq(cutoff(DRONE_CUTOFF_HZ + DRONE_CUTOFF_RANGE_HZ * tex + freq, sr), q = 0.7f)
+                filter.setFq(
+                    cutoff((DRONE_CUTOFF_HZ + DRONE_CUTOFF_RANGE_HZ * tex + freq) * breathScale, sr),
+                    q = 0.7f,
+                )
             Voice.Bowed ->
-                filter.setFq(cutoff(BOWED_CUTOFF_HZ + BOWED_CUTOFF_RANGE_HZ * tex + freq * 2.0, sr), q = 0.9f)
-            Voice.Choir ->
-                filter.setFq(cutoff(CHOIR_CUTOFF_HZ + CHOIR_CUTOFF_RANGE_HZ * tex + freq * 2.0, sr), q = 0.8f)
+                filter.setFq(
+                    cutoff((BOWED_CUTOFF_HZ + BOWED_CUTOFF_RANGE_HZ * tex + freq * 2.0) * breathScale, sr),
+                    q = 0.9f,
+                )
+            Voice.Choir -> {
+                filter.setFq(
+                    cutoff((CHOIR_CUTOFF_HZ + CHOIR_CUTOFF_RANGE_HZ * tex + freq * 2.0) * breathScale, sr),
+                    q = 0.8f,
+                )
+                val pos = breathPhase * VOWEL_F1.size
+                val idx = pos.toInt() % VOWEL_F1.size
+                val next = (idx + 1) % VOWEL_F1.size
+                val frac = pos - pos.toInt()
+                val f1 = VOWEL_F1[idx] + (VOWEL_F1[next] - VOWEL_F1[idx]) * frac
+                val f2 = VOWEL_F2[idx] + (VOWEL_F2[next] - VOWEL_F2[idx]) * frac
+                formant.setFq(cutoff(f1, sr), q = 3.0f)
+                formant2.setFq(cutoff(f2, sr), q = 3.5f)
+            }
             else -> Unit
         }
     }
@@ -527,12 +569,17 @@ internal class SynthVoice(
                 raw * e
             }
             Voice.Bowed -> {
-                val raw = saw1.saw(f * (1.0 + BOW_VIBRATO_DEPTH * sine1.next(BOW_VIBRATO_HZ / sr)))
+                val ageSec = noteAgeFrames / sr
+                noteAgeFrames++
+                val vibRamp = ((ageSec - BOW_VIBRATO_DELAY_SEC) / BOW_VIBRATO_RAMP_SEC).coerceIn(0.0, 1.0)
+                val raw = saw1.saw(f * (1.0 + BOW_VIBRATO_DEPTH * vibRamp * sine1.next(BOW_VIBRATO_HZ / sr)))
                 filter.lowPass(raw) * e * BOWED_GAIN
             }
             Voice.Choir -> {
                 val raw = (saw1.saw(f * CHOIR_DETUNE) + saw2.saw(f) + saw3.saw(f / CHOIR_DETUNE)) * THREE_SAW_MIX
-                (filter.lowPass(raw) + CHOIR_FORMANT_LEVEL * formant.bandPass(raw)) * e * CHOIR_GAIN
+                val vocal = filter.lowPass(raw) + CHOIR_FORMANT_LEVEL * formant.bandPass(raw) +
+                    CHOIR_FORMANT2_LEVEL * formant2.bandPass(raw)
+                vocal * e * CHOIR_GAIN
             }
             Voice.Sub -> (sine1.next(f) * SUB_FUNDAMENTAL_LEVEL + sine2.next(f * 2.0) * SUB_OCTAVE_LEVEL) * e
             else -> 0f

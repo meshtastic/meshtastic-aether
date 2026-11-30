@@ -1,0 +1,1 @@
+- Richer generative harmony, phrasing and timbre: suspended voicings, chord-change suspensions, slowly breathing pads with ornament-driven unmasking, feedback shimmer, fading newcomer voices, and soft Euclidean/shift-register percussion in Dub.

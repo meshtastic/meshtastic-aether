@@ -32,6 +32,12 @@ private const val PAD_BRIGHT_DAY = 0.3f
 private const val HAT_HZ = 7600.0
 private const val PERC_BASE_HZ = 170.0
 private const val PERC_ROLE_HZ = 38.0
+private const val GHOST_VEL_FLOOR = 0.08f
+private const val GHOST_VEL_SPAN = 0.14f
+private const val GHOST_BRIGHT_FLOOR = 0.22f
+private const val GHOST_BRIGHT_SPAN = 0.35f
+private const val GHOST_PAN_CENTER = 0.5f
+private const val GHOST_PAN_SPREAD = 0.6f
 
 private const val LOOP_VEL_FLOOR = 0.12f
 private const val LOOP_VEL_SPAN = 0.5f
@@ -112,6 +118,18 @@ internal class DubEmitter(private val nodes: NodeRegistry) {
         }
     }
 
+    /** Soft Euclidean ghost percussion accented by the shift register's [level] in [0, 1]. */
+    fun emitGhostPerc(s: DubStep, level: Float, notes: MutableList<NoteEvent>) {
+        val vel = GHOST_VEL_FLOOR + GHOST_VEL_SPAN * level
+        val role = (level * Chord.ROLES).toInt().coerceIn(0, Chord.ROLES - 1)
+        val gate = (s.stepFrames * PERC_GATE_STEPS).toLong().coerceAtLeast(1L)
+        val pan = (level - GHOST_PAN_CENTER) * GHOST_PAN_SPREAD
+        notes += NoteEvent(
+            s.at, Voice.Perc, hz(Voice.Perc, s, role), vel, pan, PERC_SEND, gate,
+            GHOST_BRIGHT_FLOOR + GHOST_BRIGHT_SPAN * level,
+        )
+    }
+
     /** The chord's voices as long, quiet pads held for [bars] bars. */
     fun emitChord(s: DubStep, bars: Int, notes: MutableList<NoteEvent>) {
         val frames = (s.stepFrames * DubPatterns.STEPS_PER_BAR * bars).toLong()
@@ -128,7 +146,7 @@ internal class DubEmitter(private val nodes: NodeRegistry) {
         val gate = (s.stepFrames * gateSteps(loop.voice)).toLong().coerceAtLeast(1L)
         notes += NoteEvent(
             s.at, loop.voice, hz(loop.voice, s, loop.role), vel, nodes.panOf(loop.node), sendFor(loop.voice), gate,
-            bright, loop.node,
+            bright, loop.node, nodes.azimuthOf(loop.node),
         )
     }
 

@@ -5,6 +5,7 @@ import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Voice
+import org.meshtastic.aether.synth.StepSynth
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.log10
@@ -46,7 +47,7 @@ class DubSurroundTest {
     @Test
     fun `stereo ignores the azimuth and plays by pan alone`() {
         fun render(azimuth: Float): FloatArray {
-            val synth = DubSynth(rate)
+            val synth = StepSynth(rate, DubTuning)
             synth.schedule(ComposerOutput(listOf(stab(0.1, azimuth, pan = 0.4f, send = 0.5f)), emptyList()))
             return synth.renderChannels(2 * rate)
         }
@@ -55,7 +56,7 @@ class DubSurroundTest {
 
     @Test
     fun `a node due south plays from the rear in 5_1`() {
-        val synth = DubSynth(rate, ChannelLayout.Surround51)
+        val synth = StepSynth(rate, DubTuning, ChannelLayout.Surround51)
         synth.schedule(ComposerOutput(listOf(stab(0.1, PI.toFloat())), emptyList()))
         val x = synth.renderChannels(rate)
         val front = power(x, 6, 0) + power(x, 6, 1) + power(x, 6, 2)
@@ -66,7 +67,7 @@ class DubSurroundTest {
     @Test
     fun `surround carries the power of stereo`() {
         fun total(layout: ChannelLayout): Double {
-            val synth = DubSynth(rate, layout)
+            val synth = StepSynth(rate, DubTuning, layout)
             val notes = (0 until 12).map { i ->
                 val az = (i * PI / 6 - PI).toFloat()
                 stab(0.3 * i, az, pan = 0.7f * sin(az), send = 0.5f)

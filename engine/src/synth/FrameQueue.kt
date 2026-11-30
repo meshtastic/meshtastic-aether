@@ -85,3 +85,8 @@ class TextureQueue(ringSize: Int, pendingSize: Int) :
     FrameQueue<ControlEvent.SetTexture>(arrayOfNulls(ringSize), arrayOfNulls(pendingSize)) {
     override fun frameOf(event: ControlEvent.SetTexture): Long = event.atFrame
 }
+
+class TempoQueue(ringSize: Int, pendingSize: Int) :
+    FrameQueue<ControlEvent.SetTempo>(arrayOfNulls(ringSize), arrayOfNulls(pendingSize)) {
+    override fun frameOf(event: ControlEvent.SetTempo): Long = event.atFrame
+}

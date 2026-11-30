@@ -127,22 +127,52 @@ internal class Bed(
 
     /**
      * The pad's chord tones. On a new chord the voices that move enter [staggered], one after another; every tone that
-     * holds its pitch strikes at the tick, where its predecessor ends, so the synth carries it on without a dip.
+     * holds its pitch strikes at the tick, where its predecessor ends, so the synth carries it on without a dip. On
+     * half of chord changes one moving inner voice holds its previous pitch briefly as a suspension before resolving
+     * into the new chord tone.
      */
     private fun playPads(at: Long, day: DayState, staggered: Boolean) {
-        score.chord.voiceSemitones.forEachIndexed { i, s ->
-            val hz = score.padHz(s)
-            val moved = hz != lastPadHz[i]
+        val tones = score.chord.voiceSemitones
+        val newHz = DoubleArray(tones.size) { score.padHz(tones[it]) }
+        val suspendedVoice = if (staggered && rng.nextDouble() < SUSPENSION_CHANCE) {
+            (1 until tones.size - 1).firstOrNull { i -> lastPadHz[i] > 0.0 && newHz[i] != lastPadHz[i] } ?: -1
+        } else {
+            -1
+        }
+        tones.forEachIndexed { i, _ ->
+            val prevHz = lastPadHz[i]
+            val hz = newHz[i]
+            val moved = hz != prevHz
             lastPadHz[i] = hz
-            val start = at + if (staggered && moved) score.sec(PAD_STAGGER_SECONDS * i) else 0L
-            score.notes += NoteEvent(
-                start, Voice.Pad, hz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND,
-                score.clip(start, score.sec(Score.SWELL_SECONDS)), day.brightness.toFloat(),
-            )
+            if (i == suspendedVoice) {
+                val holdLen = score.clip(at, score.sec(SUSPENSION_SECONDS))
+                if (holdLen > 0L) {
+                    score.notes += NoteEvent(
+                        at, Voice.Pad, prevHz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND, holdLen,
+                        day.brightness.toFloat(),
+                    )
+                }
+                val resolveAt = at + score.sec(SUSPENSION_SECONDS)
+                val resolveLen = score.clip(resolveAt, score.sec(Score.SWELL_SECONDS - SUSPENSION_SECONDS))
+                if (resolveLen > 0L) {
+                    score.notes += NoteEvent(
+                        resolveAt, Voice.Pad, hz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND, resolveLen,
+                        day.brightness.toFloat(),
+                    )
+                }
+            } else {
+                val start = at + if (staggered && moved) score.sec(PAD_STAGGER_SECONDS * i) else 0L
+                score.notes += NoteEvent(
+                    start, Voice.Pad, hz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND,
+                    score.clip(start, score.sec(Score.SWELL_SECONDS)), day.brightness.toFloat(),
+                )
+            }
         }
     }
 
     private companion object {
         val PAD_PANS = floatArrayOf(-0.5f, -0.17f, 0.17f, 0.5f)
+        const val SUSPENSION_CHANCE = 0.5
+        const val SUSPENSION_SECONDS = 5.0
     }
 }
