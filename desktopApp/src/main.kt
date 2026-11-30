@@ -141,7 +141,7 @@ fun main(args: Array<String>) {
             state = state,
         ) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
-            if (isMac) MacMenuBar(state, commands, toggleFullscreen)
+            if (isMac) MacMenuBar(state, commands, toggleFullscreen, kiosk = launch.kiosk)
             App(
                 launch = LaunchOptions(
                     link = launch.link,
@@ -154,24 +154,34 @@ fun main(args: Array<String>) {
                     genre = launch.genre,
                     channels = launch.channels,
                     visual = launch.visual,
+                    kiosk = launch.kiosk,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,
                     isFullscreen = state.placement == WindowPlacement.Fullscreen,
                     hiddenCursor = hidden,
                     commands = commands,
+                    // A kiosk is an unattended install: a stalled output exits so the service manager restarts it.
+                    onAudioStall = if (launch.kiosk) ::exitOnAudioStall else null,
                 ),
             )
         }
     }
 }
 
-/** The macOS menu bar: the host menus call `AppCommands`, like Back and the keys do. */
+/** The macOS menu bar: the host menus call `AppCommands`, like Back and the keys do. A kiosk has no Disconnect. */
 @Composable
-private fun FrameWindowScope.MacMenuBar(state: WindowState, commands: AppCommands, toggleFullscreen: () -> Unit) {
+private fun FrameWindowScope.MacMenuBar(
+    state: WindowState,
+    commands: AppCommands,
+    toggleFullscreen: () -> Unit,
+    kiosk: Boolean,
+) {
     MenuBar {
-        Menu("File") {
-            Item("Disconnect", enabled = commands.sessionRunning, onClick = commands::disconnect)
+        if (!kiosk) {
+            Menu("File") {
+                Item("Disconnect", enabled = commands.sessionRunning, onClick = commands::disconnect)
+            }
         }
         Menu("View") {
             Item(

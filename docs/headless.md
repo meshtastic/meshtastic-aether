@@ -21,6 +21,8 @@ java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local -
 
 A headless run doesn't check for updates. It stops with a message and exit status 2 when there is nothing to open, when the MIDI output it names isn't there (the message lists the outputs that are), or with `--ask` or a bad flag value.
 
+It also watches its output. When the speakers, the stream or the MIDI clock take no audio for 10 s (a hung sound card, an output thread that died), it logs `audio output stalled` and exits with status 3, so the service below restarts it.
+
 ## Stream
 
 `--stream` serves the music as an endless 16-bit, 48 kHz WAV over HTTP, stereo or, with `--channels`, 5.1 or 7.1, on every network interface of the computer. Open the address in VLC (Media > Open Network Stream), `mpv`, `ffplay`, or a browser:
@@ -37,7 +39,7 @@ mpv http://aether-pi.local:8000/
 
 ## Run it as a service
 
-On Linux, a systemd user unit keeps it playing across logouts and restarts it if it stops:
+On Linux, a systemd user unit keeps it playing across logouts and restarts it if it stops, including after a stalled output's exit status 3:
 
 ```ini
 # ~/.config/systemd/user/aether.service

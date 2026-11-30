@@ -30,6 +30,17 @@ import org.meshtastic.aether.log.Log
 /** The process's session host: the session outlives the activity, which shows it while it is open. */
 internal object Playback {
     val sessions = SessionHost(CoroutineScope(SupervisorJob() + Dispatchers.Main))
+
+    private var kiosk = false
+
+    /**
+     * Whether the window is a kiosk: once a launch asks for it, it holds for the life of the process, so a window
+     * recreated after a configuration change, or reopened from the launcher over the running session, stays locked.
+     */
+    fun kiosk(asked: Boolean): Boolean {
+        if (asked) kiosk = true
+        return kiosk
+    }
 }
 
 /**

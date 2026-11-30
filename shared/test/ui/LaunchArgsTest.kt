@@ -4,6 +4,7 @@ import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.theme.Brightness
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -209,5 +210,16 @@ class LaunchArgsTest {
         val bad = parseLaunchArgs(arrayOf("--demo", "--channels", "4.0"))
         assertNotNull(bad.error)
         assertNull(bad.link)
+    }
+
+    // An install launched with --kiosk must lock even beside a link, and a plain launch must stay unlocked.
+    @Test
+    fun `kiosk flag rides along with a link and is off without it`() {
+        val a = parseLaunchArgs(arrayOf("--tcp", "node.local", "--kiosk", "--fullscreen"))
+        assertTrue(a.kiosk)
+        assertEquals(LinkChoice.Tcp("node.local", 4403), a.link)
+        assertTrue(a.fullscreen)
+        assertNull(a.error)
+        assertFalse(parseLaunchArgs(arrayOf("--demo")).kiosk)
     }
 }

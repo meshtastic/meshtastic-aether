@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     genre = launch.genre,
                     channels = launch.channels,
                     visual = launch.visual,
+                    kiosk = Playback.kiosk(launch.kiosk),
                 ),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {
@@ -174,6 +175,7 @@ internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = bu
     if (intent?.getBooleanExtra("demo", false) == true) add("--demo")
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")
+    if (intent?.getBooleanExtra("kiosk", false) == true) add("--kiosk")
 }.toTypedArray()
 
 /** The deep link a VIEW intent carries, or null. */

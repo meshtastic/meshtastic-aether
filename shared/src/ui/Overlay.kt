@@ -41,9 +41,9 @@ import org.meshtastic.aether.update.Updater
 
 /**
  * The shortcut line shown where a keyboard is the usual input: G for the genre list and V for the visual list appear
- * only while there is a choice of each, as their buttons do.
+ * only while there is a choice of each, as their buttons do, and D only where Disconnect is offered (not in a kiosk).
  */
-internal fun shortcutLine(genre: Boolean, visual: Boolean): String =
+internal fun shortcutLine(genre: Boolean, visual: Boolean, disconnect: Boolean = true): String =
     listOfNotNull(
         "H HUD",
         "F fullscreen",
@@ -52,7 +52,7 @@ internal fun shortcutLine(genre: Boolean, visual: Boolean): String =
         "M mute",
         "P headphones",
         "Up and Down volume",
-        "D twice to disconnect",
+        "D twice to disconnect".takeIf { disconnect },
         "Esc close",
     ).joinToString(" - ")
 
@@ -60,7 +60,8 @@ internal fun shortcutLine(genre: Boolean, visual: Boolean): String =
 internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 
 /**
- * What the HUD needs from the session around it: the brightness the slider sets, the Disconnect action,
+ * What the HUD needs from the session around it: the brightness the slider sets, the Disconnect action (null in a
+ * kiosk, which hides the button),
  * the host's fullscreen switch (null where it has none), the updater (null where the build has none), the way into
  * the host's headset or AR view (null where it has none), the way into Settings over the running scene (null where
  * there is none), and the session's [transport], which picks the Disconnect icon (null for Demo Mode and the replay).
@@ -68,7 +69,7 @@ internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 @Immutable
 internal data class HudHost(
     val brightness: BrightnessState,
-    val onDisconnect: () -> Unit,
+    val onDisconnect: (() -> Unit)?,
     val onToggleFullscreen: (() -> Unit)?,
     val updater: Updater? = null,
     val onEnterSpatial: (() -> Unit)? = null,
@@ -115,7 +116,13 @@ internal fun StatusOverlay(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.slowEffectsSpec()),
         ) {
-            StatusSurface(status, input, showGenre = controls.choosesGenre, showVisual = controls.choosesVisual)
+            StatusSurface(
+                status,
+                input,
+                showGenre = controls.choosesGenre,
+                showVisual = controls.choosesVisual,
+                showDisconnect = host.onDisconnect != null,
+            )
         }
 
         Column(
@@ -174,7 +181,13 @@ private fun DisconnectHint(armed: Boolean) {
  * The app's name and glyph stay off the HUD (`docs/brand.md`, Glyph).
  */
 @Composable
-private fun StatusSurface(status: EngineStatus, input: HudInput, showGenre: Boolean, showVisual: Boolean) {
+private fun StatusSurface(
+    status: EngineStatus,
+    input: HudInput,
+    showGenre: Boolean,
+    showVisual: Boolean,
+    showDisconnect: Boolean,
+) {
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.padding(ScreenGutter / 2).widthIn(max = MaxContentWidth),
@@ -197,7 +210,7 @@ private fun StatusSurface(status: EngineStatus, input: HudInput, showGenre: Bool
             Text(
                 when {
                     input.isTelevision -> "Back to hide"
-                    input.hasKeyboard -> shortcutLine(showGenre, showVisual)
+                    input.hasKeyboard -> shortcutLine(showGenre, showVisual, showDisconnect)
                     else -> "Tap to hide"
                 },
                 style = MaterialTheme.typography.bodyLarge,

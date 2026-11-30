@@ -441,4 +441,43 @@ class AmbientEngineTest {
         assertEquals("activity", e.status.params.drivers.rotationSpeed, "overlay row names its driver")
         assertEquals(e.status.params, e.scene.params, "scene and overlay see the same values")
     }
+
+    /** When the stall was reported, in ms from the start, over [runMillis] while a driver pulls until [pullUntil]. */
+    private fun TestScope.stallTime(pullUntil: Long, runMillis: Long): Long? {
+        val start = currentTime
+        val sink = FakeSink()
+        var stalledAt: Long? = null
+        val e = AmbientEngine(
+            FlowSource(flow { awaitCancellation() }), sink, seed = 11L,
+            timing = EngineTiming(
+                400,
+                now = { base + currentTime },
+                composerContext = StandardTestDispatcher(testScheduler),
+                elapsed = { currentTime },
+            ),
+            EngineOptions(onSinkStall = { stalledAt = currentTime - start }),
+        )
+        val job = launch { e.run() }
+        val block = FloatArray(2 * 4_800)
+        val driver = launch {
+            while (currentTime - start < pullUntil) {
+                delay(100)
+                sink.renderer?.render(block, 4_800)
+                sink.frame += 4_800
+            }
+        }
+        advanceTimeBy(runMillis)
+        driver.cancel()
+        job.cancel()
+        return stalledAt
+    }
+
+    // An install's output that keeps taking audio must never be restarted, and one that stops must be within the
+    // watchdog's stall time plus one check.
+    @Test
+    fun `the engine reports a stall only once the sink stops pulling`() = runTest {
+        assertNull(stallTime(pullUntil = Long.MAX_VALUE, runMillis = 60_000))
+        val at = assertNotNull(stallTime(pullUntil = 20_000, runMillis = 60_000))
+        assertTrue(at in 30_000L..31_100L, "stall reported at $at ms")
+    }
 }
