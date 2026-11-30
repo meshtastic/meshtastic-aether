@@ -20,13 +20,11 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.readyToDraw
 import org.meshtastic.aether.theme.SceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import kotlin.math.ceil
-import kotlin.math.sqrt
 
 private const val DITHER_SIZE = 96
 private const val DITHER_SEED = 77L
@@ -41,9 +39,8 @@ private const val ALPHA_SHIFT = 24
 private const val WHITE_RGB = 0xFFFFFF
 private const val WHITE_SHARE = 0.5
 
-/** The background gradient sways around the centre; [SceneModel.sway] integrates its phase. */
+/** The background gradient sways around the centre. */
 private const val GRADIENT_CENTER = 0.5f
-private const val BOTTOM_HUE_OFFSET_DEG = 20.0
 
 internal const val MIN_HAZE = 0.005
 internal const val HAZE_SPREAD = 1.4f
@@ -51,11 +48,9 @@ internal const val HAZE_SPREAD = 1.4f
 /** The haze's opacity at its centre for a full haze of 1. */
 internal const val HAZE_ALPHA = 0.12
 
-/** The anchor ring's radius as a fraction of the scene radius, breathing from 0.9 to 1.1 of it. */
-private const val ANCHOR_RING = 0.035f
+/** The anchor ring breathes from 0.9 to 1.1 of its size. */
 internal const val ANCHOR_RING_REST = 0.9f
 internal const val ANCHOR_RING_BREATH = 0.2f
-private const val ANCHOR_FILL_SPREAD = 1.6f
 
 // Orb sizes as fractions of the scene radius; the halo sprite fades to nothing over three halo radii.
 internal const val HALO_RADIUS = 0.04f
@@ -78,38 +73,32 @@ internal const val RIPPLE_REACH_PER_STRENGTH = 0.25f
 internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
 
-/** The halo layer is drawn at this fraction of the frame's width and height, then scaled back up. */
+/** The low-resolution soft sprites are drawn at this fraction of the frame's width and height, then scaled back up. */
 private const val HALO_LAYER_SCALE = 4f
 
 private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
-/** Draws one frame of the scene. Holds every buffer a frame needs, so a steady frame allocates nothing new. */
+private const val SPRITE = SpatialFrame.SPRITE_STRIDE
+private const val LINE = SpatialFrame.LINE_STRIDE
+private const val RING = SpatialFrame.RING_STRIDE
+
+/**
+ * Draws one frame of the flat scene: the [AmbientEmitter] fills a [DisplayList] in pixels, the same list the spatial
+ * views draw in metres, and this draws it on a Compose canvas. Holds every buffer a frame needs, so a steady frame
+ * allocates nothing new.
+ */
 internal class SceneRenderer {
     private val gradient = ditheredGradient()
     private val ditherBrush by lazy { ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated)) }
     private val backdrop = Backdrop()
-    private val screen = ScreenProjector()
-    private val pa = Projected()
-    private val pb = Projected()
+    private val space = ScreenSpace()
+    private val emitter = AmbientEmitter()
+    private val list = DisplayList()
+    private val group = Group()
     private val haloImage = haloSprite()
     private val halos = HaloPainter(haloImage)
     private val haloFans = FanBatch()
     private val fanPaint = Paint().apply { color = Color.White }
-    private val colors = SceneColors()
-    private val look = OrbLook()
-
-    // Core draw data captured during the halo pass so OrbLook.fill() runs once per orb per frame.
-    private var coreX = FloatArray(0)
-    private var coreY = FloatArray(0)
-    private var coreR = FloatArray(0)
-    private var coreColors = IntArray(0)
-    private var coreCount = 0
-
-    // This frame's light: the light's dim for the hour, the core's gentler share of it and the saturation.
-    private var dim = 1f
-    private var coreDim = 1f
-    private var sat = 1.0
-    private var dp1 = 1f
 
     /**
      * Draws the frame into [scope]. [haloLayer] is where the orb halos are drawn at a fraction of the resolution:
@@ -122,112 +111,91 @@ internal class SceneRenderer {
         light: SceneLight,
         haloLayer: GraphicsLayer,
     ) {
-        colors.use(light)
-        val t = engine.playbackSeconds()
-        val minute = scene.minuteOfDay
-        dim = light.dim(minute).toFloat()
-        coreDim = sqrt(dim)
         with(scope) {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
-            sat = scene.saturation
-            screen.begin(scene, size.width, size.height)
-            val background = ScenePasses.on(ScenePasses.BACKGROUND)
-            if (background) drawBackground(scene, light, t)
-            dp1 = 1.dp.toPx()
-            if (background && gradient == null) drawHaze(scene, light)
-            screen.projectOrbs()
-            if (ScenePasses.on(ScenePasses.EDGES)) drawEdges(scene, light)
-            if (ScenePasses.on(ScenePasses.ANCHOR)) drawAnchor(scene, light)
-            drawHalos(scene, haloLayer, ScenePasses.on(ScenePasses.HALOS))
-            if (ScenePasses.on(ScenePasses.CORES)) drawCores()
-            if (ScenePasses.on(ScenePasses.PULSES)) drawPulses(scene)
-            if (ScenePasses.on(ScenePasses.RIPPLES)) drawRipples(scene, light)
+            space.begin(scene, size.width, size.height, 1.dp.toPx())
+            emitter.emit(scene, light, engine.playbackSeconds(), space, list)
+            if (ScenePasses.on(ScenePasses.BACKGROUND)) drawBackdrop()
+            for (g in 0 until list.groupCount) drawGroup(g, haloLayer)
         }
     }
 
-    private fun DrawScope.drawBackground(scene: SceneModel, light: SceneLight, t: Double) {
-        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
-        val breathe = scene.fieldBreath(t)
-        val sway = scene.sway.toFloat()
-        val top = shiftColor(light.backgroundTop, hueDeg, sat, dim * breathe)
-        val bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, dim * breathe)
+    private fun DrawScope.drawBackdrop() {
+        val sway = list.sway
         val start = Offset(size.width * (GRADIENT_CENTER + sway), 0f)
         val end = Offset(size.width * (GRADIENT_CENTER - sway), size.height)
+        val center = Offset(space.projector.cx, space.projector.cy)
+        val hazeRadius = space.unit * HAZE_SPREAD
         if (gradient != null) {
-            backdrop.top = top
-            backdrop.bottom = bottom
+            backdrop.top = list.top
+            backdrop.bottom = list.bottom
             backdrop.start = start
             backdrop.end = end
-            backdrop.haze = if (scene.haze > MIN_HAZE) hazeColor(scene.haze, light, sat, dim) else Color.Transparent
-            backdrop.hazeCenter = Offset(screen.cx, screen.cy)
-            backdrop.hazeRadius = screen.radius * HAZE_SPREAD
-            backdrop.keepBlack = light.keepBlack
+            backdrop.haze = list.haze
+            backdrop.hazeCenter = center
+            backdrop.hazeRadius = hazeRadius
+            backdrop.keepBlack = list.keepBlack
             gradient.paint.shader = gradient.shader(backdrop)
             drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradient.paint) }
         } else {
-            drawRect(Brush.linearGradient(listOf(top, bottom), start = start, end = end))
-            if (!light.keepBlack) drawRect(ditherBrush)
+            drawRect(Brush.linearGradient(listOf(list.top, list.bottom), start = start, end = end))
+            if (!list.keepBlack) drawRect(ditherBrush)
+            if (list.haze.alpha > 0f) {
+                drawCircle(
+                    Brush.radialGradient(listOf(list.haze, Color.Transparent), center = center, radius = hazeRadius),
+                    radius = hazeRadius,
+                    center = center,
+                )
+            }
         }
     }
 
-    private fun DrawScope.drawHaze(scene: SceneModel, light: SceneLight) {
-        if (scene.haze > MIN_HAZE) {
-            val center = Offset(screen.cx, screen.cy)
-            val hazeRadius = screen.radius * HAZE_SPREAD
-            val hazeColor = hazeColor(scene.haze, light, sat, dim)
-            drawCircle(
-                Brush.radialGradient(listOf(hazeColor, Color.Transparent), center = center, radius = hazeRadius),
-                radius = hazeRadius,
-                center = center,
-            )
+    /** One group: its lines, its soft sprites, its crisp sprites, then its rings. */
+    private fun DrawScope.drawGroup(g: Int, haloLayer: GraphicsLayer) {
+        val gr = group.also { list.group(g, it) }
+        val on = ScenePasses.on(gr.pass)
+        if (on) drawLines(gr.segmentStart, gr.segmentEnd)
+        if (ScenePasses.on(gr.softPass)) {
+            if (gr.lowResSoft) {
+                drawSoftLowRes(gr.spriteStart, gr.spriteEnd, haloLayer)
+            } else {
+                drawSoft(gr.spriteStart, gr.spriteEnd)
+            }
+        }
+        if (on) {
+            drawCrisp(gr.spriteStart, gr.spriteEnd)
+            drawRings(gr.ringStart, gr.ringEnd)
         }
     }
 
-    private fun DrawScope.drawEdges(scene: SceneModel, light: SceneLight) {
-        for (e in scene.edges) {
-            if (!screen.resolve(e.a, pa) || !screen.resolve(e.b, pb)) continue
+    private fun DrawScope.drawLines(from: Int, to: Int) {
+        val l = list.lines
+        for (seg in from until to) {
+            val i = seg * 2 * LINE
+            val j = i + LINE
             drawLine(
-                light.edge.copy(alpha = (0.12 * scene.edgeStrength(e) * dim).toFloat()),
-                Offset(pa.x.toFloat(), pa.y.toFloat()),
-                Offset(pb.x.toFloat(), pb.y.toFloat()),
-                strokeWidth = dp1 * ((pa.scale + pb.scale) / 2).toFloat(),
+                rgba(l, i + SpatialFrame.LINE_RED, l[i + SpatialFrame.LINE_ALPHA]),
+                Offset(l[i], l[i + 1]),
+                Offset(l[j], l[j + 1]),
+                strokeWidth = list.lineWidths[seg],
             )
         }
     }
 
-    private fun DrawScope.drawAnchor(scene: SceneModel, light: SceneLight) {
-        val ring = scene.anchorBreath.toFloat()
-        screen.resolve(null, pa)
-        val ringCenter = Offset(pa.x.toFloat(), pa.y.toFloat())
-        val breathing = ANCHOR_RING_REST + ANCHOR_RING_BREATH * ring
-        val ringRadius = screen.radius * ANCHOR_RING * breathing * pa.scale.toFloat()
-        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
-        halos.draw(this, ringCenter, ringRadius * ANCHOR_FILL_SPREAD, color, anchorFillAlpha(ring) * coreDim)
-        drawCircle(
-            color.copy(alpha = anchorRingAlpha(ring) * coreDim),
-            radius = ringRadius,
-            center = ringCenter,
-            style = Stroke(width = dp1 * pa.scale.toFloat()),
-        )
+    private fun DrawScope.drawSoft(from: Int, to: Int) {
+        val s = list.sprites
+        for (k in from until to) {
+            val i = k * SPRITE
+            if (s[i + SpatialFrame.SPRITE_CRISP] != 0f) continue
+            val color = rgba(s, i + SpatialFrame.SPRITE_RED, 1f)
+            val radius = s[i + SpatialFrame.SPRITE_RADIUS]
+            halos.draw(this, Offset(s[i], s[i + 1]), radius, color, s[i + SpatialFrame.SPRITE_ALPHA])
+        }
     }
 
-    /**
-     * Every orb's halo, far to near, into [layer] at 1/[HALO_LAYER_SCALE] of the frame, then the layer scaled up; with
-     * [visible] false only the cores are gathered, for measuring the halos' cost.
-     */
-    private fun DrawScope.drawHalos(scene: SceneModel, layer: GraphicsLayer, visible: Boolean) {
-        val radius = screen.radius
+    /** The soft sprites into [layer] at 1/[HALO_LAYER_SCALE] of the frame, then the layer scaled up. */
+    private fun DrawScope.drawSoftLowRes(from: Int, to: Int, layer: GraphicsLayer) {
         val inv = 1f / HALO_LAYER_SCALE
-        val minCore = 1.5.dp.toPx()
-        val n = screen.orbCount
-        if (n > coreX.size) {
-            val cap = maxOf(n, coreX.size * 2)
-            coreX = FloatArray(cap)
-            coreY = FloatArray(cap)
-            coreR = FloatArray(cap)
-            coreColors = IntArray(cap)
-        }
-        coreCount = 0
         layer.compositingStrategy = CompositingStrategy.Offscreen
         layer.pivotOffset = Offset.Zero
         layer.scaleX = HALO_LAYER_SCALE
@@ -236,27 +204,20 @@ internal class SceneRenderer {
             ceil(size.width * inv).toInt().coerceAtLeast(1),
             ceil(size.height * inv).toInt().coerceAtLeast(1),
         )
+        val s = list.sprites
         layer.record(small) {
             if (canDrawFans) haloFans.begin()
-            for (idx in 0 until n) {
-                val o = screen.orbAt(idx) ?: continue
-                look.fill(scene, o, CloudMotion.depthT(o.projDepth), colors, sat)
-                val ox = o.projX.toFloat()
-                val oy = o.projY.toFloat()
-                val os = o.projScale.toFloat()
-                val ci = coreCount++
-                coreX[ci] = ox
-                coreY[ci] = oy
-                coreR[ci] = maxOf(minCore, radius * look.coreGlowRadius) * look.coreScale * os
-                coreColors[ci] = look.color.copy(alpha = look.coreAlpha * coreDim).toArgb()
-                val x = ox * inv
-                val y = oy * inv
-                val r = radius * look.haloRadius * os * inv
-                val alpha = (look.haloAlpha * dim * haloDetail(r)).coerceIn(0f, 1f)
+            for (k in from until to) {
+                val i = k * SPRITE
+                if (s[i + SpatialFrame.SPRITE_CRISP] != 0f) continue
+                val x = s[i] * inv
+                val y = s[i + 1] * inv
+                val r = s[i + SpatialFrame.SPRITE_RADIUS] * inv
+                val alpha = (s[i + SpatialFrame.SPRITE_ALPHA] * haloDetail(r)).coerceIn(0f, 1f)
                 when {
-                    !visible || alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
-                    canDrawFans -> haloFans.add(x, y, r, look.haloColor.copy(alpha = alpha).toArgb())
-                    else -> halos.draw(this, Offset(x, y), r, look.haloColor, alpha)
+                    alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
+                    canDrawFans -> haloFans.add(x, y, r, rgba(s, i + SpatialFrame.SPRITE_RED, alpha).toArgb())
+                    else -> halos.draw(this, Offset(x, y), r, rgba(s, i + SpatialFrame.SPRITE_RED, 1f), alpha)
                 }
             }
             if (canDrawFans) {
@@ -264,47 +225,34 @@ internal class SceneRenderer {
                 drawFans(haloFans, fanPaint)
             }
         }
-        if (visible) drawLayer(layer)
+        drawLayer(layer)
     }
 
-    /** Every orb's crisp core, far to near, over all the halos. */
-    private fun DrawScope.drawCores() {
-        for (i in 0 until coreCount) {
-            drawCircle(Color(coreColors[i]), radius = coreR[i], center = Offset(coreX[i], coreY[i]))
+    private fun DrawScope.drawCrisp(from: Int, to: Int) {
+        val s = list.sprites
+        for (k in from until to) {
+            val i = k * SPRITE
+            if (s[i + SpatialFrame.SPRITE_CRISP] == 0f) continue
+            drawCircle(
+                rgba(s, i + SpatialFrame.SPRITE_RED, s[i + SpatialFrame.SPRITE_ALPHA]),
+                radius = s[i + SpatialFrame.SPRITE_RADIUS],
+                center = Offset(s[i], s[i + 1]),
+            )
         }
     }
 
-    private fun DrawScope.drawPulses(scene: SceneModel) {
-        for (pu in scene.pulses) {
-            if (!screen.resolve(pu.fromNode, pa) || !screen.resolve(pu.toNode, pb)) continue
-            val p = scene.progress(pu).toFloat()
-            val tp = (p - PULSE_TAIL).coerceAtLeast(0f)
-            val head = Offset((pa.x + (pb.x - pa.x) * p).toFloat(), (pa.y + (pb.y - pa.y) * p).toFloat())
-            val tail = Offset((pa.x + (pb.x - pa.x) * tp).toFloat(), (pa.y + (pb.y - pa.y) * tp).toFloat())
-            val headScale = (pa.scale + (pb.scale - pa.scale) * p).toFloat()
-            val color = desaturate(colors.node(pu.colorNode), sat)
-            val a = (if (p >= 1f) ARRIVED_PULSE_ALPHA else PULSE_ALPHA) * dim
-            drawLine(color.copy(alpha = a * 0.5f), tail, head, strokeWidth = 2.dp.toPx() * headScale)
-            drawCircle(color.copy(alpha = a), radius = screen.radius * 0.012f * headScale, center = head)
-        }
-    }
-
-    private fun DrawScope.drawRipples(scene: SceneModel, light: SceneLight) {
-        for (rp in scene.ripples) {
-            val o = scene.orb(rp.node) ?: continue
-            val s = o.projScale.toFloat()
-            val p = scene.progress(rp).toFloat()
-            val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
-            val maxR = screen.radius * (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * s
-            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, rp.hueDegrees)
-            val color = cool(desaturate(base, sat), rp.coolMix)
-            val width = RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()).toFloat() * dp1 * s
-            val center = Offset(o.projX.toFloat(), o.projY.toFloat())
-            val ringColor = color.copy(alpha = fade)
-            if (rp.style == RingStyle.Dashed) {
-                drawDashedRing(ringColor, center, maxR * p, width)
+    private fun DrawScope.drawRings(from: Int, to: Int) {
+        val r = list.rings
+        for (k in from until to) {
+            val i = k * RING
+            val color = rgba(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA])
+            val center = Offset(r[i], r[i + 1])
+            val radius = r[i + SpatialFrame.RING_RADIUS]
+            val width = r[i + SpatialFrame.RING_WIDTH]
+            if (r[i + SpatialFrame.RING_DASHES] > 0f) {
+                drawDashedRing(color, center, radius, width)
             } else {
-                drawCircle(ringColor, radius = maxR * p, center = center, style = Stroke(width = width))
+                drawCircle(color, radius = radius, center = center, style = Stroke(width = width))
             }
         }
     }
@@ -328,9 +276,9 @@ internal class SceneRenderer {
     }
 }
 
-/** The haze's color at its centre: [haze] of the light's haze at [HAZE_ALPHA], desaturated and dimmed. */
-private fun hazeColor(haze: Double, light: SceneLight, sat: Double, dim: Float): Color =
-    desaturate(light.haze, sat).copy(alpha = (haze * HAZE_ALPHA * dim).toFloat())
+/** The color whose red, green and blue start at [at] in [a], at [alpha]. */
+private fun rgba(a: FloatArray, at: Int, alpha: Float): Color =
+    Color(a[at], a[at + 1], a[at + 2], alpha.coerceIn(0f, 1f))
 
 /** The dither tile's pixels as ARGB: half white and half black at a faint alpha, so the gradient does not band. */
 internal fun ditherPixels(): IntArray {
