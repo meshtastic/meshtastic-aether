@@ -8,6 +8,8 @@ All notable changes to Aether are documented here. The format is based on [Keep 
 
 The first release. Aether is a slow generative piece of music with a scene to match, shaped by the packets a Meshtastic node or MQTT broker hears. It only listens and sends nothing to the mesh.
 
+Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), or try the latest build of `main` at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). The [documentation](https://meshtastic.github.io/meshtastic-aether/) covers installing, connecting and the controls.
+
 ### Added
 
 - Desktop (Linux, macOS and Windows), Android (phones, tablets, Android TV and Google TV), iOS and web apps from one
