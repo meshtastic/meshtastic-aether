@@ -3,6 +3,7 @@ package org.meshtastic.aether
 import org.meshtastic.aether.ambient.AmbientGenre
 import org.meshtastic.aether.dub.DubGenre
 import org.meshtastic.aether.house.HouseGenre
+import org.meshtastic.aether.lofi.LofiGenre
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.trance.TranceGenre
 import org.meshtastic.aether.update.BuildInfo
@@ -15,7 +16,7 @@ import org.meshtastic.aether.update.Channel
 object Genres {
     val default: MusicGenre = AmbientGenre
 
-    val all: List<MusicGenre> = listOf(AmbientGenre, DubGenre, TranceGenre, HouseGenre)
+    val all: List<MusicGenre> = listOf(AmbientGenre, DubGenre, TranceGenre, HouseGenre, LofiGenre)
 
     /** What the genre list offers: every genre, less the experimental ones when [experimental] is false. */
     fun listed(experimental: Boolean): List<MusicGenre> = if (experimental) all else all.filterNot { it.experimental }

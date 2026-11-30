@@ -7,7 +7,14 @@ import kotlin.math.cos
 import kotlin.math.floor
 
 /** One bed layer's entry on the energy arc: it rises from silence at [enter] to [gain] at [full]. */
-private class Layer(val voice: Voice, val gain: Double, val enter: Double, val full: Double)
+private class Layer(
+    val voice: Voice,
+    val gain: Double,
+    val enter: Double,
+    val full: Double,
+    val breathPeriod: Double = 1.0,
+    val breathDepth: Double = 0.0,
+)
 
 /**
  * Long form: 20-60 minute sections on a ~110-minute energy arc, deciding which layers sound and how loudly.
@@ -17,6 +24,7 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
     private val rng = Rng.stream(seed, 2)
     private val phase = rng.range(PHASE_MIN, PHASE_MAX)
     private val restSeed = Rng.mix(seed xor REST_SALT)
+    private val breathPhases = DoubleArray(LAYERS.size) { Rng.unitDouble(Rng.mix(seed xor (BREATH_SALT + it))) }
     private val ends = ArrayList<Double>()
     private val mults = ArrayList<Double>()
 
@@ -83,7 +91,15 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
     fun levels(tSec: Double): Map<Voice, Float> {
         val x = if (pinnedFull) 1.0 else (energy(tSec) * sectionMultiplier(tSec)).coerceIn(ENERGY_FLOOR, 1.0)
         val r = if (pinnedFull) 1.0 else rest(tSec)
-        return LAYERS.associate { it.voice to (r * it.gain * smoothstep(it.enter, it.full, x)).toFloat() }
+        return LAYERS.mapIndexed { idx, layer ->
+            val breath = if (pinnedFull || layer.breathDepth <= 0.0) {
+                1.0
+            } else {
+                val wave = (1.0 + cos(2 * PI * (tSec / layer.breathPeriod + breathPhases[idx]))) / 2.0
+                (1.0 - layer.breathDepth) + layer.breathDepth * wave
+            }
+            layer.voice to (r * layer.gain * breath * smoothstep(layer.enter, layer.full, x)).toFloat()
+        }.toMap()
     }
 
     private fun smooth(u: Double) = smoothstep(0.0, 1.0, u)
@@ -117,6 +133,7 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
         /** Quiet points sit at whole arcs; adding half an arc before flooring finds the nearest one. */
         private const val HALF_ARC = 0.5
         private const val REST_SALT = 0x5E57L
+        private const val BREATH_SALT = 0xB8EA7L
         private const val REST_MIN_SECONDS = 120.0
         private const val REST_EXTRA_SECONDS = 120.0
 
@@ -127,10 +144,10 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
         const val FLOOR = 0.1f
 
         private val LAYERS = listOf(
-            Layer(Voice.Drone, gain = 0.9, enter = 0.0, full = 0.5),
-            Layer(Voice.Pad, gain = 0.8, enter = 0.15, full = 0.6),
-            Layer(Voice.Bell, gain = 0.7, enter = 0.3, full = 0.8),
-            Layer(Voice.Shimmer, gain = 0.5, enter = 0.55, full = 0.95),
+            Layer(Voice.Drone, gain = 0.9, enter = 0.0, full = 0.5, breathPeriod = 719.0, breathDepth = 0.10),
+            Layer(Voice.Pad, gain = 0.8, enter = 0.15, full = 0.6, breathPeriod = 431.0, breathDepth = 0.18),
+            Layer(Voice.Bell, gain = 0.7, enter = 0.3, full = 0.8, breathPeriod = 547.0, breathDepth = 0.35),
+            Layer(Voice.Shimmer, gain = 0.5, enter = 0.55, full = 0.95, breathPeriod = 659.0, breathDepth = 0.45),
         )
 
         /** The loudest of the layers the synth scales: what the render can show of the form. */

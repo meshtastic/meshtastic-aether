@@ -7,9 +7,11 @@ import org.meshtastic.aether.midi.MidiConfig
 import org.meshtastic.aether.midi.MidiEvent
 import org.meshtastic.aether.midi.MidiMapper
 import org.meshtastic.aether.music.ComposerOutput
+import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Voice
+import org.meshtastic.aether.synth.StepSynth
 import java.lang.management.ManagementFactory
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -20,7 +22,7 @@ import kotlin.test.assertTrue
 class DubSynthTest {
     private val rate = 32_000
 
-    private fun DubSynth.renderAll(frames: Int, block: Int = 512): FloatArray {
+    private fun StepSynth.renderAll(frames: Int, block: Int = 512): FloatArray {
         val out = FloatArray(frames * 2)
         val buf = FloatArray(block * 2)
         var done = 0
@@ -60,7 +62,7 @@ class DubSynthTest {
             Voice.Breath,
         )
         for (v in dubVoices) {
-            val synth = DubSynth(rate)
+            val synth = StepSynth(rate, DubTuning)
             val hz = when (v) {
                 Voice.Kick, Voice.Sub -> 55.0
                 Voice.Acid -> 110.0
@@ -79,7 +81,7 @@ class DubSynthTest {
     @Test
     fun `a closed hi hat chokes an open hi hat`() {
         fun renderHat(choked: Boolean): FloatArray {
-            val synth = DubSynth(rate)
+            val synth = StepSynth(rate, DubTuning)
             val notes = buildList {
                 add(NoteEvent(100L, Voice.HiHatOpen, 7800.0, 0.9f, 0f, 0f, (0.6 * rate).toLong(), 0.8f))
                 if (choked) {
@@ -97,7 +99,7 @@ class DubSynthTest {
     @Test
     fun `kick sidechain ducks the pad level right after onset`() {
         fun renderPad(withKick: Boolean): FloatArray {
-            val synth = DubSynth(rate)
+            val synth = StepSynth(rate, DubTuning)
             val notes = buildList {
                 add(NoteEvent(0L, Voice.Pad, 220.0, 0.8f, 0f, 0f, (2.0 * rate).toLong(), 0.6f))
                 if (withKick) add(NoteEvent((0.5 * rate).toLong(), Voice.Kick, 48.0, 1.0f, 0f, 0f, (0.1 * rate).toLong(), 0.8f))
@@ -116,7 +118,7 @@ class DubSynthTest {
     @Test
     fun `full dub composer through synth renders finite non clipping audible audio`() {
         val composer = DubComposer(seed = 7L, sampleRate = rate, pinFormFull = true)
-        val synth = DubSynth(rate)
+        val synth = StepSynth(rate, DubTuning)
         composer.onEvent(MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L))
         composer.onEvent(MeshEvent.PacketHeard(1L, PacketKind.Text, snr = 7f, rssi = -80, hopsTaken = 1, viaMqtt = false, atMillis = 500L))
         composer.onEvent(MeshEvent.PacketHeard(2L, PacketKind.Position, snr = 2f, rssi = -92, hopsTaken = 2, viaMqtt = false, atMillis = 1500L))
@@ -143,7 +145,7 @@ class DubSynthTest {
     @Test
     fun `headphones mode stays finite and differs for panned percussion`() {
         fun renderPerc(hp: Boolean): FloatArray {
-            val synth = DubSynth(rate).also { it.headphones = hp }
+            val synth = StepSynth(rate, DubTuning).also { it.headphones = hp }
             val n = NoteEvent(100L, Voice.Perc, 320.0, 0.9f, 0.7f, 0f, (0.25 * rate).toLong(), 0.7f)
             synth.schedule(ComposerOutput(listOf(n), emptyList()))
             return synth.renderAll(rate / 2)
@@ -157,7 +159,7 @@ class DubSynthTest {
 
     @Test
     fun `ten seconds of dub rendering allocates almost nothing`() {
-        val synth = DubSynth(rate)
+        val synth = StepSynth(rate, DubTuning)
         val composer = DubComposer(seed = 1L, sampleRate = rate, pinFormFull = true)
         val out = FloatArray(1024)
         // Pre-schedule 10 seconds of music before measuring the render thread.
@@ -195,5 +197,19 @@ class DubSynthTest {
         mapper.close(total) { events += it }
         assertTrue(events.any { (it.data[0].toInt() and 0xFF) == 0x99 }, "expected GM channel 10 drum note-ons")
         assertTrue(events.any { (it.data[0].toInt() and 0xF0) == 0x90 && (it.data[0].toInt() and 0x0F) != 9 }, "expected melodic note-ons")
+    }
+
+    @Test
+    fun `SetTempo retimes the stereo ping pong delay to stay locked to the beat`() {
+        val synth = StepSynth(rate, DubTuning)
+        val initialL = synth.delayTargetLeftSamples
+        val initialR = synth.delayTargetRightSamples
+        val fasterBpm = 120.0
+        synth.schedule(ComposerOutput(emptyList(), listOf(ControlEvent.SetTempo(100L, fasterBpm))))
+        val out = synth.renderAll(rate / 2)
+        assertTrue(out.all { it.isFinite() })
+        assertEquals((rate * 0.75 * 60.0 / fasterBpm).toFloat(), synth.delayTargetLeftSamples, 1f)
+        assertEquals((rate * 1.0 * 60.0 / fasterBpm).toFloat(), synth.delayTargetRightSamples, 1f)
+        assertTrue(synth.delayTargetLeftSamples < initialL && synth.delayTargetRightSamples < initialR)
     }
 }
