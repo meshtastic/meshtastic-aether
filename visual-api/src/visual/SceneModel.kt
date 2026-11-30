@@ -20,11 +20,19 @@ import kotlin.math.sqrt
 private const val RSSI_SMOOTHING = 0.3
 
 /** One node the scene knows: what the mesh has told us about it. Where and how it is drawn is the visual's own. */
-class Orb internal constructor(val node: Long, var name: String?, internal var position: GeoPoint?) {
-    internal var lastActiveFrame = NEVER
-    internal var seenFrame = 0L
-    internal var notePulseFrame = NEVER
-    internal var notePulseStrength = 0f
+class Orb(val node: Long, var name: String?, position: GeoPoint?) {
+    /** Where the node reported itself, when it has. */
+    var position: GeoPoint? = position
+        internal set
+
+    var lastActiveFrame = NEVER
+        internal set
+    var seenFrame = 0L
+        internal set
+    var notePulseFrame = NEVER
+        internal set
+    var notePulseStrength = 0f
+        internal set
 
     /** Device role and hardware names from the last [MeshEvent.NodeSeen] that carried them. */
     var role: String? = null
@@ -45,11 +53,11 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
         internal set
 
     /** Bumps whenever a fact a visual derives its look from changes: the role, hardware or health. */
-    internal var factsVersion = 0
+    var factsVersion = 0
         private set
 
     /** The visual's own state for this node, which only that visual reads or writes. */
-    internal var visualState: Any? = null
+    var visualState: Any? = null
 
     /** Takes the name, place, role and hardware a [MeshEvent.NodeSeen] carries. */
     internal fun see(e: MeshEvent.NodeSeen) {
@@ -74,17 +82,17 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
     }
 
     /** Folds a packet's RSSI into the smoothed [rssi]. */
-    internal fun hear(rssiDbm: Int) {
+    fun hear(rssiDbm: Int) {
         rssi = rssi?.let { prev -> prev + (rssiDbm - prev) * RSSI_SMOOTHING } ?: rssiDbm.toDouble()
     }
 
     companion object {
-        internal const val NEVER = Long.MIN_VALUE
+        const val NEVER = Long.MIN_VALUE
     }
 }
 
 /** The attributes of a heard packet that shape its ripple; each is neutral when absent. */
-internal data class PacketTraits(
+data class PacketTraits(
     val viaMqtt: Boolean = false,
     val payloadBytes: Int? = null,
     val channel: Int? = null,
@@ -98,7 +106,7 @@ internal data class PacketTraits(
  * A ring from an orb. [echo] 0 is the packet itself, 1.. are the hop echoes, fainter and later. The packet's own
  * [traits] are kept as heard; [RippleLook] turns them into drawing values, each neutral when absent.
  */
-class Ripple internal constructor(
+class Ripple(
     val node: Long,
     val startFrame: Long,
     val kind: PacketKind,
@@ -112,13 +120,13 @@ class Ripple internal constructor(
 }
 
 /** Our own node: fixed at the scene centre, never an orb, and never named on screen. */
-class Anchor internal constructor(val node: Long) {
+class Anchor(val node: Long) {
     val x = 0.0
     val y = 0.0
 }
 
 /** A pulse travelling along one leg: orb [fromNode] to orb [toNode], or to the anchor when [toNode] is null. */
-class Pulse internal constructor(
+class Pulse(
     val fromNode: Long,
     val toNode: Long?,
     val startFrame: Long,
@@ -132,7 +140,7 @@ class Pulse internal constructor(
  * A faint line between two nodes that heard each other, fading unless heard again. [weight] is how clearly, from the
  * SNR, [EdgeLook.MIN_WEIGHT]..1: it scales the line's light and its pull.
  */
-class Edge internal constructor(val a: Long, val b: Long, internal var refreshedFrame: Long, weight: Double = 1.0) {
+class Edge(val a: Long, val b: Long, internal var refreshedFrame: Long, weight: Double = 1.0) {
     var weight = weight
         internal set
 }
@@ -155,7 +163,7 @@ private class Pending(
  * (glow, breath, drift, progress) is read through the functions in `SceneReadouts.kt`, and [chosen] is the visual that
  * lays it out, moves it and draws it.
  */
-class SceneModel(internal val sampleRate: Int, chosen: SceneVisual = AmbientVisual) {
+class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
     /** Which render loop is timed, and its frames; a spatial view hands its own loop back through [FrameTiming.end]. */
     val frameTiming = FrameTiming()
 
@@ -208,7 +216,7 @@ class SceneModel(internal val sampleRate: Int, chosen: SceneVisual = AmbientVisu
         private set
 
     /** The mean altitude of the nodes that report one, as of the last relayout; see [OrbRoster.meanAltitude]. */
-    internal val meanAltitude: Int? get() = roster.meanAltitude
+    val meanAltitude: Int? get() = roster.meanAltitude
 
     private val pending = ArrayList<Pending>()
     private val active = ArrayList<Ripple>()
@@ -216,7 +224,7 @@ class SceneModel(internal val sampleRate: Int, chosen: SceneVisual = AmbientVisu
     private var warming = false
 
     /** The playback frame of the last [update]. */
-    internal var lastFrame = 0L
+    var lastFrame = 0L
         private set
 
     /**
@@ -374,10 +382,6 @@ class SceneModel(internal val sampleRate: Int, chosen: SceneVisual = AmbientVisu
 
         /** Each packet adds this much (of 1.0) to the rotation impulse, which decays over ten seconds. */
         const val PACKET_IMPULSE = 0.2
-        internal const val DEPTH_EASE_SECONDS = 5.0
-
-        /** Time constant of an orb gliding to a new laid-out place when another node joins or leaves. */
-        internal const val RELAYOUT_GLIDE_SECONDS = 2.5
 
         /** A hop echo's ripple is this fraction of the packet's strength. */
         private const val ECHO_STRENGTH = 0.5f
@@ -493,7 +497,7 @@ class SceneModel(internal val sampleRate: Int, chosen: SceneVisual = AmbientVisu
         /** Bits of a uniform double in 0..1: the top 53 of a 64-bit hash, as `Rng.nextDouble` takes them. */
         private const val UNIT_BITS = 53
 
-        internal fun unit(bits: Long): Double = (bits ushr (Long.SIZE_BITS - UNIT_BITS)) * (1.0 / (1L shl UNIT_BITS))
+        fun unit(bits: Long): Double = (bits ushr (Long.SIZE_BITS - UNIT_BITS)) * (1.0 / (1L shl UNIT_BITS))
     }
 }
 

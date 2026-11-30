@@ -124,8 +124,8 @@ internal class AmbientLook {
      */
     fun step(scene: SceneModel, dtSeconds: Double) {
         stepField(scene, dtSeconds)
-        val ease = 1 - exp(-dtSeconds / SceneModel.DEPTH_EASE_SECONDS)
-        val glide = 1 - exp(-dtSeconds / SceneModel.RELAYOUT_GLIDE_SECONDS)
+        val ease = 1 - exp(-dtSeconds / DEPTH_EASE_SECONDS)
+        val glide = 1 - exp(-dtSeconds / RELAYOUT_GLIDE_SECONDS)
         val refAltitude = scene.meanAltitude
         for (o in scene.orbs) {
             val st = node(o)
@@ -134,10 +134,9 @@ internal class AmbientLook {
         }
         if (OrbitalField.canStep(dtSeconds)) {
             val g = gravity
-            val edges = scene.edgeSet
             OrbitalField.pullAlongEdges(
-                edges.values,
-                { edges.glow(it, scene.lastFrame) },
+                scene.edges,
+                { scene.edgeStrength(it) },
                 { node -> scene.orb(node)?.let(::place) },
                 scene.anchor?.node,
                 g,
@@ -161,6 +160,12 @@ internal class AmbientLook {
     companion object {
         /** The gradient's sway reaches this share of the screen width either side of centre. */
         const val SWAY_WIDTH = 0.15
+
+        /** Time constant of an orb's depth offset easing toward its signal and altitude. */
+        const val DEPTH_EASE_SECONDS = 5.0
+
+        /** Time constant of an orb gliding to a new laid-out place when another node joins or leaves. */
+        const val RELAYOUT_GLIDE_SECONDS = 2.5
     }
 }
 

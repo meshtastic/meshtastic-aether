@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import androidx.compose.ui.graphics.Color
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
@@ -88,7 +89,7 @@ class SpatialFrameTest {
     fun `the anchor ring takes the connected nodes color as the flat scene does`() {
         val light = Brightness.light(Brightness.DEFAULT)
         val f = frame(scene())
-        val expected = nodeRgb(self, light.backgroundTop.toRgb())
+        val expected = nodeRgb(self, Color(light.backgroundTop).toRgb())
         assertEquals(expected.r / 255f, f.lines[3], 1e-6f)
         assertEquals(expected.g / 255f, f.lines[4], 1e-6f)
         assertEquals(expected.b / 255f, f.lines[5], 1e-6f)

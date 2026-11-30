@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
@@ -55,12 +56,12 @@ internal class AmbientEmitter {
     private fun backdrop(scene: SceneModel, light: SceneLight, tSeconds: Double, space: ViewSpace, out: DisplayList) {
         val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.look.hueShift
         val shade = dim * scene.fieldBreath(tSeconds)
-        out.top = shiftColor(light.backgroundTop, hueDeg, sat, shade).toArgb()
-        out.bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade).toArgb()
+        out.top = shiftColor(Color(light.backgroundTop), hueDeg, sat, shade).toArgb()
+        out.bottom = shiftColor(Color(light.backgroundBottom), hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade).toArgb()
         out.sway = scene.look.sway.toFloat()
         out.keepBlack = light.keepBlack
         if (scene.haze > MIN_HAZE) {
-            val color = desaturate(light.haze, sat)
+            val color = desaturate(Color(light.haze), sat)
             val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat()
             out.haze = color.copy(alpha = alpha).toArgb()
             space.haze(out, color.toArgb(), alpha)
@@ -71,13 +72,13 @@ internal class AmbientEmitter {
         for (e in scene.edges) {
             if (!space.resolve(scene, e.a, a) || !space.resolve(scene, e.b, b)) continue
             val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
-            out.line(a, b, light.edge.toArgb(), alpha, space.dp * ((a.scale + b.scale) / 2).toFloat())
+            out.line(a, b, light.edge, alpha, space.dp * ((a.scale + b.scale) / 2).toFloat())
         }
     }
 
     private fun anchor(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
         val ring = scene.look.anchorBreath.toFloat()
-        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
+        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: Color(light.anchor), sat)
         space.anchor(
             scene,
             out,
@@ -125,7 +126,7 @@ internal class AmbientEmitter {
             val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
             val reach = space.unit * (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * s
             val hue = RippleLook.hueDegrees(rp)
-            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, hue)
+            val base = if (rp.kind == PacketKind.Other) Color(light.text) else colors.shifted(rp.node, hue)
             val color = cool(desaturate(base, sat), RippleLook.coolMix(rp)).toArgb()
             val widthDp = RippleLook.rippleWidthDp(rp.kind, RippleLook.widthTrim(rp), p.toDouble())
             val width = widthDp.toFloat() * space.dp * s

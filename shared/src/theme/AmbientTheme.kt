@@ -13,35 +13,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import org.meshtastic.aether.visual.SceneModel
-
-/** Meshtastic brand colors and the tonal scales the theme uses, from the client design standards, sections 7.1-7.6. */
-object Brand {
-    val Accent = Color(0xFF67EA94)
-    val Primary = Color(0xFF2C2D3C)
-    val Neutral950 = Color(0xFF0F1017)
-    val Neutral900 = Color(0xFF1A1B26)
-    val Neutral800 = Color(0xFF2C2D3C)
-    val Neutral700 = Color(0xFF3D3E50)
-    val Neutral400 = Color(0xFF9496A6)
-    val Neutral300 = Color(0xFFB8BAC8)
-    val Neutral200 = Color(0xFFD5D6E0)
-    val Neutral100 = Color(0xFFECEDF3)
-    val NeutralVariant700 = Color(0xFF444660)
-    val NeutralVariant500 = Color(0xFF767892)
-    val NeutralVariant300 = Color(0xFFBDBFCF)
-    val Green700 = Color(0xFF2D8F52)
-    val Green400 = Color(0xFF8FF0B2)
-    val Green300 = Color(0xFFB5F5CE)
-    val Blue950 = Color(0xFF001849)
-    val Blue700 = Color(0xFF2855A8)
-    val Blue300 = Color(0xFFB0BFF0)
-    val Blue50 = Color(0xFFE8EAF6)
-    val Error800 = Color(0xFF690005)
-    val Error700 = Color(0xFF93000A)
-    val Error300 = Color(0xFFFFB4AB)
-    val Error100 = Color(0xFFFDEAEA)
-}
 
 /** Section 8.3's surfaceContainer, interpolated between Neutral 900 and 800: the one scheme color off the scales. */
 private val SurfaceContainer = Color(0xFF242533)
@@ -85,33 +56,6 @@ fun ambientColorScheme(): ColorScheme = darkColorScheme(
     surfaceContainerHigh = Brand.Neutral800,
     surfaceContainerHighest = Brand.Neutral700,
 )
-
-/**
- * Every color the ambient scene draws at one brightness level ([Brightness.light]). [dimFloor] is the dimmest the scene
- * gets at the deepest night (1.0 is never dimmed). [keepBlack] marks a level whose black must stay off, so it is drawn
- * without dither. [gain] scales the whole scene's light, 0 to 1.
- */
-data class SceneLight(
-    val backgroundTop: Color,
-    val backgroundBottom: Color,
-    val haze: Color,
-    val edge: Color,
-    val anchor: Color,
-    val text: Color,
-    val dimFloor: Double,
-    val keepBlack: Boolean = false,
-    val gain: Double = 1.0,
-) {
-    /**
-     * Scene brightness multiplier at [minuteOfDay]: [gain] from 07:00 to 22:00, [gain] times [dimFloor] from 00:00 to
-     * 05:00.
-     */
-    fun dim(minuteOfDay: Int): Double {
-        val dimmed = SceneModel.nightDim(minuteOfDay) - SceneModel.NIGHT_DIM_MIN
-        val night = (dimmed / (1.0 - SceneModel.NIGHT_DIM_MIN)).coerceIn(0.0, 1.0)
-        return gain.coerceIn(0.0, 1.0) * (dimFloor + (1.0 - dimFloor) * night)
-    }
-}
 
 val LocalSceneLight = compositionLocalOf { Brightness.light(Brightness.DEFAULT) }
 

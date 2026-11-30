@@ -31,6 +31,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -183,7 +184,7 @@ internal fun AppRoot(
         val input = paneInput(platform)
         val safeArea = SafeArea
 
-        Box(Modifier.fillMaxSize().background(LocalSceneLight.current.backgroundBottom)) {
+        Box(Modifier.fillMaxSize().background(Color(LocalSceneLight.current.backgroundBottom))) {
             AppNavDisplay(backStack, directive) {
                 entry<Screen.TapToStart> {
                     TapToStart {

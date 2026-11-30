@@ -40,25 +40,25 @@ class PaletteSourceTest {
     fun `every key brightness level draws its colors from the standards palette`() {
         for ((name, p) in listOf("dark" to Brightness.DARK, "default" to Brightness.MID, "bright" to Brightness.BRIGHT)) {
             val allowBlack = p == Brightness.DARK
-            assertOnPalette("$name backgroundTop", p.backgroundTop, allowBlack)
-            assertOnPalette("$name backgroundBottom", p.backgroundBottom, allowBlack)
-            assertOnPalette("$name haze", p.haze)
-            assertOnPalette("$name edge", p.edge)
-            assertOnPalette("$name anchor", p.anchor)
-            assertOnPalette("$name text", p.text)
+            assertOnPalette("$name backgroundTop", Color(p.backgroundTop), allowBlack)
+            assertOnPalette("$name backgroundBottom", Color(p.backgroundBottom), allowBlack)
+            assertOnPalette("$name haze", Color(p.haze))
+            assertOnPalette("$name edge", Color(p.edge))
+            assertOnPalette("$name anchor", Color(p.anchor))
+            assertOnPalette("$name text", Color(p.text))
         }
     }
 
     @Test
     fun `the default level fades from Neutral 900 at the top to Neutral 950`() {
-        assertEquals(0x1A1B26, Brightness.MID.backgroundTop.rgb())
-        assertEquals(0x0F1017, Brightness.MID.backgroundBottom.rgb())
+        assertEquals(0x1A1B26, Color(Brightness.MID.backgroundTop).rgb())
+        assertEquals(0x0F1017, Color(Brightness.MID.backgroundBottom).rgb())
     }
 
     @Test
     fun `the true-black level is Neutral 950 over true black`() {
-        assertEquals(0x0F1017, Brightness.DARK.backgroundTop.rgb())
-        assertEquals(black, Brightness.DARK.backgroundBottom.rgb())
+        assertEquals(0x0F1017, Color(Brightness.DARK.backgroundTop).rgb())
+        assertEquals(black, Color(Brightness.DARK.backgroundBottom).rgb())
     }
 
     // Regression: a scheme role changed by hand no longer follows section 8.3.
