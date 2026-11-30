@@ -1,12 +1,19 @@
 package org.meshtastic.aether.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import org.meshtastic.aether.AppRoot
+import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.LaunchOptions
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -63,3 +70,24 @@ class SettingsPanesUiTest {
         onNodeWithText(ABOUT_SUMMARY).assertExists()
     }
 }
+
+@OptIn(ExperimentalTestApi::class)
+class SpeakersPaneUiTest {
+    // The settings entries outlive the composition that built them, so a choice has to reach the open pane and the
+    // list's summary at once, not on the next visit.
+    @Test
+    fun `choosing speakers shows at once in the pane and the list`() = runDesktopComposeUiTest(1280, 800) {
+        val settings = Settings(MemoryStore())
+        setContent { AppRoot(settings, FakePlatform(), LaunchOptions(ask = true)) }
+        onNodeWithContentDescription("Settings").performClick()
+        onNodeWithText("Speakers").performClick()
+        onNode(speakerChoice("5.1 surround")).performClick()
+        onNode(speakerChoice("5.1 surround")).assertIsSelected()
+        onNode(speakerChoice("Stereo")).assertIsNotSelected()
+        onNode(hasText("Speakers") and hasText("5.1 surround")).assertExists()
+        assertEquals(ChannelLayout.Surround51, settings.speakers)
+    }
+}
+
+private fun speakerChoice(label: String) =
+    hasText(label) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
