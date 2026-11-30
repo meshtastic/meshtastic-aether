@@ -2,6 +2,7 @@
 
 package org.meshtastic.aether
 
+import org.meshtastic.aether.synth.Listener
 import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialSource
 import kotlin.js.ExperimentalWasmJsInterop
@@ -12,8 +13,8 @@ internal const val SPATIAL_NONE = 0
 @JsFun("(found) => window.aetherSpatial.probe(found)")
 private external fun probe(found: (Int) -> Unit)
 
-@JsFun("(mode, onFrame, onEnd) => window.aetherSpatial.start(mode, onFrame, onEnd)")
-private external fun start(mode: Int, onFrame: () -> Boolean, onEnd: () -> Unit): Boolean
+@JsFun("(mode, onFrame, onEnd, onHeading) => window.aetherSpatial.start(mode, onFrame, onEnd, onHeading)")
+private external fun start(mode: Int, onFrame: () -> Boolean, onEnd: () -> Unit, onHeading: (Float) -> Unit): Boolean
 
 @JsFun("() => window.aetherSpatial.stop()")
 private external fun stop()
@@ -43,7 +44,16 @@ internal fun probeSpatial(found: (Int) -> Unit) = probe(found)
 internal fun enterSpatial(mode: Int, source: SpatialSource) {
     // The frame check is a fallback: a browser stops XR frames while system UI covers the session, so closing the source
     // ends the session directly, and the session's end releases the source.
-    val accepted = start(mode, onFrame = { !source.closed && push(source.frame()) }, onEnd = source::close)
+    // The viewer's heading turns the music with the room; a closed session leaves it facing north again.
+    val accepted = start(
+        mode,
+        onFrame = { !source.closed && push(source.frame()) },
+        onEnd = {
+            Listener.heading = Float.NaN
+            source.close()
+        },
+        onHeading = { Listener.heading = it },
+    )
     // A press while a session is open or opening is turned away: release its source without stopping that session.
     if (accepted) source.whenClosed(::stop) else source.close()
 }
