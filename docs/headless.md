@@ -11,6 +11,7 @@ java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local -
 - `--genre <id>` picks the music generator (`ambient`, the default, or the experimental `dub`, `trance`, `house` and `lofi`). `--genre-list` prints the available genres.
 - With a MIDI output, from `--midi NAME` or saved under Settings > MIDI output, only that output plays. No sound card is opened, and the built-in synth isn't run, so it costs little. `--midi-list` prints the outputs.
 - `--stream [PORT]` serves the built-in synth over the network instead of the speakers, at `http://<this computer>:PORT/` (port 8000 when none is given). No sound card is needed. See [Stream](#stream).
+- `--video [WxH[@FPS]]` adds the scene as video, with the music, at `http://<this computer>:PORT/video` beside the stream, or pushed to a server with `--video-to URL`. It needs ffmpeg. See [Video](#video).
 - With no MIDI output and no stream, the built-in synth plays through the speakers.
 - `--tune key=value[,key=value]` holds Debug Panel parameters at a value for the run, inside the engine's comfort ranges, for example `--tune turn-time=900,phrase-speed=0.75` for a slower install. The keys are in [Mesh-driven parameters](mesh-driven-parameters.md#pins).
 - `--channels 5.1` or `--channels 7.1` plays the built-in synth in surround: nodes sit around the room by their bearing from yours. The speakers fall back to stereo when the sound card takes fewer channels, and the log's `channels=` line says which played. The default is `2.0`.
@@ -37,6 +38,23 @@ mpv http://aether-pi.local:8000/
 - A listener that falls more than two seconds behind is dropped, and can reconnect. Players buffer a second or two, so the stream runs that far behind the node.
 - With `--midi`, the output plays too, and the stream keeps the built-in synth.
 - Anyone who can reach the port can listen. Keep it on a network you trust, or put it behind a firewall or a reverse proxy.
+
+## Video
+
+`--video` draws the scene with no screen and sends it, with the music, as H.264 video and AAC audio in MPEG-TS. It needs `ffmpeg` on the PATH (`sudo apt install ffmpeg`, `brew install ffmpeg`), and either `--stream` to serve it or `--video-to` to push it:
+
+```sh
+java -jar aether-desktop.jar --headless --tcp meshtastic.local --stream --video 960x540@30
+mpv http://aether-pi.local:8000/video
+java -jar aether-desktop.jar --headless --mqtt --video 1280x720 --video-to rtsp://localhost:8554/aether
+```
+
+- The size is `WxH` with even sides, up to 3840x2160, with an optional `@FPS` from 1 to 60. `--video` alone is 960x540 at 30 frames a second.
+- `/video` plays in VLC, mpv and ffplay, and runs a second or two behind, as the player buffers. Up to 4 watch at once, and each starts on the next keyframe, at most two seconds after it connects. The WAV at `/` keeps playing beside it.
+- `--video-to` pushes to an `rtsp://`, `rtmp://` or `srt://` URL, for a media server such as [MediaMTX](https://github.com/bluenviron/mediamtx), OBS or a live stream. A media server is also the way to reach a browser, through its WebRTC or HLS output. With `--stream` as well, the stream port serves the same video.
+- The bitrate stays under 2.5 Mbit/s at 540p30, scaled by pixels per second (about 4.5 Mbit/s at 720p30).
+- The visual, brightness and genre are the saved ones, or `--visual`, `--brightness` and `--genre`.
+- The scene is drawn on the CPU, split across every core. When a frame takes longer than its slot, the frame before it is repeated, so the picture stays on the music, and the scene draws fewer nodes until it keeps up, as the window does. On four 2.1 GHz cloud cores, 540p at 30 frames a second uses about 1.5 cores and 720p about 2, ffmpeg included. A Raspberry Pi hasn't been measured; start at 960x540@24 there and watch the log's `fps=`.
 
 ## Run it as a service
 
