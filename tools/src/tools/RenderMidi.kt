@@ -109,8 +109,8 @@ fun formatMidiStats(s: MidiStats): String =
         "otherProgram=${s.otherProgram} " +
         "late=${s.late} shifted=${s.shifted}"
 
-/** Resolves `--visual <id>` to a [SceneVisual], defaulting to [Visuals.default] when absent. */
-internal fun parseVisualFlag(value: String?): SceneVisual {
-    if (value == null) return Visuals.default
+/** Resolves `--visual <id>` to a [SceneVisual], defaulting to the one that matches [genre] when absent. */
+internal fun parseVisualFlag(value: String?, genre: MusicGenre): SceneVisual {
+    if (value == null) return Visuals.matching(genre)
     return requireNotNull(Visuals.byId(value)) { "--visual must be ${Visuals.idList()}: '$value'" }
 }

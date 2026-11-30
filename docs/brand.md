@@ -208,6 +208,10 @@ over its button like the sliders, one row per genre with its name in `titleMediu
 heading, not a colored badge, and only snapshot and local builds list them. The button is there only while there is a
 choice, and a change of genre cross-fades over eight seconds, never a cut.
 
+Visual in the HUD is `palette`, beside Genre, and its list is built the same way. Match genre comes first, its line
+naming the visual it draws now, then a divider and one row per visual saying how it looks, never what moves it. A
+change of visual hands each node over at its own moment within about four seconds, never a cut.
+
 Disconnect in the HUD follows the session's transport: `wifi_off` for Network (TCP or WebSocket), `bluetooth_disabled`,
 `usb_off`, `cloud_off` for MQTT, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect"
 on every transport.
