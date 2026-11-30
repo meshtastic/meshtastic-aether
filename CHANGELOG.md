@@ -39,6 +39,7 @@ Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), o
   connect screen and ask before connecting.
 - Android and desktop builds check this repository's releases for a newer build and install it from
   Settings > About, with a What's new list. Store installs, iOS and the web never update themselves.
+- Settings > About links to the documentation, the source code, the license and the project's notices.
 - Desktop installers with their own runtime: a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS (ad hoc
   signed, not notarized: allow it under System Settings > Privacy & Security > Open Anyway) and an `.msi` for
   Windows x64. Executable jars stay for Linux and macOS.
