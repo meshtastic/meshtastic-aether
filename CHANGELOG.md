@@ -23,6 +23,10 @@ Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), o
   skeleton picks the key by weekday and the mode by time of day. It sounds complete with no traffic at all.
 - Suspended voicings that resolve across chord changes, slowly breathing pads that open up as packets arrive, a
   feedback shimmer, and new voices that fade in as nodes are first heard.
+- Two visuals: Ambient, a slowly turning cloud of glowing orbs, and Constellation, the mesh as still points of light
+  on a night sky at each node's bearing, on a dome around you in a spatial view. The Visual button in the HUD (`V` on
+  a keyboard) starts on Match genre and hands each node over to a new pick within a few seconds; `--visual` picks one
+  at launch.
 - Each node has its own motif and voice, a choir among them, and one node that floods the mesh can't take over the
   sound or the scene.
 - No fixed node cap: each device grows the scene for as long as it keeps its full frame rate, up to 120 fps on a
