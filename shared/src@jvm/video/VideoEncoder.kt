@@ -58,13 +58,41 @@ data class VideoFormat(val width: Int, val height: Int, val fps: Int) {
     }
 }
 
+/** The H.264 encoder ffmpeg runs, named by `--video-encoder`: x264 on the CPU, or NVENC on an NVIDIA GPU. */
+enum class H264Encoder(val flag: String) {
+    X264("x264"),
+    NVENC("nvenc");
+
+    /** The ffmpeg video encode options at a rate cap of [kbps] with a keyframe every [gop] pictures. */
+    internal fun args(kbps: Int, gop: Int): List<String> = when (this) {
+        X264 -> listOf(
+            "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
+            "-g", "$gop", "-crf", "23", "-maxrate", "${kbps}k", "-bufsize", "${kbps * 2}k",
+        )
+        NVENC -> listOf(
+            "-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ll", "-rc", "vbr", "-cq", "23", "-b:v", "0", "-bf", "0",
+            "-pix_fmt", "yuv420p", "-g", "$gop", "-maxrate", "${kbps}k", "-bufsize", "${kbps * 2}k",
+        )
+    }
+
+    companion object {
+        fun fromFlag(value: String): H264Encoder? = entries.firstOrNull { it.flag == value.trim().lowercase() }
+    }
+}
+
 /**
  * The ffmpeg command line that reads BGRA pictures of [format] on stdin and the [audio] from its loopback port, and
  * writes H.264 and AAC as MPEG-TS to stdout when [serve], and to [pushTo]
  * when given. x264 runs at `veryfast` with `zerolatency`, so a picture leaves as soon as it is encoded, under a
  * capped bitrate, with a keyframe every [KEYFRAME_SECONDS] for players that join late.
  */
-fun ffmpegArgs(format: VideoFormat, audio: PcmInput, serve: Boolean = true, pushTo: String? = null): List<String> {
+fun ffmpegArgs(
+    format: VideoFormat,
+    audio: PcmInput,
+    serve: Boolean = true,
+    pushTo: String? = null,
+    h264: H264Encoder = H264Encoder.X264,
+): List<String> {
     require(serve || pushTo != null) { "the video needs somewhere to go" }
     val kbps = format.maxKbps
     val video = listOf(
@@ -75,13 +103,9 @@ fun ffmpegArgs(format: VideoFormat, audio: PcmInput, serve: Boolean = true, push
         "-f", "s16le", "-ar", "${audio.sampleRate}", "-ac", "${audio.layout.channels}", "-thread_queue_size", "512",
         "-i", "tcp://$LOOPBACK:${audio.port}",
     )
-    val encode = listOf(
-        "-map", "0:v", "-map", "1:a",
-        "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
-        "-g", "${format.fps * KEYFRAME_SECONDS}", "-crf", "23",
-        "-maxrate", "${kbps}k", "-bufsize", "${kbps * 2}k",
-        "-c:a", "aac", "-b:a", "${AAC_KBPS_PER_CHANNEL * audio.layout.channels}k",
-    )
+    val encode = listOf("-map", "0:v", "-map", "1:a") +
+        h264.args(kbps, format.fps * KEYFRAME_SECONDS) +
+        listOf("-c:a", "aac", "-b:a", "${AAC_KBPS_PER_CHANNEL * audio.layout.channels}k")
     val out = when {
         pushTo == null -> listOf("-f", "mpegts", "pipe:1")
         !serve -> listOf("-f", pushFormat(pushTo), pushTo)
@@ -129,12 +153,13 @@ class VideoEncoder(
     pushTo: String?,
     /** Takes the MPEG-TS for HTTP viewers; null when the video is only pushed to [pushTo]. */
     private val onStream: ((ByteArray, Int) -> Unit)?,
+    h264: H264Encoder = H264Encoder.X264,
 ) : AutoCloseable {
     private val audioServer = ServerSocket(0, 1, InetAddress.getByName(LOOPBACK)).apply {
         soTimeout = ACCEPT_TIMEOUT_MILLIS
     }
     private val process: Process = ProcessBuilder(
-        ffmpegArgs(format, PcmInput(audioServer.localPort, sampleRate, layout), onStream != null, pushTo),
+        ffmpegArgs(format, PcmInput(audioServer.localPort, sampleRate, layout), onStream != null, pushTo, h264),
     )
         .redirectError(ProcessBuilder.Redirect.INHERIT)
         .start()

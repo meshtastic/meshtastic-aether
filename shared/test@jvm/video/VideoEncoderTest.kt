@@ -21,6 +21,22 @@ class VideoEncoderTest {
     }
 
     @Test
+    fun `nvenc replaces only the video encoder and x264 stays the default`() {
+        val format = VideoFormat(1920, 1080, 30)
+        val stereo = PcmInput(1, 48_000, ChannelLayout.Stereo)
+        val cpu = ffmpegArgs(format, stereo)
+        val gpu = ffmpegArgs(format, stereo, h264 = H264Encoder.NVENC)
+        assertEquals("libx264", after(cpu, "-c:v"))
+        assertEquals("h264_nvenc", after(gpu, "-c:v"))
+        assertEquals("60", after(gpu, "-g"), "the keyframe interval holds")
+        assertEquals("10000k", after(gpu, "-maxrate"), "the rate cap holds")
+        assertEquals("aac", after(gpu, "-c:a"))
+        assertEquals(listOf("-f", "mpegts", "pipe:1"), gpu.takeLast(3))
+        assertEquals(H264Encoder.NVENC, H264Encoder.fromFlag(" NVENC "))
+        assertEquals(null, H264Encoder.fromFlag("h264_nvenc"))
+    }
+
+    @Test
     fun `a push url alone or beside the stream picks its container`() {
         val format = VideoFormat.DEFAULT
         val stereo = PcmInput(1, 48_000, ChannelLayout.Stereo)
