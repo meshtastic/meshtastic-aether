@@ -15,6 +15,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.Bitmap
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.FrameTime
@@ -28,6 +29,7 @@ import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
 import org.meshtastic.aether.ui.parseBrightness
 import org.meshtastic.aether.visual.AmbientScene
+import org.meshtastic.aether.visual.SceneVisual
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -99,6 +101,7 @@ data class VideoSpec(
     val warmupSeconds: Double = 45.0,
     val brightness: Float = Brightness.DEFAULT,
     val genre: MusicGenre = Genres.default,
+    val visual: SceneVisual = Visuals.default,
 ) {
     val audioFramesPerPicture: Int get() = VIDEO_SAMPLE_RATE / fps
     val warmupPictures: Int get() = (warmupSeconds * fps).roundToInt()
@@ -136,7 +139,13 @@ fun renderFrames(
             composerContext = StandardTestDispatcher(testScheduler),
             elapsed = { (currentTime * spec.speed).toLong() },
         )
-        val engine = AmbientEngine(source, sink, spec.seed, timing, EngineOptions(genre = spec.genre))
+        val engine = AmbientEngine(
+            source,
+            sink,
+            spec.seed,
+            timing,
+            EngineOptions(genre = spec.genre, visual = spec.visual),
+        )
         engine.volume = 1f
         backgroundScope.launch { engine.run() }
         // The first composer tick and the sink's start happen at time zero; draining what is due is enough.
@@ -277,7 +286,8 @@ internal class WavStream(file: File, private val sampleRate: Int) : Closeable {
         ByteArray(Int.SIZE_BYTES) { (v ushr (Byte.SIZE_BITS * it)).toByte() }
 }
 
-private val VIDEO_FLAGS = setOf("nodes", "speed", "seed", "at", "warmup", "fps", "size", "brightness", "genre")
+private val VIDEO_FLAGS =
+    setOf("nodes", "speed", "seed", "at", "warmup", "fps", "size", "brightness", "genre", "visual")
 
 /** The simulator's node limit. */
 internal const val MAX_VIDEO_NODES = 200
@@ -342,6 +352,7 @@ internal fun parseVideoArgs(all: List<String>): Command.Video {
         warmupSeconds = flags.number("warmup", defaults.warmupSeconds),
         brightness = brightness ?: defaults.brightness,
         genre = parseGenreFlag(flags["genre"]),
+        visual = parseVisualFlag(flags["visual"]),
     )
     require(spec.fps in 1..MAX_FPS && VIDEO_SAMPLE_RATE % spec.fps == 0) {
         "--fps must divide $VIDEO_SAMPLE_RATE and be at most $MAX_FPS"
