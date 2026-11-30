@@ -137,7 +137,7 @@ internal class MetricSpace(private val look: AmbientLook) : ViewSpace {
     override fun orbAt(index: Int): Orb? = orbs[index]
 
     override fun placeOrb(scene: SceneModel, o: Orb, out: Placed): Double {
-        val r = placeOrbAt(scene, o, at)
+        val r = placeOrbAt(o, at)
         set(out)
         return 2 * r - 1
     }
@@ -158,17 +158,17 @@ internal class MetricSpace(private val look: AmbientLook) : ViewSpace {
     /** Fills [out] with where [node] is (null or our own node is the anchor, on the floor); false when unknown. */
     private fun resolveAt(scene: SceneModel, node: Long?, out: FloatArray): Boolean {
         val o = if (node == null || node == scene.anchor?.node) null else scene.orb(node) ?: return false
-        if (o == null) out.fill(0f) else placeOrbAt(scene, o, out)
+        if (o == null) out.fill(0f) else placeOrbAt(o, out)
         return true
     }
 
     /** Writes where [o] stands this frame into [out]; returns its layout radius. */
-    private fun placeOrbAt(scene: SceneModel, o: Orb, out: FloatArray): Double {
+    private fun placeOrbAt(o: Orb, out: FloatArray): Double {
         val pl = look.place(o)
         return SpatialLayout.place(
-            pl.shownX + pl.phOx + scene.driftX(o.node),
-            pl.shownY + pl.phOy + scene.driftY(o.node),
-            pl.shownZ + pl.zOffset + scene.driftZ(o.node),
+            pl.shownX + pl.phOx + look.driftX(o.node),
+            pl.shownY + pl.phOy + look.driftY(o.node),
+            pl.shownZ + pl.zOffset + look.driftZ(o.node),
             look.cloudBreath,
             out,
         )

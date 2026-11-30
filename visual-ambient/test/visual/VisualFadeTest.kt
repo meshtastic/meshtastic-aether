@@ -155,6 +155,21 @@ class VisualFadeTest {
         assertEquals(100, spatial.spriteCount)
     }
 
+    @Test
+    fun `the ambient look draws on both sides of a handover`() {
+        for (forward in listOf(true, false)) {
+            val dots = Dots("b")
+            val s = scene(if (forward) AmbientVisual else dots, 50)
+            s.switchTo(if (forward) dots else AmbientVisual, seconds = 4.0)
+            s.update(s.lastFrame + 2L * sr)
+            val flat = DisplayList()
+            FlatScene().emit(s, light, 2.0, 200f, 100f, 1f, flat)
+            val spatial = DisplayList()
+            SpatialScene().emit(s, light, 2.0, spatial)
+            assertTrue(flat.spriteCount > 0 && spatial.spriteCount > 0, "forward=$forward")
+        }
+    }
+
     private companion object {
         val RED = 0xFFFF0000.toInt()
         val BLUE = 0xFF0000FF.toInt()

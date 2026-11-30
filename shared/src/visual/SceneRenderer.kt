@@ -69,21 +69,26 @@ internal class SceneRenderer {
     private val fanPaint = Paint().apply { color = Color.White }
 
     /**
-     * Draws the frame into [scope]. [haloLayer] is where the orb halos are drawn at a fraction of the resolution:
+     * Draws the frame into [scope]. [haloLayers] are where the orb halos are drawn at a fraction of the resolution:
      * they are soft enough that scaling them up shows nothing, and a TV's GPU spends most of a frame filling them.
+     * Each low-resolution group needs a layer of its own, since a layer recorded twice in a frame shows only its last
+     * recording: one for the visual drawn and one for the visual leaving during a switch.
      */
     fun draw(
         scope: DrawScope,
         engine: AmbientEngine,
         scene: SceneModel,
         light: SceneLight,
-        haloLayer: GraphicsLayer,
+        haloLayers: List<GraphicsLayer>,
     ) {
         with(scope) {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
             flat.emit(scene, light, engine.playbackSeconds(), size.width, size.height, 1.dp.toPx(), list)
             if (ScenePasses.on(ScenePasses.BACKGROUND)) drawBackdrop()
-            for (g in 0 until list.groupCount) drawGroup(g, haloLayer)
+            var lowRes = 0
+            for (g in 0 until list.groupCount) {
+                if (drawGroup(g, haloLayers[minOf(lowRes, haloLayers.lastIndex)])) lowRes++
+            }
         }
     }
 
@@ -118,22 +123,22 @@ internal class SceneRenderer {
         }
     }
 
-    /** One group: its lines, its soft sprites, its crisp sprites, then its rings. */
-    private fun DrawScope.drawGroup(g: Int, haloLayer: GraphicsLayer) {
+    /** One group: its lines, its soft sprites, its crisp sprites, then its rings; true when it recorded [haloLayer]. */
+    private fun DrawScope.drawGroup(g: Int, haloLayer: GraphicsLayer): Boolean {
         val gr = group.also { list.group(g, it) }
         val on = ScenePasses.on(gr.pass)
         if (on) drawLines(gr.segmentStart, gr.segmentEnd)
-        if (ScenePasses.on(gr.softPass)) {
-            if (gr.lowResSoft) {
-                drawSoftLowRes(gr.spriteStart, gr.spriteEnd, haloLayer)
-            } else {
-                drawSoft(gr.spriteStart, gr.spriteEnd)
-            }
+        val recorded = ScenePasses.on(gr.softPass) && gr.lowResSoft
+        if (recorded) {
+            drawSoftLowRes(gr.spriteStart, gr.spriteEnd, haloLayer)
+        } else if (ScenePasses.on(gr.softPass)) {
+            drawSoft(gr.spriteStart, gr.spriteEnd)
         }
         if (on) {
             drawCrisp(gr.spriteStart, gr.spriteEnd)
             drawRings(gr.ringStart, gr.ringEnd)
         }
+        return recorded
     }
 
     private fun DrawScope.drawLines(from: Int, to: Int) {

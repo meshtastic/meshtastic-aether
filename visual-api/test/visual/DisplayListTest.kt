@@ -94,4 +94,26 @@ class DisplayListTest {
         assertEquals(ScenePasses.EDGES, g.pass)
         assertTrue(g.lowResSoft)
     }
+
+    @Test
+    fun `a fade keeps the haze where one side has none and blends it where both do`() {
+        val now = DisplayList()
+        val leaving = DisplayList().apply {
+            hazeX = 10f
+            hazeY = 20f
+            hazeRadius = 30f
+        }
+        now.fadeFrom(leaving, 0.5f)
+        assertEquals(30f, now.hazeRadius)
+        assertEquals(10f, now.hazeX)
+        val both = DisplayList().apply {
+            hazeX = 30f
+            hazeY = 40f
+            hazeRadius = 50f
+        }
+        both.fadeFrom(leaving, 0.25f)
+        assertEquals(15f, both.hazeX)
+        assertEquals(25f, both.hazeY)
+        assertEquals(35f, both.hazeRadius)
+    }
 }

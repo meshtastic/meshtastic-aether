@@ -53,7 +53,7 @@ internal class AmbientEmitter(private val ambient: AmbientLook, private val inst
 
     private fun backdrop(scene: SceneModel, light: SceneLight, tSeconds: Double, space: ViewSpace, out: DisplayList) {
         val hueDeg = timeHueOffset(scene.minuteOfDay) + ambient.hueShift
-        val shade = dim * scene.fieldBreath(tSeconds)
+        val shade = dim * ambient.fieldBreath(tSeconds)
         out.top = shiftColor(light.backgroundTop, hueDeg, sat, shade)
         out.bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade)
         out.sway = ambient.sway.toFloat()

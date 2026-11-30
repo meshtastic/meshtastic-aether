@@ -31,7 +31,7 @@ internal class OrbLook(private val ambient: AmbientLook) {
     /** Works out [o]'s look at [depthT] (0 near, 1 far) with [colors] and [saturation] for [scene]. */
     fun fill(scene: SceneModel, o: Orb, depthT: Double, colors: SceneColors, saturation: Double) {
         val g = scene.glow(o)
-        val breath = scene.breath(o.node).toFloat()
+        val breath = ambient.breath(o.node).toFloat()
         val st = ambient.style(o)
         val lift = (st.brightness * st.flicker).toFloat()
         val coolMix = CloudMotion.coolMix(depthT)

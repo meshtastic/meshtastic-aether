@@ -59,9 +59,9 @@ internal class ScreenProjector(private val look: AmbientLook) {
         for (o in scene.orbs) {
             val pl = look.place(o)
             project(
-                pl.shownX + pl.phOx + scene.driftX(o.node),
-                pl.shownY + pl.phOy + scene.driftY(o.node),
-                pl.shownZ + pl.zOffset + scene.driftZ(o.node),
+                pl.shownX + pl.phOx + look.driftX(o.node),
+                pl.shownY + pl.phOy + look.driftY(o.node),
+                pl.shownZ + pl.zOffset + look.driftZ(o.node),
                 tmp,
             )
             pl.projX = tmp.x
@@ -99,7 +99,7 @@ internal class ScreenProjector(private val look: AmbientLook) {
 
     private fun resolveAnchor(scene: SceneModel, out: Projected) {
         val node = scene.anchor?.node ?: 0L
-        project(scene.driftX(node), scene.driftY(node), 0.0, out)
+        project(look.driftX(node), look.driftY(node), 0.0, out)
     }
 }
 

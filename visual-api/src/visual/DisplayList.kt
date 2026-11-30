@@ -163,6 +163,19 @@ class DisplayList {
         top = mix(from.top, top, t)
         bottom = mix(from.bottom, bottom, t)
         haze = mix(from.haze, haze, t)
+        when {
+            from.hazeRadius == 0f -> Unit
+            hazeRadius == 0f -> {
+                hazeX = from.hazeX
+                hazeY = from.hazeY
+                hazeRadius = from.hazeRadius
+            }
+            else -> {
+                hazeX = from.hazeX + (hazeX - from.hazeX) * t
+                hazeY = from.hazeY + (hazeY - from.hazeY) * t
+                hazeRadius = from.hazeRadius + (hazeRadius - from.hazeRadius) * t
+            }
+        }
         sway = from.sway + (sway - from.sway) * t
         keepBlack = keepBlack && from.keepBlack
         val sprite0 = spriteCount
