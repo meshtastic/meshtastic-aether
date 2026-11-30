@@ -22,6 +22,7 @@ import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.DesktopMotion
+import org.meshtastic.aether.ui.LaunchArgs
 import org.meshtastic.aether.ui.launchLogLevel
 import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseDeepLink
@@ -145,20 +146,7 @@ fun main(args: Array<String>) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
             if (isMac) MacMenuBar(state, commands, toggleFullscreen, kiosk = launch.kiosk)
             App(
-                launch = LaunchOptions(
-                    link = launch.link,
-                    startupError = launch.error,
-                    brightness = launch.brightness,
-                    launchedFullscreen = launch.fullscreen,
-                    ask = launch.ask,
-                    midi = launch.midi,
-                    prompt = launchPrompt(appArgs.toTypedArray()),
-                    genre = launch.genre,
-                    channels = launch.channels,
-                    visual = launch.visual,
-                    kiosk = launch.kiosk,
-                    tune = launch.tune,
-                ),
+                launch = launchOptions(launch, appArgs),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,
                     isFullscreen = state.placement == WindowPlacement.Fullscreen,
@@ -171,6 +159,22 @@ fun main(args: Array<String>) {
         }
     }
 }
+
+/** What the window's app starts with: the parsed [launch] flags and the deep link among [appArgs] to ask about. */
+private fun launchOptions(launch: LaunchArgs, appArgs: List<String>) = LaunchOptions(
+    link = launch.link,
+    startupError = launch.error,
+    brightness = launch.brightness,
+    launchedFullscreen = launch.fullscreen,
+    ask = launch.ask,
+    midi = launch.midi,
+    prompt = launchPrompt(appArgs.toTypedArray()),
+    genre = launch.genre,
+    channels = launch.channels,
+    visual = launch.visual,
+    kiosk = launch.kiosk,
+    tune = launch.tune,
+)
 
 /** The macOS menu bar: the host menus call `AppCommands`, like Back and the keys do. A kiosk has no Disconnect. */
 @Composable
