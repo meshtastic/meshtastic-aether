@@ -158,7 +158,7 @@ internal class HouseEmitter(private val nodes: NodeRegistry) {
         val bright = MELODY_BRIGHT_FLOOR + MELODY_BRIGHT_SPAN * m.energy
         notes += NoteEvent(
             s.at, m.voice, hz(m.voice, s, degree = m.degree), vel, nodes.panOf(m.node), sendFor(m.voice),
-            gate(s, gateSteps(m.voice)), bright, m.node,
+            gate(s, gateSteps(m.voice)), bright, m.node, nodes.azimuthOf(m.node),
         )
     }
 

@@ -5,6 +5,7 @@ import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicSynth
+import org.meshtastic.aether.synth.StepSynth
 
 /** A slow dub pulse with packet hits, phasing node loops and long echoes. */
 object DubGenre : MusicGenre {
@@ -16,5 +17,6 @@ object DubGenre : MusicGenre {
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         DubComposer(seed, sampleRate, options.pinFormFull)
 
-    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth = DubSynth(sampleRate, layout)
+    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth =
+        StepSynth(sampleRate, DubTuning, layout)
 }

@@ -32,13 +32,15 @@ class StepSynth(
     private val limiter = PeakLimiter(sampleRate, channels)
     private val reverb = Reverb(sampleRate)
 
-    // Stereo dotted-8th / quarter-note ping-pong delay with filtered feedback.
-    private val delaySamplesL = (sampleRate * tuning.delayLeftSeconds).toInt().coerceAtLeast(DELAY_PAD_SAMPLES)
-    private val delaySamplesR = (sampleRate * tuning.delayRightSeconds).toInt().coerceAtLeast(DELAY_PAD_SAMPLES)
-    private val delayL = DelayLine(delaySamplesL + DELAY_PAD_SAMPLES)
-    private val delayR = DelayLine(delaySamplesR + DELAY_PAD_SAMPLES)
+    // Stereo tempo-synced ping-pong delay with filtered feedback; slews smoothly on SetTempo.
+    private val maxDelaySamples = (sampleRate * MAX_DELAY_SECONDS).toInt().coerceAtLeast(DELAY_PAD_SAMPLES)
+    private val delayL = DelayLine(maxDelaySamples + DELAY_PAD_SAMPLES)
+    private val delayR = DelayLine(maxDelaySamples + DELAY_PAD_SAMPLES)
     private val delayFilterL = Svf()
     private val delayFilterR = Svf()
+    private val noiseRng = Rng(tuning.voiceSeed xor NOISE_SEED_MASK)
+    private val noiseFilterL = Svf()
+    private val noiseFilterR = Svf()
 
     private val mono = FloatArray(MAX_CHUNK)
     private val dryL = bus.dry[0]
@@ -60,6 +62,11 @@ class StepSynth(
     private var binauralMix = 0f
     private var sidechainEnv = 0f
     private val sidechainDecay = exp(-1.0 / (sampleRate * tuning.sidechainReleaseSeconds)).toFloat()
+    private var targetDelayL = delaySamplesFor(tuning.neutralBpm, tuning.delayLeftBeats)
+    private var targetDelayR = delaySamplesFor(tuning.neutralBpm, tuning.delayRightBeats)
+    private var currentDelayL = targetDelayL
+    private var currentDelayR = targetDelayR
+    private val delaySlew = (1.0 - exp(-1.0 / (sampleRate * DELAY_SLEW_SECONDS))).toFloat()
     private var denormalSign = 1f
 
     @kotlin.concurrent.Volatile
@@ -67,13 +74,27 @@ class StepSynth(
 
     val activeVoices: Int get() = voices.count { it.active }
     val nonFiniteHits: Int get() = limiter.nonFiniteHits
+    val delayTargetLeftSamples: Float get() = targetDelayL
+    val delayTargetRightSamples: Float get() = targetDelayR
 
     init {
         reverb.inputGain = tuning.reverbInputGain
         delayFilterL.setFq((tuning.delayLpHz / sampleRate).toFloat(), DELAY_LP_Q)
         delayFilterR.setFq((tuning.delayLpHz / sampleRate).toFloat(), DELAY_LP_Q)
+        noiseFilterL.setFq((NOISE_LP_HZ / sampleRate).toFloat(), NOISE_LP_Q)
+        noiseFilterR.setFq((NOISE_LP_HZ / sampleRate).toFloat(), NOISE_LP_Q)
         texture.applyNow()
         reverb.rear = rearWet
+    }
+
+    private fun delaySamplesFor(bpm: Double, beats: Double): Float {
+        val seconds = beats * SECONDS_PER_MINUTE / bpm
+        return (sampleRate * seconds).toFloat().coerceIn(DELAY_PAD_SAMPLES.toFloat(), maxDelaySamples.toFloat())
+    }
+
+    override fun onTempo(bpm: Double) {
+        targetDelayL = delaySamplesFor(bpm, tuning.delayLeftBeats)
+        targetDelayR = delaySamplesFor(bpm, tuning.delayRightBeats)
     }
 
     override fun trigger(note: NoteEvent) {
@@ -171,17 +192,21 @@ class StepSynth(
         val delayReturn = tuning.delayReturnBase + DELAY_RETURN_SPAN * texture.reverbWet
         val feedback = (tuning.delayFeedbackBase + tuning.delayFeedbackSpan * texture.brightness)
             .coerceIn(DELAY_FEEDBACK_MIN, tuning.delayFeedbackMax)
-        val dL = delaySamplesL.toFloat()
-        val dR = delaySamplesR.toFloat()
+        val noiseLevel = tuning.noiseGain * texture.noise
 
         for (i in 0 until n) {
-            // Stereo ping-pong delay with lowpass feedback and denormal protection.
+            // Stereo ping-pong delay with lowpass feedback, tempo slew and denormal protection.
+            currentDelayL += (targetDelayL - currentDelayL) * delaySlew
+            currentDelayR += (targetDelayR - currentDelayR) * delaySlew
             denormalSign = -denormalSign
             val floor = DENORMAL_FLOOR * denormalSign
-            val tapL = delayFilterL.lowPass(delayL.read(dL))
-            val tapR = delayFilterR.lowPass(delayR.read(dR))
+            val tapL = delayFilterL.lowPass(delayL.read(currentDelayL))
+            val tapR = delayFilterR.lowPass(delayR.read(currentDelayR))
             delayL.write(sendBus[i] + tapR * feedback + floor)
             delayR.write(sendBus[i] * DELAY_RIGHT_SEND_SCALE + tapL * feedback - floor)
+
+            val hissL = if (noiseLevel > 0f) noiseFilterL.lowPass(noiseRng.nextSigned()) * noiseLevel else 0f
+            val hissR = if (noiseLevel > 0f) noiseFilterR.lowPass(noiseRng.nextSigned()) * noiseLevel else 0f
 
             // Sidechain ducking triggered by Kick hits.
             val duckGain = 1f - tuning.sidechainDepth * sidechainEnv
@@ -189,14 +214,14 @@ class StepSynth(
             if (sidechainEnv < MIX_SNAP) sidechainEnv = 0f
 
             if (rearWet == null) {
-                val l = dryL[i] + (duckL[i] + wetL[i] * wet + tapL * delayReturn) * duckGain
-                val r = dryR[i] + (duckR[i] + wetR[i] * wet + tapR * delayReturn) * duckGain
+                val l = dryL[i] + hissL + (duckL[i] + wetL[i] * wet + tapL * delayReturn) * duckGain
+                val r = dryR[i] + hissR + (duckR[i] + wetR[i] * wet + tapR * delayReturn) * duckGain
                 frame[0] = saturate(l)
                 frame[1] = saturate(r)
             } else {
                 for (c in 0 until channels) bus.dry[c][i] += duckBus[c][i] * duckGain
-                beds.wetLeft = (wetL[i] * wet + tapL * delayReturn) * duckGain
-                beds.wetRight = (wetR[i] * wet + tapR * delayReturn) * duckGain
+                beds.wetLeft = hissL + (wetL[i] * wet + tapL * delayReturn) * duckGain
+                beds.wetRight = hissR + (wetR[i] * wet + tapR * delayReturn) * duckGain
                 beds.rearLeft = (rearWet[2 * i] * wet + tapL * delayReturn) * duckGain
                 beds.rearRight = (rearWet[2 * i + 1] * wet + tapR * delayReturn) * duckGain
                 bus.surround(i, frame, beds, 1f)
@@ -210,6 +235,12 @@ class StepSynth(
 
     companion object {
         const val VOICE_COUNT = 24
+        private const val SECONDS_PER_MINUTE = 60.0
+        private const val MAX_DELAY_SECONDS = 1.25
+        private const val DELAY_SLEW_SECONDS = 0.25
+        private const val NOISE_SEED_MASK = 0x517cc1b
+        private const val NOISE_LP_HZ = 2400.0
+        private const val NOISE_LP_Q = 0.65f
         private const val VOICE_SEED_STRIDE = 7919
         private const val OUTPUT_MODE_SECONDS = 0.25f
         private const val MIX_SNAP = 1.0e-4f
