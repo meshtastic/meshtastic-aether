@@ -131,20 +131,40 @@ jobs:
       - name: Write the update notes
         run: scripts/update-notes.sh snapshot > update-notes.tsv
 
+      # A signed flat apt repository beside the deb, so an installed deb updates with apt (scripts/apt-repo.sh). Until the
+      # APT_SIGNING_KEY secret exists the snapshot publishes without one.
+      - name: Sign the apt repository
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          mkdir apt
+          if [ -z "$APT_SIGNING_KEY" ]; then
+            echo "::warning::no APT_SIGNING_KEY secret: this snapshot has no apt repository"
+            exit 0
+          fi
+          command -v apt-ftparchive >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q apt-utils; }
+          cp artifacts/desktop-linux-x64/*.deb apt/
+          scripts/apt-repo.sh snapshot apt
+          rm apt/*.deb
+
       - name: Move the prerelease
         run: |
+          shopt -s nullglob
           files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv)
+          apt=(apt/*)
           title="Snapshot $LABEL (build $CODE)"
           if gh release view snapshot >/dev/null 2>&1; then
             # The new files go up under the old title, which the check reads as the old build, then the retitle moves it.
+            # The apt index follows the new deb, so apt never reads a Packages naming a deb not yet uploaded.
             gh release upload snapshot --clobber "${files[@]}"
+            [ ${#apt[@]} -eq 0 ] || gh release upload snapshot --clobber "${apt[@]}"
             gh api -X PATCH "repos/${{ github.repository }}/git/refs/tags/snapshot" -f sha="$SHA" -F force=true >/dev/null
             gh release edit snapshot --prerelease --title "$title" --notes-file snapshot-notes.md
           else
-            gh release create snapshot --prerelease --target "$SHA" --title "$title" --notes-file snapshot-notes.md "${files[@]}"
+            gh release create snapshot --prerelease --target "$SHA" --title "$title" --notes-file snapshot-notes.md "${files[@]}" "${apt[@]}"
           fi
-          # Then drop the previous build's files, which the title no longer names.
-          keep=$(printf '%s\n' "${files[@]##*/}")
+          # Then drop the previous build's files, which the title no longer names, and the old deb after the index moved on.
+          keep=$(printf '%s\n' "${files[@]##*/}" "${apt[@]##*/}")
           gh release view snapshot --json assets -q '.assets[].name' | while read -r name; do
             grep -qxF "$name" <<<"$keep" || gh release delete-asset snapshot "$name" --yes </dev/null
           done
