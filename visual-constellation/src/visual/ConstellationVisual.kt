@@ -3,7 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.music.Texture
 
 /**
- * A draft second visual: the mesh as a still night sky. Each node is a fixed point of light, placed by its bearing and
+ * The second visual: the mesh as a still night sky. Each node is a fixed point of light, placed by its bearing and
  * distance from our node, that brightens when heard; links are faint lines, and a packet heard sends a thin ring out
  * from its star. Nothing turns or drifts, which sets it apart from [AmbientVisual]'s cloud.
  */
@@ -11,9 +11,6 @@ object ConstellationVisual : SceneVisual {
     override val id = "constellation"
     override val name = "Constellation"
     override val description = "Still points of light on a night sky, joined by faint lines."
-
-    /** A draft: only `--visual constellation` reaches it until it has been seen. */
-    override val experimental = true
 
     override fun create(): VisualInstance = ConstellationInstance()
 }
