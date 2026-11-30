@@ -40,28 +40,24 @@ internal class SessionVoices(private val score: Score, private val mood: MeshMoo
 
     fun play(at: Long) {
         val chord = score.chord
-        val lifeFrames = score.sec(SESSION_LIFETIME_SECONDS).toDouble()
-        val it = voices.iterator()
-        var idx = 0
-        while (it.hasNext()) {
-            val entry = it.next()
-            if (entry.firstPlayFrame < 0L) entry.firstPlayFrame = at
-            val age = (at - entry.firstPlayFrame).coerceAtLeast(0L)
-            val fade = (1.0 - age / lifeFrames).toFloat()
-            val vel = SESSION_VELOCITY * fade
-            if (vel < SESSION_MIN_VELOCITY) {
-                it.remove()
-                continue
-            }
-            val start = at + score.sec(SESSION_STAGGER_SECONDS * (idx + 1))
+        for (entry in voices) if (entry.firstPlayFrame < 0L) entry.firstPlayFrame = at
+        voices.removeAll { velocityAt(it, at) < SESSION_MIN_VELOCITY }
+        voices.forEachIndexed { i, entry ->
+            val start = at + score.sec(SESSION_STAGGER_SECONDS * (i + 1))
             val length = score.clip(start, score.sec(Score.SWELL_SECONDS))
-            idx++
-            if (length <= 0) continue
+            if (length <= 0) return@forEachIndexed
+            val semitone = chord.roleSemitone(Ornaments.role(entry.node)) + Theory.SEMITONES_PER_OCTAVE
             score.notes += NoteEvent(
-                start, Voice.Pad, score.padHz(chord.roleSemitone(Ornaments.role(entry.node)) + Theory.SEMITONES_PER_OCTAVE),
-                vel, nodes.panOf(entry.node), Score.PAD_SEND, length, SESSION_BRIGHTNESS, entry.node,
+                start, Voice.Pad, score.padHz(semitone), velocityAt(entry, at), nodes.panOf(entry.node), Score.PAD_SEND,
+                length, SESSION_BRIGHTNESS, entry.node,
             )
         }
+    }
+
+    /** [entry]'s hum velocity at [at], fading to nothing over [SESSION_LIFETIME_SECONDS] from its first play. */
+    private fun velocityAt(entry: Entry, at: Long): Float {
+        val age = (at - entry.firstPlayFrame).coerceAtLeast(0L)
+        return SESSION_VELOCITY * (1.0 - age / score.sec(SESSION_LIFETIME_SECONDS).toDouble()).toFloat()
     }
 
     /** The pad swell for the nodes that arrived since the last window, once, an octave over the chord root. */

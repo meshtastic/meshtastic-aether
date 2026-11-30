@@ -27,7 +27,7 @@ class TuringRegister(seed: Long, private val length: Int = DEFAULT_LENGTH) {
 
     /** Injects a mesh event into the register by XORing a single deterministic bit from [node]. */
     fun perturb(node: Long) {
-        val pos = (Rng.mix(node) ushr 33).mod(length.toLong()).toInt()
+        val pos = (Rng.mix(node) ushr NODE_BIT_SHIFT).mod(length.toLong()).toInt()
         bits = (bits xor (1 shl pos)) and mask
         if (bits == 0) bits = 1
     }
@@ -36,6 +36,7 @@ class TuringRegister(seed: Long, private val length: Int = DEFAULT_LENGTH) {
         const val MIN_LENGTH = 4
         const val DEFAULT_LENGTH = 16
         const val MAX_LENGTH = 16
+        private const val NODE_BIT_SHIFT = 33
         private const val BYTE_MASK = 0xFF
         private const val BYTE_MAX = 255f
     }

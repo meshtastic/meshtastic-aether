@@ -36,6 +36,8 @@ private const val GHOST_VEL_FLOOR = 0.08f
 private const val GHOST_VEL_SPAN = 0.14f
 private const val GHOST_BRIGHT_FLOOR = 0.22f
 private const val GHOST_BRIGHT_SPAN = 0.35f
+private const val GHOST_PAN_CENTER = 0.5f
+private const val GHOST_PAN_SPREAD = 0.6f
 
 private const val LOOP_VEL_FLOOR = 0.12f
 private const val LOOP_VEL_SPAN = 0.5f
@@ -121,7 +123,7 @@ internal class DubEmitter(private val nodes: NodeRegistry) {
         val vel = GHOST_VEL_FLOOR + GHOST_VEL_SPAN * level
         val role = (level * Chord.ROLES).toInt().coerceIn(0, Chord.ROLES - 1)
         val gate = (s.stepFrames * PERC_GATE_STEPS).toLong().coerceAtLeast(1L)
-        val pan = (level - 0.5f) * 0.6f
+        val pan = (level - GHOST_PAN_CENTER) * GHOST_PAN_SPREAD
         notes += NoteEvent(
             s.at, Voice.Perc, hz(Voice.Perc, s, role), vel, pan, PERC_SEND, gate,
             GHOST_BRIGHT_FLOOR + GHOST_BRIGHT_SPAN * level,

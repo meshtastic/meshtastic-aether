@@ -107,24 +107,29 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
      * avoids minor-second or tritone rubs against the root.
      */
     private fun pickVoicing(prev: List<Int>, mode: Mode, root: Int, n: Int, seventhTargets: IntArray): List<Int> {
-        val base = leadResult(prev, seventhTargets, n)
-        if (n != DIATONIC_NOTES || rng.nextDouble() >= SUSPENDED_CHANCE) return base.voicing
-        val colors = ArrayList<IntArray>(2)
-        val second = (mode.semitoneOfStep(root + 1) - mode.semitoneOfStep(root)).mod(Theory.SEMITONES_PER_OCTAVE)
-        val fourth = (mode.semitoneOfStep(root + FOURTH_STEP) - mode.semitoneOfStep(root)).mod(Theory.SEMITONES_PER_OCTAVE)
-        if (second == MAJOR_SECOND_SEMITONES) {
-            colors += intArrayOf(root.mod(n), (root + 1).mod(n), (root + FIFTH_STEPS).mod(n), (root + SEVENTH_STEP).mod(n))
-        }
-        if (fourth == PERFECT_FOURTH_SEMITONES) {
-            colors += intArrayOf(root.mod(n), (root + FOURTH_STEP).mod(n), (root + FIFTH_STEPS).mod(n), (root + SEVENTH_STEP).mod(n))
-        }
-        if (colors.isEmpty()) return base.voicing
-        val pick = colors[rng.nextInt(colors.size)]
-        val alt = leadResult(prev, pick, n)
-        if (!alt.stepwise || !alt.held || alt.voicing.any { it < MIN_SUS_STEP || it > MAX_SUS_STEP }) return base.voicing
-        val candidate = Chord(mode, root, alt.voicing)
-        return if (wolfFree(candidate)) alt.voicing else base.voicing
+        val base = leadResult(prev, seventhTargets, n).voicing
+        val suspend = n == DIATONIC_NOTES && rng.nextDouble() < SUSPENDED_CHANCE
+        val colors = if (suspend) suspensions(mode, root, n) else emptyList()
+        val alt = if (colors.isEmpty()) null else leadResult(prev, colors[rng.nextInt(colors.size)], n)
+        return if (alt != null && suspensionFits(alt) && wolfFree(Chord(mode, root, alt.voicing))) alt.voicing else base
     }
+
+    /** The sus2 and sus4 targets [mode] allows on [root]: a whole-tone second, a perfect fourth. */
+    private fun suspensions(mode: Mode, root: Int, n: Int): List<IntArray> {
+        val colors = ArrayList<IntArray>(2)
+        val base = mode.semitoneOfStep(root)
+        val second = (mode.semitoneOfStep(root + 1) - base).mod(Theory.SEMITONES_PER_OCTAVE)
+        val fourth = (mode.semitoneOfStep(root + FOURTH_STEP) - base).mod(Theory.SEMITONES_PER_OCTAVE)
+        if (second == MAJOR_SECOND_SEMITONES) colors += susTargets(root, 1, n)
+        if (fourth == PERFECT_FOURTH_SEMITONES) colors += susTargets(root, FOURTH_STEP, n)
+        return colors
+    }
+
+    private fun susTargets(root: Int, suspended: Int, n: Int): IntArray =
+        intArrayOf(root.mod(n), (root + suspended).mod(n), (root + FIFTH_STEPS).mod(n), (root + SEVENTH_STEP).mod(n))
+
+    private fun suspensionFits(alt: LeadResult): Boolean =
+        alt.stepwise && alt.held && alt.voicing.all { it in MIN_SUS_STEP..MAX_SUS_STEP }
 
     /** True when no pair of chord tones sits a syntonic comma off a simple interval. */
     private fun wolfFree(chord: Chord): Boolean {

@@ -182,9 +182,9 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
 
     private fun addNoise(n: Int) {
         val level = texture.noise * NOISE_LEVEL
-        val root = texture.rootHz.toDouble().coerceIn(80.0, 600.0)
-        val f1 = (root * 3.0).coerceIn(AIR_MIN_HZ, AIR_MAX_HZ)
-        val f2 = (root * 4.0).coerceIn(AIR_MIN_HZ, AIR_MAX_HZ)
+        val root = texture.rootHz.toDouble().coerceIn(AIR_ROOT_MIN_HZ, AIR_ROOT_MAX_HZ)
+        val f1 = (root * AIR_FIFTH_HARMONIC).coerceIn(AIR_MIN_HZ, AIR_MAX_HZ)
+        val f2 = (root * AIR_OCTAVE_HARMONIC).coerceIn(AIR_MIN_HZ, AIR_MAX_HZ)
         airFilter1.setFq((f1 / sampleRate).toFloat(), AIR_Q)
         airFilter2.setFq((f2 / sampleRate).toFloat(), AIR_Q)
         for (i in 0 until n) {
@@ -228,7 +228,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
         var writePos = (shimmerFbPos - n) and SHIMMER_FB_MASK
         for (i in 0 until n) {
             shifter.process(wetL[i], wetR[i], shifted)
-            val fbSample = shimmerLp.lowPass((shifted[0] + shifted[1]) * 0.5f + DENORMAL_FLOOR)
+            val fbSample = shimmerLp.lowPass((shifted[0] + shifted[1]) * SHIMMER_FB_MONO + DENORMAL_FLOOR)
             shimmerFbRing[writePos] = fbSample.coerceIn(-1f, 1f)
             writePos = (writePos + 1) and SHIMMER_FB_MASK
             val l = dryL[i] + padL[i] + wetL[i] * wet + shifted[0] * sh
@@ -282,6 +282,10 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
         private const val AIR_DEFAULT_HZ1 = 392.0
         private const val AIR_DEFAULT_HZ2 = 523.0
         private const val AIR_MIN_HZ = 250.0
+        private const val AIR_ROOT_MIN_HZ = 80.0
+        private const val AIR_ROOT_MAX_HZ = 600.0
+        private const val AIR_FIFTH_HARMONIC = 3.0
+        private const val AIR_OCTAVE_HARMONIC = 4.0
         private const val AIR_MAX_HZ = 3200.0
         private const val AIR_Q = 2.0f
         private const val AIR_PAIR_SCALE = 0.65f
@@ -292,6 +296,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
         private const val SHIMMER_FB_DELAY = 2048
         private const val SHIMMER_FB_MASK = SHIMMER_FB_DELAY - 1
         private const val SHIMMER_FEEDBACK = 0.11f
+        private const val SHIMMER_FB_MONO = 0.5f
         private const val SHIMMER_FB_LP_HZ = 2600.0
         private const val DENORMAL_FLOOR = 1.0e-20f
 
