@@ -24,6 +24,7 @@ import org.meshtastic.aether.ui.SettingsContent
 import org.meshtastic.aether.ui.SettingsList
 import org.meshtastic.aether.ui.SettingsTopic
 import org.meshtastic.aether.ui.SettingsTopicPane
+import org.meshtastic.aether.ui.paneBackground
 
 /**
  * The pane layout the window allows; the scene strategy and the settings panes read the same one. From Large widths
@@ -52,7 +53,7 @@ internal fun MutableList<Screen>.showTopic(topic: SettingsTopic) {
 
 /** Leaves Settings: the list and any topic beside or over it. */
 internal fun MutableList<Screen>.closeSettings() {
-    removeAll { it == Screen.SettingsHome || it is Screen.SettingsDetail }
+    removeAll(Screen::isSettings)
 }
 
 /** The topic showing beside the list, if any. */
@@ -65,7 +66,7 @@ internal fun List<Screen>.shownTopic(): SettingsTopic? = (lastOrNull() as? Scree
 internal fun MutableList<Screen>.follow(session: Session?) {
     val playing = session?.let { Screen.Playing(it) }
     val settingsOver = {
-        firstOrNull() == playing && drop(1).all { it == Screen.SettingsHome || it is Screen.SettingsDetail }
+        firstOrNull() == playing && drop(1).all(Screen::isSettings)
     }
     when {
         playing != null && !settingsOver() -> reset(playing)
@@ -101,10 +102,13 @@ internal fun EntryProviderScope<Screen>.settingsEntries(
     twoPanes: () -> Boolean,
     input: PaneInput,
     modifier: Modifier,
+    opacity: () -> Float = { 1f },
 ) {
-    entry<Screen.SettingsHome>(metadata = { ListDetailSceneStrategy.listPane(detailPlaceholder = { NoTopic() }) }) {
+    entry<Screen.SettingsHome>(
+        metadata = { ListDetailSceneStrategy.listPane(detailPlaceholder = { NoTopic(opacity()) }) },
+    ) {
         val selected = if (twoPanes()) backStack.shownTopic() else null
-        val chrome = PaneChrome(backStack::closeSettings, input)
+        val chrome = PaneChrome(backStack::closeSettings, input, opacity = opacity())
         SettingsList(content(), selected, backStack::showTopic, chrome, modifier)
     }
     entry<Screen.SettingsDetail>(metadata = { ListDetailSceneStrategy.detailPane() }) { key ->
@@ -114,13 +118,13 @@ internal fun EntryProviderScope<Screen>.settingsEntries(
                 backStack.removeAt(backStack.lastIndex)
             }
         }
-        SettingsTopicPane(key.topic, content(), PaneChrome(pop, input, showBack = !beside), modifier)
+        SettingsTopicPane(key.topic, content(), PaneChrome(pop, input, !beside, opacity()), modifier)
     }
 }
 
 @Composable
-private fun NoTopic() {
-    Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+private fun NoTopic(opacity: Float) {
+    Box(Modifier.fillMaxSize().paneBackground(opacity).padding(24.dp), contentAlignment = Alignment.Center) {
         Text(
             "Choose a topic",
             style = MaterialTheme.typography.bodyLarge,
@@ -144,4 +148,7 @@ internal sealed interface Screen {
 
     /** The scene, playing [session]. */
     data class Playing(val session: Session) : Screen
+
+    /** Whether this is the settings list or one of its topics. */
+    val isSettings: Boolean get() = this == SettingsHome || this is SettingsDetail
 }

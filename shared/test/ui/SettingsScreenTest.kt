@@ -33,4 +33,20 @@ class SettingsScreenTest {
         assertEquals("7.1 surround", topicSummary(SettingsTopic.Speakers, content))
         assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null, midi = null).topics)
     }
+
+    @Test
+    fun `the appearance topic sits before About and sums up the opacity`() {
+        val content = SettingsContent(updates = null, midi = null, appearance = AppearanceState(0.85f) {})
+        assertEquals(listOf(SettingsTopic.Appearance, SettingsTopic.About), content.topics)
+        assertEquals("Pane opacity 85%", topicSummary(SettingsTopic.Appearance, content))
+    }
+
+    // The slider moves in five percent steps and never below the least opaque pane the contrast test allows.
+    @Test
+    fun `pane opacity snaps to five percent steps within its range`() {
+        assertEquals(0.85f, snapOpacity(0.862f), 1e-6f)
+        assertEquals(PANE_OPACITY_MIN, snapOpacity(0.3f), 1e-6f)
+        assertEquals(1f, snapOpacity(1.2f), 1e-6f)
+        assertEquals("60%", opacityLabel(PANE_OPACITY_MIN))
+    }
 }

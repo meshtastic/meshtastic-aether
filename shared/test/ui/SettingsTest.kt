@@ -219,4 +219,18 @@ class SettingsTest {
             assertNull(LinkChoice.parseTcp(bad), "bad '$bad'")
         }
     }
+
+    // A saved opacity outside the range, or unreadable, must not leave a pane the text can't be read on.
+    @Test
+    fun `pane opacity reads back within its range and defaults when unset`() {
+        val store = MemoryStore()
+        val settings = Settings(store)
+        assertEquals(PANE_OPACITY_DEFAULT, settings.paneOpacity)
+        settings.paneOpacity = 0.7f
+        assertEquals(0.7f, Settings(store).paneOpacity)
+        settings.paneOpacity = 0.1f
+        assertEquals(PANE_OPACITY_MIN, settings.paneOpacity)
+        store.put("pane_opacity", "NaN")
+        assertEquals(PANE_OPACITY_DEFAULT, settings.paneOpacity)
+    }
 }

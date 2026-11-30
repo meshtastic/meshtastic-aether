@@ -24,6 +24,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.AppCommands
+import org.meshtastic.aether.ui.AppearanceState
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
@@ -71,6 +73,7 @@ import org.meshtastic.aether.ui.resolveBrightness
 import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.ui.transport
 import org.meshtastic.aether.ui.transportNamed
+import org.meshtastic.aether.visual.AmbientScene
 import org.meshtastic.aether.visual.SceneVisual
 import org.meshtastic.aether.visual.SpatialSource
 
@@ -196,8 +199,14 @@ internal fun AppRoot(
         val directive = paneDirective()
         val input = paneInput(platform)
         val safeArea = SafeArea
+        val activity = remember { PaneActivity() }
+        val settingsOpen = backStack.any(Screen::isSettings)
+        PaneAutoClose(settingsOpen, activity, host.screenReaderActive, close = backStack::closeSettings)
 
-        FocusVisibilityBox(Modifier.fillMaxSize().background(Color(LocalSceneLight.current.backgroundBottom))) {
+        FocusVisibilityBox(
+            Modifier.fillMaxSize().background(Color(LocalSceneLight.current.backgroundBottom)).paneActivity(activity),
+        ) {
+            SceneUnder(sessions.running, backStack)
             AppNavDisplay(backStack, directive) {
                 entry<Screen.TapToStart> {
                     TapToStart {
@@ -212,7 +221,14 @@ internal fun AppRoot(
                         backStack.add(Screen.SettingsHome)
                     }
                 }
-                settingsEntries(backStack, { content }, { showsTwoPanes(directive) }, input, safeArea)
+                settingsEntries(
+                    backStack,
+                    { content },
+                    { showsTwoPanes(directive) },
+                    input,
+                    safeArea,
+                    { settingsState.paneOpacity },
+                )
                 entry<Screen.Playing> { key ->
                     sessions.running?.takeIf { it.session === key.session }?.let { running ->
                         val exits = RunningExits(app::disconnect) { backStack.add(Screen.SettingsHome) }
@@ -224,9 +240,27 @@ internal fun AppRoot(
     }
 }
 
-/** What the settings panes edit: the speakers and the MIDI choices, saved as they change. */
+/**
+ * The [running] session's scene, drawn once beneath every screen while the stack is over that session: the scene's own
+ * screen draws only its controls over it, and Settings shows it through its panes.
+ */
+@Composable
+private fun SceneUnder(running: RunningSession?, backStack: List<Screen>) {
+    val shown = running?.takeIf { backStack.firstOrNull() == Screen.Playing(it.session) } ?: return
+    key(shown.engine) { AmbientScene(shown.engine, Modifier.fillMaxSize()) }
+}
+
+/** What the settings panes edit: the speakers, the MIDI choices and the pane opacity, saved as they change. */
 @Stable
 private class SettingsState(private val settings: Settings) {
+    var paneOpacity by mutableStateOf(settings.paneOpacity)
+        private set
+
+    fun choosePaneOpacity(next: Float) {
+        paneOpacity = next
+        settings.paneOpacity = next
+    }
+
     var midi by mutableStateOf(settings.midi)
         private set
 
@@ -271,6 +305,7 @@ private fun rememberSettingsContent(
         speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
         debug = engine?.let { running -> { running.status } },
         logExport = Diagnostics.logExport,
+        appearance = AppearanceState(state.paneOpacity, state::choosePaneOpacity),
     )
 }
 
