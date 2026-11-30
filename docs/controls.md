@@ -30,6 +30,19 @@ Haptics fire where the device has them: a confirmed Disconnect plays a confirm t
 
 Volume, mute, brightness and the headphone mode are remembered; a blackout is not. Each session ramps the master from silence over 3 s. `--brightness 0-100` starts the slider at that level for that launch. With `--fullscreen` and nothing saved it starts at 100, otherwise 65.
 
+## Kiosk
+
+`--kiosk` (the `kiosk` boolean extra on Android and Android TV) locks a public install so passers-by can't change it. The HUD keeps volume, brightness, genre, visual, headphones and fullscreen, but has no Settings or Disconnect button. The D key and the macOS File > Disconnect menu item do nothing, and the shortcut line leaves D out. On Android, Back only closes the HUD and never leaves the scene, and the lock holds until the app's process ends, so it survives the window being recreated or reopened from the launcher.
+
+Launch a kiosk with a connection, a launch flag or a saved one, so it starts on the scene. With none it opens on the connect screen, without its Settings button, so someone can still choose one.
+
+On desktop a kiosk also watches the audio output. If the output takes no audio for 10 s (a hung sound card, an output that failed), the app exits with status 3, so a service manager or launcher restarts it. A headless run always watches ([Headless](headless.md)).
+
+```sh
+java -jar aether-X.Y.Z-desktop-linux-x64.jar --kiosk --fullscreen --tcp meshtastic.local
+adb shell am start -n org.meshtastic.aether/org.meshtastic.aether.MainActivity --ez kiosk true --es tcp meshtastic.local
+```
+
 A small status line at the top center names a connection that isn't settled: Connecting, Listening (warming up), `The connection dropped. Retrying.`, or the open error. It shows for 10 s after its text changes, then for 10 s at the start of each minute, at one of four heights in turn so it never sits on the same pixels. The HUD names every state: Connecting, Listening, Connected, Demo Mode, Demo Mode (Replay), and Disconnected.
 
 | Key | Action |

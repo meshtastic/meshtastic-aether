@@ -72,6 +72,22 @@ class SettingsPanesUiTest {
 }
 
 @OptIn(ExperimentalTestApi::class)
+class KioskConnectUiTest {
+    // A kiosk that lands on the connect screen still lets someone pick a connection, but not reach Settings.
+    @Test
+    fun `a kiosk connect screen has no Settings button`() {
+        for (kiosk in listOf(false, true)) {
+            runDesktopComposeUiTest(1280, 800) {
+                setContent { AppRoot(Settings(MemoryStore()), FakePlatform(), LaunchOptions(ask = true, kiosk = kiosk)) }
+                waitForIdle()
+                val settings = onNodeWithContentDescription("Settings")
+                if (kiosk) settings.assertDoesNotExist() else settings.assertExists()
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalTestApi::class)
 class SpeakersPaneUiTest {
     // The settings entries outlive the composition that built them, so a choice has to reach the open pane and the
     // list's summary at once, not on the next visit.

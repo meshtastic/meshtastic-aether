@@ -21,6 +21,7 @@ import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.ChannelLayout
+import org.meshtastic.aether.audio.SinkWatchdog
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.log.Tally
 import org.meshtastic.aether.log.describeEvent
@@ -121,7 +122,8 @@ class EngineTiming(
  * nothing is scheduled on it or rendered, and the sink gets silence, for a sink that only keeps time. [genre] selects
  * the pluggable composer and synthesizer pair the session starts on (defaults to [Genres.default]);
  * setting [AmbientEngine.genre] moves to another while it plays. [pins] holds parameters at a value from the start
- * (`--tune`); [AmbientEngine.pins] changes them while it plays.
+ * (`--tune`); [AmbientEngine.pins] changes them while it plays. [onSinkStall], when set, is called once if the sink
+ * stops pulling audio ([SinkWatchdog]), so an install can exit and be restarted.
  */
 @Suppress("LongParameterList") // Each option has a default; callers name the few they set.
 class EngineOptions(
@@ -133,6 +135,7 @@ class EngineOptions(
     val genre: MusicGenre = Genres.default,
     val visual: SceneVisual = Visuals.default,
     val pins: ParamPins = ParamPins.NONE,
+    val onSinkStall: (() -> Unit)? = null,
 )
 
 /**
@@ -152,6 +155,7 @@ class AmbientEngine(
 ) {
     private val failureText = options.failureText
     private val openMidi = options.midi
+    private val onSinkStall = options.onSinkStall
 
     @Volatile private var midi: MidiLiveOutput? = null
 
@@ -303,6 +307,7 @@ class AmbientEngine(
         firstTick.await()
         sink.start(renderer)
         try {
+            onSinkStall?.let { stall -> launch(composerContext) { watchSink(rendered::load, elapsed, stall) } }
             launch { for (r in outbound) apply(r) }
             launch {
                 // Five sources and the packet mapping feed this; any failure stops input with a banner, not the audio.
@@ -505,4 +510,14 @@ class AmbientEngine(
         const val MESH_TAG = "mesh"
         const val SOURCE_FAILED = "The connection stopped. Disconnect and connect again."
     }
+}
+
+private const val WATCHDOG_TAG = "engine"
+
+/** Calls [onStall] once the sink has pulled no more [frames] for [SinkWatchdog.STALL_MILLIS] on the [elapsed] clock. */
+private suspend fun watchSink(frames: () -> Long, elapsed: () -> Long, onStall: () -> Unit) {
+    val watchdog = SinkWatchdog()
+    while (!watchdog.stalled(frames(), elapsed())) delay(SinkWatchdog.CHECK_MILLIS)
+    Log.e(WATCHDOG_TAG, "audio output stalled: no frames taken for ${SinkWatchdog.STALL_MILLIS} ms at ${frames()}")
+    onStall()
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -75,9 +76,10 @@ internal const val HINT_ALPHA = 0.6f
 
 /**
  * Where a running session's window can go: [stop] ends the session and returns to the connect screen, and
- * [openSettings] shows Settings over the scene while the session keeps playing.
+ * [openSettings] shows Settings over the scene while the session keeps playing. A kiosk has neither: no Disconnect
+ * button, key or menu item, and Back only closes the HUD.
  */
-internal class RunningExits(val stop: () -> Unit, val openSettings: (() -> Unit)? = null)
+internal class RunningExits(val stop: (() -> Unit)?, val openSettings: (() -> Unit)? = null)
 
 /** The [running] session's window: the scene, its keys and pointer, and the HUD, leaving through [exits]. */
 @Composable
@@ -97,10 +99,7 @@ internal fun Running(
     val spatial = remember(engine) { SpatialViews() }
     DisposableEffect(spatial) { onDispose { spatial.closeAll() } }
     val controls = rememberControls(engine, env.settings)
-    val disconnect = {
-        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-        onStop()
-    }
+    val disconnect = onStop?.let { confirmedStop(haptics, it) }
     // One action path for the keys, the host menu and Back, so every route gets the two-press disconnect and the
     // haptics.
     val perform = rememberUpdatedState<(KeyAction) -> Boolean> { action ->
@@ -190,40 +189,54 @@ private fun rememberControls(engine: AmbientEngine, settings: Settings): Control
     return controls
 }
 
+/** [stop] with the confirm haptic a finished Disconnect plays. */
+private fun confirmedStop(haptics: HapticFeedback, stop: () -> Unit): () -> Unit = {
+    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+    stop()
+}
+
 /** Applies [action] and carries out the effect it asks for; true when the action used the key. */
-private fun performAction(
+internal fun performAction(
     action: KeyAction,
     controls: Controls,
     host: HostWindow,
     sessions: SessionHost,
-    disconnect: () -> Unit,
-): Boolean {
+    disconnect: (() -> Unit)?,
+): Boolean = when {
+    // A kiosk offers no Disconnect: the key does nothing, not even arm the confirmation.
+    action == KeyAction.Disconnect && disconnect == null -> false
     // While the system holds a pause, mute or play-pause brings the sound back in one press; a muted viewer's press
     // unmutes as usual, which ends the pause too.
-    if (action == KeyAction.ToggleMute && sessions.paused && !controls.muted) {
+    action == KeyAction.ToggleMute && sessions.paused && !controls.muted -> {
         sessions.pause(false)
-        return true
+        true
     }
+    else -> applyAction(action, controls, host, disconnect)
+}
+
+/** Applies [action] to [controls] and carries out the fullscreen or Disconnect effect it asks for. */
+private fun applyAction(action: KeyAction, controls: Controls, host: HostWindow, disconnect: (() -> Unit)?): Boolean {
     val result = controls.apply(action, host.isFullscreen, host.onToggleFullscreen != null)
     when (result.effect) {
         Effect.ToggleFullscreen -> host.onToggleFullscreen?.invoke()
-        Effect.Disconnect -> disconnect()
+        Effect.Disconnect -> disconnect?.invoke()
         Effect.None -> Unit
     }
     return result.consumed
 }
 
 /**
- * Back closes the HUD, then returns to the connect screen. Only where the system has a Back control: on desktop the
- * handler can be driven by Escape, which already means close the HUD or leave full screen.
+ * Back closes the HUD, then returns to the connect screen; in a kiosk ([onStop] null) it only closes the HUD and
+ * never leaves the scene. Only where the system has a Back control: on desktop the handler can be driven by Escape,
+ * which already means close the HUD or leave full screen.
  */
 @Composable
-private fun SessionBack(enabled: Boolean, controls: Controls, onStop: () -> Unit) {
+private fun SessionBack(enabled: Boolean, controls: Controls, onStop: (() -> Unit)?) {
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         backState,
         isBackEnabled = enabled,
-        onBackCompleted = { if (controls.overlayOpen) controls.overlayOpen = false else onStop() },
+        onBackCompleted = { if (controls.overlayOpen) controls.overlayOpen = false else onStop?.invoke() },
     )
 }
 

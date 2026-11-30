@@ -126,7 +126,9 @@ internal fun headlessPlan(
  * Plays with no window: the connection the flags or the saved settings name, to the MIDI output they name, and the
  * built-in synth to the `--stream` port or the speakers. MIDI alone needs no sound card and skips the built-in synth,
  * unless the saved settings play it alongside. It runs until the process is stopped; Ctrl-C or SIGTERM ends the
- * session, which closes the connection and ends every MIDI note. Returns the exit status for a refused plan.
+ * session, which closes the connection and ends every MIDI note. An output that stops taking audio for
+ * [org.meshtastic.aether.audio.SinkWatchdog.STALL_MILLIS] exits with [EXIT_AUDIO_STALLED] so a service manager restarts
+ * the run. Returns the exit status for a refused plan.
  */
 fun runHeadless(args: Array<String>): Int {
     val settings = Settings(createKeyValueStore())
@@ -169,6 +171,7 @@ private fun play(plan: HeadlessPlan) {
                 midiMutesBuiltIn = stream == null && !midi.playAlongside,
                 builtInSynth = !plan.midiOnly,
                 genre = plan.genre,
+                onSinkStall = ::exitOnAudioStall,
                 pins = plan.pins,
             ),
         )
