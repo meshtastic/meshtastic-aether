@@ -68,4 +68,21 @@ class StatusTextTest {
         assertEquals(listOf(0, 1, 2, 3, 0), (0..4).map { statusLineShiftSteps(it * 60_000L + 5_000) })
         assertEquals(statusLineShiftSteps(0), statusLineShiftSteps(59_999))
     }
+
+    // Regression: with the Visual button in every build, the shortcut line still offered G for genre but never V.
+    @Test
+    fun `the shortcut line offers G and V only while their lists have a choice`() {
+        assertEquals(
+            "H HUD - F fullscreen - G genre - V visual - M mute - P headphones - Up and Down volume - " +
+                "D twice to disconnect - Esc close",
+            shortcutLine(genre = true, visual = true),
+        )
+        assertEquals(
+            "H HUD - F fullscreen - V visual - M mute - P headphones - Up and Down volume - D twice to disconnect - " +
+                "Esc close",
+            shortcutLine(genre = false, visual = true),
+        )
+        assertFalse("G genre" in shortcutLine(genre = false, visual = false))
+        assertFalse("V visual" in shortcutLine(genre = true, visual = false))
+    }
 }

@@ -39,14 +39,22 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.meshtastic.aether.update.Updater
 
-/** The shortcut line shown where a keyboard is the usual input. */
-internal const val SHORTCUTS =
-    "H HUD - F fullscreen - M mute - P headphones - Up and Down volume - D twice to disconnect - Esc close"
-
-/** The shortcut line while there is a choice of genre, with G for the genre list. */
-internal const val SHORTCUTS_WITH_GENRE =
-    "H HUD - F fullscreen - G genre - M mute - P headphones - Up and Down volume - D twice to disconnect - " +
-        "Esc close"
+/**
+ * The shortcut line shown where a keyboard is the usual input: G for the genre list and V for the visual list appear
+ * only while there is a choice of each, as their buttons do.
+ */
+internal fun shortcutLine(genre: Boolean, visual: Boolean): String =
+    listOfNotNull(
+        "H HUD",
+        "F fullscreen",
+        "G genre".takeIf { genre },
+        "V visual".takeIf { visual },
+        "M mute",
+        "P headphones",
+        "Up and Down volume",
+        "D twice to disconnect",
+        "Esc close",
+    ).joinToString(" - ")
 
 /** The line that appears after the first Disconnect press. */
 internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
@@ -107,7 +115,7 @@ internal fun StatusOverlay(
             enter = fadeIn(motion.defaultEffectsSpec()),
             exit = fadeOut(motion.slowEffectsSpec()),
         ) {
-            StatusSurface(status, input, showGenre = controls.choosesGenre)
+            StatusSurface(status, input, showGenre = controls.choosesGenre, showVisual = controls.choosesVisual)
         }
 
         Column(
@@ -166,7 +174,7 @@ private fun DisconnectHint(armed: Boolean) {
  * The app's name and glyph stay off the HUD (`docs/brand.md`, Glyph).
  */
 @Composable
-private fun StatusSurface(status: EngineStatus, input: HudInput, showGenre: Boolean) {
+private fun StatusSurface(status: EngineStatus, input: HudInput, showGenre: Boolean, showVisual: Boolean) {
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.padding(ScreenGutter / 2).widthIn(max = MaxContentWidth),
@@ -189,7 +197,7 @@ private fun StatusSurface(status: EngineStatus, input: HudInput, showGenre: Bool
             Text(
                 when {
                     input.isTelevision -> "Back to hide"
-                    input.hasKeyboard -> if (showGenre) SHORTCUTS_WITH_GENRE else SHORTCUTS
+                    input.hasKeyboard -> shortcutLine(showGenre, showVisual)
                     else -> "Tap to hide"
                 },
                 style = MaterialTheme.typography.bodyLarge,
