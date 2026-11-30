@@ -41,8 +41,11 @@ jobs:
           echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
           echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
 
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Restored everywhere, saved only from main: a pull request's 1.7 GB caches would otherwise evict main's under
+      # the repository's 10 GB limit, and pull requests and the merge queue can always read main's.
+      - name: Restore the Kotlin Toolchain and dependencies
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/kotlin-cache
           key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'common.module-template.yaml', '**/module.yaml') }}
@@ -77,6 +80,13 @@ jobs:
       - name: detekt
         run: ./kotlin check detekt
 
+      - name: Save the toolchain cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/kotlin-cache
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+
       - name: Upload the coverage report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -102,13 +112,18 @@ jobs:
           echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
           echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
 
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Also ~/.konan, where Kotlin/Native downloads LLVM and the sysroot on its first compile. Saved only from main, as
+      # in the linux job.
+      - name: Restore the Kotlin Toolchain, Kotlin/Native and dependencies
+        id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'common.module-template.yaml', '**/module.yaml') }}
+          path: |
+            ~/kotlin-cache
+            ~/.konan
+          key: kotlin-konan-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'common.module-template.yaml', '**/module.yaml') }}
           restore-keys: |
-            kotlin-${{ runner.os }}-
+            kotlin-konan-${{ runner.os }}-
 
       - name: Engine, genre and shared tests on the iOS simulator
         run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m shared -p iosSimulatorArm64
@@ -116,6 +131,15 @@ jobs:
       # Links the KotlinModules framework and builds the Xcode project, which no other job compiles.
       - name: Build the iOS app
         run: ./kotlin build -m iosApp
+
+      - name: Save the toolchain and Kotlin/Native cache
+        if: ${{ github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/kotlin-cache
+            ~/.konan
+          key: ${{ steps.cache.outputs.cache-primary-key }}
 
   lint:
     name: Workflow and script lint
