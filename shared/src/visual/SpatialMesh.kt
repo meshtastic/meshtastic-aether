@@ -33,9 +33,10 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
     var vertexCount = 0
         private set
 
-    private val spriteCapacity = spriteCapacity
-    private val lineCapacity = lineCapacity
-    private val ringCapacity = ringCapacity
+    /** The most sprites, lines and rings one [build] keeps. */
+    val spriteCapacity = spriteCapacity
+    val lineCapacity = lineCapacity
+    val ringCapacity = ringCapacity
     private val right = FloatArray(XYZ)
     private val up = FloatArray(XYZ)
 
@@ -244,6 +245,14 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
         private val FAN_SIN = FloatArray(FAN_SEGMENTS) { sin(2 * PI * it / FAN_SEGMENTS).toFloat() }
         private val RING_COS = FloatArray(RING_SEGMENTS) { cos(2 * PI * it / RING_SEGMENTS).toFloat() }
         private val RING_SIN = FloatArray(RING_SEGMENTS) { sin(2 * PI * it / RING_SEGMENTS).toFloat() }
+
+        /**
+         * What the Android XR view's mesh holds, so a review render drops what a headset drops: sprites, lines, and
+         * ripple rings, of which a burst past the cap drops its newest for the six seconds the oldest take to fade.
+         */
+        const val HEADSET_SPRITES = 1024
+        const val HEADSET_LINES = 1024
+        const val HEADSET_RINGS = 128
 
         /** A line is drawn this wide, about a pixel at the cloud's far edge on a headset. */
         const val LINE_WIDTH_METERS = 0.006f
