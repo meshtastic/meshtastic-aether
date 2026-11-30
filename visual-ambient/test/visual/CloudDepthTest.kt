@@ -54,8 +54,8 @@ class CloudDepthTest {
         val s = SceneModel(48_000)
         for (t in listOf(0L, 10L, 77L, 500L)) {
             s.update(t * 48_000)
-            assertTrue(abs(s.driftZ(5)) <= 0.0121)
+            assertTrue(abs(s.look.driftZ(5)) <= 0.0121)
         }
-        assertNotEquals(s.driftZ(5), s.driftZ(6))
+        assertNotEquals(s.look.driftZ(5), s.look.driftZ(6))
     }
 }

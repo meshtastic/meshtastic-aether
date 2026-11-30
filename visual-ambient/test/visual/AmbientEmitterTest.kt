@@ -43,8 +43,8 @@ class AmbientEmitterTest {
     }
 
     private fun flat(scene: SceneModel): DisplayList {
-        val space = ScreenSpace().also { it.begin(scene, 1600f, 1000f, dp = 2f) }
-        return DisplayList().also { AmbientEmitter().emit(scene, light, 0.2, space, it) }
+        val space = ScreenSpace(scene.look).also { it.begin(scene, 1600f, 1000f, dp = 2f) }
+        return DisplayList().also { AmbientEmitter(scene.look, scene.visual).emit(scene, light, 0.2, space, it) }
     }
 
     private fun spatial(scene: SceneModel): DisplayList = DisplayList().also { scene.visual.spatialView().emit(scene, light, 0.2, it) }
@@ -137,9 +137,9 @@ class AmbientEmitterTest {
     fun `a refill reuses the arrays`() {
         val scene = busy()
         val list = flat(scene)
-        val space = ScreenSpace().also { it.begin(scene, 1600f, 1000f, dp = 2f) }
+        val space = ScreenSpace(scene.look).also { it.begin(scene, 1600f, 1000f, dp = 2f) }
         val sprites = list.sprites
-        val emitter = AmbientEmitter()
+        val emitter = AmbientEmitter(scene.look, scene.visual)
         repeat(3) { emitter.emit(scene, light, 0.2, space, list) }
         assertTrue(sprites === list.sprites)
     }

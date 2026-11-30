@@ -17,9 +17,9 @@ private const val BOTTOM_HUE_OFFSET_DEG = 20.0
  * pulses and ripples. It places everything through a [ViewSpace], so the flat scene and every spatial view draw the
  * same frame. Holds every buffer a frame needs, so a steady frame allocates nothing.
  */
-internal class AmbientEmitter {
+internal class AmbientEmitter(private val ambient: AmbientLook, private val instance: VisualInstance) {
     private val colors = SceneColors()
-    private val look = OrbLook()
+    private val look = OrbLook(ambient)
     private val a = Placed()
     private val b = Placed()
     private val tail = Placed()
@@ -34,7 +34,7 @@ internal class AmbientEmitter {
         colors.use(light)
         dim = light.dim(scene.minuteOfDay).toFloat()
         coreDim = sqrt(dim)
-        sat = scene.look.saturation
+        sat = ambient.saturation
         out.clear()
         // The haze leads the sprites so a renderer that draws in order keeps it behind the orbs.
         backdrop(scene, light, tSeconds, space, out)
@@ -52,30 +52,31 @@ internal class AmbientEmitter {
     }
 
     private fun backdrop(scene: SceneModel, light: SceneLight, tSeconds: Double, space: ViewSpace, out: DisplayList) {
-        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.look.hueShift
-        val shade = dim * scene.fieldBreath(tSeconds)
+        val hueDeg = timeHueOffset(scene.minuteOfDay) + ambient.hueShift
+        val shade = dim * ambient.fieldBreath(tSeconds)
         out.top = shiftColor(light.backgroundTop, hueDeg, sat, shade)
         out.bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade)
-        out.sway = scene.look.sway.toFloat()
+        out.sway = ambient.sway.toFloat()
         out.keepBlack = light.keepBlack
         if (scene.haze > MIN_HAZE) {
             val color = desaturate(light.haze, sat)
             val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat()
             out.haze = withAlpha(color, alpha)
-            space.haze(out, color, alpha)
+            space.haze(out, color, alpha * scene.handover.share(instance))
         }
     }
 
     private fun edges(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
         for (e in scene.edges) {
-            if (!space.resolve(scene, e.a, a) || !space.resolve(scene, e.b, b)) continue
+            if (!draws(scene, e.a) || !space.resolve(scene, e.a, a) || !space.resolve(scene, e.b, b)) continue
             val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
             out.line(a, b, light.edge, alpha, space.dp * ((a.scale + b.scale) / 2).toFloat())
         }
     }
 
     private fun anchor(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
-        val ring = scene.look.anchorBreath.toFloat()
+        if (!draws(scene, null)) return
+        val ring = ambient.anchorBreath.toFloat()
         val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
         space.anchor(
             scene,
@@ -91,7 +92,8 @@ internal class AmbientEmitter {
     private fun orbs(scene: SceneModel, space: ViewSpace, out: DisplayList) {
         val unit = space.unit
         for (i in 0 until space.orbCount) {
-            val o = space.orbAt(i) ?: continue
+            val o = space.orbAt(i)
+            if (o == null || !scene.handover.draws(instance, o.node)) continue
             look.fill(scene, o, space.placeOrb(scene, o, a), colors, sat)
             val s = a.scale.toFloat()
             out.sprite(a, unit * look.haloRadius * s, look.haloColor, look.haloAlpha * dim, crisp = false)
@@ -102,7 +104,9 @@ internal class AmbientEmitter {
 
     private fun pulses(scene: SceneModel, space: ViewSpace, out: DisplayList) {
         for (pu in scene.pulses) {
-            if (!space.resolve(scene, pu.fromNode, a) || !space.resolve(scene, pu.toNode, b)) continue
+            val placed = draws(scene, pu.fromNode) && space.resolve(scene, pu.fromNode, a) &&
+                space.resolve(scene, pu.toNode, b)
+            if (!placed) continue
             val p = scene.progress(pu).toFloat()
             val tp = (p - PULSE_TAIL).coerceAtLeast(0f)
             tail.lerp(a, b, tp.toDouble())
@@ -117,7 +121,8 @@ internal class AmbientEmitter {
 
     private fun ripples(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
         for (rp in scene.ripples) {
-            val o = scene.orb(rp.node) ?: continue
+            val o = scene.orb(rp.node)
+            if (o == null || !scene.handover.draws(instance, rp.node)) continue
             space.placeOrb(scene, o, a)
             val s = a.scale.toFloat()
             val p = scene.progress(rp).toFloat()
@@ -131,5 +136,14 @@ internal class AmbientEmitter {
             val dashes = if (RippleLook.style(rp) == RingStyle.Dashed) DASH_COUNT else 0
             out.ring(a, reach * p, width, color, fade, dashes)
         }
+    }
+
+    /** Whether this visual draws [node] (null is the anchor) this frame; see [VisualHandover.draws]. */
+    private fun draws(scene: SceneModel, node: Long?): Boolean =
+        scene.handover.draws(instance, node ?: scene.anchor?.node ?: ANCHORLESS)
+
+    private companion object {
+        /** Stands for the anchor before our own node is known. */
+        const val ANCHORLESS = 0L
     }
 }

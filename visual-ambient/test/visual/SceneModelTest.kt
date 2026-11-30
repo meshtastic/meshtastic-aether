@@ -227,10 +227,10 @@ class SceneModelTest {
         val s = scene()
         s.onTexture(texture(261.6255653005986, 0.9f))
         s.update(sr * 600)
-        val samples = (0 until 110).map { s.fieldBreath(it * 0.1) }
+        val samples = (0 until 110).map { s.look.fieldBreath(it * 0.1) }
         assertTrue(samples.max() - samples.min() > 0.2, "range ${samples.max() - samples.min()}")
         val quiet = scene()
-        assertTrue((0 until 110).all { quiet.fieldBreath(it * 0.1) == 1.0 })
+        assertTrue((0 until 110).all { quiet.look.fieldBreath(it * 0.1) == 1.0 })
     }
 
     // Regression: with no traffic the screen was a static gradient; orbs breathe on their own periods.
@@ -241,8 +241,8 @@ class SceneModelTest {
         var differs = false
         for (i in 0 until 200) {
             s.update(sr * i / 10)
-            a += s.breath(0x1234)
-            if (kotlin.math.abs(s.breath(0x1234) - s.breath(0x5678)) > 0.05) differs = true
+            a += s.look.breath(0x1234)
+            if (kotlin.math.abs(s.look.breath(0x1234) - s.look.breath(0x5678)) > 0.05) differs = true
         }
         assertTrue(a.max() - a.min() > 0.1)
         assertTrue(a.all { it in 0.84..1.0 })
@@ -572,9 +572,9 @@ class SceneModelTest {
         val a = s.anchor!!
         assertEquals(0.0, a.x)
         assertEquals(0.0, a.y)
-        val before = s.driftX(1)
+        val before = s.look.driftX(1)
         s.update(sr * 1000)
-        assertTrue(before != s.driftX(1))
+        assertTrue(before != s.look.driftX(1))
         s.onEvent(seen(2, at(9000.0, 200.0)), 0)
         s.update(10)
         assertEquals(0.0, s.anchor!!.x)

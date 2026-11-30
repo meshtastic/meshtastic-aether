@@ -43,8 +43,8 @@ private const val ANCHOR_RING = 0.035f
 private const val ANCHOR_FILL_SPREAD = 1.6f
 
 /** The flat scene: pixels, orbs projected through the turning camera and sorted far to near. */
-internal class ScreenSpace : ViewSpace {
-    val projector = ScreenProjector()
+internal class ScreenSpace(private val look: AmbientLook) : ViewSpace {
+    val projector = ScreenProjector(look)
     private val p = Projected()
     private val anchorAt = Placed()
 
@@ -67,7 +67,7 @@ internal class ScreenSpace : ViewSpace {
     override fun orbAt(index: Int): Orb? = projector.orbAt(index)
 
     override fun placeOrb(scene: SceneModel, o: Orb, out: Placed): Double {
-        val pl = scene.look.place(o)
+        val pl = look.place(o)
         out.x = pl.projX
         out.y = pl.projY
         out.z = 0.0
@@ -116,7 +116,7 @@ internal class ScreenSpace : ViewSpace {
 }
 
 /** Metres around a viewer who stands on the anchor, for a headset, AR or browser view; see [SpatialLayout]. */
-internal class MetricSpace : ViewSpace {
+internal class MetricSpace(private val look: AmbientLook) : ViewSpace {
     private val at = FloatArray(XYZ)
     private var orbs = arrayOfNulls<Orb>(INITIAL_ORBS)
 
@@ -137,7 +137,7 @@ internal class MetricSpace : ViewSpace {
     override fun orbAt(index: Int): Orb? = orbs[index]
 
     override fun placeOrb(scene: SceneModel, o: Orb, out: Placed): Double {
-        val r = placeOrbAt(scene, o, at)
+        val r = placeOrbAt(o, at)
         set(out)
         return 2 * r - 1
     }
@@ -158,18 +158,18 @@ internal class MetricSpace : ViewSpace {
     /** Fills [out] with where [node] is (null or our own node is the anchor, on the floor); false when unknown. */
     private fun resolveAt(scene: SceneModel, node: Long?, out: FloatArray): Boolean {
         val o = if (node == null || node == scene.anchor?.node) null else scene.orb(node) ?: return false
-        if (o == null) out.fill(0f) else placeOrbAt(scene, o, out)
+        if (o == null) out.fill(0f) else placeOrbAt(o, out)
         return true
     }
 
     /** Writes where [o] stands this frame into [out]; returns its layout radius. */
-    private fun placeOrbAt(scene: SceneModel, o: Orb, out: FloatArray): Double {
-        val pl = scene.look.place(o)
+    private fun placeOrbAt(o: Orb, out: FloatArray): Double {
+        val pl = look.place(o)
         return SpatialLayout.place(
-            pl.shownX + pl.phOx + scene.driftX(o.node),
-            pl.shownY + pl.phOy + scene.driftY(o.node),
-            pl.shownZ + pl.zOffset + scene.driftZ(o.node),
-            scene.look.cloudBreath,
+            pl.shownX + pl.phOx + look.driftX(o.node),
+            pl.shownY + pl.phOy + look.driftY(o.node),
+            pl.shownZ + pl.zOffset + look.driftZ(o.node),
+            look.cloudBreath,
             out,
         )
     }

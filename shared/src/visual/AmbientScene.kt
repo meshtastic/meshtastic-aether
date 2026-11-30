@@ -18,7 +18,7 @@ fun AmbientScene(engine: AmbientEngine, modifier: Modifier = Modifier) {
     var frame by remember { mutableLongStateOf(0L) }
     val scene = engine.scene
     val renderer = remember { SceneRenderer() }
-    val haloLayer = rememberGraphicsLayer()
+    val haloLayers = listOf(rememberGraphicsLayer(), rememberGraphicsLayer())
     LaunchedEffect(engine) {
         while (true) {
             androidx.compose.runtime.withFrameNanos { scene.recordFrame(it) }
@@ -29,6 +29,6 @@ fun AmbientScene(engine: AmbientEngine, modifier: Modifier = Modifier) {
     val light = LocalSceneLight.current
     Canvas(modifier) {
         frame.let { }
-        renderer.draw(this, engine, scene, light, haloLayer)
+        renderer.draw(this, engine, scene, light, haloLayers)
     }
 }

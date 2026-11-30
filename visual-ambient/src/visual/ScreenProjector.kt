@@ -8,7 +8,7 @@ private const val MIN_ORB_CAPACITY = 64
  * One frame's screen geometry: the cloud's centre and radii in pixels, every orb projected and sorted far to near, and
  * where an edge or pulse end lands. Reused across frames without allocating.
  */
-internal class ScreenProjector {
+internal class ScreenProjector(private val look: AmbientLook) {
     private val projection = Projection()
     private val tmp = Projected()
     private val buffers = OrbBuffers()
@@ -38,8 +38,8 @@ internal class ScreenProjector {
         rx = width / 2 * FIELD_FILL
         ry = height / 2 * FIELD_FILL
         radius = minOf(rx, ry)
-        k = scene.look.cloudBreath
-        projection.update(scene.look.rotation, CloudMotion.CAMERA_DISTANCE)
+        k = look.cloudBreath
+        projection.update(look.rotation, CloudMotion.CAMERA_DISTANCE)
         zReach = CloudMotion.Z_EXTENT * k
     }
 
@@ -57,11 +57,11 @@ internal class ScreenProjector {
         buffers.fit(n)
         var oi = 0
         for (o in scene.orbs) {
-            val pl = scene.look.place(o)
+            val pl = look.place(o)
             project(
-                pl.shownX + pl.phOx + scene.driftX(o.node),
-                pl.shownY + pl.phOy + scene.driftY(o.node),
-                pl.shownZ + pl.zOffset + scene.driftZ(o.node),
+                pl.shownX + pl.phOx + look.driftX(o.node),
+                pl.shownY + pl.phOy + look.driftY(o.node),
+                pl.shownZ + pl.zOffset + look.driftZ(o.node),
                 tmp,
             )
             pl.projX = tmp.x
@@ -88,7 +88,7 @@ internal class ScreenProjector {
         }
         val o = scene.orb(node)
         if (o != null) {
-            val pl = scene.look.place(o)
+            val pl = look.place(o)
             out.x = pl.projX
             out.y = pl.projY
             out.scale = pl.projScale
@@ -99,7 +99,7 @@ internal class ScreenProjector {
 
     private fun resolveAnchor(scene: SceneModel, out: Projected) {
         val node = scene.anchor?.node ?: 0L
-        project(scene.driftX(node), scene.driftY(node), 0.0, out)
+        project(look.driftX(node), look.driftY(node), 0.0, out)
     }
 }
 
