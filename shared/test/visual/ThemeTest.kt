@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.compositeOver
 import org.meshtastic.aether.HINT_ALPHA
 import org.meshtastic.aether.STATUS_ALPHA
 import org.meshtastic.aether.theme.Brightness
+import org.meshtastic.aether.ui.PANE_OPACITY_MIN
 import org.meshtastic.aether.theme.ambientColorScheme
 import kotlin.math.abs
 import kotlin.test.Test
@@ -107,6 +108,22 @@ class ThemeTest {
                 for (alpha in listOf(STATUS_ALPHA, HINT_ALPHA)) {
                     val text = Color(p.text).copy(alpha = alpha).compositeOver(bg)
                     assertTrue(contrastRatio(text.toRgb(), bg.toRgb()) >= 4.5, "$c text at $alpha")
+                }
+            }
+        }
+    }
+
+    // Settings draws its text on the surface at the pane opacity over the scene; at the least opaque setting the text and
+    // the quieter supporting text must still reach 4.5:1 on every background the scene can show.
+    @Test
+    fun `pane text keeps its contrast at the least opaque pane over every background`() {
+        val scheme = ambientColorScheme()
+        for (c in everyStop()) {
+            val p = Brightness.light(c)
+            for (bg in listOf(Color(p.backgroundTop), Color(p.backgroundBottom))) {
+                val pane = scheme.surface.copy(alpha = PANE_OPACITY_MIN).compositeOver(bg)
+                for (text in listOf(scheme.onSurface, scheme.onSurfaceVariant)) {
+                    assertTrue(contrastRatio(text.toRgb(), pane.toRgb()) >= 4.5, "$c ${text.toArgb()}")
                 }
             }
         }

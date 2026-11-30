@@ -2,6 +2,7 @@
 
 package org.meshtastic.aether.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -80,6 +82,7 @@ internal enum class SettingsTopic(val title: String) {
     Speakers("Speakers"),
     Midi("MIDI output"),
     Debug("Debug Panel"),
+    Appearance("Appearance"),
     About("About"),
 }
 
@@ -92,13 +95,13 @@ internal enum class SettingsTopic(val title: String) {
 internal class SettingsContent(
     val updates: TrackedUpdates?,
     val midi: MidiSettingsState?,
-    val debug: (() -> EngineStatus)? = null,
+    val debug: DebugContent? = null,
     /** The speakers chosen and the ones the running session's output took; null leaves the topic out. */
     val speakers: SpeakersState? = null,
     /** A snapshot or local build's way to get the log out, shown in About; null in a release or where there is none. */
     val logExport: LogExport? = null,
-    /** The running session's pins, which the Debug Panel sets; null shows the panel without them. */
-    val pins: DebugPins? = null,
+    /** The pane opacity; null leaves the topic out. */
+    val appearance: AppearanceState? = null,
 ) {
     val topics: List<SettingsTopic>
         get() = SettingsTopic.entries.filter {
@@ -106,6 +109,7 @@ internal class SettingsContent(
                 SettingsTopic.Speakers -> speakers != null
                 SettingsTopic.Midi -> midi != null
                 SettingsTopic.Debug -> debug != null
+                SettingsTopic.Appearance -> appearance != null
                 SettingsTopic.About -> true
             }
         }
@@ -116,6 +120,7 @@ internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): Strin
     SettingsTopic.Speakers -> content.speakers?.choice?.let(::speakersLabel).orEmpty()
     SettingsTopic.Midi -> content.midi?.choice?.output ?: "Off"
     SettingsTopic.Debug -> "Each parameter's live value"
+    SettingsTopic.Appearance -> content.appearance?.let { "Pane opacity ${opacityLabel(it.opacity)}" }.orEmpty()
     SettingsTopic.About -> "Version, updates, licenses and links"
 }
 
@@ -124,11 +129,24 @@ internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): Strin
 internal class PaneInput(val tooltips: Boolean = false)
 
 /**
- * How a settings pane sits: [onBack] leaves it, [input] says how it is driven, and [showBack] is false for a topic
- * beside its list, whose list's Back closes settings.
+ * How a settings pane sits: [onBack] leaves it, [input] says how it is driven, [showBack] is false for a topic beside
+ * its list, whose list's Back closes settings, and [opacity] is how much of its background covers the scene.
  */
 @Immutable
-internal class PaneChrome(val onBack: () -> Unit, val input: PaneInput = PaneInput(), val showBack: Boolean = true)
+internal class PaneChrome(
+    val onBack: () -> Unit,
+    val input: PaneInput = PaneInput(),
+    val showBack: Boolean = true,
+    val opacity: Float = 1f,
+)
+
+/**
+ * A pane's background over the scene: the surface at [opacity], so the scene shows through it while its text and
+ * controls stay opaque.
+ */
+@Composable
+internal fun Modifier.paneBackground(opacity: Float): Modifier =
+    background(MaterialTheme.colorScheme.surface.copy(alpha = opacity))
 
 /**
  * The settings list, the list pane of the settings scene: one row per topic, [selected] marked while shown beside.
@@ -183,18 +201,24 @@ internal fun SettingsTopicPane(
         when (topic) {
             SettingsTopic.Speakers -> content.speakers?.let { SpeakerSettings(it) }
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
-            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it(), pins = content.pins) }
+            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it.status(), pins = it.pins) }
+            SettingsTopic.Appearance -> content.appearance?.let { AppearanceSettings(it) }
             SettingsTopic.About -> AboutSection(content.updates, content.logExport)
         }
     }
 }
 
-/** A settings pane: a collapsing title bar with Back, over a scrolling column held to a readable width. */
+/**
+ * A settings pane: a collapsing title bar with Back, over a scrolling column held to a readable width, on a background
+ * at the chrome's opacity. The bar is clear so it shares that background rather than covering the scene twice.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifier, body: @Composable () -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Column(modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+    Column(
+        modifier.fillMaxSize().paneBackground(chrome.opacity).nestedScroll(scrollBehavior.nestedScrollConnection),
+    ) {
         LargeFlexibleTopAppBar(
             title = { Text(title, Modifier.semantics { heading() }) },
             navigationIcon = {
@@ -207,6 +231,10 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
                     }
                 }
             },
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+            ),
             scrollBehavior = scrollBehavior,
         )
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {

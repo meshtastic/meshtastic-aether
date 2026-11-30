@@ -228,7 +228,7 @@ Built:
 - Clouds-topology reverb, polyBLEP, FM, modal, Karplus-Strong and pitch-shifter voices in pure Kotlin.
 - An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, dmg, msi), a signed apt repository beside the deb on each release and snapshot, and a web build deployed from every snapshot.
 - A file log on desktop, a HUD with key controls, and the `tools` render, analyze, video and MIDI export commands.
-- MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window.
+- MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window, over the running scene, which is drawn once beneath the whole stack; the panes' background takes the Appearance opacity and their text stays opaque.
 - Genres and visuals as modules: Ambient in every build, Dub, Trance, Melodic House and Lo-Fi as experimental genres in snapshot and local builds, and Ambient and Constellation as visuals in every build, picked from a list that starts on Match genre, with each node handed over within about four seconds.
 - Surround output (stereo, 5.1 or 7.1 under Settings > Speakers) on every client, and Spatial view in WebXR browsers, on Android XR headsets and in phone AR.
 - Headless play on desktop with no window (`--headless`), to MIDI, the speakers, a WAV stream or H.264 video (`--video`), and `meshtastic://aether` deep links.

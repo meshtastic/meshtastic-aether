@@ -37,6 +37,10 @@ internal fun paramValueText(p: ParamInfo): String = if (p.unit.isEmpty()) p.valu
 /** What moves the parameter with its own reading, or why it holds its neutral value. */
 internal fun paramDriverText(p: ParamInfo): String = p.driverText
 
+/** What the Debug Panel shows: the running session's [status], and its [pins] where the panel can set them. */
+@Stable
+internal class DebugContent(val status: () -> EngineStatus, val pins: DebugPins? = null)
+
 /**
  * The running session's pins: [read] gives the pins in force and [write] replaces them. They last for the session.
  */

@@ -62,7 +62,6 @@ import org.meshtastic.aether.ui.nowMillis
 import org.meshtastic.aether.ui.statusLineShiftSteps
 import org.meshtastic.aether.ui.statusLineText
 import org.meshtastic.aether.ui.statusLineVisible
-import org.meshtastic.aether.visual.AmbientScene
 import org.meshtastic.aether.visual.SpatialViews
 
 private const val SAVE_DEBOUNCE_MS = 500L
@@ -81,7 +80,7 @@ internal const val HINT_ALPHA = 0.6f
  */
 internal class RunningExits(val stop: (() -> Unit)?, val openSettings: (() -> Unit)? = null)
 
-/** The [running] session's window: the scene, its keys and pointer, and the HUD, leaving through [exits]. */
+/** The [running] session's window over its scene: the keys and pointer, and the HUD, leaving through [exits]. */
 @Composable
 internal fun Running(
     running: RunningSession,
@@ -128,7 +127,9 @@ internal fun Running(
             .sceneKeys(controls, input, perform, LocalFocusManager.current)
             .scenePointer(controls, input),
     ) {
-        AmbientScene(engine, Modifier.fillMaxSize().sceneSemantics(controls, statusLineText(link, error)))
+        // The scene itself is drawn beneath the whole stack (App.kt), so Settings can show it; this node carries its
+        // semantics and takes its taps.
+        Box(Modifier.fillMaxSize().sceneSemantics(controls, statusLineText(link, error)))
         StatusLine(link, error, Modifier.align(Alignment.TopCenter))
         ControlsHint(platform.hasKeyboard, platform.isTelevision, Modifier.align(Alignment.BottomCenter))
         if (controls.overlayOpen) {

@@ -70,7 +70,7 @@ class DebugPanelUiTest {
         assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null, midi = null).topics)
     }
 
-    private fun content(status: () -> EngineStatus) = SettingsContent(updates = null, midi = null, debug = status)
+    private fun content(status: () -> EngineStatus) = SettingsContent(updates = null, midi = null, debug = DebugContent(status))
 
     // The pins: Pin holds a row at its live value, Lower steps it within its range, and pressing Pin again lets go.
     @Test
@@ -80,8 +80,7 @@ class DebugPanelUiTest {
         val content = SettingsContent(
             updates = null,
             midi = null,
-            debug = { EngineStatus(params = pins.applyTo(live)) },
-            pins = DebugPins({ pins }, { pins = it }),
+            debug = DebugContent({ EngineStatus(params = pins.applyTo(live)) }, DebugPins({ pins }, { pins = it })),
         )
         setContent { AmbientTheme { SettingsTopicPane(SettingsTopic.Debug, content, PaneChrome({})) } }
         onNodeWithContentDescription("Pin tilt").performScrollTo().performClick()

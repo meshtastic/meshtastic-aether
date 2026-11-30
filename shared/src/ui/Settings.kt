@@ -28,6 +28,12 @@ internal class MemoryStore : KeyValueStore {
     }
 }
 
+/** The least opaque a settings pane's background can be: below it the scene competes with the text. */
+internal const val PANE_OPACITY_MIN = 0.6f
+
+/** A settings pane's background opacity until one is chosen: the scene shows through, the text stays easy to read. */
+internal const val PANE_OPACITY_DEFAULT = 0.85f
+
 /** What the app remembers between launches: the last link choice, the brightness, the volume and the mute. */
 internal class Settings(private val store: KeyValueStore) {
     init {
@@ -115,6 +121,15 @@ internal class Settings(private val store: KeyValueStore) {
         get() = store.get(KEY_VISUAL)?.takeIf { it.isNotBlank() }
         set(value) = if (value == null) store.remove(KEY_VISUAL) else store.put(KEY_VISUAL, value)
 
+    /**
+     * How opaque a settings pane's background is over the scene, from [PANE_OPACITY_MIN] to 1; the text on it stays
+     * opaque. [PANE_OPACITY_DEFAULT] when nothing valid is saved.
+     */
+    var paneOpacity: Float
+        get() = store.get(KEY_PANE_OPACITY)?.toFloatOrNull()?.takeIf { it.isFinite() }
+            ?.coerceIn(PANE_OPACITY_MIN, 1f) ?: PANE_OPACITY_DEFAULT
+        set(value) = store.put(KEY_PANE_OPACITY, value.coerceIn(PANE_OPACITY_MIN, 1f).toString())
+
     /** The speakers the output is asked for when a session starts; stereo when nothing valid is saved. */
     var speakers: ChannelLayout
         get() = store.get(KEY_SPEAKERS)?.let(ChannelLayout::parse) ?: ChannelLayout.Stereo
@@ -147,6 +162,7 @@ internal class Settings(private val store: KeyValueStore) {
         const val KEY_GENRE = "genre"
         const val KEY_VISUAL = "visual"
         const val KEY_SPEAKERS = "speakers"
+        const val KEY_PANE_OPACITY = "pane_opacity"
 
         // The stored names predate the Connection and Transport names; changing them would forget saved choices.
         const val KEY_CONNECTION = "link"
