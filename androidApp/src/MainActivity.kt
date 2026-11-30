@@ -1,5 +1,6 @@
 package org.meshtastic.aether
 
+import android.animation.ValueAnimator
 import android.app.UiModeManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -32,6 +33,7 @@ import org.meshtastic.aether.ui.launchLogLevel
 import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseLaunchArgs
+import org.meshtastic.aether.visual.ReducedMotion
 
 class MainActivity : ComponentActivity() {
     private val accessibility by lazy { getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager }
@@ -42,6 +44,12 @@ class MainActivity : ComponentActivity() {
     private var bleRequester: (suspend () -> Boolean)? = null
     private var localNetworkRequester: (suspend () -> Boolean)? = null
     private var displayRate: DisplayRate? = null
+
+    override fun onResume() {
+        super.onResume()
+        // Remove animations sets the animator scale to 0; the setting is changed outside the app, so a return reads it.
+        ReducedMotion.enabled = !ValueAnimator.areAnimatorsEnabled()
+    }
 
     override fun onDestroy() {
         displayRate?.stop()
@@ -108,6 +116,7 @@ class MainActivity : ComponentActivity() {
                     genre = launch.genre,
                     channels = launch.channels,
                     visual = launch.visual,
+                    kiosk = Playback.kiosk(launch.kiosk),
                     tune = launch.tune,
                 ),
                 host = HostWindow(
@@ -176,6 +185,7 @@ internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = bu
     if (intent?.getBooleanExtra("demo", false) == true) add("--demo")
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")
+    if (intent?.getBooleanExtra("kiosk", false) == true) add("--kiosk")
 }.toTypedArray()
 
 /** The deep link a VIEW intent carries, or null. */

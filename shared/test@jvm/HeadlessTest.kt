@@ -3,6 +3,7 @@ package org.meshtastic.aether
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.ui.LinkChoice
+import org.meshtastic.aether.video.VideoFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -105,5 +106,60 @@ class HeadlessTest {
     fun `the channels flag reaches the plan and stereo is the default`() {
         assertEquals(org.meshtastic.aether.audio.ChannelLayout.Surround71, ready("--demo", "--stream", "--channels", "7.1").channels)
         assertEquals(org.meshtastic.aether.audio.ChannelLayout.Stereo, ready("--demo", "--stream").channels)
+    }
+
+    // A video needs somewhere to go: the stream port serves it beside the WAV, and a push URL needs no port.
+    @Test
+    fun `a video plays at its size and goes to the stream port or a push url`() {
+        val served = ready("--demo", "--stream", "--video", "1280x720@24")
+        assertEquals(VideoFormat(1280, 720, 24), served.video?.format)
+        assertFalse(served.midiOnly)
+        assertEquals(VideoFormat.DEFAULT, ready("--demo", "--stream", "--video").video?.format)
+        val pushed = ready("--demo", "--video-to", "rtsp://localhost:8554/aether", "--midi", "virmidi")
+        assertEquals(VideoFormat.DEFAULT, pushed.video?.format)
+        assertEquals("rtsp://localhost:8554/aether", pushed.video?.pushTo)
+        assertEquals(null, pushed.streamPort)
+        assertFalse(pushed.midiOnly, "the video carries the built-in synth")
+        assertEquals(null, ready("--demo", "--stream").video)
+    }
+
+    @Test
+    fun `a video with nowhere to go or a bad size or url is refused`() {
+        assertTrue("--stream" in refused("--demo", "--video"))
+        assertTrue("WxH" in refused("--demo", "--stream", "--video", "961x540"))
+        assertTrue("WxH" in refused("--demo", "--stream", "--video", "big"))
+        assertTrue("WxH" in refused("--demo", "--stream", "--video", "960x540@120"))
+        assertTrue("URL" in refused("--demo", "--video-to", "localhost"))
+        assertTrue("URL" in refused("--demo", "--video-to"))
+    }
+
+    @Test
+    fun `video sizes take an optional frame rate and even sides only`() {
+        assertEquals(VideoFormat(640, 360, 30), parseVideoFormat("640x360"))
+        assertEquals(VideoFormat(1920, 1080, 60), parseVideoFormat("1920X1080@60"))
+        assertEquals(null, parseVideoFormat("640x361"))
+        assertEquals(null, parseVideoFormat("4000x2000"))
+        assertEquals(null, parseVideoFormat("640x360@0"))
+    }
+
+    // The window's visual and brightness carry over, so the stream shows what the window would.
+    @Test
+    fun `the video draws the saved visual and brightness unless a flag names them`() {
+        val args = arrayOf("--headless", "--demo", "--stream", "--video", "--brightness", "40")
+        val plan = assertIs<HeadlessResolution.Ready>(
+            headlessPlan(args, null, MidiChoice(), outputs, saved = SavedLook(brightness = 0.9f)),
+        ).plan
+        assertEquals(0.4f, plan.video!!.brightness, 0.001f)
+        val saved = assertIs<HeadlessResolution.Ready>(
+            headlessPlan(arrayOf("--headless", "--demo", "--stream", "--video"), null, MidiChoice(), outputs, saved = SavedLook(brightness = 0.9f)),
+        ).plan
+        assertEquals(0.9f, saved.video!!.brightness)
+    }
+
+    @Test
+    fun `a push url is logged without its key or password`() {
+        assertEquals("rtmp://live.example:1935", redacted("rtmp://user:pw@live.example:1935/app/secret-key"))
+        assertEquals("srt://10.0.0.2", redacted("srt://10.0.0.2?streamid=secret"))
+        assertEquals("rtmp://(hidden)", redacted("rtmp://bad host/key"))
     }
 }

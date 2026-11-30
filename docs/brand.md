@@ -185,7 +185,8 @@ The stock M3 `Shapes` scale. Round means touchable; square means place.
 - A change of visual never cuts: over about four seconds each node passes from the old look to the new at its own
   moment while the backdrop blends, so the scene keeps its calm and its frame rate.
 - `LoadingIndicator` for scans: a slow wave is the piece's own gesture.
-- Honor reduced motion where the platform reports it.
+- Honor reduced motion where the platform reports it (`ReducedMotion` in `visual-api`): the HUD only fades, ripples
+  fade in place, and the cloud turns at half speed, in the flat scene and every spatial view.
 
 ## Iconography
 

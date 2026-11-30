@@ -28,8 +28,9 @@ always matches `visual-api`.
   `onTexture` when the music's texture changes and `step` every frame, all on the audio clock. `flatView()` and
   `spatialView()` each hand back a view that fills a `DisplayList`.
 - **`SceneModel`**: the mesh's facts. Its orbs (one per node, with position, role, hardware, health and signal), edges,
-  pulses and ripples, our own node as `anchor`, the time of day and the music's `params`. `glow`, `progress` and
-  `edgeStrength` read them at the current frame.
+  pulses and ripples, our own node as `anchor`, the time of day and the music's `params`. `glow`, `progress`,
+  `spread` and `edgeStrength` read them at the current frame, and `reducedMotion` says the viewer asked for less
+  motion.
 - **`DisplayList`**: what a view fills. A backdrop gradient with an optional haze, then sprites (soft or crisp), lines
   and rings, closed into groups with `endGroup`. A flat view works in pixels, a spatial view in metres around a viewer
   standing on the anchor (`SpatialLayout`: x east, y up, north at -z).
@@ -48,6 +49,8 @@ always matches `visual-api`.
   do for Ambient.
 - **Fill both views.** A flat view and a spatial view of the same scene; phone AR, Android XR and web XR all draw the
   spatial one. If you need a primitive the list lacks, add it to `visual-api` so every host learns it at once.
+- **Honor reduced motion.** Size a ripple's ring by `scene.spread(r)`, not its progress, so it fades in place while
+  `scene.reducedMotion` is on, and keep anything that travels or turns to `scene.turnScale` of its speed.
 - **Start as a draft.** `experimental = true` keeps a visual out of the picker, so only `--visual <id>` and the tools
   reach it until it has been seen on real screens.
 

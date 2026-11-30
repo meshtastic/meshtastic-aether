@@ -149,6 +149,22 @@ class SpatialFrameTest {
     }
 
     @Test
+    fun `under reduced motion a ripple holds half its reach and only fades`() {
+        val s = scene().also { it.onEvent(seen(2, at(1000.0, 0.0)), 0) }
+        s.reducedMotion = true
+        s.onEvent(heard(2, PacketKind.Text).copy(hopsTaken = 1), 0)
+        s.update(0)
+        val strength = s.ripples.single().strength
+        // Half of the flat scene's reach of 0.12 plus 0.25 per strength scene radii, early and late alike.
+        val reach = (0.12f + 0.25f * strength) * SpatialLayout.SIZE_METERS.toFloat() * 0.5f
+        val early = frame(s, sr.toLong()).rings.copyOf()
+        val late = frame(s, (5 * sr).toLong()).rings
+        assertEquals(reach, early[SpatialFrame.RING_RADIUS], 1e-5f)
+        assertEquals(reach, late[SpatialFrame.RING_RADIUS], 1e-5f)
+        assertTrue(late[SpatialFrame.RING_ALPHA] < early[SpatialFrame.RING_ALPHA], "the ring still fades")
+    }
+
+    @Test
     fun `encrypted traffic lays a haze band behind the cloud ahead of every other sprite`() {
         val s = scene().also { it.onEvent(seen(2, at(1000.0, 0.0)), 0) }
         s.onEvent(heard(5, PacketKind.Encrypted), 0)

@@ -85,4 +85,13 @@ class StatusTextTest {
         assertFalse("G genre" in shortcutLine(genre = false, visual = false))
         assertFalse("V visual" in shortcutLine(genre = true, visual = false))
     }
+
+    // A kiosk hides Disconnect, so the shortcut line must not offer a key that does nothing.
+    @Test
+    fun `the shortcut line leaves out D where Disconnect is not offered`() {
+        assertEquals(
+            "H HUD - F fullscreen - G genre - V visual - M mute - P headphones - Up and Down volume - Esc close",
+            shortcutLine(genre = true, visual = true, disconnect = false),
+        )
+    }
 }

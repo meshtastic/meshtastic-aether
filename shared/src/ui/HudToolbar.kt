@@ -56,7 +56,7 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
         if (host.onOpenSettings != null) {
             SettingsButton(updateInstallable(host.updater), tooltips, host.onOpenSettings)
         }
-        DisconnectButton(controls, host.onDisconnect, host.transport, tooltips)
+        host.onDisconnect?.let { DisconnectButton(controls, it, host.transport, tooltips) }
     }
     Column(
         Modifier.holdsHud(controls),

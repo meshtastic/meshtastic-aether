@@ -100,7 +100,8 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
         for (r in scene.ripples) {
             if (scene.handover.draws(instance, r.node) && place(scene, r.node, cx, cy, unit, a)) {
                 val t = scene.progress(r).toFloat()
-                out.ring(a, unit * RING_REACH * t, dp, WHITE, (1 - t) * r.strength * dim, dashes = 0)
+                val radius = unit * RING_REACH * scene.spread(r).toFloat()
+                out.ring(a, radius, dp, WHITE, (1 - t) * r.strength * dim, dashes = 0)
             }
         }
         out.endGroup(ScenePasses.RIPPLES)

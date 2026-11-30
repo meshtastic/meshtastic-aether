@@ -20,6 +20,8 @@ Under 600 dp the toolbar splits into two rows, volume, brightness, genre and vis
 
 The HUD hides after 15 s without input, and it waits while a control is focused or pressed or a screen reader is on.
 
+Reduced motion follows the system setting: Remove animations on Android, Reduce Motion on iOS and macOS, the animations switch on GNOME, and `prefers-reduced-motion` in the browser. While it is on, the HUD only fades, ripples fade where they appear instead of spreading, and the cloud turns at half speed, in the spatial view too. Windows has no setting the app can read, so it keeps full motion.
+
 The spatial view on a phone (AR) shows the same kind of bar at the bottom, shown and hidden by a tap like the HUD: volume, the genre picker where there is a choice, the visual picker, and headphones on the session's own controls, so they match the flat HUD, a brightness slider for the camera image (remembered, with the sun inset blacking the camera out), and Leave spatial view. The cloud follows the HUD's brightness and blackout while the view is open. A phone's web AR session has the same brightness slider and blackout over the camera, without the volume and headphones. On an Android XR headset the same bar hangs on its own panel a little below the viewer's gaze, and its brightness slider sets how much of the room shows through: 0 (the default) is the dark field the glows are drawn for.
 
 Disconnect takes two presses within 3 s, from the toolbar button or the D key. The first press tints the button with the error container, shows `Press Disconnect again to confirm` above the toolbar and, for the key, opens the HUD. The second press ends the session and returns to the connect screen without reconnecting, and the next launch opens on the connect screen too, unless a connection is chosen again first or a launch flag names one. After 3 s the first press lapses.
@@ -27,6 +29,19 @@ Disconnect takes two presses within 3 s, from the toolbar button or the D key. T
 Haptics fire where the device has them: a confirmed Disconnect plays a confirm tick, and a mute change plays a toggle-on or toggle-off tick, whether it came from the inset speaker, the M key or the slider. Both sliders tick on each step and at their ends, and a blackout plays a toggle tick.
 
 Volume, mute, brightness and the headphone mode are remembered; a blackout is not. Each session ramps the master from silence over 3 s. `--brightness 0-100` starts the slider at that level for that launch. With `--fullscreen` and nothing saved it starts at 100, otherwise 65.
+
+## Kiosk
+
+`--kiosk` (the `kiosk` boolean extra on Android and Android TV) locks a public install so passers-by can't change it. The HUD keeps volume, brightness, genre, visual, headphones and fullscreen, but has no Settings or Disconnect button. The D key and the macOS File > Disconnect menu item do nothing, and the shortcut line leaves D out. On Android, Back only closes the HUD and never leaves the scene, and the lock holds until the app's process ends, so it survives the window being recreated or reopened from the launcher.
+
+Launch a kiosk with a connection, a launch flag or a saved one, so it starts on the scene. With none it opens on the connect screen, without its Settings button, so someone can still choose one.
+
+On desktop a kiosk also watches the audio output. If the output takes no audio for 10 s (a hung sound card, an output that failed), the app exits with status 3, so a service manager or launcher restarts it. A headless run always watches ([Headless](headless.md)).
+
+```sh
+java -jar aether-X.Y.Z-desktop-linux-x64.jar --kiosk --fullscreen --tcp meshtastic.local
+adb shell am start -n org.meshtastic.aether/org.meshtastic.aether.MainActivity --ez kiosk true --es tcp meshtastic.local
+```
 
 A small status line at the top center names a connection that isn't settled: Connecting, Listening (warming up), `The connection dropped. Retrying.`, or the open error. It shows for 10 s after its text changes, then for 10 s at the start of each minute, at one of four heights in turn so it never sits on the same pixels. The HUD names every state: Connecting, Listening, Connected, Demo Mode, Demo Mode (Replay), and Disconnected.
 

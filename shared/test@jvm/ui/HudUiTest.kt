@@ -47,8 +47,8 @@ class HudUiTest {
         brightness: BrightnessState = BrightnessState(0.65f, Settings(MemoryStore())),
         widthDp: Int = 1000,
         heightDp: Int = 700,
-        onDisconnect: () -> Unit = {},
-        onOpenSettings: () -> Unit = {},
+        onDisconnect: (() -> Unit)? = {},
+        onOpenSettings: (() -> Unit)? = {},
         isTelevision: Boolean = false,
         updater: Updater? = null,
     ) = setContent {
@@ -90,6 +90,17 @@ class HudUiTest {
                 }
             }
         }
+    }
+
+    // A kiosk passes no Disconnect and no Settings: neither button may be on the HUD for a passer-by to press.
+    @Test
+    fun `a kiosk HUD has no Settings or Disconnect button`() = runComposeUiTest {
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls, onDisconnect = null, onOpenSettings = null)
+        waitForIdle()
+        onNodeWithContentDescription("Volume").assertExists()
+        onNodeWithContentDescription("Settings").assertDoesNotExist()
+        onNodeWithContentDescription("Disconnect").assertDoesNotExist()
     }
 
     @Test
