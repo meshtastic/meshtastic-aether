@@ -372,7 +372,19 @@ void main() {
     return hud;
   }
 
-  async function begin(mode, onFrame, onEnd) {
+  // Radians clockwise from north (-z) that a viewer with orientation q faces; looking nearly straight up or down, the
+  // viewer's up vector gives the heading instead.
+  function headingOf(q) {
+    let fx = -2 * (q.x * q.z + q.w * q.y);
+    let fz = -(1 - 2 * (q.x * q.x + q.y * q.y));
+    if (Math.hypot(fx, fz) < 0.2) {
+      fx = 2 * (q.x * q.y - q.w * q.z);
+      fz = 2 * (q.y * q.z + q.w * q.x);
+    }
+    return Math.atan2(fx, -fz);
+  }
+
+  async function begin(mode, onFrame, onEnd, onHeading) {
     let hud = mode === 'immersive-ar' ? controls() : null;
     const init = { optionalFeatures: ['local-floor'] };
     if (hud) {
@@ -458,6 +470,7 @@ void main() {
       if (hud && tracked && !pose) hud.show();
       tracked = !!pose;
       if (!pose) return;
+      onHeading(headingOf(pose.transform.orientation));
       const layer = xr.renderState.baseLayer;
       gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
       if (passthrough) gl.clearColor(0, 0, 0, hud ? 1 - hud.light() : 0); else gl.clearColor(background[0], background[1], background[2], 1);
@@ -481,8 +494,9 @@ void main() {
       can('immersive-ar').then((ar) => ar ? found(1) : can('immersive-vr').then((vr) => found(vr ? 2 : 0)));
     },
     // Opens a session from a click; onFrame fills the arrays before each frame and returns false to end the session,
-    // onEnd runs when the session closes. Returns false, and calls nothing, when a session is already open or opening.
-    start(mode, onFrame, onEnd) {
+    // onHeading takes the radians clockwise from the scene's north the viewer faces each frame, and onEnd runs when the
+    // session closes. Returns false, and calls nothing, when a session is already open or opening.
+    start(mode, onFrame, onEnd, onHeading) {
       if (session || starting) return false;
       starting = true;
       stopAsked = false;
@@ -493,7 +507,7 @@ void main() {
         ended = true;
         onEnd();
       };
-      begin(mode === 1 ? 'immersive-ar' : 'immersive-vr', onFrame, finish)
+      begin(mode === 1 ? 'immersive-ar' : 'immersive-vr', onFrame, finish, onHeading)
         .catch((e) => {
           console.warn('spatial: ' + e);
           // The session's own end listener clears it and finishes; with no session there is nothing to end.
