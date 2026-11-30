@@ -12,10 +12,11 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 ## Android TV and Google TV
 
-The Android app installs on Android TV and Google TV with a launcher banner. Use a release build on a TV device: `./kotlin run -m androidApp -v release` (a debug build is debuggable and runs far slower on a weak CPU). Typing a host with a remote is slow, so start it over `adb` with the desktop flags as intent extras:
+The Android app installs on Android TV and Google TV with a launcher banner. Use a release build on a TV device: `./kotlin run -m androidApp -v release` (a debug build is debuggable and runs far slower on a weak CPU). A build from source is its own app, "Aether Dev" (`org.meshtastic.aether.dev`), so it installs beside a release or a snapshot instead of replacing it. Typing a host with a remote is slow, so start it over `adb` with the desktop flags as intent extras:
 
 ```sh
-adb shell am start -n org.meshtastic.aether/.MainActivity --es tcp 192.168.1.20:4403
+# a build from source; a release is org.meshtastic.aether, a snapshot org.meshtastic.aether.snapshot
+adb shell am start -n org.meshtastic.aether.dev/org.meshtastic.aether.MainActivity --es tcp 192.168.1.20:4403
 # also: --es serial <port>, --ez demo true, --ez replay true, --ez mqtt true (or --es mqtt <broker>, --es mqtt_topic <root>),
 #       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house, --es channels 5.1, --es log_level debug
 ```
