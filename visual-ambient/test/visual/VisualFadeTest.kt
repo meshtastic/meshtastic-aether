@@ -116,11 +116,14 @@ class VisualFadeTest {
         val new = b.made.single()
         assertEquals(1, new.textures, "the new visual starts on the sounding texture")
         assertEquals(1, new.layouts, "and lays the scene out at once")
+        val oldSteps = old.steps
+        val newSteps = new.steps
         s.onEvent(MeshEvent.PacketHeard(2, PacketKind.Text, 5f, -80, 0, false, 0), s.lastFrame)
         s.update(s.lastFrame + 1)
         assertEquals(listOf(2L), old.packets)
         assertEquals(listOf(2L), new.packets)
-        assertTrue(old.steps > 0 && new.steps > 0)
+        assertEquals(oldSteps + 1, old.steps, "the leaving visual keeps moving")
+        assertEquals(newSteps + 1, new.steps)
     }
 
     @Test

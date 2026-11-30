@@ -1,10 +1,12 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.ui.input.key.Key
+import org.meshtastic.aether.Visuals
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class ControlsTest {
@@ -23,6 +25,7 @@ class ControlsTest {
             Key.MediaPlayPause to KeyAction.ToggleMute,
             Key.P to KeyAction.ToggleHeadphones,
             Key.G to KeyAction.ChooseGenre,
+            Key.V to KeyAction.ChooseVisual,
         )
         for ((key, action) in table) assertEquals(action, keyActionFor(key), "key $key")
         for (other in listOf(Key.A, Key.Spacebar, Key.Enter, Key.DirectionLeft, Key.Zero)) assertNull(keyActionFor(other), "key $other")
@@ -37,6 +40,29 @@ class ControlsTest {
         assertTrue(two.apply(KeyAction.ChooseGenre, fullscreen = false, canFullscreen = false).consumed)
         assertTrue(two.overlayOpen)
         assertTrue(two.genreListOpen)
+    }
+
+    @Test
+    fun `the visual key opens the HUD with the visual list only when there is a choice`() {
+        val alone = Controls(visuals = listOf(TestVisual("ambient")))
+        assertFalse(alone.apply(KeyAction.ChooseVisual, fullscreen = false, canFullscreen = false).consumed)
+        assertFalse(alone.overlayOpen)
+        val two = Controls(visuals = listOf(TestVisual("ambient"), TestVisual("orbit")))
+        assertTrue(two.apply(KeyAction.ChooseVisual, fullscreen = false, canFullscreen = false).consumed)
+        assertTrue(two.overlayOpen)
+        assertTrue(two.visualListOpen)
+    }
+
+    @Test
+    fun `the visual follows the genre until one is pinned and the pin outlasts a genre change`() {
+        val orbit = TestVisual("orbit")
+        val c = Controls(genre = TestGenre("ambient"), visuals = listOf(Visuals.default, orbit))
+        assertSame(Visuals.default, c.visual)
+        c.pinnedVisual = orbit
+        c.genre = TestGenre("dub")
+        assertSame(orbit, c.visual)
+        c.pinnedVisual = null
+        assertSame(Visuals.matching(c.genre), c.visual)
     }
 
     @Test

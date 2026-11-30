@@ -110,7 +110,7 @@ internal class Settings(private val store: KeyValueStore) {
         get() = store.get(KEY_GENRE)?.takeIf { it.isNotBlank() }
         set(value) = if (value == null) store.remove(KEY_GENRE) else store.put(KEY_GENRE, value)
 
-    /** The id of the visual last chosen; null when none was. */
+    /** The id of the visual the viewer pinned; null leaves it on Match genre. */
     var visual: String?
         get() = store.get(KEY_VISUAL)?.takeIf { it.isNotBlank() }
         set(value) = if (value == null) store.remove(KEY_VISUAL) else store.put(KEY_VISUAL, value)
