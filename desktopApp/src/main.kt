@@ -93,6 +93,7 @@ private fun runWithoutWindow(args: Array<String>): Boolean {
     when {
         "--midi-list" in args -> midiOutputNames().forEach(::println)
         "--genre-list" in args -> Genres.all.forEach { println("${it.id}\t${it.name} - ${it.description}") }
+        "--visual-list" in args -> Visuals.all.forEach { println("${it.id}\t${it.name} - ${it.description}") }
         "--headless" in args -> {
             // No window, tray or dock: nothing may start AWT's display connection on a machine that has none.
             System.setProperty("java.awt.headless", "true")
@@ -152,6 +153,7 @@ fun main(args: Array<String>) {
                     prompt = launchPrompt(appArgs.toTypedArray()),
                     genre = launch.genre,
                     channels = launch.channels,
+                    visual = launch.visual,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = toggleFullscreen,

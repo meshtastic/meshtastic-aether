@@ -39,6 +39,11 @@ class DisplayList {
     /** The haze over the field's centre as ARGB with its opacity, 0 for none. */
     var haze = 0
 
+    /** Where a flat view centres the haze and how far it reaches, in the view's units; a spatial view ignores them. */
+    var hazeX = 0f
+    var hazeY = 0f
+    var hazeRadius = 0f
+
     /** Black is kept black: nothing may lift it, not even dither. */
     var keepBlack = false
 
@@ -52,6 +57,9 @@ class DisplayList {
         ringCount = 0
         groupCount = 0
         haze = 0
+        hazeX = 0f
+        hazeY = 0f
+        hazeRadius = 0f
     }
 
     fun sprite(at: Placed, radius: Float, argb: Int, alpha: Float, crisp: Boolean) =
@@ -184,8 +192,16 @@ class DisplayList {
         fun blue(argb: Int): Float = (argb and BYTE) / BYTE_MAX
         fun alpha(argb: Int): Float = ((argb ushr ALPHA_SHIFT) and BYTE) / BYTE_MAX
 
+        /** Packs channels 0..1 into ARGB, each clamped and rounded to the nearest of its 256 steps. */
+        fun argb(red: Float, green: Float, blue: Float, alpha: Float = 1f): Int =
+            (channel(alpha) shl ALPHA_SHIFT) or (channel(red) shl RED_SHIFT) or (channel(green) shl GREEN_SHIFT) or
+                channel(blue)
+
+        private fun channel(v: Float): Int = (v.coerceIn(0f, 1f) * BYTE_MAX + HALF).toInt()
+
         private const val BYTE = 0xFF
         private const val BYTE_MAX = 255f
+        private const val HALF = 0.5f
         private const val RED_SHIFT = 16
         private const val GREEN_SHIFT = 8
         private const val ALPHA_SHIFT = 24

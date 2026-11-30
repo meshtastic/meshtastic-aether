@@ -1,6 +1,5 @@
 package org.meshtastic.aether.visual
 
-import androidx.compose.ui.graphics.toArgb
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.sqrt
@@ -35,7 +34,7 @@ internal class AmbientEmitter {
         colors.use(light)
         dim = light.dim(scene.minuteOfDay).toFloat()
         coreDim = sqrt(dim)
-        sat = scene.saturation
+        sat = scene.look.saturation
         out.clear()
         // The haze leads the sprites so a renderer that draws in order keeps it behind the orbs.
         backdrop(scene, light, tSeconds, space, out)
@@ -53,17 +52,17 @@ internal class AmbientEmitter {
     }
 
     private fun backdrop(scene: SceneModel, light: SceneLight, tSeconds: Double, space: ViewSpace, out: DisplayList) {
-        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
+        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.look.hueShift
         val shade = dim * scene.fieldBreath(tSeconds)
-        out.top = shiftColor(light.backgroundTop, hueDeg, sat, shade).toArgb()
-        out.bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade).toArgb()
-        out.sway = scene.sway.toFloat()
+        out.top = shiftColor(light.backgroundTop, hueDeg, sat, shade)
+        out.bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade)
+        out.sway = scene.look.sway.toFloat()
         out.keepBlack = light.keepBlack
         if (scene.haze > MIN_HAZE) {
             val color = desaturate(light.haze, sat)
             val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat()
-            out.haze = color.copy(alpha = alpha).toArgb()
-            space.haze(out, color.toArgb(), alpha)
+            out.haze = withAlpha(color, alpha)
+            space.haze(out, color, alpha)
         }
     }
 
@@ -71,18 +70,18 @@ internal class AmbientEmitter {
         for (e in scene.edges) {
             if (!space.resolve(scene, e.a, a) || !space.resolve(scene, e.b, b)) continue
             val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
-            out.line(a, b, light.edge.toArgb(), alpha, space.dp * ((a.scale + b.scale) / 2).toFloat())
+            out.line(a, b, light.edge, alpha, space.dp * ((a.scale + b.scale) / 2).toFloat())
         }
     }
 
     private fun anchor(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
-        val ring = scene.anchorBreath.toFloat()
+        val ring = scene.look.anchorBreath.toFloat()
         val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
         space.anchor(
             scene,
             out,
             breathing = ANCHOR_RING_REST + ANCHOR_RING_BREATH * ring,
-            argb = color.toArgb(),
+            argb = color,
             ringAlpha = anchorRingAlpha(ring) * coreDim,
             fillAlpha = anchorFillAlpha(ring) * coreDim,
         )
@@ -95,9 +94,9 @@ internal class AmbientEmitter {
             val o = space.orbAt(i) ?: continue
             look.fill(scene, o, space.placeOrb(scene, o, a), colors, sat)
             val s = a.scale.toFloat()
-            out.sprite(a, unit * look.haloRadius * s, look.haloColor.toArgb(), look.haloAlpha * dim, crisp = false)
+            out.sprite(a, unit * look.haloRadius * s, look.haloColor, look.haloAlpha * dim, crisp = false)
             val core = maxOf(space.minCore, unit * look.coreGlowRadius) * look.coreScale * s
-            out.sprite(a, core, look.color.toArgb(), look.coreAlpha * coreDim, crisp = true)
+            out.sprite(a, core, look.color, look.coreAlpha * coreDim, crisp = true)
         }
     }
 
@@ -109,7 +108,7 @@ internal class AmbientEmitter {
             tail.lerp(a, b, tp.toDouble())
             head.lerp(a, b, p.toDouble())
             val s = head.scale.toFloat()
-            val color = desaturate(colors.node(pu.colorNode), sat).toArgb()
+            val color = desaturate(colors.node(pu.colorNode), sat)
             val alpha = (if (p >= 1f) ARRIVED_PULSE_ALPHA else PULSE_ALPHA) * dim
             out.line(tail, head, color, alpha * PULSE_TAIL_ALPHA, PULSE_TAIL_WIDTH_DP * space.dp * s)
             out.sprite(head, space.unit * PULSE_HEAD_RADIUS * s, color, alpha, crisp = true)
@@ -126,7 +125,7 @@ internal class AmbientEmitter {
             val reach = space.unit * (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * s
             val hue = RippleLook.hueDegrees(rp)
             val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, hue)
-            val color = cool(desaturate(base, sat), RippleLook.coolMix(rp)).toArgb()
+            val color = cool(desaturate(base, sat), RippleLook.coolMix(rp))
             val widthDp = RippleLook.rippleWidthDp(rp.kind, RippleLook.widthTrim(rp), p.toDouble())
             val width = widthDp.toFloat() * space.dp * s
             val dashes = if (RippleLook.style(rp) == RingStyle.Dashed) DASH_COUNT else 0

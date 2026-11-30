@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import androidx.compose.ui.graphics.Color
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.Brightness
 import kotlin.math.abs
@@ -8,7 +9,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class NodeColorTest {
-    private val backgrounds = everyStop().map { Brightness.light(it).backgroundTop.toRgb() }
+    private val backgrounds = everyStop().map { Color(Brightness.light(it).backgroundTop).toRgb() }
 
     // Regression: the scene must show the color every other Meshtastic client shows for the same node.
     // The low 24 bits of !0a40c8f0 are (64, 200, 240), which already clear 4.5:1 on Neutral 950.

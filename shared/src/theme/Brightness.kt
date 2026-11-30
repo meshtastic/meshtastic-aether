@@ -2,6 +2,7 @@ package org.meshtastic.aether.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.toArgb
 import kotlin.math.roundToInt
 
 /**
@@ -44,39 +45,41 @@ object Brightness {
     }
 
     private fun blend(a: SceneLight, b: SceneLight, t: Float): SceneLight = SceneLight(
-        backgroundTop = lerp(a.backgroundTop, b.backgroundTop, t),
-        backgroundBottom = lerp(a.backgroundBottom, b.backgroundBottom, t),
-        haze = lerp(a.haze, b.haze, t),
-        edge = lerp(a.edge, b.edge, t),
-        anchor = lerp(a.anchor, b.anchor, t),
-        text = lerp(a.text, b.text, t),
+        backgroundTop = mix(a.backgroundTop, b.backgroundTop, t),
+        backgroundBottom = mix(a.backgroundBottom, b.backgroundBottom, t),
+        haze = mix(a.haze, b.haze, t),
+        edge = mix(a.edge, b.edge, t),
+        anchor = mix(a.anchor, b.anchor, t),
+        text = mix(a.text, b.text, t),
         dimFloor = a.dimFloor + (b.dimFloor - a.dimFloor) * t,
         keepBlack = false,
     )
+
+    private fun mix(a: Int, b: Int, t: Float): Int = lerp(Color(a), Color(b), t).toArgb()
 
     /**
      * The bottom of the colors: Neutral 950 over true black (standards section 2 allows pure black in dark mode) and a
      * deep dim at night.
      */
     internal val DARK = SceneLight(
-        backgroundTop = Brand.Neutral950,
-        backgroundBottom = Color.Black,
-        haze = Brand.Neutral400,
-        edge = Brand.Neutral400,
-        anchor = Brand.Accent,
-        text = Brand.Neutral200,
+        backgroundTop = Brand.Neutral950.toArgb(),
+        backgroundBottom = Color.Black.toArgb(),
+        haze = Brand.Neutral400.toArgb(),
+        edge = Brand.Neutral400.toArgb(),
+        anchor = Brand.Accent.toArgb(),
+        text = Brand.Neutral200.toArgb(),
         dimFloor = 0.25,
         keepBlack = true,
     )
 
     /** The default: Neutral 900 at the top, down to Neutral 950. */
     internal val MID = SceneLight(
-        backgroundTop = Brand.Neutral900,
-        backgroundBottom = Brand.Neutral950,
-        haze = Brand.Neutral100,
-        edge = Brand.Neutral300,
-        anchor = Brand.Accent,
-        text = Brand.Neutral100,
+        backgroundTop = Brand.Neutral900.toArgb(),
+        backgroundBottom = Brand.Neutral950.toArgb(),
+        haze = Brand.Neutral100.toArgb(),
+        edge = Brand.Neutral300.toArgb(),
+        anchor = Brand.Accent.toArgb(),
+        text = Brand.Neutral100.toArgb(),
         dimFloor = 0.65,
     )
 
@@ -85,12 +88,12 @@ object Brightness {
      * to it.
      */
     internal val BRIGHT = SceneLight(
-        backgroundTop = Brand.Primary,
-        backgroundBottom = Brand.Neutral900,
-        haze = Brand.Neutral100,
-        edge = Brand.Neutral200,
-        anchor = Brand.Accent,
-        text = Brand.Neutral100,
+        backgroundTop = Brand.Primary.toArgb(),
+        backgroundBottom = Brand.Neutral900.toArgb(),
+        haze = Brand.Neutral100.toArgb(),
+        edge = Brand.Neutral200.toArgb(),
+        anchor = Brand.Accent.toArgb(),
+        text = Brand.Neutral100.toArgb(),
         dimFloor = 0.8,
     )
 }

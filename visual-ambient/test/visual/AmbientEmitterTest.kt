@@ -3,7 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.theme.Brightness
+import org.meshtastic.aether.theme.SceneLight
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -16,7 +16,16 @@ class AmbientEmitterTest {
     private val sr = 48_000
     private val origin = GeoPoint(45.0, -93.0)
     private val self = 1L
-    private val light = Brightness.light(Brightness.DEFAULT)
+    // The app's default brightness level (Brightness.MID in shared), which sits on a key level, so no blend.
+    private val light = SceneLight(
+        backgroundTop = 0xFF1A1B26.toInt(),
+        backgroundBottom = 0xFF0F1017.toInt(),
+        haze = 0xFFECEDF3.toInt(),
+        edge = 0xFFB8BAC8.toInt(),
+        anchor = 0xFF67EA94.toInt(),
+        text = 0xFFECEDF3.toInt(),
+        dimFloor = 0.65,
+    )
 
     /** Our node, three others around it, a route through them, a ripple and some encrypted haze. */
     private fun busy(): SceneModel {
@@ -38,10 +47,10 @@ class AmbientEmitterTest {
         return DisplayList().also { AmbientEmitter().emit(scene, light, 0.2, space, it) }
     }
 
-    private fun spatial(scene: SceneModel): DisplayList = SpatialFrame().also { it.fill(scene, light, 0.2) }.list
+    private fun spatial(scene: SceneModel): DisplayList = DisplayList().also { scene.visual.spatialView().emit(scene, light, 0.2, it) }
 
     private fun crisp(list: DisplayList, group: Int): Int = (list.g(group).spriteStart until list.g(group).spriteEnd)
-        .count { list.sprites[it * SpatialFrame.SPRITE_STRIDE + SpatialFrame.SPRITE_CRISP] != 0f }
+        .count { list.sprites[it * DisplayList.SPRITE_STRIDE + SPRITE_CRISP] != 0f }
 
     @Test
     fun `the groups follow the scene passes and only the orbs draw their halos at low resolution`() {
@@ -120,8 +129,8 @@ class AmbientEmitterTest {
     fun `flat strokes are sized in pixels per dp`() {
         val f = flat(busy())
         // The anchor ring's stroke is one dp, 2 pixels here, at its perspective scale.
-        val ring = f.g(2).ringStart * SpatialFrame.RING_STRIDE
-        assertTrue(f.rings[ring + SpatialFrame.RING_WIDTH] in 1f..4f)
+        val ring = f.g(2).ringStart * DisplayList.RING_STRIDE
+        assertTrue(f.rings[ring + RING_WIDTH] in 1f..4f)
     }
 
     @Test
@@ -135,3 +144,7 @@ class AmbientEmitterTest {
         assertTrue(sprites === list.sprites)
     }
 }
+
+// Offsets into one sprite and one ring, as SpatialFrame publishes them.
+private const val SPRITE_CRISP = 8
+private const val RING_WIDTH = 4

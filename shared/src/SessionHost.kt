@@ -12,11 +12,8 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.createAudioSink
-import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.openLiveOutput
-import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
@@ -116,19 +113,15 @@ internal class RunningSession(
 }
 
 /**
- * The engine for [session], with [midi]'s output when one is chosen, [genre] as its music generator, and the output
- * asked for [channels] (stereo where the device has fewer).
+ * The engine for [session] as [env] asks: its MIDI output when one is chosen, the genre it starts on as its music
+ * generator, the output asked for its speakers (stereo where the device has fewer), and the visual it draws.
  */
-internal fun createEngine(
-    session: Session,
-    platform: Platform,
-    midi: MidiChoice,
-    genre: MusicGenre = Genres.default,
-    channels: ChannelLayout = ChannelLayout.Stereo,
-): AmbientEngine =
-    AmbientEngine(
+internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine {
+    val midi = env.midiChoice()
+    val platform = env.platform
+    return AmbientEngine(
         session.source,
-        createAudioSink(channels),
+        createAudioSink(env.speakers()),
         session.seed,
         EngineTiming(platform.lookaheadMillis),
         EngineOptions(
@@ -136,6 +129,8 @@ internal fun createEngine(
             failureText = session.failureText,
             midi = midi.output?.let { name -> { rate -> openLiveOutput(name, rate, midi) } },
             midiMutesBuiltIn = !midi.playAlongside,
-            genre = genre,
+            genre = env.startingGenre(),
+            visual = env.startingVisual(),
         ),
     ).also { platform.resumeAudio() }
+}

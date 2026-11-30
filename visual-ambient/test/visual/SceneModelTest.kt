@@ -215,11 +215,11 @@ class SceneModelTest {
         s.onTexture(texture(220.0, 0.8f))
         s.update(0)
         s.update(sr)
-        assertTrue(s.hueShift < 0.0 && s.hueShift > -2.0, "one second in: ${s.hueShift}")
-        assertTrue(s.padLevel in 0.01..0.3)
+        assertTrue(s.look.hueShift < 0.0 && s.look.hueShift > -2.0, "one second in: ${s.look.hueShift}")
+        assertTrue(s.look.padLevel in 0.01..0.3)
         s.update(sr * 600)
-        assertEquals(-24.0, s.hueShift, 0.5)
-        assertEquals(0.8, s.padLevel, 0.01)
+        assertEquals(-24.0, s.look.hueShift, 0.5)
+        assertEquals(0.8, s.look.padLevel, 0.01)
     }
 
     @Test
@@ -254,23 +254,23 @@ class SceneModelTest {
     fun `unlinked desaturates the field and slows the anchor and relinking restores it`() {
         val s = scene()
         s.update(0)
-        assertEquals(1.0, s.saturation, 1e-9)
+        assertEquals(1.0, s.look.saturation, 1e-9)
         s.linked = false
         s.update(sr * 60)
-        assertTrue(s.saturation < 0.25, "sat ${s.saturation}")
+        assertTrue(s.look.saturation < 0.25, "sat ${s.look.saturation}")
         s.linked = true
         s.update(sr * 120)
-        assertTrue(s.saturation > 0.95)
+        assertTrue(s.look.saturation > 0.95)
 
         fun cycles(linked: Boolean): Int {
             val m = scene()
             m.linked = linked
             var peaks = 0
-            var prev = m.anchorBreath
+            var prev = m.look.anchorBreath
             var rising = false
             for (i in 1..320) {
                 m.update(sr * i / 10)
-                val b = m.anchorBreath
+                val b = m.look.anchorBreath
                 if (rising && b < prev) peaks++
                 rising = b > prev
                 prev = b
@@ -628,11 +628,11 @@ class SceneModelTest {
         s.onTexture(tex(0.1f))
         val second = sr
         for (t in 1..6 * 3600) s.update(t * second)
-        val before = s.sway
+        val before = s.look.sway
         s.onTexture(tex(0.9f))
         s.update(6 * 3600 * second + second / 60)
         // One 60 fps frame at the fastest move (0.4 + 1.2 * 1.8) moves the sway by at most 0.15 * 0.021 * 2.56 / 60.
-        assertTrue(abs(s.sway - before) < 1e-3, "sway jumped from $before to ${s.sway}")
-        assertTrue(abs(s.sway) <= SceneModel.SWAY_WIDTH + 1e-12)
+        assertTrue(abs(s.look.sway - before) < 1e-3, "sway jumped from $before to ${s.look.sway}")
+        assertTrue(abs(s.look.sway) <= AmbientLook.SWAY_WIDTH + 1e-12)
     }
 }

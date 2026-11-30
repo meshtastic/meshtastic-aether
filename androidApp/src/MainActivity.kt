@@ -107,6 +107,7 @@ class MainActivity : ComponentActivity() {
                     prompt = launchPrompt(launchArgs),
                     genre = launch.genre,
                     channels = launch.channels,
+                    visual = launch.visual,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {
@@ -169,6 +170,7 @@ internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = bu
     intent?.getStringExtra("log_level")?.let { add("--log-level"); add(it) }
     intent?.getStringExtra("genre")?.let { add("--genre"); add(it) }
     intent?.getStringExtra("channels")?.let { add("--channels"); add(it) }
+    intent?.getStringExtra("visual")?.let { add("--visual"); add(it) }
     if (intent?.getBooleanExtra("demo", false) == true) add("--demo")
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")

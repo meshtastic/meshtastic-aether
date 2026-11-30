@@ -48,15 +48,15 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         s.run(0.0, 22.5, 0.5)
-        assertEquals(3.0 * deg, s.rotation.tiltRadians + s.rotation.wobbleRadians, 1e-9)
+        assertEquals(3.0 * deg, s.look.rotation.tiltRadians + s.look.rotation.wobbleRadians, 1e-9)
         s.run(22.5, 45.0, 0.5)
-        assertEquals(0.0, s.rotation.tiltRadians + s.rotation.wobbleRadians, 1e-9)
+        assertEquals(0.0, s.look.rotation.tiltRadians + s.look.rotation.wobbleRadians, 1e-9)
         s.run(45.0, 67.5, 0.5)
-        assertEquals(-3.0 * deg, s.rotation.tiltRadians + s.rotation.wobbleRadians, 1e-9)
+        assertEquals(-3.0 * deg, s.look.rotation.tiltRadians + s.look.rotation.wobbleRadians, 1e-9)
         s.run(67.5, 300.0, 0.5)
-        assertEquals(PI, s.rotation.yawRadians, 1e-9)
+        assertEquals(PI, s.look.rotation.yawRadians, 1e-9)
         s.run(300.0, 600.0)
-        assertEquals(2 * PI, s.rotation.yawRadians, 1e-9)
+        assertEquals(2 * PI, s.look.rotation.yawRadians, 1e-9)
     }
 
     // Regression: a closed-form yaw jumps when its period changes; the integrated one only changes its speed.
@@ -67,18 +67,18 @@ class MeshDrivenSceneTest {
         var last = 0.0
         var lastStep = 0.0
         var worst = 0.0
-        s.run(0.0, 100.0) { last = s.rotation.yawRadians }
-        s.run(100.0, 101.0) { lastStep = s.rotation.yawRadians - last; last = s.rotation.yawRadians }
+        s.run(0.0, 100.0) { last = s.look.rotation.yawRadians }
+        s.run(100.0, 101.0) { lastStep = s.look.rotation.yawRadians - last; last = s.look.rotation.yawRadians }
         s.onParams(driven(period = 150.0))
         s.run(101.0, 300.0) {
-            val step = s.rotation.yawRadians - last
-            last = s.rotation.yawRadians
+            val step = s.look.rotation.yawRadians - last
+            last = s.look.rotation.yawRadians
             worst = maxOf(worst, abs(step - lastStep))
             lastStep = step
         }
         assertTrue(worst <= RotationIntegrator.MAX_ACCELERATION * 1.0 + 1e-9, "per-second change in step $worst")
-        assertTrue(s.rotation.angularVelocity > 2 * PI / 600.0 * 1.5, "it did speed up: ${s.rotation.angularVelocity}")
-        assertTrue(s.rotation.angularVelocity <= RotationIntegrator.MAX_ANGULAR_VELOCITY + 1e-12)
+        assertTrue(s.look.rotation.angularVelocity > 2 * PI / 600.0 * 1.5, "it did speed up: ${s.look.rotation.angularVelocity}")
+        assertTrue(s.look.rotation.angularVelocity <= RotationIntegrator.MAX_ANGULAR_VELOCITY + 1e-12)
     }
 
     // Design: a flip decelerates through a stop and turns within 30 s; it needs 30 minutes between flips and evidence.
@@ -92,14 +92,14 @@ class MeshDrivenSceneTest {
         var sawPositive = false
         var sawNegative = false
         s.run(100.0, 130.0) {
-            minSpeed = minOf(minSpeed, abs(s.rotation.angularVelocity))
-            if (s.rotation.angularVelocity > 1e-6) sawPositive = true
-            if (s.rotation.angularVelocity < -1e-6) sawNegative = true
+            minSpeed = minOf(minSpeed, abs(s.look.rotation.angularVelocity))
+            if (s.look.rotation.angularVelocity > 1e-6) sawPositive = true
+            if (s.look.rotation.angularVelocity < -1e-6) sawNegative = true
         }
         assertTrue(sawPositive && sawNegative, "it turned from clockwise to counter-clockwise")
         assertTrue(minSpeed < 1e-9, "it came to a stop on the way: $minSpeed")
-        assertEquals(-1, s.rotation.direction)
-        assertTrue(s.rotation.angularVelocity < 0.0)
+        assertEquals(-1, s.look.rotation.direction)
+        assertTrue(s.look.rotation.angularVelocity < 0.0)
     }
 
     @Test
@@ -109,12 +109,12 @@ class MeshDrivenSceneTest {
         s.run(0.0, 100.0)
         s.onParams(driven(dir = -1))
         s.run(100.0, 200.0)
-        assertEquals(-1, s.rotation.direction)
+        assertEquals(-1, s.look.rotation.direction)
         s.onParams(driven(dir = 1))
         s.run(200.0, 1850.0)
-        assertEquals(-1, s.rotation.direction, "the first flip finished near 110 s so 1850 s is inside the 30 minutes")
+        assertEquals(-1, s.look.rotation.direction, "the first flip finished near 110 s so 1850 s is inside the 30 minutes")
         s.run(1850.0, 2100.0)
-        assertEquals(1, s.rotation.direction)
+        assertEquals(1, s.look.rotation.direction)
     }
 
     @Test
@@ -123,8 +123,8 @@ class MeshDrivenSceneTest {
         s.onParams(ParamValues(rotationDirection = -1))
         s.at(0.0)
         s.run(0.0, 3600.0, 5.0)
-        assertEquals(1, s.rotation.direction)
-        assertTrue(s.rotation.angularVelocity > 0.0)
+        assertEquals(1, s.look.rotation.direction)
+        assertTrue(s.look.rotation.angularVelocity > 0.0)
     }
 
     // Comfort cap: tilt plus wobble at most 20 degrees off level, however large the request.
@@ -150,7 +150,7 @@ class MeshDrivenSceneTest {
         a.onParams(faint.params)
         a.at(0.0)
         a.run(0.0, 600.0)
-        assertEquals(1, a.rotation.direction, "inside the hysteresis band it keeps turning clockwise")
+        assertEquals(1, a.look.rotation.direction, "inside the hysteresis band it keeps turning clockwise")
 
         val clear = pressureMood(-1.0).advance(7 * 3_600_000L / 2)
         assertEquals(0.5, clear.params.directionStrength, 1e-6)
@@ -158,7 +158,7 @@ class MeshDrivenSceneTest {
         b.onParams(clear.params)
         b.at(0.0)
         b.run(0.0, 120.0)
-        assertEquals(-1, b.rotation.direction, "a clear fall turns it counter-clockwise")
+        assertEquals(-1, b.look.rotation.direction, "a clear fall turns it counter-clockwise")
     }
 
     @Test
@@ -168,7 +168,7 @@ class MeshDrivenSceneTest {
         s.at(0.0)
         var worst = 0.0
         s.run(0.0, 3600.0, 2.0) {
-            worst = maxOf(worst, abs(s.rotation.tiltRadians + s.rotation.wobbleRadians))
+            worst = maxOf(worst, abs(s.look.rotation.tiltRadians + s.look.rotation.wobbleRadians))
         }
         assertTrue(worst <= 20.0 * deg + 1e-9, "worst ${worst / deg} degrees")
         assertTrue(worst > 15.0 * deg, "it did lean: ${worst / deg}")
@@ -180,9 +180,9 @@ class MeshDrivenSceneTest {
         s.onParams(driven(tilt = 14.0, wobble = 2.0))
         s.at(0.0)
         s.run(0.0, 1.0)
-        assertTrue(s.rotation.tiltRadians < 0.1 * deg, "after a second ${s.rotation.tiltRadians / deg}")
+        assertTrue(s.look.rotation.tiltRadians < 0.1 * deg, "after a second ${s.look.rotation.tiltRadians / deg}")
         s.run(1.0, 1500.0)
-        assertEquals(14.0 * deg, s.rotation.tiltRadians, 1e-6)
+        assertEquals(14.0 * deg, s.look.rotation.tiltRadians, 1e-6)
     }
 
     // Comfort cap: one turn never faster than 150 s, even under constant packets and an absurd period request.
@@ -197,7 +197,7 @@ class MeshDrivenSceneTest {
             s.onEvent(heard(1, rssi = null), (t * sr).toLong())
             t += 1.0
             s.at(t)
-            fastest = maxOf(fastest, abs(s.rotation.angularVelocity))
+            fastest = maxOf(fastest, abs(s.look.rotation.angularVelocity))
         }
         assertTrue(fastest <= 2 * PI / 150.0 + 1e-12, "fastest $fastest")
         assertTrue(fastest > 2 * PI / 160.0, "it did reach the floor: $fastest")
@@ -213,11 +213,11 @@ class MeshDrivenSceneTest {
         busy.at(0.0)
         quiet.run(0.0, 10.0)
         busy.run(0.0, 10.0)
-        val extra = busy.rotation.yawRadians - quiet.rotation.yawRadians
+        val extra = busy.look.rotation.yawRadians - quiet.look.rotation.yawRadians
         assertTrue(extra in 0.004..0.05, "extra yaw after 10 s $extra")
         quiet.run(10.0, 400.0)
         busy.run(10.0, 400.0)
-        assertEquals(quiet.rotation.angularVelocity, busy.rotation.angularVelocity, 1e-6)
+        assertEquals(quiet.look.rotation.angularVelocity, busy.look.rotation.angularVelocity, 1e-6)
     }
 
     /** Feeds [p] and runs from [from] to [to] seconds so every period scale has settled on it (ten time constants). */
@@ -232,12 +232,12 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         s.run(0.0, 100.0, 0.1)
-        val cloud = s.cloudBreath
+        val cloud = s.look.cloudBreath
         val orb = s.breath(0x1234)
         val dx = s.driftX(7)
         s.onParams(ParamValues(breathPeriodScale = 4.0, driftPeriodScale = 4.0))
         s.at(100.1)
-        assertTrue(abs(s.cloudBreath - cloud) < 0.001, "cloud ${s.cloudBreath - cloud}")
+        assertTrue(abs(s.look.cloudBreath - cloud) < 0.001, "cloud ${s.look.cloudBreath - cloud}")
         assertTrue(abs(s.breath(0x1234) - orb) < 0.01, "orb ${s.breath(0x1234) - orb}")
         assertTrue(abs(s.driftX(7) - dx) < 1e-4, "drift ${s.driftX(7) - dx}")
     }
@@ -247,14 +247,14 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         s.settle(ParamValues(breathPeriodScale = 2.0), 0.0, 150.0)
-        assertEquals(2.0, s.cloudBreathPeriodScale, 1e-4)
-        assertEquals(2.0, s.orbBreathPeriodScale, 1e-4)
-        assertEquals(1.0, s.driftPeriodScale, 1e-9)
-        val start = s.cloudBreath
+        assertEquals(2.0, s.look.cloudBreathPeriodScale, 1e-4)
+        assertEquals(2.0, s.look.orbBreathPeriodScale, 1e-4)
+        assertEquals(1.0, s.look.driftPeriodScale, 1e-9)
+        val start = s.look.cloudBreath
         s.run(150.0, 270.0, 0.5)
-        assertEquals(start, s.cloudBreath, 1e-5)
+        assertEquals(start, s.look.cloudBreath, 1e-5)
         s.run(270.0, 300.0, 0.5)
-        assertTrue(abs(s.cloudBreath - start) > 0.02, "half a period later it is on the other side")
+        assertTrue(abs(s.look.cloudBreath - start) > 0.02, "half a period later it is on the other side")
     }
 
     // Regression: setting the clock straight to the mood's scale snaps the pace; it eases over about ten seconds.
@@ -264,10 +264,10 @@ class MeshDrivenSceneTest {
         s.at(0.0)
         s.onParams(ParamValues(breathPeriodScale = 2.0, anchorPeriodScale = 2.0))
         s.at(1.0)
-        assertTrue(s.cloudBreathPeriodScale in 1.05..1.15, "one second in: ${s.cloudBreathPeriodScale}")
-        assertTrue(s.anchorPeriodScale in 1.05..1.15, "one second in: ${s.anchorPeriodScale}")
+        assertTrue(s.look.cloudBreathPeriodScale in 1.05..1.15, "one second in: ${s.look.cloudBreathPeriodScale}")
+        assertTrue(s.look.anchorPeriodScale in 1.05..1.15, "one second in: ${s.look.anchorPeriodScale}")
         s.run(1.0, 10.0, 0.5)
-        assertEquals(1.0 + (1 - exp(-1.0)), s.cloudBreathPeriodScale, 0.01, "one time constant")
+        assertEquals(1.0 + (1 - exp(-1.0)), s.look.cloudBreathPeriodScale, 0.01, "one time constant")
     }
 
     @Test
@@ -275,16 +275,16 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         s.run(0.0, 50.0, 0.1)
-        val before = s.anchorBreath
+        val before = s.look.anchorBreath
         s.onParams(ParamValues(anchorPeriodScale = 3.0))
         s.at(50.1)
-        assertTrue(abs(s.anchorBreath - before) < 0.05, "anchor ${s.anchorBreath - before}")
+        assertTrue(abs(s.look.anchorBreath - before) < 0.05, "anchor ${s.look.anchorBreath - before}")
         s.run(50.1, 200.0, 0.1)
-        val now = s.anchorBreath
+        val now = s.look.anchorBreath
         s.run(200.0, 208.0, 0.1)
-        assertTrue(abs(s.anchorBreath - now) > 0.05, "a third of a 24 s cycle on it has moved: ${s.anchorBreath - now}")
+        assertTrue(abs(s.look.anchorBreath - now) > 0.05, "a third of a 24 s cycle on it has moved: ${s.look.anchorBreath - now}")
         s.run(208.0, 224.0, 0.1)
-        assertEquals(now, s.anchorBreath, 1e-4, "the linked 8 s cycle at scale 3 takes 24 s")
+        assertEquals(now, s.look.anchorBreath, 1e-4, "the linked 8 s cycle at scale 3 takes 24 s")
     }
 
     @Test
@@ -292,10 +292,10 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         s.settle(ParamValues.NEUTRAL, 0.0)
-        assertEquals(1.0, s.cloudBreathPeriodScale)
-        assertEquals(1.0, s.orbBreathPeriodScale)
-        assertEquals(1.0, s.driftPeriodScale)
-        assertEquals(1.0, s.anchorPeriodScale)
+        assertEquals(1.0, s.look.cloudBreathPeriodScale)
+        assertEquals(1.0, s.look.orbBreathPeriodScale)
+        assertEquals(1.0, s.look.driftPeriodScale)
+        assertEquals(1.0, s.look.anchorPeriodScale)
     }
 
     // A bad reading must never stop a clock or run it away: the scale stays inside 0.25..4.
@@ -304,12 +304,12 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         s.settle(ParamValues(breathPeriodScale = 100.0, driftPeriodScale = 0.0, anchorPeriodScale = 100.0), 0.0, 300.0)
-        assertEquals(PhaseClock.MAX_SCALE, s.cloudBreathPeriodScale)
-        assertEquals(PhaseClock.MIN_SCALE, s.driftPeriodScale)
-        assertEquals(PhaseClock.MAX_SCALE, s.anchorPeriodScale)
+        assertEquals(PhaseClock.MAX_SCALE, s.look.cloudBreathPeriodScale)
+        assertEquals(PhaseClock.MIN_SCALE, s.look.driftPeriodScale)
+        assertEquals(PhaseClock.MAX_SCALE, s.look.anchorPeriodScale)
         s.settle(ParamValues(breathPeriodScale = Double.NaN, anchorPeriodScale = Double.NaN), 300.0)
-        assertTrue(s.cloudBreathPeriodScale.isFinite() && s.anchorPeriodScale.isFinite())
-        assertTrue(s.cloudBreath.isFinite() && s.anchorBreath.isFinite())
+        assertTrue(s.look.cloudBreathPeriodScale.isFinite() && s.look.anchorPeriodScale.isFinite())
+        assertTrue(s.look.cloudBreath.isFinite() && s.look.anchorBreath.isFinite())
     }
 
     // The cloud breath is 1 plus or minus 0.03 over 60 s and the drift at most 0.012 (the design); neither may leave that.
@@ -318,9 +318,9 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.at(0.0)
         val first = ArrayList<Double>()
-        s.run(0.0, 60.0, 0.5) { first += s.cloudBreath }
+        s.run(0.0, 60.0, 0.5) { first += s.look.cloudBreath }
         val second = ArrayList<Double>()
-        s.run(60.0, 120.0, 0.5) { second += s.cloudBreath }
+        s.run(60.0, 120.0, 0.5) { second += s.look.cloudBreath }
         for (i in first.indices) assertEquals(first[i], second[i], 1e-9, "sample $i")
         assertTrue(first.all { it in 0.97 - 1e-9..1.03 + 1e-9 })
         assertTrue(first.max() > 1.029 && first.min() < 0.971, "it uses the full range")
@@ -480,8 +480,8 @@ class MeshDrivenSceneTest {
         s.onParams(ParamValues(rotationPeriodSeconds = Double.NaN, tiltDegrees = Double.NaN, wobbleDegrees = Double.POSITIVE_INFINITY))
         s.at(0.0)
         s.run(0.0, 100.0)
-        assertTrue(s.rotation.yawRadians.isFinite() && s.rotation.angularVelocity.isFinite())
-        assertTrue((s.rotation.tiltRadians + s.rotation.wobbleRadians).isFinite())
+        assertTrue(s.look.rotation.yawRadians.isFinite() && s.look.rotation.angularVelocity.isFinite())
+        assertTrue((s.look.rotation.tiltRadians + s.look.rotation.wobbleRadians).isFinite())
     }
 
     private fun encrypted(node: Long) = MeshEvent.PacketHeard(node, PacketKind.Encrypted, 5f, -80, 0, true, 0)

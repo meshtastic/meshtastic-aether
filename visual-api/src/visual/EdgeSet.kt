@@ -66,7 +66,7 @@ internal class EdgeSet(private val sampleRate: Int) {
 }
 
 /** How strongly an edge shows and pulls, from the SNR its hearing was received at. */
-internal object EdgeLook {
+object EdgeLook {
     /** The SNR in dB that reads as the faintest hearing, near LoRa's decoding floor. */
     const val SNR_FLOOR_DB = -20.0
 

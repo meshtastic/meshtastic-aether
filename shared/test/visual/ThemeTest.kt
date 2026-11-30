@@ -1,6 +1,7 @@
 package org.meshtastic.aether.visual
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import org.meshtastic.aether.HINT_ALPHA
 import org.meshtastic.aether.STATUS_ALPHA
@@ -21,6 +22,21 @@ class ThemeTest {
         assertEquals(Color(0xFF1A1B26), s.surface)
         assertEquals(Color(0xFFFFB4AB), s.error)
         assertEquals(Color(0xFFECEDF3), s.onSurface)
+    }
+
+    // visual-ambient's tests draw with these colors as the default level; they must stay the level the app starts at.
+    @Test
+    fun `the default level is the key level the ambient tests draw with`() {
+        val l = Brightness.light(Brightness.DEFAULT)
+        assertEquals(Color(0xFF1A1B26), Color(l.backgroundTop))
+        assertEquals(Color(0xFF0F1017), Color(l.backgroundBottom))
+        assertEquals(Color(0xFFECEDF3), Color(l.haze))
+        assertEquals(Color(0xFFB8BAC8), Color(l.edge))
+        assertEquals(Color(0xFF67EA94), Color(l.anchor))
+        assertEquals(Color(0xFFECEDF3), Color(l.text))
+        assertEquals(0.65, l.dimFloor)
+        assertEquals(false, l.keepBlack)
+        assertEquals(1.0, l.gain)
     }
 
     // Regression: a 24 h cosine left 0.65 at 21:00 and 0.53 at 05:00, so evenings read as night.
@@ -65,8 +81,8 @@ class ThemeTest {
 
     @Test
     fun `the true-black level has a black bottom and the top a brighter field than the default`() {
-        assertEquals(Color(0xFF000000), Brightness.light(Brightness.BLACK_UNTIL).backgroundBottom)
-        assertTrue(Brightness.light(1f).backgroundTop.toRgb().relativeLuminance > Brightness.light(Brightness.DEFAULT).backgroundTop.toRgb().relativeLuminance)
+        assertEquals(Color(0xFF000000), Color(Brightness.light(Brightness.BLACK_UNTIL).backgroundBottom))
+        assertTrue(Color(Brightness.light(1f).backgroundTop).toRgb().relativeLuminance > Color(Brightness.light(Brightness.DEFAULT).backgroundTop).toRgb().relativeLuminance)
     }
 
     // Design standards 9: text and the accent must reach 4.5:1 on the background they sit on.
@@ -74,9 +90,9 @@ class ThemeTest {
     fun `text and anchor contrast with every background at every level`() {
         for (c in everyStop()) {
             val p = Brightness.light(c)
-            for (bg in listOf(p.backgroundTop, p.backgroundBottom)) {
-                assertTrue(contrastRatio(p.text.toRgb(), bg.toRgb()) >= 4.5, "$c text")
-                assertTrue(contrastRatio(p.anchor.toRgb(), bg.toRgb()) >= 4.5, "$c anchor")
+            for (bg in listOf(Color(p.backgroundTop), Color(p.backgroundBottom))) {
+                assertTrue(contrastRatio(Color(p.text).toRgb(), bg.toRgb()) >= 4.5, "$c text")
+                assertTrue(contrastRatio(Color(p.anchor).toRgb(), bg.toRgb()) >= 4.5, "$c anchor")
             }
         }
     }
@@ -87,23 +103,13 @@ class ThemeTest {
     fun `the scene status line and hint keep text contrast at their alpha on every background`() {
         for (c in everyStop()) {
             val p = Brightness.light(c)
-            for (bg in listOf(p.backgroundTop, p.backgroundBottom)) {
+            for (bg in listOf(Color(p.backgroundTop), Color(p.backgroundBottom))) {
                 for (alpha in listOf(STATUS_ALPHA, HINT_ALPHA)) {
-                    val text = p.text.copy(alpha = alpha).compositeOver(bg)
+                    val text = Color(p.text).copy(alpha = alpha).compositeOver(bg)
                     assertTrue(contrastRatio(text.toRgb(), bg.toRgb()) >= 4.5, "$c text at $alpha")
                 }
             }
         }
-    }
-
-    // Regression: a hard 2 dp ring at 0.45 to 0.70 read as a cursor.
-    @Test
-    fun `the anchor ring stays between a quarter and four tenths and breathes upward`() {
-        assertEquals(0.25f, anchorRingAlpha(0f), 1e-6f)
-        assertEquals(0.4f, anchorRingAlpha(1f), 1e-6f)
-        assertTrue(anchorRingAlpha(0.5f) > anchorRingAlpha(0.2f))
-        assertTrue(anchorFillAlpha(1f) < anchorRingAlpha(0f), "the fill is softer than the stroke")
-        assertTrue(anchorFillAlpha(0f) > 0f)
     }
 
     // Regression: a halo sprite with a hard rim or a bright rim shows as a disc instead of a glow.
@@ -132,11 +138,11 @@ class ThemeTest {
     // Regression: a hue shift must rotate the hue without changing brightness; zero saturation gives grey.
     @Test
     fun `shifting hue by 120 degrees moves red to green and zero saturation is grey`() {
-        val g = shiftColor(Color(1f, 0f, 0f), 120.0, 1.0, 1.0)
+        val g = Color(shiftColor(Color(1f, 0f, 0f).toArgb(), 120.0, 1.0, 1.0))
         assertEquals(0f, g.red, 1e-5f)
         assertEquals(1f, g.green, 1e-5f)
         assertEquals(0f, g.blue, 1e-5f)
-        val grey = shiftColor(Color(0.2f, 0.4f, 0.8f), 0.0, 0.0, 1.0)
+        val grey = Color(shiftColor(Color(0.2f, 0.4f, 0.8f).toArgb(), 0.0, 0.0, 1.0))
         assertEquals(grey.red, grey.green, 1e-5f)
         assertEquals(grey.green, grey.blue, 1e-5f)
         assertEquals(0.8f, grey.red, 1e-5f)

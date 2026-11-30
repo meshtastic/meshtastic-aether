@@ -5,17 +5,14 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mood.ParamValues
-import org.meshtastic.aether.mood.RotationState
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
-import org.meshtastic.aether.music.Voice
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -23,11 +20,19 @@ import kotlin.math.sqrt
 private const val RSSI_SMOOTHING = 0.3
 
 /** One node the scene knows: what the mesh has told us about it. Where and how it is drawn is the visual's own. */
-class Orb internal constructor(val node: Long, var name: String?, internal var position: GeoPoint?) {
-    internal var lastActiveFrame = NEVER
-    internal var seenFrame = 0L
-    internal var notePulseFrame = NEVER
-    internal var notePulseStrength = 0f
+class Orb(val node: Long, var name: String?, position: GeoPoint?) {
+    /** Where the node reported itself, when it has. */
+    var position: GeoPoint? = position
+        internal set
+
+    var lastActiveFrame = NEVER
+        internal set
+    var seenFrame = 0L
+        internal set
+    var notePulseFrame = NEVER
+        internal set
+    var notePulseStrength = 0f
+        internal set
 
     /** Device role and hardware names from the last [MeshEvent.NodeSeen] that carried them. */
     var role: String? = null
@@ -48,11 +53,11 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
         internal set
 
     /** Bumps whenever a fact a visual derives its look from changes: the role, hardware or health. */
-    internal var factsVersion = 0
+    var factsVersion = 0
         private set
 
     /** The visual's own state for this node, which only that visual reads or writes. */
-    internal var visualState: Any? = null
+    var visualState: Any? = null
 
     /** Takes the name, place, role and hardware a [MeshEvent.NodeSeen] carries. */
     internal fun see(e: MeshEvent.NodeSeen) {
@@ -77,17 +82,17 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
     }
 
     /** Folds a packet's RSSI into the smoothed [rssi]. */
-    internal fun hear(rssiDbm: Int) {
+    fun hear(rssiDbm: Int) {
         rssi = rssi?.let { prev -> prev + (rssiDbm - prev) * RSSI_SMOOTHING } ?: rssiDbm.toDouble()
     }
 
     companion object {
-        internal const val NEVER = Long.MIN_VALUE
+        const val NEVER = Long.MIN_VALUE
     }
 }
 
 /** The attributes of a heard packet that shape its ripple; each is neutral when absent. */
-internal data class PacketTraits(
+data class PacketTraits(
     val viaMqtt: Boolean = false,
     val payloadBytes: Int? = null,
     val channel: Int? = null,
@@ -101,7 +106,7 @@ internal data class PacketTraits(
  * A ring from an orb. [echo] 0 is the packet itself, 1.. are the hop echoes, fainter and later. The packet's own
  * [traits] are kept as heard; [RippleLook] turns them into drawing values, each neutral when absent.
  */
-class Ripple internal constructor(
+class Ripple(
     val node: Long,
     val startFrame: Long,
     val kind: PacketKind,
@@ -115,13 +120,13 @@ class Ripple internal constructor(
 }
 
 /** Our own node: fixed at the scene centre, never an orb, and never named on screen. */
-class Anchor internal constructor(val node: Long) {
+class Anchor(val node: Long) {
     val x = 0.0
     val y = 0.0
 }
 
 /** A pulse travelling along one leg: orb [fromNode] to orb [toNode], or to the anchor when [toNode] is null. */
-class Pulse internal constructor(
+class Pulse(
     val fromNode: Long,
     val toNode: Long?,
     val startFrame: Long,
@@ -135,7 +140,7 @@ class Pulse internal constructor(
  * A faint line between two nodes that heard each other, fading unless heard again. [weight] is how clearly, from the
  * SNR, [EdgeLook.MIN_WEIGHT]..1: it scales the line's light and its pull.
  */
-class Edge internal constructor(val a: Long, val b: Long, internal var refreshedFrame: Long, weight: Double = 1.0) {
+class Edge(val a: Long, val b: Long, internal var refreshedFrame: Long, weight: Double = 1.0) {
     var weight = weight
         internal set
 }
@@ -155,9 +160,10 @@ private class Pending(
  * The scene as pure state on the audio clock: nothing here reads a wall clock or a canvas. The caller feeds events
  * with the frame their note will sound at ([onEvent]) and calls [update] with the sink's playback frame; a ripple
  * exists only once that frame has been reached, so sight and sound agree. What the scene looks like at that frame
- * (glow, breath, drift, progress) is read through the functions in `SceneReadouts.kt`.
+ * (glow, breath, drift, progress) is read through the functions in `SceneReadouts.kt`, and [chosen] is the visual that
+ * lays it out, moves it and draws it.
  */
-class SceneModel(internal val sampleRate: Int) {
+class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
     /** Which render loop is timed, and its frames; a spatial view hands its own loop back through [FrameTiming.end]. */
     val frameTiming = FrameTiming()
 
@@ -174,11 +180,10 @@ class SceneModel(internal val sampleRate: Int) {
 
     private val roster = OrbRoster()
 
-    /** The ambient look's per-node state; it moves into the visual once visuals are modules. */
-    internal val look = AmbientLook()
+    /** How the scene looks: the visual's own state, which it steps, lays out and draws from these facts. */
+    val visual: VisualInstance = chosen.create()
     internal val edgeSet = EdgeSet(sampleRate)
     private val pulseQueue = PulseQueue(sampleRate)
-    private val turning = SceneRotation()
 
     /** Our own node's position when known; else the layout centres on the centroid of positioned nodes. */
     var origin: GeoPoint? = null
@@ -206,57 +211,12 @@ class SceneModel(internal val sampleRate: Int) {
      */
     var linked: Boolean = true
 
-    /** 1.0 fully colored, easing toward [UNLINKED_SATURATION] while not [linked]. */
-    var saturation = 1.0
-        private set
-
-    /** Degrees the background hue is shifted by the sounding key and brightness, easing slowly toward its target. */
-    var hueShift = 0.0
-        private set
-
-    /** The pad layer's level 0..1, eased; it breathes the field. */
-    var padLevel = 0.0
-        private set
-
-    private var hueTarget = 0.0
-    private var padTarget = 0.0
-
     /** The mesh-driven parameters the scene is easing toward; the engine sets them with [onParams]. */
     var params: ParamValues = ParamValues.NEUTRAL
         private set
 
-    /** The integrated rotation as of the last [update]: yaw is the unwrapped angle, pitch is tilt plus wobble. */
-    val rotation: RotationState get() = turning.rotation
-
-    /** The eased pull of the rings, 0..1. */
-    internal val gravity: Double get() = turning.gravity
-
     /** The mean altitude of the nodes that report one, as of the last relayout; see [OrbRoster.meanAltitude]. */
-    internal val meanAltitude: Int? get() = roster.meanAltitude
-
-    // The background gradient sways around the centre, faster with a rougher texture; the rate eases and the phase
-    // integrates, so a texture change bends the motion and never jumps it.
-    private var swayRate = NEUTRAL_SWAY_MOVE
-    private var swayTarget = NEUTRAL_SWAY_MOVE
-    private var swayPhase = 0.0
-
-    /** The gradient's horizontal sway, -[SWAY_WIDTH]..[SWAY_WIDTH] of the screen width. */
-    val sway: Double get() = sin(swayPhase) * SWAY_WIDTH
-
-    private val clocks = SceneClocks()
-    internal val driftClock: PhaseClock get() = clocks.drift
-    internal val orbBreathClock: PhaseClock get() = clocks.orbBreath
-
-    /**
-     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath, easing toward the mood's
-     * ([ParamValues.breathPeriodScale], [ParamValues.driftPeriodScale]); 1.0 is neutral. A change never jumps a phase.
-     */
-    val cloudBreathPeriodScale: Double get() = clocks.cloud.scale
-    val driftPeriodScale: Double get() = clocks.drift.scale
-    val orbBreathPeriodScale: Double get() = clocks.orbBreath.scale
-
-    /** Anchor ring breath period scale, easing toward [ParamValues.anchorPeriodScale]; it multiplies both periods. */
-    val anchorPeriodScale: Double get() = clocks.anchorScale
+    val meanAltitude: Int? get() = roster.meanAltitude
 
     private val pending = ArrayList<Pending>()
     private val active = ArrayList<Ripple>()
@@ -264,7 +224,7 @@ class SceneModel(internal val sampleRate: Int) {
     private var warming = false
 
     /** The playback frame of the last [update]. */
-    internal var lastFrame = 0L
+    var lastFrame = 0L
         private set
 
     /**
@@ -324,18 +284,8 @@ class SceneModel(internal val sampleRate: Int) {
         params = p
     }
 
-    /**
-     * Shifts the background hue toward the texture's key and brightness and the field's breathing toward its pad
-     * level.
-     */
-    fun onTexture(texture: Texture) {
-        val octaves = if (texture.rootHz > 0.0) ln(texture.rootHz / MIDDLE_C_HZ) / ln(2.0) else 0.0
-        val pitchClass = (octaves * SEMITONES_PER_OCTAVE).mod(SEMITONES_PER_OCTAVE)
-        hueTarget = HUE_SPAN * sin(2 * PI * pitchClass / SEMITONES_PER_OCTAVE) +
-            (texture.brightness - NEUTRAL_BRIGHTNESS) * BRIGHTNESS_HUE
-        padTarget = (texture.layerLevels[Voice.Pad] ?: 0f).toDouble().coerceIn(0.0, 1.0)
-        swayTarget = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (texture.detune + texture.noise)
-    }
+    /** Hands [texture] to the visual, which may follow its key, brightness and layer levels. */
+    fun onTexture(texture: Texture) = visual.onTexture(texture)
 
     private fun enqueue(e: MeshEvent.PacketHeard, dueFrame: Long) {
         if (e.limited) {
@@ -375,16 +325,7 @@ class SceneModel(internal val sampleRate: Int) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
         hazeShare.decay(dtSeconds)
-        hueShift += (hueTarget - hueShift) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
-        padLevel += (padTarget - padLevel) * (1 - exp(-dtSeconds / PAD_TAU_SECONDS))
-        swayRate += (swayTarget - swayRate) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
-        swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(2 * PI)
-        val satTarget = if (linked) 1.0 else UNLINKED_SATURATION
-        saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
-        clocks.step(dtSeconds, params, linked)
-        turning.step(dtSeconds, params)
-        turning.easeGravity(dtSeconds, params.gravity)
-        look.step(this, dtSeconds)
+        visual.step(this, dtSeconds)
 
         var i = 0
         while (i < pending.size) {
@@ -414,30 +355,18 @@ class SceneModel(internal val sampleRate: Int) {
         edgeSet.expire(playbackFrame)
         if (roster.dirty) {
             roster.relayout(origin)
-            look.relayout(roster.orbs, origin, aspect)
+            visual.onLayout(this)
         }
     }
 
     private fun spawn(p: Pending) {
         hazeShare.count(p.echo, p.kind)
         if (p.kind == PacketKind.Encrypted) return
-        roster.orb(p.node)?.let {
-            it.lastActiveFrame = p.dueFrame
-            if (p.echo == 0) look.kick(it, p.strength)
-        }
-        if (p.echo == 0) turning.kick()
+        roster.orb(p.node)?.lastActiveFrame = p.dueFrame
+        if (p.echo == 0) visual.onPacket(this, p.node, p.strength)
         active += Ripple(p.node, p.dueFrame, p.kind, p.strength, p.echo, p.traits)
         if (active.size > MAX_RIPPLES) active.removeAt(0)
     }
-
-    /**
-     * Multiplier near 1.0 for every coordinate of the cloud: 3 percent over a minute, from its own phase accumulator.
-     */
-    val cloudBreath: Double
-        get() = CloudMotion.breathing(2 * PI * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
-
-    /** The anchor ring's breath 0..1: a calm 8 s cycle while linked, a slower, longer one while not. */
-    val anchorBreath: Double get() = (1 + sin(clocks.anchorPhase)) / 2
 
     companion object {
         const val RIPPLE_LIFE_SECONDS = 6.0
@@ -453,10 +382,6 @@ class SceneModel(internal val sampleRate: Int) {
 
         /** Each packet adds this much (of 1.0) to the rotation impulse, which decays over ten seconds. */
         const val PACKET_IMPULSE = 0.2
-        internal const val DEPTH_EASE_SECONDS = 5.0
-
-        /** Time constant of an orb gliding to a new laid-out place when another node joins or leaves. */
-        internal const val RELAYOUT_GLIDE_SECONDS = 2.5
 
         /** A hop echo's ripple is this fraction of the packet's strength. */
         private const val ECHO_STRENGTH = 0.5f
@@ -472,25 +397,6 @@ class SceneModel(internal val sampleRate: Int) {
 
         /** The least [nightDim] returns, from 00:00 to 05:00. */
         const val NIGHT_DIM_MIN = 0.65
-
-        private const val UNLINKED_SATURATION = 0.2
-        private const val SATURATION_TAU_SECONDS = 3.0
-        private const val HUE_TAU_SECONDS = 40.0
-
-        /** Sway speed: [SWAY_RATE] times [SWAY_MOVE] plus [SWAY_MOVE_PER_TEXTURE] per unit of detune and noise. */
-        const val SWAY_WIDTH = 0.15
-        private const val SWAY_RATE = 0.021
-        private const val SWAY_MOVE = 0.4
-        private const val SWAY_MOVE_PER_TEXTURE = 1.2
-
-        /** The move at the synth's neutral texture (detune 0.2, noise 0.1), before the first texture arrives. */
-        private const val NEUTRAL_SWAY_MOVE = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (0.2 + 0.1)
-        private const val PAD_TAU_SECONDS = 6.0
-        private const val HUE_SPAN = 24.0
-        private const val BRIGHTNESS_HUE = 20.0
-        private const val NEUTRAL_BRIGHTNESS = 0.5
-        private const val MIDDLE_C_HZ = 261.6255653005986
-        private const val SEMITONES_PER_OCTAVE = 12.0
 
         private const val NOON_MINUTE = 12 * 60
         private const val MIN_ASPECT = 0.25
@@ -591,7 +497,7 @@ class SceneModel(internal val sampleRate: Int) {
         /** Bits of a uniform double in 0..1: the top 53 of a 64-bit hash, as `Rng.nextDouble` takes them. */
         private const val UNIT_BITS = 53
 
-        internal fun unit(bits: Long): Double = (bits ushr (Long.SIZE_BITS - UNIT_BITS)) * (1.0 / (1L shl UNIT_BITS))
+        fun unit(bits: Long): Double = (bits ushr (Long.SIZE_BITS - UNIT_BITS)) * (1.0 / (1L shl UNIT_BITS))
     }
 }
 

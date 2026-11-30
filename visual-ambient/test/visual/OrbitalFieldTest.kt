@@ -17,7 +17,7 @@ class OrbitalFieldTest {
     private fun orb(node: Long, x: Double, y: Double, rssi: Double? = null) = Orb(node, null, null).also {
         it.x = x
         it.y = y
-        it.rssi = rssi
+        rssi?.let { r -> it.hear(r.toInt()) }
     }
 
     private fun step(orbs: List<Orb>, edges: List<Edge> = emptyList(), fade: Double = 1.0, dir: Int = 1, gravity: Double = 0.5, dtSeconds: Double = dt) {
