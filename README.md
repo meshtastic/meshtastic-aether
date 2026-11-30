@@ -43,9 +43,9 @@ The connect screen, with the settings cog at the top right, and Settings on a wi
 
 ## Get Aether
 
-Listen in a browser at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org), or download a build for desktop or Android from [Releases](https://github.com/meshtastic/meshtastic-aether/releases). [Install Aether](docs/install.md) covers every target, Android TV, and running from source.
-
-The documentation is also published as a site at [meshtastic.github.io/meshtastic-aether](https://meshtastic.github.io/meshtastic-aether/).
+- In a browser: [aether.meshtastic.org](https://aether.meshtastic.org) plays the latest release, and [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org) the latest snapshot from `main`.
+- Desktop and Android: download a build from [Releases](https://github.com/meshtastic/meshtastic-aether/releases).
+- Documentation: [meshtastic.github.io/meshtastic-aether](https://meshtastic.github.io/meshtastic-aether/), the same pages as [`docs/`](docs/). [Install Aether](docs/install.md) covers every target, Android TV, and running from source.
 
 ## Design and branding
 
