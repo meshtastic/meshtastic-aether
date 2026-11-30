@@ -161,10 +161,9 @@ internal fun Running(
 @Composable
 private fun rememberControls(engine: AmbientEngine, settings: Settings): Controls {
     val controls = remember(engine) {
-        val listed = Genres.listedHere
         val playing = Genres.byId(engine.status.genreId) ?: Genres.default
         val drawn = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings.visual)
-        Controls(settings.volume, settings.headphones, playing, listed, drawn, Visuals.listed)
+        Controls(settings.volume, settings.headphones, playing, Genres.all, drawn, Visuals.listed)
             .also { it.muted = settings.muted }
     }
     LaunchedEffect(controls, engine) {
