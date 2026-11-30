@@ -2,16 +2,17 @@ package org.meshtastic.aether.synth
 
 /**
  * What sets one step-sequenced genre's sound apart in [StepSynth]: the room, the echo, the pump and the few voice
- * settings that differ between genres. Delay times are fixed, set for the middle of the genre's tempo range.
+ * settings that differ between genres. Echo times follow [ControlEvent.SetTempo] in beats, starting at [neutralBpm].
  */
 data class StepTuning(
     val voiceSeed: Int,
+    val neutralBpm: Double,
     val minRt60: Double,
     val maxRt60: Double,
     val reverbInputGain: Float,
     val wetGain: Float,
-    val delayLeftSeconds: Double,
-    val delayRightSeconds: Double,
+    val delayLeftBeats: Double,
+    val delayRightBeats: Double,
     val delayLpHz: Double,
     val delayFeedbackBase: Float,
     val delayFeedbackSpan: Float,
@@ -30,7 +31,11 @@ data class StepTuning(
     val acidEnvDecaySec: Double,
     val acidQFloor: Float,
     val acidQRange: Float,
+    val acidDrive: Float = 1.4f,
     val padDetuneCents: Double,
     val padCutoffHz: Double,
     val padCutoffSpanHz: Double,
+    val padGain: Float = 0.3f,
+    /** Warm filtered vinyl/tape floor scaled by `texture.noise`; zero leaves the bus clean. */
+    val noiseGain: Float = 0f,
 )

@@ -180,7 +180,7 @@ internal class TranceEmitter(private val nodes: NodeRegistry) {
         val bright = ARP_BRIGHT_FLOOR + ARP_BRIGHT_SPAN * a.energy
         notes += NoteEvent(
             s.at, a.voice, hz(a.voice, s, a.role, a.octave), vel, nodes.panOf(a.node), sendFor(a.voice),
-            gate(s, gateSteps(a.voice)), bright, a.node,
+            gate(s, gateSteps(a.voice)), bright, a.node, nodes.azimuthOf(a.node),
         )
     }
 
