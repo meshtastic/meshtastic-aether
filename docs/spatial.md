@@ -20,7 +20,9 @@ A phone's web AR session has the same brightness slider and blackout over the ca
 
 ## On a headset
 
-On an Android XR headset the same bar hangs on its own panel a little below your gaze. Its brightness slider sets how much of the room shows through: 0, the default, is the dark field the glows are drawn for. A headset's WebXR view has no bar.
+On an Android XR headset the same bar hangs on its own panel a little below your gaze. Its brightness slider sets how much of the room shows through: 0, the default, is the dark field the glows are drawn for.
+
+The music plays as a sound field fixed in the room, turned with the cloud, so a node with a position keeps sounding from where it hangs as you turn your head. With Settings > Speakers at 5.1 or 7.1 those nodes sound from all around you; in stereo the music stays in front, toward north. A headset's WebXR view has no bar.
 
 ## Busy meshes
 

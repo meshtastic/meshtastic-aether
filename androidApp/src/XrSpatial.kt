@@ -9,6 +9,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlin.math.atan2
 import kotlin.math.hypot
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
@@ -32,15 +33,20 @@ import androidx.xr.scenecore.MeshEntity
 import androidx.xr.scenecore.MeshSubsetTopology
 import androidx.xr.scenecore.PanelEntity
 import androidx.xr.scenecore.Space
+import androidx.xr.scenecore.SoundFieldAttributes
+import androidx.xr.scenecore.SpatialAudioTrackBuilder
 import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.SpatialEnvironment
 import androidx.xr.scenecore.SpatialEnvironment.SpatialEnvironmentPreference
+import androidx.xr.scenecore.SpatializerConstants
 import androidx.xr.scenecore.VertexAttribute
 import androidx.xr.scenecore.VertexAttributeType
 import androidx.xr.scenecore.VertexLayout
 import androidx.xr.scenecore.scene
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import org.meshtastic.aether.audio.AndroidAudioRoute
+import org.meshtastic.aether.audio.SoundField
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.ui.SpatialHudPanel
 import org.meshtastic.aether.ui.ViewLight
@@ -261,8 +267,10 @@ internal class XrSpatial(
             if (!tracked) Log.w(TAG, "head not tracked; placing the view at the last pose")
             wasFull = true
             session.scene.mainPanelEntity.setEnabled(false)
-            root.setPose(rootPose())
+            val pose = rootPose()
+            root.setPose(pose)
             root.setEnabled(true)
+            playSoundField(pose)
             showBar(current)
             // No skybox or geometry is a dark void: the glows are alpha blended, so they only read on a dark field.
             session.scene.spatialEnvironment.preferredSpatialEnvironment = SpatialEnvironmentPreference(null, null)
@@ -281,6 +289,7 @@ internal class XrSpatial(
     /** Hides the cloud and restores the environment; [backToHome] when the view ended with the app still in Full Space. */
     private fun exit(ended: SpatialSource, backToHome: Boolean) {
         Choreographer.getInstance().removeFrameCallback(this)
+        AndroidAudioRoute.soundField = null
         source = null
         ended.close()
         disposeBar()
@@ -325,6 +334,23 @@ internal class XrSpatial(
         disposeBar()
         barView = view
         bar = PanelEntity.create(session, view, pixels, "aether-bar", Pose(at), root)
+    }
+
+    /**
+     * Plays the music as a world-locked first-order ambisonic field turned with the cloud, so each node's sound stays
+     * where the node is as the head turns. The sink encodes its speakers' mix, whatever Settings > Speakers chose.
+     */
+    private fun playSoundField(pose: Pose) {
+        val q = pose.rotation
+        // The root turns only about +y, so its yaw is 2 atan2(y, w).
+        val yaw = 2.0 * atan2(q.y.toDouble(), q.w.toDouble())
+        AndroidAudioRoute.soundField = SoundField(yaw) { builder ->
+            SpatialAudioTrackBuilder.setSoundFieldAttributes(
+                session,
+                builder,
+                SoundFieldAttributes(SpatializerConstants.AmbisonicsOrder.FIRST_ORDER),
+            )
+        }
     }
 
     /** Under the viewer's head at floor height, turned so the frame's -z (north) is where they face now. */
