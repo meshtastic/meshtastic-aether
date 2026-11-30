@@ -260,6 +260,12 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
      */
     var linked: Boolean = true
 
+    /**
+     * Whether to keep motion down, from [ReducedMotion]; the engine sets it. Ripples then fade in place
+     * ([spread]) and the cloud turns at half speed ([turnScale]).
+     */
+    var reducedMotion: Boolean = false
+
     /** The mesh-driven parameters the scene is easing toward; the engine sets them with [onParams]. */
     var params: ParamValues = ParamValues.NEUTRAL
         private set
