@@ -1,6 +1,7 @@
 package org.meshtastic.aether.visual
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
 import org.meshtastic.aether.HINT_ALPHA
 import org.meshtastic.aether.STATUS_ALPHA
@@ -132,11 +133,11 @@ class ThemeTest {
     // Regression: a hue shift must rotate the hue without changing brightness; zero saturation gives grey.
     @Test
     fun `shifting hue by 120 degrees moves red to green and zero saturation is grey`() {
-        val g = shiftColor(Color(1f, 0f, 0f), 120.0, 1.0, 1.0)
+        val g = Color(shiftColor(Color(1f, 0f, 0f).toArgb(), 120.0, 1.0, 1.0))
         assertEquals(0f, g.red, 1e-5f)
         assertEquals(1f, g.green, 1e-5f)
         assertEquals(0f, g.blue, 1e-5f)
-        val grey = shiftColor(Color(0.2f, 0.4f, 0.8f), 0.0, 0.0, 1.0)
+        val grey = Color(shiftColor(Color(0.2f, 0.4f, 0.8f).toArgb(), 0.0, 0.0, 1.0))
         assertEquals(grey.red, grey.green, 1e-5f)
         assertEquals(grey.green, grey.blue, 1e-5f)
         assertEquals(0.8f, grey.red, 1e-5f)

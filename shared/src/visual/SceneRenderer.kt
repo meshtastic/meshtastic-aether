@@ -76,8 +76,6 @@ private const val FULL_CIRCLE_DEG = 360f
 /** The low-resolution soft sprites are drawn at this fraction of the frame's width and height, then scaled back up. */
 private const val HALO_LAYER_SCALE = 4f
 
-private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
-
 private const val SPRITE = DisplayList.SPRITE_STRIDE
 private const val LINE = DisplayList.LINE_STRIDE
 private const val RING = DisplayList.RING_STRIDE
@@ -325,16 +323,3 @@ private fun offLayer(x: Float, y: Float, r: Float, size: IntSize): Boolean =
 
 private const val HALO_MIN_DETAIL_PX = 0.5f
 private const val HALO_FULL_DETAIL_PX = 1f
-
-/** [c] pulled toward a cool blue by [mix] 0..1. */
-internal fun cool(c: Color, mix: Float): Color =
-    if (mix <= 0f) {
-        c
-    } else {
-        Color(
-            c.red + (COOL_TINT.red - c.red) * mix,
-            c.green + (COOL_TINT.green - c.green) * mix,
-            c.blue + (COOL_TINT.blue - c.blue) * mix,
-            c.alpha,
-        )
-    }

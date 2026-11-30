@@ -1,16 +1,15 @@
 package org.meshtastic.aether.visual
 
-import androidx.compose.ui.graphics.Color
-
 /**
  * How one orb looks this frame, in units of the cloud's radius: the one place the screen renderer and the spatial
  * frame (headset and phone AR) work it out, so a change to the look reaches both. Filled in place, so a frame
  * allocates nothing.
  */
 internal class OrbLook {
-    var color = Color.White
+    /** The core's and the halo's colors as ARGB. */
+    var color = WHITE
         private set
-    var haloColor = Color.White
+    var haloColor = WHITE
         private set
 
     /** The halo sprite's radius before the renderer's own scale. */
@@ -48,5 +47,9 @@ internal class OrbLook {
         coreScale = breath * st.coreSize.toFloat()
         coreAlpha = (CloudMotion.shadeAlpha(orbCoreAlpha(g), depthT) * st.coreAlpha.toFloat() * lift)
             .coerceAtMost(ORB_ALPHA_CAP)
+    }
+
+    private companion object {
+        const val WHITE = 0xFFFFFFFF.toInt()
     }
 }

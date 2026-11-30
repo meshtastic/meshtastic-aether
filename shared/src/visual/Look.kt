@@ -1,6 +1,10 @@
 package org.meshtastic.aether.visual
 
-import androidx.compose.ui.graphics.Color
+import org.meshtastic.aether.visual.DisplayList.Companion.alpha
+import org.meshtastic.aether.visual.DisplayList.Companion.argb
+import org.meshtastic.aether.visual.DisplayList.Companion.blue
+import org.meshtastic.aether.visual.DisplayList.Companion.green
+import org.meshtastic.aether.visual.DisplayList.Companion.red
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.max
@@ -28,11 +32,11 @@ private const val MINUTES_PER_DAY = 1440.0
 fun timeHueOffset(minuteOfDay: Int): Double =
     TIME_HUE_SWING_DEG * sin(2 * PI * (minuteOfDay - DAWN_MINUTE) / MINUTES_PER_DAY)
 
-/** [c] with its hue rotated by [hueDeg], saturation scaled by [saturation] and brightness by [value]. */
-fun shiftColor(c: Color, hueDeg: Double, saturation: Double, value: Double): Color {
-    val r = c.red.toDouble()
-    val g = c.green.toDouble()
-    val b = c.blue.toDouble()
+/** ARGB [c] with its hue rotated by [hueDeg], saturation scaled by [saturation] and brightness by [value]. */
+fun shiftColor(c: Int, hueDeg: Double, saturation: Double, value: Double): Int {
+    val r = red(c).toDouble()
+    val g = green(c).toDouble()
+    val b = blue(c).toDouble()
     val hi = max(r, max(g, b))
     val lo = min(r, min(g, b))
     val d = hi - lo
@@ -57,11 +61,11 @@ fun shiftColor(c: Color, hueDeg: Double, saturation: Double, value: Double): Col
         BLUE_SECTOR -> Triple(x, 0.0, chroma)
         else -> Triple(chroma, 0.0, x)
     }
-    return Color(
+    return argb(
         (r1 + m).toFloat().coerceIn(0f, 1f),
         (g1 + m).toFloat().coerceIn(0f, 1f),
         (b1 + m).toFloat().coerceIn(0f, 1f),
-        c.alpha,
+        alpha(c),
     )
 }
 
@@ -70,12 +74,42 @@ private const val LUMA_RED = 0.2126f
 private const val LUMA_GREEN = 0.7152f
 private const val LUMA_BLUE = 0.0722f
 
-/** [c] pulled toward its own grey by [saturation] (1 unchanged, 0 grey). */
-fun desaturate(c: Color, saturation: Double): Color {
-    val grey = LUMA_RED * c.red + LUMA_GREEN * c.green + LUMA_BLUE * c.blue
+/** ARGB [c] pulled toward its own grey by [saturation] (1 unchanged, 0 grey). */
+fun desaturate(c: Int, saturation: Double): Int {
+    val r = red(c)
+    val g = green(c)
+    val b = blue(c)
+    val grey = LUMA_RED * r + LUMA_GREEN * g + LUMA_BLUE * b
     val k = saturation.toFloat().coerceIn(0f, 1f)
-    return Color(grey + (c.red - grey) * k, grey + (c.green - grey) * k, grey + (c.blue - grey) * k, c.alpha)
+    return argb(grey + (r - grey) * k, grey + (g - grey) * k, grey + (b - grey) * k, alpha(c))
 }
 
-fun Color.toRgb(): Rgb =
-    Rgb(round(red * CHANNEL_MAX).toInt(), round(green * CHANNEL_MAX).toInt(), round(blue * CHANNEL_MAX).toInt())
+/** The cool blue a far or MQTT-heard orb is pulled toward. */
+private val COOL_TINT = argb(0.55f, 0.70f, 1.0f)
+
+/** ARGB [c] pulled toward a cool blue by [mix] 0..1. */
+fun cool(c: Int, mix: Float): Int =
+    if (mix <= 0f) {
+        c
+    } else {
+        val r = red(c)
+        val g = green(c)
+        val b = blue(c)
+        argb(
+            r + (red(COOL_TINT) - r) * mix,
+            g + (green(COOL_TINT) - g) * mix,
+            b + (blue(COOL_TINT) - b) * mix,
+            alpha(c),
+        )
+    }
+
+/** ARGB [c] at opacity [alpha] 0..1. */
+fun withAlpha(c: Int, alpha: Float): Int = argb(red(c), green(c), blue(c), alpha)
+
+/** The 8-bit channels of ARGB [c]. */
+fun rgbOf(c: Int): Rgb =
+    Rgb(
+        round(red(c) * CHANNEL_MAX).toInt(),
+        round(green(c) * CHANNEL_MAX).toInt(),
+        round(blue(c) * CHANNEL_MAX).toInt(),
+    )
