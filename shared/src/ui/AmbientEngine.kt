@@ -237,6 +237,14 @@ class AmbientEngine(
         get() = deck.genre
         set(next) = deck.request(next)
 
+    /**
+     * The visual the scene is drawn with, or fading to. Setting another hands the scene over to it node by node over
+     * [SceneModel.FADE_SECONDS]; set it on the thread that runs the frame loop.
+     */
+    var visual: SceneVisual
+        get() = scene.chosen
+        set(next) = scene.switchTo(next)
+
     /** The speakers the output took: the ones asked for when it has them, else stereo. */
     val layout: ChannelLayout get() = sink.layout
 

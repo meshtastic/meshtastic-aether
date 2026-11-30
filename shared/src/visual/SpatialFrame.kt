@@ -13,8 +13,7 @@ import kotlin.time.TimeSource
  */
 class SpatialFrame internal constructor() {
     internal val list = DisplayList()
-    private var view: SpatialView? = null
-    private var viewOf: VisualInstance? = null
+    private val spatial = SpatialScene()
 
     /**
      * [spriteCount] round sprites that face the viewer, [SPRITE_STRIDE] floats each: x, y, z, radius in metres, r, g,
@@ -38,12 +37,7 @@ class SpatialFrame internal constructor() {
     val background = FloatArray(RGB)
 
     internal fun fill(scene: SceneModel, light: SceneLight, tSeconds: Double) {
-        val visual = scene.visual
-        val v = view?.takeIf { viewOf === visual } ?: visual.spatialView().also {
-            view = it
-            viewOf = visual
-        }
-        v.emit(scene, light, tSeconds, list)
+        spatial.emit(scene, light, tSeconds, list)
         background[0] = DisplayList.red(list.top)
         background[1] = DisplayList.green(list.top)
         background[2] = DisplayList.blue(list.top)

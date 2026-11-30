@@ -13,7 +13,7 @@ object AmbientVisual : SceneVisual {
 
 /** One scene's ambient look; see [AmbientLook]. */
 internal class AmbientInstance : VisualInstance {
-    val look = AmbientLook()
+    val look = AmbientLook(AmbientVisual)
 
     override val turningDirection: Int get() = look.rotation.direction
 
@@ -26,8 +26,8 @@ internal class AmbientInstance : VisualInstance {
     override fun step(scene: SceneModel, dtSeconds: Double) = look.step(scene, dtSeconds)
 
     override fun flatView(): FlatView {
-        val space = ScreenSpace()
-        val emitter = AmbientEmitter()
+        val space = ScreenSpace(look)
+        val emitter = AmbientEmitter(look, this)
         return FlatView { scene, light, tSeconds, width, height, dp, out ->
             space.begin(scene, width, height, dp)
             emitter.emit(scene, light, tSeconds, space, out)
@@ -35,8 +35,8 @@ internal class AmbientInstance : VisualInstance {
     }
 
     override fun spatialView(): SpatialView {
-        val space = MetricSpace()
-        val emitter = AmbientEmitter()
+        val space = MetricSpace(look)
+        val emitter = AmbientEmitter(look, this)
         return SpatialView { scene, light, tSeconds, out ->
             space.begin(scene)
             emitter.emit(scene, light, tSeconds, space, out)

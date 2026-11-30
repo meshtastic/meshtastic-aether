@@ -5,7 +5,7 @@ package org.meshtastic.aether.visual
  * frame (headset and phone AR) work it out, so a change to the look reaches both. Filled in place, so a frame
  * allocates nothing.
  */
-internal class OrbLook {
+internal class OrbLook(private val ambient: AmbientLook) {
     /** The core's and the halo's colors as ARGB. */
     var color = WHITE
         private set
@@ -32,7 +32,7 @@ internal class OrbLook {
     fun fill(scene: SceneModel, o: Orb, depthT: Double, colors: SceneColors, saturation: Double) {
         val g = scene.glow(o)
         val breath = scene.breath(o.node).toFloat()
-        val st = scene.look.style(o)
+        val st = ambient.style(o)
         val lift = (st.brightness * st.flicker).toFloat()
         val coolMix = CloudMotion.coolMix(depthT)
         color = cool(desaturate(colors.node(o.node), saturation), coolMix)

@@ -60,8 +60,7 @@ internal class SceneRenderer {
     private val gradient = ditheredGradient()
     private val ditherBrush by lazy { ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated)) }
     private val backdrop = Backdrop()
-    private var view: FlatView? = null
-    private var viewOf: VisualInstance? = null
+    private val flat = FlatScene()
     private val list = DisplayList()
     private val group = Group()
     private val haloImage = haloSprite()
@@ -82,12 +81,7 @@ internal class SceneRenderer {
     ) {
         with(scope) {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
-            val visual = scene.visual
-            val v = view?.takeIf { viewOf === visual } ?: visual.flatView().also {
-                view = it
-                viewOf = visual
-            }
-            v.emit(scene, light, engine.playbackSeconds(), size.width, size.height, 1.dp.toPx(), list)
+            flat.emit(scene, light, engine.playbackSeconds(), size.width, size.height, 1.dp.toPx(), list)
             if (ScenePasses.on(ScenePasses.BACKGROUND)) drawBackdrop()
             for (g in 0 until list.groupCount) drawGroup(g, haloLayer)
         }

@@ -9,7 +9,7 @@ package org.meshtastic.aether.visual
  *
  * A group is drawn in one order whatever filled it: its lines, its soft sprites, its crisp sprites, then its rings.
  * Each group names the [ScenePasses] pass that meters it, and its soft sprites may take a pass of their own and be
- * drawn at a fraction of the resolution, which only one group a frame may ask for.
+ * drawn at a fraction of the resolution, which one group a frame asks for, or one per visual during a switch.
  */
 class DisplayList {
     var sprites = FloatArray(SPRITE_STRIDE * INITIAL_SPRITES)
@@ -154,6 +154,50 @@ class DisplayList {
         groupCount++
     }
 
+    /**
+     * Mid-way through a switch of visual: blends the backdrop from [from]'s toward this list's by [progress] 0..1, then
+     * adds [from]'s primitives and groups after this list's own, so a view draws both visuals' nodes in one pass.
+     */
+    fun fadeFrom(from: DisplayList, progress: Float) {
+        val t = progress.coerceIn(0f, 1f)
+        top = mix(from.top, top, t)
+        bottom = mix(from.bottom, bottom, t)
+        haze = mix(from.haze, haze, t)
+        sway = from.sway + (sway - from.sway) * t
+        keepBlack = keepBlack && from.keepBlack
+        val sprite0 = spriteCount
+        val segment0 = lineVertexCount / 2
+        val ring0 = ringCount
+        while (sprites.size < (spriteCount + from.spriteCount) * SPRITE_STRIDE) {
+            sprites = sprites.copyOf(sprites.size * 2)
+        }
+        from.sprites.copyInto(sprites, spriteCount * SPRITE_STRIDE, 0, from.spriteCount * SPRITE_STRIDE)
+        spriteCount += from.spriteCount
+        while (lines.size < (lineVertexCount + from.lineVertexCount) * LINE_STRIDE) {
+            lines = lines.copyOf(lines.size * 2)
+        }
+        from.lines.copyInto(lines, lineVertexCount * LINE_STRIDE, 0, from.lineVertexCount * LINE_STRIDE)
+        val segments = from.lineVertexCount / 2
+        while (lineWidths.size < segment0 + segments) lineWidths = lineWidths.copyOf(lineWidths.size * 2)
+        from.lineWidths.copyInto(lineWidths, segment0, 0, segments)
+        lineVertexCount += from.lineVertexCount
+        while (rings.size < (ringCount + from.ringCount) * RING_STRIDE) rings = rings.copyOf(rings.size * 2)
+        from.rings.copyInto(rings, ringCount * RING_STRIDE, 0, from.ringCount * RING_STRIDE)
+        ringCount += from.ringCount
+        while (groups.size < (groupCount + from.groupCount) * GROUP_STRIDE) groups = groups.copyOf(groups.size * 2)
+        for (g in 0 until from.groupCount) {
+            val src = g * GROUP_STRIDE
+            val dst = (groupCount + g) * GROUP_STRIDE
+            groups[dst] = from.groups[src] + sprite0
+            groups[dst + 1] = from.groups[src + 1] + segment0
+            groups[dst + 2] = from.groups[src + 2] + ring0
+            groups[dst + PASS] = from.groups[src + PASS]
+            groups[dst + SOFT_PASS] = from.groups[src + SOFT_PASS]
+            groups[dst + LOW_RES] = from.groups[src + LOW_RES]
+        }
+        groupCount += from.groupCount
+    }
+
     /** Fills [out] with the ranges and passes of group [index]. */
     fun group(index: Int, out: Group) {
         val i = index * GROUP_STRIDE
@@ -196,6 +240,18 @@ class DisplayList {
         fun argb(red: Float, green: Float, blue: Float, alpha: Float = 1f): Int =
             (channel(alpha) shl ALPHA_SHIFT) or (channel(red) shl RED_SHIFT) or (channel(green) shl GREEN_SHIFT) or
                 channel(blue)
+
+        /** [a] toward [b] by [t] 0..1, channel by channel, alpha too. */
+        fun mix(a: Int, b: Int, t: Float): Int = if (a == b) {
+            a
+        } else {
+            argb(
+                red(a) + (red(b) - red(a)) * t,
+                green(a) + (green(b) - green(a)) * t,
+                blue(a) + (blue(b) - blue(a)) * t,
+                alpha(a) + (alpha(b) - alpha(a)) * t,
+            )
+        }
 
         private fun channel(v: Float): Int = (v.coerceIn(0f, 1f) * BYTE_MAX + HALF).toInt()
 

@@ -56,8 +56,44 @@ class Orb(val node: Long, var name: String?, position: GeoPoint?) {
     var factsVersion = 0
         private set
 
-    /** The visual's own state for this node, which only that visual reads or writes. */
-    var visualState: Any? = null
+    // Each visual's own state for this node. Two visuals hold state at once only while one fades into the other.
+    private var ownerA: SceneVisual? = null
+    private var stateA: Any? = null
+    private var ownerB: SceneVisual? = null
+    private var stateB: Any? = null
+
+    /** [visual]'s own state for this node, which only that visual reads or writes; null until it sets one. */
+    fun visualState(visual: SceneVisual): Any? = when {
+        ownerA === visual -> stateA
+        ownerB === visual -> stateB
+        else -> null
+    }
+
+    /** Keeps [state] as [visual]'s own for this node. */
+    fun setVisualState(visual: SceneVisual, state: Any?) {
+        when {
+            ownerA === visual || ownerA == null -> {
+                ownerA = visual
+                stateA = state
+            }
+            else -> {
+                ownerB = visual
+                stateB = state
+            }
+        }
+    }
+
+    /** Drops [visual]'s state: the scene no longer draws with it. */
+    internal fun forget(visual: SceneVisual) {
+        if (ownerA === visual) {
+            ownerA = null
+            stateA = null
+        }
+        if (ownerB === visual) {
+            ownerB = null
+            stateB = null
+        }
+    }
 
     /** Takes the name, place, role and hardware a [MeshEvent.NodeSeen] carries. */
     internal fun see(e: MeshEvent.NodeSeen) {
@@ -180,8 +216,21 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
 
     private val roster = OrbRoster()
 
+    /** The visual the scene is drawn with, or fading to. */
+    var chosen: SceneVisual = chosen
+        private set
+
     /** How the scene looks: the visual's own state, which it steps, lays out and draws from these facts. */
-    val visual: VisualInstance = chosen.create()
+    var visual: VisualInstance = chosen.create()
+        private set
+
+    /** Which visual draws which node while one visual fades into another ([switchTo]). */
+    val handover = VisualHandover()
+
+    /** The visual a switch is fading away from, until its fade ends; null when none is running. */
+    val leaving: VisualInstance? get() = handover.leaving
+
+    private var texture: Texture? = null
     internal val edgeSet = EdgeSet(sampleRate)
     private val pulseQueue = PulseQueue(sampleRate)
 
@@ -285,7 +334,28 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
     }
 
     /** Hands [texture] to the visual, which may follow its key, brightness and layer levels. */
-    fun onTexture(texture: Texture) = visual.onTexture(texture)
+    fun onTexture(texture: Texture) {
+        this.texture = texture
+        visual.onTexture(texture)
+        leaving?.onTexture(texture)
+    }
+
+    /**
+     * Moves the scene to [next] over [seconds]. Rather than draw both scenes whole, each node hands over from the old
+     * visual to the new at its own moment in the fade ([VisualHandover.draws]), so a view draws about one scene's
+     * worth throughout, while the views blend the backdrop. Both visuals hear every packet meanwhile. A switch during
+     * a fade drops the visual that was leaving at once; a switch to the visual already chosen does nothing.
+     */
+    fun switchTo(next: SceneVisual, seconds: Double = FADE_SECONDS) {
+        if (next === chosen) return
+        handover.end()?.let { gone -> roster.orbs.forEach { it.forget(gone) } }
+        handover.start(visual, chosen, seconds)
+        chosen = next
+        visual = next.create()
+        texture?.let(visual::onTexture)
+        visual.onLayout(this)
+        if (seconds <= 0.0) handover.end()?.let { gone -> roster.orbs.forEach { it.forget(gone) } }
+    }
 
     private fun enqueue(e: MeshEvent.PacketHeard, dueFrame: Long) {
         if (e.limited) {
@@ -299,7 +369,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         }
         val strength = Ornaments.velocityFor(e.snr)
         if (e.kind == PacketKind.Encrypted) {
-            add(Pending(dueFrame, e.from, e.kind, strength, 0))
+            pending.queue(hazeShare, Pending(dueFrame, e.from, e.kind, strength, 0))
             edgeSet.heardHere(e, lastFrame, roster)
             return
         }
@@ -307,17 +377,12 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         edgeSet.heardHere(e, lastFrame, roster)
         e.rssi?.let { r -> roster.orb(e.from)?.hear(r) }
         val traits = PacketTraits(e.viaMqtt, e.payloadBytes, e.channel)
-        add(Pending(dueFrame, e.from, e.kind, strength, 0, traits))
+        pending.queue(hazeShare, Pending(dueFrame, e.from, e.kind, strength, 0, traits))
         if (e.from != roster.selfNode) pulseQueue.packet(e, dueFrame, strength, roster)
         for (k in 1..Ornaments.echoesFor(e.hopsTaken, e.viaMqtt, params.meanHops)) {
             val at = dueFrame + (Ornaments.ECHO_DELAY_SECONDS * k * sampleRate).toLong()
-            add(Pending(at, e.from, e.kind, strength * ECHO_STRENGTH, k, traits))
+            pending.queue(hazeShare, Pending(at, e.from, e.kind, strength * ECHO_STRENGTH, k, traits))
         }
-    }
-
-    private fun add(p: Pending) {
-        pending += p
-        if (pending.size > MAX_PENDING) pending.removeAt(0).let { hazeShare.count(it.echo, it.kind) }
     }
 
     /** Advances to [playbackFrame]: spawns the ripples whose frame has arrived, then ages the rest. */
@@ -326,6 +391,10 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         lastFrame = playbackFrame
         hazeShare.decay(dtSeconds)
         visual.step(this, dtSeconds)
+        leaving?.let {
+            it.step(this, dtSeconds)
+            handover.advance(dtSeconds)?.let { gone -> roster.orbs.forEach { o -> o.forget(gone) } }
+        }
 
         var i = 0
         while (i < pending.size) {
@@ -356,6 +425,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         if (roster.dirty) {
             roster.relayout(origin)
             visual.onLayout(this)
+            leaving?.onLayout(this)
         }
     }
 
@@ -363,13 +433,19 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         hazeShare.count(p.echo, p.kind)
         if (p.kind == PacketKind.Encrypted) return
         roster.orb(p.node)?.lastActiveFrame = p.dueFrame
-        if (p.echo == 0) visual.onPacket(this, p.node, p.strength)
+        if (p.echo == 0) {
+            visual.onPacket(this, p.node, p.strength)
+            leaving?.onPacket(this, p.node, p.strength)
+        }
         active += Ripple(p.node, p.dueFrame, p.kind, p.strength, p.echo, p.traits)
         if (active.size > MAX_RIPPLES) active.removeAt(0)
     }
 
     companion object {
         const val RIPPLE_LIFE_SECONDS = 6.0
+
+        /** A switch of visual hands every node over within this long. */
+        const val FADE_SECONDS = 4.0
         const val MAX_PENDING = 256
         const val MAX_RIPPLES = 96
         const val MAX_PULSES = 96
@@ -506,6 +582,12 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
  * packet on a quiet mesh shows a fifth of full, and an all-encrypted packet a second about two thirds. Echoes never
  * count.
  */
+/** Queues [p]; past [SceneModel.MAX_PENDING] the oldest drops and counts toward [haze] only. */
+private fun ArrayList<Pending>.queue(haze: HazeShare, p: Pending) {
+    add(p)
+    if (size > SceneModel.MAX_PENDING) removeAt(0).let { haze.count(it.echo, it.kind) }
+}
+
 private class HazeShare {
     private var encrypted = 0.0
     private var packets = 0.0
