@@ -10,6 +10,7 @@ import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.ui.AmbientEngine
+import org.meshtastic.aether.video.H264Encoder
 import org.meshtastic.aether.video.SceneRaster
 import org.meshtastic.aether.video.VIDEO_PATH
 import org.meshtastic.aether.video.VideoEncoder
@@ -35,6 +36,7 @@ internal data class VideoPlan(
     val visual: SceneVisual = Visuals.default,
     /** The scene's brightness, 0 to 1. */
     val brightness: Float = Brightness.DEFAULT,
+    val encoder: H264Encoder = H264Encoder.X264,
 )
 
 /**
@@ -61,22 +63,46 @@ private fun checked(w: Int?, h: Int?, fps: Int?): VideoFormat? = when {
     else -> VideoFormat(w, h, fps)
 }
 
-/** `--video [WxH[@FPS]]` and `--video-to URL`: the video asked for, null for none, or the line that refuses it. */
+/**
+ * `--video [WxH[@FPS]]`, `--video-to URL` and `--video-encoder x264|nvenc`: the video asked for, null for none, or the
+ * line that refuses it.
+ */
 internal fun videoPlan(args: Array<String>, stream: Int?): Pair<VideoPlan?, String?> {
-    val at = args.indexOf("--video")
     val toAt = args.indexOf("--video-to")
-    if (at < 0 && toAt < 0) return null to null
-    val pushTo = if (toAt >= 0) args.getOrNull(toAt + 1)?.takeUnless { it.startsWith("--") } else null
-    val value = if (at >= 0) args.getOrNull(at + 1)?.takeUnless { it.startsWith("--") } else null
+    val hasVideo = "--video" in args || toAt >= 0
+    val (encoder, encoderError) = encoderArg(args, hasVideo)
+    if (!hasVideo) return null to encoderError
+    val pushTo = valueAfter(args, "--video-to")
+    val value = valueAfter(args, "--video")
     val format = value?.let(::parseVideoFormat)
     return when {
         toAt >= 0 && (pushTo == null || "://" !in pushTo) ->
             null to "Cannot use --video-to: expected a URL, like rtsp://localhost:8554/aether or srt://host:9000."
         value != null && format == null ->
             null to "Cannot use --video \"$value\": expected WxH or WxH@FPS with even sides, like 960x540@30."
+        encoderError != null -> null to encoderError
         stream == null && pushTo == null ->
             null to "--video needs --stream [PORT] to serve it, or --video-to URL to push it."
-        else -> VideoPlan(format ?: VideoFormat.DEFAULT, pushTo) to null
+        else -> VideoPlan(format ?: VideoFormat.DEFAULT, pushTo, encoder = encoder) to null
+    }
+}
+
+/** The word after [flag], or null when the flag is absent or the next word is another flag. */
+private fun valueAfter(args: Array<String>, flag: String): String? {
+    val at = args.indexOf(flag)
+    return if (at < 0) null else args.getOrNull(at + 1)?.takeUnless { it.startsWith("--") }
+}
+
+/** `--video-encoder x264|nvenc`: the encoder it names (x264 with no flag) and the line that refuses it, if any. */
+private fun encoderArg(args: Array<String>, hasVideo: Boolean): Pair<H264Encoder, String?> {
+    if ("--video-encoder" !in args) return H264Encoder.X264 to null
+    val value = valueAfter(args, "--video-encoder")
+    val encoder = value?.let(H264Encoder::fromFlag)
+    return when {
+        !hasVideo -> H264Encoder.X264 to "--video-encoder needs --video or --video-to."
+        encoder == null ->
+            H264Encoder.X264 to "Cannot use --video-encoder \"${value.orEmpty()}\": expected x264 or nvenc."
+        else -> encoder to null
     }
 }
 
@@ -113,7 +139,7 @@ internal class VideoOut(val plan: VideoPlan, val encoder: VideoEncoder, val fanO
 internal fun openVideo(plan: VideoPlan, layout: ChannelLayout, stream: AudioStreamServer?): VideoOut {
     val fanOut = stream?.let { s -> VideoFanOut().also { s.route(VIDEO_PATH, it::serve) } }
     val encoder = try {
-        VideoEncoder(plan.format, STREAM_RATE, layout, plan.pushTo, fanOut?.let { it::offer })
+        VideoEncoder(plan.format, STREAM_RATE, layout, plan.pushTo, fanOut?.let { it::offer }, plan.encoder)
     } catch (e: IOException) {
         throw Refusal("Couldn't start ffmpeg for --video: ${e.message}", e)
     }
@@ -139,7 +165,8 @@ internal fun logVideo(video: VideoOut, stream: AudioStreamServer?) {
     val f = video.plan.format
     Log.i(
         TAG,
-        "video=${f.width}x${f.height}@${f.fps} H.264 under ${f.maxKbps} kbit/s, ${video.raster.strips} drawing threads"
+        "video=${f.width}x${f.height}@${f.fps} H.264 (${video.plan.encoder.flag}) under ${f.maxKbps} kbit/s, " +
+            "${video.raster.strips} drawing threads"
     )
     stream?.let { Log.i(TAG, "video at http://${hostName()}:${it.port}$VIDEO_PATH") }
     video.plan.pushTo?.let { Log.i(TAG, "video pushed to ${redacted(it)}") }

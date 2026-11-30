@@ -3,6 +3,7 @@ package org.meshtastic.aether
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.ui.LinkChoice
+import org.meshtastic.aether.video.H264Encoder
 import org.meshtastic.aether.video.VideoFormat
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -121,6 +122,26 @@ class HeadlessTest {
         assertEquals(null, pushed.streamPort)
         assertFalse(pushed.midiOnly, "the video carries the built-in synth")
         assertEquals(null, ready("--demo", "--stream").video)
+    }
+
+    @Test
+    fun `a video encoder is taken from its flag and x264 is the default`() {
+        assertEquals(H264Encoder.X264, ready("--demo", "--stream", "--video").video?.encoder)
+        assertEquals(
+            H264Encoder.NVENC,
+            ready("--demo", "--stream", "--video", "1920x1080", "--video-encoder", "nvenc").video?.encoder
+        )
+        assertEquals(
+            H264Encoder.NVENC,
+            ready("--demo", "--video-to", "rtsp://localhost:8554/aether", "--video-encoder", "nvenc").video?.encoder
+        )
+    }
+
+    @Test
+    fun `an unknown video encoder or one without a video is refused`() {
+        assertTrue("x264 or nvenc" in refused("--demo", "--stream", "--video", "--video-encoder", "qsv"))
+        assertTrue("x264 or nvenc" in refused("--demo", "--stream", "--video", "--video-encoder"))
+        assertTrue("--video" in refused("--demo", "--stream", "--video-encoder", "nvenc"))
     }
 
     @Test
