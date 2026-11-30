@@ -108,14 +108,14 @@ Desktop, Android (including TV) and iOS are the unattended install targets: the 
 
 ### Composer
 
-Each genre pairs a `MusicComposer` with a `MusicSynth` under `MusicGenre`, in its own module. This section and the next describe Ambient, the default genre and the only one in releases; Dub, Trance and House are experimental and step-sequenced on the shared `StepGrid`, Trance and House through the shared `StepSynth`.
+Each genre pairs a `MusicComposer` with a `MusicSynth` under `MusicGenre`, in its own module. This section and the next describe Ambient, the default genre and the only one in releases; Dub, Trance and House are experimental and step-sequenced on the shared `StepGrid`, Trance and House through the shared `StepSynth`. Dub adds soft ghost percussion: a Euclidean pattern (Toussaint) whose pulses grow with density, gated by a Turing Machine shift register that each heard packet perturbs and whose mutation rises with activity. House's melody notes, like Ambient's motifs, follow the 1/f contour.
 
 The composer is pure and deterministic given (events, clock, seed). This is where the character lives.
 
 The autonomous piece sounds complete with zero packets:
 
-- Harmonic field: a slow progression in the day's key, one chord every 2-8 minutes, voice-led (common tones held, others move by step). Chords are built from the current mode. A session opens on the tonic chord, and a pull toward it grows with each change away, so the key is confirmed every few chords rather than only implied.
-- Long form: sections of 20-60 minutes on a roughly 110-minute energy arc. Layers enter and leave: sub drone, pad, slow loop voices, a high shimmer. Some passages thin to near silence.
+- Harmonic field: a slow progression in the day's key, one chord every 2-8 minutes, voice-led (common tones held, others move by step). Chords are built from the current mode, usually as stacked sevenths; in a seven-note mode up to about a third of changes take a sus2 or sus4 voicing instead, only where it still voice-leads by step with a held common tone and makes no minor-second or tritone rub against the root. On half of the changes one moving inner voice holds its old pitch for about 5 s as a suspension before it resolves. A session opens on the tonic chord, and a pull toward it grows with each change away, so the key is confirmed every few chords rather than only implied.
+- Long form: sections of 20-60 minutes on a roughly 110-minute energy arc. Layers enter and leave: sub drone, pad, slow loop voices, a high shimmer. Each bed layer also breathes on its own long prime period (431 to 719 s), the drone barely and the bells and shimmer most. Some passages thin to near silence.
 - Loop voices: each chord tone repeats on its own prime period of 17-59 s, scaled by the phrase speed (about 11-120 s), with periods unrelated to each other (Music for Airports, Generative.fm's Eno Machine), so the texture never exactly repeats.
 - Just intonation: every pitch starts on a 5-limit frame on the key, and each chord moves its voices a syntonic comma (81/80) either way where that makes its intervals purest (least summed Tenney harmonic distance, with a cost on comma-off pairs such as 40/27). ii, v and bVII get pure fifths and thirds instead of the fixed frame's wolves, and the key's tonic and fifth never move, so the hour chime stays in tune. Ornaments, loops and the drone take the same tuning through `Chord.ratio`.
 
@@ -134,22 +134,22 @@ The mesh perturbs the piece:
   - Velocity comes from SNR (range-limited), and pan from the sender's bearing relative to the connected node (center, slightly wide, if unknown).
   - Distance comes from hops taken: direct is dry and close, each hop adds reverb send and lowpass, an echo repeats for every three hops (rounded to nearest, at most two), unknown is the mesh's recent mean hop count (the middle distance before there is one), and via MQTT is one step further.
   - Encrypted broadcasts are a pitchless filtered breath, so other channels read as weather, not melody.
-  - Variation: small timing jitter, hop echoes, and a motif that develops. Each play may redraw one of its steps (after Marbles' deja vu), the opening note stays the node's role, and the original returns every eighth play. A node keeps its role and band, so there is no octave shift or per-pitch repeat limit.
+  - Variation: small timing jitter, hop echoes, and a motif that develops. Each play may redraw one of its steps (after Marbles' deja vu), the redrawn notes following a 1/f contour (Voss-McCartney pink noise mapped so every scale step comes up equally often), and each node plays its motif with its own dynamic shape (decrescendo, arch or swell) and a little rubato at the phrase end; the opening note stays the node's role, and the original returns every eighth play. A node keeps its role and band, so there is no octave shift or per-pitch repeat limit.
   - A text climbs through its sender's motif, an octave per pass, so each sender's phrases have their own shape. The phrase is four notes in a still mesh and loses one for each third of the way the packet rate climbs to the thinning threshold, where a text is one note like any packet. Nothing in a text sets it: the payload is never decoded.
 - Density control: a fixed number of ornament slots (as in Listen to Wikipedia's 15 slots), each held for a short time. A note that can't get a slot within a short TTL is dropped, never queued indefinitely. Above an activity threshold, per-packet notes thin to a sample and the crowd parameters carry the rest.
-- Human events bend the piece. A text that ends five minutes without texts triggers, after a minimum gap, a chord change; where texts are constant the chord keeps its own pace. A node seen for the first time this session gets a soft swell.
+- Human events bend the piece. A text that ends five minutes without texts triggers, after a minimum gap, a chord change; where texts are constant the chord keeps its own pace. A node seen for the first time this session gets a soft swell, and its hum an octave over the pad fades out over 12 minutes.
 - Quiet mesh: recently heard nodes return as soft memory notes on loop periods, and the autonomous piece carries the rest.
 
 Output is `NoteEvent(voice, pitch, velocity, pan, sends, atFrame)` and `ControlEvent`s (chord, mode, texture, layer levels). `NoteSink` is the seam, and the synth is its one implementation.
 
 ### Synth
 
-The synth is pure Kotlin and renders stereo `FloatArray` blocks at the sink's sample rate (not assumed 48 kHz), with no allocation in the render loop and a tiny noise floor injected into feedback paths against denormal CPU spikes. It has about 24 voices with stealing and a soft limiter on the master. A bed note (Pad, Drone or Shimmer, not a node's) at the pitch and pan of a sounding one carries that voice on from its current level instead of starting another, so the bed's 20 s tick never dips; pads stagger their entries only when the chord changes.
+The synth is pure Kotlin and renders stereo `FloatArray` blocks at the sink's sample rate (not assumed 48 kHz), with no allocation in the render loop and a tiny noise floor injected into feedback paths against denormal CPU spikes. It has about 24 voices with stealing and a soft limiter on the master. A bed note (Pad, Drone or Shimmer, not a node's) at the pitch and pan of a sounding one carries that voice on from its current level instead of starting another, so the bed's 20 s tick never dips; pads stagger their entries only when the chord changes. Each sustained voice's tone filter breathes on its own prime period (13 to 37 s) around the cutoff the texture sets, the choir morphs slowly through the vowels /u/, /o/, /a/ and /e/, and bowed vibrato enters late. The pad bus carries a soft warmth and ducks by at most about 2 dB under ornaments (20 ms attack, 0.65 s release), so a packet's note stays clear on a busy mesh. The hiss is low-passed noise blended with a harmonic air tuned to the key's fifth and octave.
 
 Building blocks, ported (licenses checked against the repositories):
 
 - Main reverb: the Clouds reverb (Dattorro and Griesinger topology with modulated delays, about 70 lines, MIT, `pichenettes/eurorack` `clouds/dsp/fx/reverb.h`), tuned for 10-30 s tails. It is not Freeverb, which is metallic on sparse plucks.
-- Chorus: Plaits `ensemble` (MIT). Shimmer: Clouds `pitch_shifter` (MIT).
+- Chorus: Plaits `ensemble` (MIT). Shimmer: Clouds `pitch_shifter` (MIT), with a low-passed feedback ring on the reverb send that lengthens the shimmer.
 - Bells and bowls: a modal resonator after Rings and Plaits (MIT) and FM pairs. Plucks: Karplus-Strong (Plaits string, MIT). Pads: polyBLEP oscillators through stmlib's state-variable filter (MIT).
 
 Headphone placement (`BinauralPanner`): a spherical-head model, not measured HRIRs. Each dry voice is placed at the side its note's pan gives. The far ear hears it up to 0.66 ms later (Woodworth's delay with a 0.0875 m head) and with its highs shaded by Brown and Duda's head-shadow shelf; a voice straight ahead is identical to the constant-power pan. Pads keep their pan and chorus (their 4 ms delays would comb with a delay), the reverb stays stereo and the limiter stays last. A switch crossfades over 0.3 s, so it never clicks. It is off by default. On a Chromecast release build the audio thread measured 45.6 percent of a core with it on and 50.6 percent without, within run-to-run noise.
@@ -209,6 +209,8 @@ A standalone repository with these modules:
 - kc-audio-bridge (Apache-2.0): reference reading for the platform sinks.
 - Peep, the network auralizer: continuous background following network state.
 - Mutable Instruments Marbles (MIT, idea only): deja vu for developing motifs.
+- Godfried Toussaint's Euclidean rhythms and Tom Whitwell's Turing Machine (Music Thing Modular, idea only): Dub's ghost percussion.
+- Voss and McCartney's 1/f generator: the motif and melody contour.
 - Tenney's harmonic distance and adaptive just intonation (Stange, Wick and Hinrichsen 2018): per-chord tuning.
 - ITU-R BS.1770 and EBU Tech 3341: the analyzer's loudness and its test signals.
 - The full survey with sources is in [`prior-art.md`](prior-art.md).
