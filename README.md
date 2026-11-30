@@ -58,6 +58,7 @@ Using Aether:
 - [Install Aether](docs/install.md): the web build, downloads, Android TV, and running from source.
 - [Connect to a node](docs/connect.md): the transports, the saved connection, and the launch flags.
 - [Controls](docs/controls.md): the HUD, the toolbar, and the keys.
+- [Genres](docs/genres/README.md) and [Visuals](docs/visuals/README.md): each way Aether can sound and look, with a sample of each.
 - [MIDI output](docs/midi.md): playing the notes to a synth or DAW from the desktop app.
 - [Spatial view](docs/spatial.md): the scene around you on an Android phone, a headset, or a browser that supports WebXR.
 - [Headless](docs/headless.md): playing with no window, to MIDI, the speakers, or a stream on the local network.

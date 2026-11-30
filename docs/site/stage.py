@@ -1,5 +1,5 @@
 """Stages the documentation for the site into build/docs-src, where mkdocs.yml reads it: every Markdown page Git tracks
-and every image under docs/ at its repository path, so a page's relative links and images resolve on the site as they
+and every image, sample and clip under docs/ at its repository path, so a page's relative links and images resolve on the site as they
 do on GitHub. It adds the brand stylesheet, the glyph and the bundled fonts. Agent instruction files, changelog
 fragments, .github and .claude stay out. Run it from anywhere before `mkdocs build`."""
 
@@ -12,6 +12,8 @@ OUT = ROOT / "build" / "docs-src"
 SKIP_NAMES = {"AGENTS.md", "CLAUDE.md"}
 SKIP_DIRS = (".github/", ".claude/", "changelog.d/")
 IMAGES = (".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp")
+# The genre samples and visual clips the gallery pages play.
+MEDIA = (".mp3", ".mp4")
 FONTS = ROOT / "shared" / "composeResources" / "font"
 # Published path: repository path.
 EXTRAS = {
@@ -28,7 +30,7 @@ def tracked() -> list[str]:
 def wanted(path: str) -> bool:
     if path.startswith(SKIP_DIRS) or pathlib.PurePosixPath(path).name in SKIP_NAMES:
         return False
-    return path.endswith(".md") or (path.startswith("docs/") and path.lower().endswith(IMAGES))
+    return path.endswith(".md") or (path.startswith("docs/") and path.lower().endswith(IMAGES + MEDIA))
 
 
 def copy(source: pathlib.Path, published: str) -> None:
