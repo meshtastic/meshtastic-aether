@@ -40,6 +40,7 @@ import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicStatus
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Texture
+import org.meshtastic.aether.visual.ReducedMotion
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.aether.visual.SceneVisual
 import kotlin.concurrent.Volatile
@@ -374,6 +375,7 @@ class AmbientEngine(
             scene.onTexture(it)
         }
         scene.minuteOfDay = r.minuteOfDay
+        scene.reducedMotion = ReducedMotion.enabled
         scene.onParams(r.params)
         batteryMoved = r.batteryMoved
         val nodes = scene.orbs.size

@@ -92,7 +92,10 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
         out.endGroup(ScenePasses.RIPPLES)
     }
 
-    /** A thin ring out from [star] for a packet heard, wider and fainter as it ages; echoes are fainter still. */
+    /**
+     * A thin ring out from [star] for a packet heard, wider (unless motion is reduced) and fainter as it ages; echoes
+     * are fainter still.
+     */
     @Suppress("LongParameterList")
     private fun ring(scene: SceneModel, r: Ripple, star: Star, sky: Sky, dim: Float, out: DisplayList) {
         val t = scene.progress(r).toFloat()
@@ -100,7 +103,8 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
         val alpha = RING_ALPHA * r.strength * fade * dim / (1 + r.echo)
         if (alpha <= 0f) return
         sky.place(star.x, star.y, at)
-        out.ring(at, sky.unit * (RING_START + RING_GROWTH * t), sky.dp, star.tint, alpha, dashes = 0)
+        val radius = sky.unit * (RING_START + RING_GROWTH * scene.spread(r).toFloat())
+        out.ring(at, radius, sky.dp, star.tint, alpha, dashes = 0)
     }
 
     /** Places [node]'s star (null or our own node is the anchor) into [out]; false when it has no star yet. */

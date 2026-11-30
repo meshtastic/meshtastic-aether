@@ -49,7 +49,14 @@ internal class SceneRotation {
         recentKicks += 1.0
     }
 
-    fun step(dtSeconds: Double, p: ParamValues) {
+    /** The integrator's yaw at the last [step], so the shown yaw advances by its change times the turn scale. */
+    private var integratedYaw = 0.0
+
+    /**
+     * Over [dtSeconds], eases toward [p] and integrates the rotation; the shown yaw turns at [turnScale] of the
+     * integrated speed (half under reduced motion), and a change of scale bends the turning without a jump.
+     */
+    fun step(dtSeconds: Double, p: ParamValues, turnScale: Double = 1.0) {
         val ease = 1 - exp(-dtSeconds / PARAM_EASE_SECONDS)
         val period = if (p.rotationPeriodSeconds.isFinite()) {
             p.rotationPeriodSeconds.coerceAtLeast(RotationTargets.MIN_PERIOD_SECONDS)
@@ -63,10 +70,14 @@ internal class SceneRotation {
         impulse *= impulseDecay
         recentKicks *= impulseDecay
         val strength = p.directionStrength
-        rotation = integrator.step(
+        val turned = integrator.step(
             dtSeconds,
             RotationTarget(easedPeriod, p.rotationDirection, easedTilt, easedWobble, impulse, strength),
         )
+        val scale = if (turnScale.isFinite()) turnScale.coerceIn(0.0, 1.0) else 1.0
+        val yaw = rotation.yawRadians + (turned.yawRadians - integratedYaw) * scale
+        integratedYaw = turned.yawRadians
+        rotation = turned.copy(yawRadians = yaw, angularVelocity = turned.angularVelocity * scale)
     }
 
     /** Eases [gravity] toward [target]; a non-finite target leaves it. */

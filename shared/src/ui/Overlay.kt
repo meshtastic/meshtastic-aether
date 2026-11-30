@@ -3,6 +3,8 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -38,6 +40,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import org.meshtastic.aether.update.Updater
+import org.meshtastic.aether.visual.ReducedMotion
 
 /**
  * The shortcut line shown where a keyboard is the usual input: G for the genre list and V for the visual list appear
@@ -103,8 +106,12 @@ internal fun StatusOverlay(
     visible.targetState = open
     val armed = controls.disconnect.armed
     HudLifecycle(controls, armed)
-    val enter = fadeIn(motion.defaultEffectsSpec()) + slideInVertically(motion.defaultSpatialSpec()) { it / 2 }
-    val exit = fadeOut(motion.slowEffectsSpec()) + slideOutVertically(motion.defaultSpatialSpec()) { it / 2 }
+    // Under reduced motion the toolbar only fades; read on each open, so a changed setting applies the next time.
+    val still = ReducedMotion.enabled
+    val enter = fadeIn(motion.defaultEffectsSpec()) +
+        if (still) EnterTransition.None else slideInVertically(motion.defaultSpatialSpec()) { it / 2 }
+    val exit = fadeOut(motion.slowEffectsSpec()) +
+        if (still) ExitTransition.None else slideOutVertically(motion.defaultSpatialSpec()) { it / 2 }
 
     BoxWithConstraints(modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         val compact = widthClass(maxWidth) == WidthClass.Compact

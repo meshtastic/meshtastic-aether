@@ -85,6 +85,7 @@ Launch flags: `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--mqt
 - Desktop installers: the Toolchain only builds the executable jar, so `scripts/package-desktop.sh` wraps it with `jpackage` into a deb, dmg or msi on the matching CI runner, jlinking the JBR the Toolchain downloaded. Icons are in `desktopApp/packaging` (`scripts/icons.sh` regenerates the icons). The deb's t64 dependency names are rewritten so it installs on Debian 12 and Raspberry Pi OS; the dmg gets the Bluetooth and local-network usage strings (macOS ends an app that uses BLE without them) and is signed ad hoc, not notarized.
 - The desktop app runs on JetBrains Runtime (`settings.jvm.jdk.distributions: [jetbrains]` in `desktopApp/module.yaml`) and keeps desktop `WindowState` on stable v1 (`androidx.compose.ui.window`) while `window.v2` remains experimental; libraries, tests and Android use the Toolchain default.
 - The HUD is hidden while idle: it draws nothing until opened and closes itself after 15 s.
+- Reduced motion follows the OS (`visual-api/src/visual/ReducedMotion.kt`, which each app keeps current: `MainActivity.onResume` on Android, `ViewController.kt` on iOS, `DesktopMotion` in `shared/src@jvm` on macOS and GNOME, `prefers-reduced-motion` in `webApp/src/main.kt`). `AmbientEngine` hands it to `SceneModel.reducedMotion` each tick; visuals size ripples by `spread` and turn by `turnScale`, so the flat scene and every spatial view follow it, and the HUD drops its slide.
 
 ## Commands
 
