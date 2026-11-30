@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.audio.ChannelLayout
+import org.meshtastic.aether.audio.SinkWatchdog
 import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
@@ -81,7 +82,7 @@ import org.meshtastic.aether.visual.SpatialSource
  * not read, shown as a failure on the connect screen. [brightness] is a launch flag's slider level, 0 to 1; with no
  * flag and nothing saved a [launchedFullscreen] start is at the top. [midi] names a MIDI output the music also plays
  * to. [prompt] is a deep link's connection: the connect screen asks before
- * connecting to it.
+ * connecting to it. [kiosk] hides Settings and Disconnect, so a public install can't be changed by passers-by.
  */
 @Immutable
 data class LaunchOptions(
@@ -98,6 +99,7 @@ data class LaunchOptions(
     val channels: ChannelLayout? = null,
     /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
     val visual: SceneVisual? = null,
+    val kiosk: Boolean = false,
     /** The `--tune` flags' pins, held for every session this launch starts. */
     val tune: ParamPins = ParamPins.NONE,
 )
@@ -107,7 +109,8 @@ data class LaunchOptions(
  * target has none, and [isFullscreen] its state. [hiddenCursor] is a blank pointer icon the app shows after 3 s without
  * pointer movement, null where the host cannot hide the cursor. Then whether a screen reader is on, and the menu
  * commands. [onEnterSpatial] opens the host's headset or AR view of the running session, null where it has none.
- * [sessions] runs the session where it must outlive the window; null runs it with the window.
+ * [sessions] runs the session where it must outlive the window; null runs it with the window. [onAudioStall] is called
+ * when a session's audio output stops taking audio ([SinkWatchdog]), null where nothing should watch it.
  */
 @Immutable
 data class HostWindow(
@@ -118,33 +121,34 @@ data class HostWindow(
     val screenReaderActive: Boolean = false,
     val commands: AppCommands? = null,
     val sessions: SessionHost? = null,
+    val onAudioStall: (() -> Unit)? = null,
 )
 
-/** The app's saved settings and the platform it runs on; a test supplies a fake store. */
-@Suppress("LongParameterList") // One per launch flag, each with a default; callers name the few they set.
+/**
+ * The app's saved settings and the platform it runs on, with the [launch] flags that play in place of saved choices
+ * for this launch; a test supplies a fake store. [onAudioStall] is called when a session's audio output stalls; null
+ * leaves it unwatched.
+ */
 internal class AppEnvironment(
     val settings: Settings,
     val platform: Platform,
-    val midi: String? = null,
-    val genre: MusicGenre? = null,
-    /** The `--channels` flag's speakers, in place of the saved ones for this launch; null asks for the saved ones. */
-    val channels: ChannelLayout? = null,
-    /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
-    val visual: SceneVisual? = null,
-    /** The `--tune` flags' pins, which every session this launch starts begins with. */
-    val tune: ParamPins = ParamPins.NONE,
+    private val launch: LaunchOptions = LaunchOptions(),
+    val onAudioStall: (() -> Unit)? = null,
 ) {
+    /** The `--tune` flags' pins, which every session this launch starts begins with. */
+    val tune: ParamPins get() = launch.tune
+
     /** The speakers a session asks the output for: the `--channels` flag's, else the ones chosen in Settings. */
-    fun speakers(): ChannelLayout = channels ?: settings.speakers
+    fun speakers(): ChannelLayout = launch.channels ?: settings.speakers
 
     /** The saved MIDI choices, with a `--midi` launch flag naming the output in place of the saved one. */
-    fun midiChoice(): MidiChoice = settings.midi.let { saved -> if (midi != null) saved.copy(output = midi) else saved }
+    fun midiChoice(): MidiChoice = settings.midi.let { saved -> launch.midi?.let { saved.copy(output = it) } ?: saved }
 
     /** The genre a session starts on: the `--genre` flag's, else the one last chosen in the HUD. */
-    fun startingGenre(): MusicGenre = Genres.starting(genre, settings.genre)
+    fun startingGenre(): MusicGenre = Genres.starting(launch.genre, settings.genre)
 
     /** The visual a session draws: the `--visual` flag's, else the one pinned, else the one that matches the genre. */
-    fun startingVisual(): SceneVisual = Visuals.starting(visual, settings.visual, startingGenre())
+    fun startingVisual(): SceneVisual = Visuals.starting(launch.visual, settings.visual, startingGenre())
 }
 
 /** The app: a tap-to-start screen where the browser needs a gesture, then the connect screen, then the scene. */
@@ -177,9 +181,7 @@ internal fun AppRoot(
     AmbientTheme(brightness.light) {
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
-        val env = remember {
-            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels, launch.visual, launch.tune)
-        }
+        val env = remember { AppEnvironment(settings, platform, launch, host.onAudioStall) }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
         val backStack = remember {
@@ -214,16 +216,12 @@ internal fun AppRoot(
                     }
                 }
                 entry<Screen.Connect> {
-                    ConnectPane(app, settings, platform) {
-                        app.pending?.cancel()
-                        backStack.add(Screen.SettingsHome)
-                    }
+                    ConnectPane(app, settings, platform, connectSettings(app, backStack, launch.kiosk))
                 }
                 settingsEntries(backStack, { content }, { showsTwoPanes(directive) }, input, safeArea)
                 entry<Screen.Playing> { key ->
                     sessions.running?.takeIf { it.session === key.session }?.let { running ->
-                        val exits = RunningExits(app::disconnect) { backStack.add(Screen.SettingsHome) }
-                        Running(running, env, brightness, host, exits)
+                        Running(running, env, brightness, host, runningExits(app, backStack, launch.kiosk))
                     }
                 }
             }
@@ -364,7 +362,7 @@ private fun TapToStart(onStart: () -> Unit) {
 private val TV_MARGIN = 48.dp
 
 @Composable
-private fun ConnectPane(app: AppSession, settings: Settings, platform: Platform, onSettings: () -> Unit) {
+private fun ConnectPane(app: AppSession, settings: Settings, platform: Platform, onSettings: (() -> Unit)?) {
     val tvMargin = if (platform.isTelevision) {
         Modifier.padding(horizontal = TV_MARGIN, vertical = TV_MARGIN / 2)
     } else {
@@ -372,9 +370,11 @@ private fun ConnectPane(app: AppSession, settings: Settings, platform: Platform,
     }
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Column(Modifier.windowInsetsPadding(insets).then(tvMargin).fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(onSettings, Modifier.size(MinTouch).semantics { contentDescription = "Settings" }) {
-                HudIcon(HudIcons.Settings)
+        if (onSettings != null) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                IconButton(onSettings, Modifier.size(MinTouch).semantics { contentDescription = "Settings" }) {
+                    HudIcon(HudIcons.Settings)
+                }
             }
         }
         ConnectScreen(

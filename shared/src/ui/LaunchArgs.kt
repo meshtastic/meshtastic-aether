@@ -12,7 +12,7 @@ import org.meshtastic.aether.visual.SceneVisual
 
 /**
  * What the command line asked for: a link to open, an argument that could not be read, fullscreen, a brightness level
- * (0 to 1, the slider's own scale), whether to ask, a MIDI output, a music genre, speakers and a visual.
+ * (0 to 1, the slider's own scale), whether to ask, a MIDI output, a music genre, speakers, a visual and kiosk mode.
  */
 data class LaunchArgs(
     val link: LinkChoice?,
@@ -26,6 +26,8 @@ data class LaunchArgs(
     val channels: ChannelLayout? = null,
     /** The `--visual` flag's visual; null draws the saved one. */
     val visual: SceneVisual? = null,
+    /** The `--kiosk` flag: Settings and Disconnect are hidden, for a public install. */
+    val kiosk: Boolean = false,
     /** The `--tune` flags' pins, held for every session this launch starts; none by default. */
     val tune: ParamPins = ParamPins.NONE,
 )
@@ -61,10 +63,10 @@ fun resolveBrightness(flag: Float?, saved: Float?, fullscreenLaunch: Boolean): F
  * `--replay`, `--tcp` or `--mqtt` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name
  * is or contains NAME, `--log-level debug|info|warn|error` overrides the build's log level, `--channels 2.0|5.1|7.1`
  * asks for surround output (stereo when the device has fewer channels), `--visual ID` draws the scene with that
- * visual, `--tune KEY=VALUE[,KEY=VALUE]` (repeatable) holds Debug Panel parameters at a value for each session. A bad
- * `--tcp`, `--mqtt`, `--brightness`, `--log-level`, `--genre`, `--channels`, `--visual` or `--tune` value is an error
- * to show, not a choice. A deep link ([parseDeepLink]) among the arguments shows the connect screen, as `--ask`
- * does; [launchPrompt] reads the connection it asks about.
+ * visual, `--tune KEY=VALUE[,KEY=VALUE]` (repeatable) holds Debug Panel parameters at a value for each session, and
+ * `--kiosk` hides Settings and Disconnect. A bad `--tcp`, `--mqtt`, `--brightness`, `--log-level`, `--genre`,
+ * `--channels`, `--visual` or `--tune` value is an error to show, not a choice. A deep link ([parseDeepLink]) among the
+ * arguments shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val fullscreen = "--fullscreen" in args
@@ -110,7 +112,8 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
         genre,
         channels,
         visual,
-        tune.getOrDefault(ParamPins.NONE),
+        tune = tune.getOrDefault(ParamPins.NONE),
+        kiosk = "--kiosk" in args,
     )
 }
 
@@ -154,7 +157,7 @@ private fun tcpLink(value: String): LaunchLink {
 
 /**
  * The saved link to reconnect to at launch: none with `--ask`, a launch link, a launch error or where a tap comes
- * first.
+ * first, and never Demo Mode, which waits on the connect screen for its Start rather than playing by itself.
  */
 internal fun autoConnectLink(
     saved: LinkChoice?,
@@ -165,5 +168,5 @@ internal fun autoConnectLink(
 ): LinkChoice? {
     val launchDecides = hasLaunchLink || hasLaunchError
     val reconnects = autoConnects && !ask
-    return if (reconnects && !launchDecides) saved else null
+    return saved.takeIf { reconnects && !launchDecides && it != LinkChoice.Demo }
 }

@@ -104,7 +104,7 @@ Transports per target, picked on the connect screen:
 | Web | Network (WebSocket only), Bluetooth (Chrome and Edge), MQTT (WebSocket brokers only) |
 | All | Demo Mode; replay by `--replay` (the `replay` extra on Android) |
 
-Desktop, Android (including TV) and iOS are the unattended install targets: the last Demo Mode, Network, USB or MQTT connection is remembered and reconnects on launch, and audio starts with it. Web is a demo and development target: it opens on a "tap to start" screen.
+Desktop, Android (including TV) and iOS are the unattended install targets: the last Network, USB or MQTT connection is remembered and reconnects on launch, and audio starts with it. Demo Mode starts only from its Start button or `--demo`. Web is a demo and development target: it opens on a "tap to start" screen.
 
 ### Composer
 
