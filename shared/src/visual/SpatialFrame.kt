@@ -1,16 +1,11 @@
 package org.meshtastic.aether.visual
 
-import androidx.compose.ui.graphics.Color
-import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.Controls
 import kotlin.math.PI
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.sin
-import kotlin.math.sqrt
 import kotlin.time.TimeSource
 
 /**
@@ -105,206 +100,44 @@ object SpatialLayout {
     )
 }
 
-private const val EDGE_ALPHA = 0.12
-private const val PULSE_TAIL_ALPHA = 0.5f
-private const val PULSE_HEAD_RADIUS = 0.012f
-
 /**
  * One frame of the cloud for a renderer that has no [androidx.compose.ui.graphics.drawscope.DrawScope]: flat arrays a
  * headset or AR view uploads as they are. Everything is drawn additively, so nothing needs sorting and the same frame
- * reads on a dark field and over a camera image. The arrays are reused and grow only when the mesh does.
+ * reads on a dark field and over a camera image. The arrays are reused and grow only when the mesh does. It is the
+ * flat scene's own [DisplayList], placed in metres around the viewer.
  */
 class SpatialFrame internal constructor() {
+    internal val list = DisplayList()
+    private val space = MetricSpace()
+    private val emitter = AmbientEmitter()
+
     /**
      * [spriteCount] round sprites that face the viewer, [SPRITE_STRIDE] floats each: x, y, z, radius in metres, r, g,
      * b, a, then 1 for a crisp disc or 0 for a halo fading to its rim.
      */
-    var sprites = FloatArray(SPRITE_STRIDE * INITIAL_SPRITES)
-        private set
-    var spriteCount = 0
-        private set
+    val sprites: FloatArray get() = list.sprites
+    val spriteCount: Int get() = list.spriteCount
 
     /** [lineVertexCount] vertices, two per segment, [LINE_STRIDE] floats each: x, y, z, r, g, b, a. */
-    var lines = FloatArray(LINE_STRIDE * INITIAL_LINE_VERTICES)
-        private set
-    var lineVertexCount = 0
-        private set
+    val lines: FloatArray get() = list.lines
+    val lineVertexCount: Int get() = list.lineVertexCount
 
     /**
      * [ringCount] rings that face the viewer, [RING_STRIDE] floats each: x, y, z of the centre, radius and stroke width
      * in metres, r, g, b, a, then 0 for a solid ring or the number of dashes, each half its arc with a gap after it.
      */
-    var rings = FloatArray(RING_STRIDE * INITIAL_RINGS)
-        private set
-    var ringCount = 0
-        private set
+    val rings: FloatArray get() = list.rings
+    val ringCount: Int get() = list.ringCount
 
     /** The field's color behind the cloud as r, g, b, for a view with no camera image. */
     val background = FloatArray(RGB)
 
-    private val colors = SceneColors()
-    private val look = OrbLook()
-    private val a = FloatArray(XYZ)
-    private val b = FloatArray(XYZ)
-    private var dim = 1f
-    private var coreDim = 1f
-    private var sat = 1.0
-
     internal fun fill(scene: SceneModel, light: SceneLight, tSeconds: Double) {
-        colors.use(light)
-        dim = light.dim(scene.minuteOfDay).toFloat()
-        coreDim = sqrt(dim)
-        sat = scene.saturation
-        spriteCount = 0
-        lineVertexCount = 0
-        ringCount = 0
-        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
-        val field = shiftColor(light.backgroundTop, hueDeg, sat, dim * scene.fieldBreath(tSeconds))
-        background[0] = field.red
-        background[1] = field.green
-        background[2] = field.blue
-        // The haze leads the sprites so a renderer that draws in order keeps it behind the orbs.
-        addHaze(scene, light)
-        addEdges(scene, light)
-        addAnchor(scene, light)
-        addOrbs(scene)
-        addPulses(scene)
-        addRipples(scene, light)
-    }
-
-    private fun addHaze(scene: SceneModel, light: SceneLight) {
-        if (scene.haze <= MIN_HAZE) return
-        val color = desaturate(light.haze, sat)
-        val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat()
-        val step = 2 * PI / SpatialLayout.HAZE_SPRITES
-        a[1] = SpatialLayout.EYE_METERS.toFloat()
-        for (i in 0 until SpatialLayout.HAZE_SPRITES) {
-            a[0] = (SpatialLayout.FAR_METERS * cos(i * step)).toFloat()
-            a[2] = (SpatialLayout.FAR_METERS * sin(i * step)).toFloat()
-            sprite(a, HAZE_SPREAD * SIZE, color, alpha, crisp = false)
-        }
-    }
-
-    private fun addRipples(scene: SceneModel, light: SceneLight) {
-        for (rp in scene.ripples) {
-            val o = scene.orb(rp.node) ?: continue
-            SpatialLayout.placeOrb(scene, o, a)
-            val p = scene.progress(rp).toFloat()
-            val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
-            val maxR = (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * SIZE
-            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, rp.hueDegrees)
-            val color = cool(desaturate(base, sat), rp.coolMix)
-            val width = (RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()) * SpatialLayout.METERS_PER_DP)
-                .toFloat()
-            val dashes = if (rp.style == RingStyle.Dashed) DASH_COUNT else 0
-            ring(maxR * p, width, color, fade, dashes)
-        }
-    }
-
-    private fun addEdges(scene: SceneModel, light: SceneLight) {
-        for (e in scene.edges) {
-            if (!SpatialLayout.resolve(scene, e.a, a) || !SpatialLayout.resolve(scene, e.b, b)) continue
-            val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
-            line(a, b, light.edge, alpha)
-        }
-    }
-
-    private fun addAnchor(scene: SceneModel, light: SceneLight) {
-        val ring = scene.anchorBreath.toFloat()
-        val radius = SpatialLayout.ANCHOR_RING_METERS * (ANCHOR_RING_REST + ANCHOR_RING_BREATH * ring)
-        val alpha = anchorRingAlpha(ring) * coreDim
-        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
-        val step = 2 * PI / SpatialLayout.RING_SEGMENTS
-        a[1] = 0f
-        b[1] = 0f
-        for (i in 0 until SpatialLayout.RING_SEGMENTS) {
-            a[0] = (radius * cos(i * step)).toFloat()
-            a[2] = (radius * sin(i * step)).toFloat()
-            b[0] = (radius * cos((i + 1) * step)).toFloat()
-            b[2] = (radius * sin((i + 1) * step)).toFloat()
-            line(a, b, color, alpha)
-        }
-    }
-
-    private fun addOrbs(scene: SceneModel) {
-        for (o in scene.orbs) {
-            val r = SpatialLayout.placeOrb(scene, o, a)
-            look.fill(scene, o, 2 * r - 1, colors, sat)
-            sprite(a, look.haloRadius * SIZE, look.haloColor, look.haloAlpha * dim, crisp = false)
-            sprite(a, look.coreGlowRadius * look.coreScale * SIZE, look.color, look.coreAlpha * coreDim, crisp = true)
-        }
-    }
-
-    private fun addPulses(scene: SceneModel) {
-        for (pu in scene.pulses) {
-            if (!SpatialLayout.resolve(scene, pu.fromNode, a) || !SpatialLayout.resolve(scene, pu.toNode, b)) continue
-            val p = scene.progress(pu).toFloat()
-            val tp = (p - PULSE_TAIL).coerceAtLeast(0f)
-            val color = desaturate(colors.node(pu.colorNode), sat)
-            val alpha = (if (p >= 1f) ARRIVED_PULSE_ALPHA else PULSE_ALPHA) * dim
-            val ax = a[0]
-            val ay = a[1]
-            val az = a[2]
-            a[0] = ax + (b[0] - ax) * tp
-            a[1] = ay + (b[1] - ay) * tp
-            a[2] = az + (b[2] - az) * tp
-            b[0] = ax + (b[0] - ax) * p
-            b[1] = ay + (b[1] - ay) * p
-            b[2] = az + (b[2] - az) * p
-            line(a, b, color, alpha * PULSE_TAIL_ALPHA)
-            sprite(b, PULSE_HEAD_RADIUS * SIZE, color, alpha, crisp = true)
-        }
-    }
-
-    private fun sprite(at: FloatArray, radius: Float, color: Color, alpha: Float, crisp: Boolean) {
-        var i = spriteCount * SPRITE_STRIDE
-        if (i + SPRITE_STRIDE > sprites.size) sprites = sprites.copyOf(sprites.size * 2)
-        val s = sprites
-        s[i++] = at[0]
-        s[i++] = at[1]
-        s[i++] = at[2]
-        s[i++] = radius
-        s[i++] = color.red
-        s[i++] = color.green
-        s[i++] = color.blue
-        s[i++] = alpha
-        s[i] = if (crisp) 1f else 0f
-        spriteCount++
-    }
-
-    /** A ring around the point in [a]; [alpha] stays a float apart from [color], whose alpha is only eight bits. */
-    private fun ring(radius: Float, width: Float, color: Color, alpha: Float, dashes: Int) {
-        var i = ringCount * RING_STRIDE
-        if (i + RING_STRIDE > rings.size) rings = rings.copyOf(rings.size * 2)
-        val r = rings
-        r[i++] = a[0]
-        r[i++] = a[1]
-        r[i++] = a[2]
-        r[i++] = radius
-        r[i++] = width
-        r[i++] = color.red
-        r[i++] = color.green
-        r[i++] = color.blue
-        r[i++] = alpha
-        r[i] = dashes.toFloat()
-        ringCount++
-    }
-
-    private fun line(from: FloatArray, to: FloatArray, color: Color, alpha: Float) {
-        if (lineVertexCount * LINE_STRIDE + 2 * LINE_STRIDE > lines.size) lines = lines.copyOf(lines.size * 2)
-        val l = lines
-        var i = lineVertexCount * LINE_STRIDE
-        for (end in 0 until 2) {
-            val at = if (end == 0) from else to
-            l[i++] = at[0]
-            l[i++] = at[1]
-            l[i++] = at[2]
-            l[i++] = color.red
-            l[i++] = color.green
-            l[i++] = color.blue
-            l[i++] = alpha
-        }
-        lineVertexCount += 2
+        space.begin(scene)
+        emitter.emit(scene, light, tSeconds, space, list)
+        background[0] = list.top.red
+        background[1] = list.top.green
+        background[2] = list.top.blue
     }
 
     companion object {
@@ -335,12 +168,7 @@ class SpatialFrame internal constructor() {
         const val RING_BLUE = 7
         const val RING_ALPHA = 8
         const val RING_DASHES = 9
-        private const val INITIAL_RINGS = 64
-        private const val INITIAL_SPRITES = 256
-        private const val INITIAL_LINE_VERTICES = 512
-        private const val XYZ = 3
         private const val RGB = 3
-        private const val SIZE = SpatialLayout.SIZE_METERS.toFloat()
     }
 }
 
