@@ -1,0 +1,18 @@
+# Contour: the mesh as a contour map. Slow lines of equal height drawn from the altitudes nodes report, each node a
+# small ring on the map, filled into the display list in visual-api with lines and rings only. In the spatial view the
+# lines stand as rings at their height around the viewer. No Compose, so any host draws it.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+dependencies:
+  - //visual-api: exported
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it

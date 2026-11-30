@@ -251,7 +251,10 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
          * ripple rings, of which a burst past the cap drops its newest for the six seconds the oldest take to fade.
          */
         const val HEADSET_SPRITES = 1024
-        const val HEADSET_LINES = 1024
+
+        /** Links, pulses and Contour's lines and stakes, which on a busy terrain run past a thousand. */
+        const val HEADSET_LINES = 2048
+
         const val HEADSET_RINGS = 128
 
         /** A line is drawn this wide, about a pixel at the cloud's far edge on a headset. */

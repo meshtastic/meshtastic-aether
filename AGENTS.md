@@ -91,7 +91,7 @@ Launch flags: `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--mqt
 
 ```sh
 ./kotlin build                          # every target that compiles on this OS
-./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m shared -p jvm   # add -p wasmJs when any changed
+./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-contour -m shared -p jvm   # add -p wasmJs when any changed
 ./kotlin test -m tools -p jvm
 ./kotlin test -m build-info             # the BuildInfo generator
 ./kotlin check detekt                   # lint and ktlint formatting; CI fails on any finding
@@ -108,8 +108,8 @@ iOS builds only on a Mac: `./kotlin build -m iosApp`.
 
 ## Before finishing
 
-- Run `./kotlin check detekt`, `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m shared -p jvm` (plus `-m tools -p jvm` when `tools` changed and `-p wasmJs` checking for `ERROR` lines when `engine`, `genre-*`, or `shared` changed), and `./kotlin build` (which verifies Android, iOS on macOS, WasmJs and `-Werror` outside detekt's JVM scope).
-- Run `scripts/changelog.sh check` if a fragment was added or changed, and `grep -rn 'fun \`[^\`]*[,()][^\`]*\`' engine/test/ genre-ambient/test/ genre-dub/test/ genre-trance/test/ genre-house/test/ genre-lofi/test/ visual-api/test/ visual-ambient/test/ visual-constellation/test/ visual-template/test/ shared/test/` when adding tests.
+- Run `./kotlin check detekt`, `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-contour -m shared -p jvm` (plus `-m tools -p jvm` when `tools` changed and `-p wasmJs` checking for `ERROR` lines when `engine`, `genre-*`, or `shared` changed), and `./kotlin build` (which verifies Android, iOS on macOS, WasmJs and `-Werror` outside detekt's JVM scope).
+- Run `scripts/changelog.sh check` if a fragment was added or changed, and `grep -rn 'fun \`[^\`]*[,()][^\`]*\`' engine/test/ genre-ambient/test/ genre-dub/test/ genre-trance/test/ genre-house/test/ genre-lofi/test/ visual-api/test/ visual-ambient/test/ visual-constellation/test/ visual-template/test/ visual-contour/test/ shared/test/` when adding tests.
 
 ## One build at a time
 
