@@ -30,6 +30,15 @@ fun SceneModel.glow(orb: Orb): Double {
 fun SceneModel.progress(r: Ripple): Double =
     ((lastFrame - r.startFrame).toDouble() / sampleRate / SceneModel.RIPPLE_LIFE_SECONDS).coerceIn(0.0, 1.0)
 
+/**
+ * How far out [r]'s ring has spread, 0..1 of its full reach: its [progress], or a fixed [ReducedMotion.RIPPLE_SPREAD]
+ * under [SceneModel.reducedMotion], so the ring fades in place instead of growing.
+ */
+fun SceneModel.spread(r: Ripple): Double = if (reducedMotion) ReducedMotion.RIPPLE_SPREAD else progress(r)
+
+/** The share of its speed the cloud turns at: 1.0, or [ReducedMotion.TURN_SCALE] under [SceneModel.reducedMotion]. */
+val SceneModel.turnScale: Double get() = if (reducedMotion) ReducedMotion.TURN_SCALE else 1.0
+
 /** 0..1 progress of [p] along its leg; 1.0 is arrival. */
 fun SceneModel.progress(p: Pulse): Double =
     ((lastFrame - p.startFrame).toDouble() / (p.endFrame - p.startFrame).coerceAtLeast(1L)).coerceIn(0.0, 1.0)

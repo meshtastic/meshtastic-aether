@@ -10,6 +10,24 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 [Releases](https://github.com/meshtastic/meshtastic-aether/releases) carry the Android APK and AAB, the desktop installers (a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS, an `.msi` for Windows x64, each with its own runtime; the macOS app is ad hoc signed, not notarized: try to open it, then allow it under System Settings > Privacy & Security > Open Anyway) and, for Linux and macOS, the desktop jar (run it with Java 25: `java -jar aether-X.Y.Z-desktop-linux-x64.jar`; build any other desktop from source) and a zipped web build to serve from any static host. The `snapshot` prerelease carries the same files built from the latest `main` that passed CI, and its web build is served at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org).
 
+## Linux updates through apt
+
+The Linux `.deb` updates with apt once its repository is added. Each release is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
+
+```sh
+# a release ("aether")
+sudo curl -fsSLo /usr/share/keyrings/aether-archive-keyring.gpg https://github.com/meshtastic/meshtastic-aether/releases/latest/download/aether-archive-keyring.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/latest/download/ ./" | sudo tee /etc/apt/sources.list.d/aether.list
+sudo apt update && sudo apt install aether
+
+# a snapshot ("aether-snapshot"), which installs beside a release
+sudo curl -fsSLo /usr/share/keyrings/aether-archive-keyring.gpg https://github.com/meshtastic/meshtastic-aether/releases/download/snapshot/aether-archive-keyring.gpg
+echo "deb [arch=amd64 signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/download/snapshot/ ./" | sudo tee /etc/apt/sources.list.d/aether-snapshot.list
+sudo apt update && sudo apt install aether-snapshot
+```
+
+The app's own update check only points a deb install at the release page, since apt owns the installed files.
+
 ## Android TV and Google TV
 
 The Android app installs on Android TV and Google TV with a launcher banner. Use a release build on a TV device: `./kotlin run -m androidApp -v release` (a debug build is debuggable and runs far slower on a weak CPU). A build from source is its own app, "Aether Dev" (`org.meshtastic.aether.dev`), so it installs beside a release or a snapshot instead of replacing it. Typing a host with a remote is slow, so start it over `adb` with the desktop flags as intent extras:
@@ -27,7 +45,7 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
-./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation, --visual-list, --channels 2.0|5.1|7.1, --log-level debug|info|warn|error
+./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation, --visual-list, --channels 2.0|5.1|7.1, --tune key=value[,key=value], --log-level debug|info|warn|error
 ./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator

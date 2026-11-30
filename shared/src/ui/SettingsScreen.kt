@@ -97,6 +97,8 @@ internal class SettingsContent(
     val speakers: SpeakersState? = null,
     /** A snapshot or local build's way to get the log out, shown in About; null in a release or where there is none. */
     val logExport: LogExport? = null,
+    /** The running session's pins, which the Debug Panel sets; null shows the panel without them. */
+    val pins: DebugPins? = null,
 ) {
     val topics: List<SettingsTopic>
         get() = SettingsTopic.entries.filter {
@@ -181,7 +183,7 @@ internal fun SettingsTopicPane(
         when (topic) {
             SettingsTopic.Speakers -> content.speakers?.let { SpeakerSettings(it) }
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
-            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it()) }
+            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it(), pins = content.pins) }
             SettingsTopic.About -> AboutSection(content.updates, content.logExport)
         }
     }

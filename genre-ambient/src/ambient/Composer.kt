@@ -4,6 +4,7 @@ import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mood.MeshMood
 import org.meshtastic.aether.mood.MoodSnapshot
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.Chord
 import org.meshtastic.aether.music.ComposerOutput
@@ -94,6 +95,8 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
 
     /** The mesh-driven parameters as of the last [advance]: what the engine hands to the scene and overlay. */
     override fun params(): ParamValues = paramOverride ?: snapshot.params
+
+    override var pins: ParamPins by mood::pins
 
     /** Test seam: when set, [params] returns this instead of the mood's. */
     internal var paramOverride: ParamValues? = null

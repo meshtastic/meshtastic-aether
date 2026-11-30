@@ -148,6 +148,12 @@ Debug Panel: lists each parameter, value, driver or "no data" (metadata over pla
 - Mappings are plain, tested functions. The table in the Debug Panel is metadata describing them, because a generic table cannot express the rotation state machine or the driver fallbacks.
 - Events: `NodeSeen` carries role and hardware, `Health(node, batteryPct, voltage, uptime)` carries device metrics, `Stats` carries LocalStats with uptime, and `Environment` carries wind direction, gust and lull. RSSI is on `PacketHeard`.
 
+## Pins
+
+Each Debug Panel row has a Pin, which holds that parameter at its value for the rest of the session in place of what the mesh drives; Lower and Raise move a pinned value one step, and Reverse flips a pinned direction. `--tune key=value` sets the same pins at launch, for an install or an offline render (`./kotlin run -m tools`, every render). Keys are the row names with dashes: `turn-time`, `rotation-direction` (`clockwise` or `counter-clockwise`), `tilt`, `wobble`, `phrase-speed`, `mode-lean`, `pentatonic-bias`, `gravity`, `breath-period`, `drift-period` and `anchor-period`. Join several with commas or repeat the flag: `--tune tilt=8,wobble=2`.
+
+`ParamPins` (`engine/src/mood/ParamPins.kt`) applies them inside `MeshMood`, so every genre, visual and the Debug Panel see the same pinned values, and a pinned row shows "pinned" as its driver. A pin stays inside the range the mesh drives: the turn time between 150 s and 1200 s, tilt and wobble together at most 20 degrees (the tilt kept first), the phrase speed on its four bands, the lean -1 to 1, the bias and gravity 0 to 1, and the clock periods within their octaves. The rotation still eases toward a pinned target under the same acceleration and flip rules. Pins are not saved; each session starts from the launch's `--tune` or none. There is no gain on the signals themselves: they normalize against their own rolling range, so a gain would have no stable meaning.
+
 ## Coverage log
 
 The app logs a coverage line ten minutes after the link comes up and then hourly: how many distinct nodes reported each telemetry field (temperature, humidity, pressure, lux, wind, battery, voltage), the role and hardware distribution, and whether the connected node delivers LocalStats over the phone API. Layer 2 mappings are built only on signals the coverage shows move; the rest stay listed as not built.

@@ -32,6 +32,7 @@ import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.mesh.SenderLimit
 import org.meshtastic.aether.mesh.monotonicMillis
 import org.meshtastic.aether.midi.MidiLiveOutput
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.ControlEvent
@@ -40,6 +41,7 @@ import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.music.MusicStatus
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Texture
+import org.meshtastic.aether.visual.ReducedMotion
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.aether.visual.SceneVisual
 import kotlin.concurrent.Volatile
@@ -118,7 +120,8 @@ class EngineTiming(
  * output that fails to open leaves it playing. With [builtInSynth] false the built-in synth is left out entirely:
  * nothing is scheduled on it or rendered, and the sink gets silence, for a sink that only keeps time. [genre] selects
  * the pluggable composer and synthesizer pair the session starts on (defaults to [Genres.default]);
- * setting [AmbientEngine.genre] moves to another while it plays.
+ * setting [AmbientEngine.genre] moves to another while it plays. [pins] holds parameters at a value from the start
+ * (`--tune`); [AmbientEngine.pins] changes them while it plays.
  */
 @Suppress("LongParameterList") // Each option has a default; callers name the few they set.
 class EngineOptions(
@@ -129,6 +132,7 @@ class EngineOptions(
     val builtInSynth: Boolean = true,
     val genre: MusicGenre = Genres.default,
     val visual: SceneVisual = Visuals.default,
+    val pins: ParamPins = ParamPins.NONE,
 )
 
 /**
@@ -188,6 +192,24 @@ class AmbientEngine(
 
     var status by mutableStateOf(EngineStatus(genreId = options.genre.id, genreName = options.genre.name))
         private set
+
+    /** What the composer thread reads each tick; [pins] writes it. */
+    @Volatile private var composerPins = options.pins
+    private val pinState = mutableStateOf(options.pins)
+
+    /**
+     * The parameters held at a value for this session in place of what the mesh drives, within the engine's comfort
+     * ranges: `--tune` sets them at the start and the Debug Panel's pins while it plays. The composer takes a change
+     * at its next tick, and a genre switched to takes the same pins. They end with the session.
+     */
+    var pins: ParamPins
+        get() = pinState.value
+        set(value) {
+            if (value == pinState.value) return
+            pinState.value = value
+            composerPins = value
+            Log.i(TAG, "pins ${value.format().ifEmpty { "none" }}")
+        }
 
     /** The last texture the composer set; the scene's background drift follows its detune and noise. */
     var texture: Texture? = null
@@ -275,6 +297,7 @@ class AmbientEngine(
 
     private suspend fun runPlaying(afterStart: suspend () -> Unit): Nothing = coroutineScope {
         Log.i(TAG, "start sampleRate=$sampleRate lookaheadMs=${lookaheadFrames * MILLIS_PER_SECOND / sampleRate}")
+        if (!pins.isEmpty) Log.i(TAG, "pins ${pins.format()}")
         val firstTick = CompletableDeferred<Unit>()
         launch(composerContext) { composerLoop(firstTick) }
         firstTick.await()
@@ -374,6 +397,7 @@ class AmbientEngine(
             scene.onTexture(it)
         }
         scene.minuteOfDay = r.minuteOfDay
+        scene.reducedMotion = ReducedMotion.enabled
         scene.onParams(r.params)
         batteryMoved = r.batteryMoved
         val nodes = scene.orbs.size
@@ -421,6 +445,7 @@ class AmbientEngine(
         coverage.tick(ms)
         deck.step(ms)
         val composer = deck.composer
+        composer.pins = composerPins
         val moment = localMoment(ms)
         val renderedNow = rendered.load()
         val out = composer.advance(renderedNow, lookaheadFrames, moment)
