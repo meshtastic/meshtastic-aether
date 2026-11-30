@@ -1,1 +1,0 @@
-- Scenes with more than about a thousand nodes pack them closer instead of leaving many piled on top of each other.
