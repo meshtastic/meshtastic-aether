@@ -7,6 +7,7 @@ import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 
@@ -89,8 +90,8 @@ class ConstellationTest {
     }
 
     @Test
-    fun `the draft stays out of the picker`() {
-        assertTrue(ConstellationVisual.experimental)
+    fun `constellation is a finished visual the picker offers`() {
+        assertFalse(ConstellationVisual.experimental)
         assertEquals("constellation", ConstellationVisual.id)
     }
 }
