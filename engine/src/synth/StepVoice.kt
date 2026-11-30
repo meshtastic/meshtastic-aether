@@ -64,7 +64,6 @@ private const val ACID_SQUARE_MIX = 0.28f
 private const val ACID_BASE_CUTOFF_HZ = 140.0
 private const val ACID_ENV_FLOOR = 0.25f
 private const val ACID_ENV_BRIGHT_SCALE = 0.75f
-private const val ACID_DRIVE = 1.4f
 private const val ACID_GAIN = 0.52f
 
 // Chord stab: root, fifth and octave, so it sits in any mode the harmony picks.
@@ -108,7 +107,6 @@ private const val PAD_RELEASE_SHARE = 0.35f
 private const val PAD_RELEASE_MIN = 0.15f
 private const val PAD_RELEASE_MAX = 1.8f
 private const val PAD_FILTER_Q = 0.85f
-private const val PAD_GAIN = 0.3f
 private const val BREATH_ATTACK_SHARE = 0.3f
 private const val BREATH_ATTACK_MIN = 0.04f
 private const val BREATH_ATTACK_MAX = 0.4f
@@ -452,7 +450,7 @@ internal class StepVoice(
                 tuning.acidEnvSpanHz * (ACID_ENV_FLOOR + ACID_ENV_BRIGHT_SCALE * blockTex) * auxEnv
             auxEnv *= auxDecay
             filter.setFq(normCutoff(cutoffHz, sr), tuning.acidQFloor + tuning.acidQRange * blockTex)
-            tanh((filter.lowPass(raw) * ACID_DRIVE).toDouble()).toFloat() * e * ACID_GAIN
+            tanh((filter.lowPass(raw) * tuning.acidDrive).toDouble()).toFloat() * e * ACID_GAIN
         }
         Voice.Stab -> {
             val f = freq / sr
@@ -480,7 +478,7 @@ internal class StepVoice(
                 osc1.saw(f) + osc2.saw(f * ratioUp) + osc3.saw(f * ratioDown) + osc4.saw(f * ratioWide) +
                     osc5.saw(f / ratioWide)
                 ) * FIVE_SAW_MIX
-            filter.lowPass(raw) * e * PAD_GAIN
+            filter.lowPass(raw) * e * tuning.padGain
         }
         Voice.Breath -> filter.bandPass(rng.nextSigned()) * e * BREATH_GAIN
         else -> fm.next(freq / sr, PERC_FM_RATIO, FALLBACK_FM_INDEX * e) * e * PERC_GAIN

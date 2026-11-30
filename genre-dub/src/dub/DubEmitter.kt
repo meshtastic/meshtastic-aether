@@ -128,7 +128,7 @@ internal class DubEmitter(private val nodes: NodeRegistry) {
         val gate = (s.stepFrames * gateSteps(loop.voice)).toLong().coerceAtLeast(1L)
         notes += NoteEvent(
             s.at, loop.voice, hz(loop.voice, s, loop.role), vel, nodes.panOf(loop.node), sendFor(loop.voice), gate,
-            bright, loop.node,
+            bright, loop.node, nodes.azimuthOf(loop.node),
         )
     }
 

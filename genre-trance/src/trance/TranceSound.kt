@@ -8,12 +8,13 @@ import org.meshtastic.aether.synth.StepTuning
  */
 internal val TranceTuning = StepTuning(
     voiceSeed = 0x7a4ce13,
+    neutralBpm = TrancePatterns.NEUTRAL_BPM,
     minRt60 = 2.2,
     maxRt60 = 5.0,
     reverbInputGain = 0.32f,
     wetGain = 0.75f,
-    delayLeftSeconds = 0.331,
-    delayRightSeconds = 0.441,
+    delayLeftBeats = 0.75,
+    delayRightBeats = 1.0,
     delayLpHz = 4800.0,
     delayFeedbackBase = 0.3f,
     delayFeedbackSpan = 0.15f,
