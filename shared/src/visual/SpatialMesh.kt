@@ -235,8 +235,8 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
         const val LINE_VERTICES = 4
         const val LINE_INDICES = 6
 
-        /** A ring is this many quads round: twice the dash count, so a dashed ring keeps every other one. */
-        const val RING_SEGMENTS = 2 * DASH_COUNT
+        /** A ring is this many quads round, so a dashed ring keeps every other one: sixteen dashes. */
+        const val RING_SEGMENTS = 32
         const val RING_VERTICES = 2 * RING_SEGMENTS
         const val RING_INDICES = 6 * RING_SEGMENTS
 

@@ -84,16 +84,3 @@ internal class HaloPainter(private val sprite: ImageBitmap) {
         }
     }
 }
-
-private const val ANCHOR_RING_ALPHA = 0.25f
-private const val ANCHOR_RING_BREATH_ALPHA = 0.15f
-private const val ANCHOR_FILL_ALPHA = 0.10f
-private const val ANCHOR_FILL_BREATH_ALPHA = 0.08f
-
-/** Anchor ring stroke opacity: 0.25 to 0.4 with the breath, a ring that is felt more than read. */
-internal fun anchorRingAlpha(breath: Float): Float =
-    ANCHOR_RING_ALPHA + ANCHOR_RING_BREATH_ALPHA * breath.coerceIn(0f, 1f)
-
-/** Opacity of the soft fill inside the anchor ring. */
-internal fun anchorFillAlpha(breath: Float): Float =
-    ANCHOR_FILL_ALPHA + ANCHOR_FILL_BREATH_ALPHA * breath.coerceIn(0f, 1f)

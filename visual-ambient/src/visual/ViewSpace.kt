@@ -137,13 +137,13 @@ internal class MetricSpace : ViewSpace {
     override fun orbAt(index: Int): Orb? = orbs[index]
 
     override fun placeOrb(scene: SceneModel, o: Orb, out: Placed): Double {
-        val r = SpatialLayout.placeOrb(scene, o, at)
+        val r = placeOrbAt(scene, o, at)
         set(out)
         return 2 * r - 1
     }
 
     override fun resolve(scene: SceneModel, node: Long?, out: Placed): Boolean {
-        if (!SpatialLayout.resolve(scene, node, at)) return false
+        if (!resolveAt(scene, node, at)) return false
         set(out)
         return true
     }
@@ -153,6 +153,25 @@ internal class MetricSpace : ViewSpace {
         out.y = at[1].toDouble()
         out.z = at[2].toDouble()
         out.scale = 1.0
+    }
+
+    /** Fills [out] with where [node] is (null or our own node is the anchor, on the floor); false when unknown. */
+    private fun resolveAt(scene: SceneModel, node: Long?, out: FloatArray): Boolean {
+        val o = if (node == null || node == scene.anchor?.node) null else scene.orb(node) ?: return false
+        if (o == null) out.fill(0f) else placeOrbAt(scene, o, out)
+        return true
+    }
+
+    /** Writes where [o] stands this frame into [out]; returns its layout radius. */
+    private fun placeOrbAt(scene: SceneModel, o: Orb, out: FloatArray): Double {
+        val pl = scene.look.place(o)
+        return SpatialLayout.place(
+            pl.shownX + pl.phOx + scene.driftX(o.node),
+            pl.shownY + pl.phOy + scene.driftY(o.node),
+            pl.shownZ + pl.zOffset + scene.driftZ(o.node),
+            scene.look.cloudBreath,
+            out,
+        )
     }
 
     /** A band of halos at eye height around the viewer, close enough that neighbours read as one glow. */

@@ -24,6 +24,21 @@ class ThemeTest {
         assertEquals(Color(0xFFECEDF3), s.onSurface)
     }
 
+    // visual-ambient's tests draw with these colors as the default level; they must stay the level the app starts at.
+    @Test
+    fun `the default level is the key level the ambient tests draw with`() {
+        val l = Brightness.light(Brightness.DEFAULT)
+        assertEquals(Color(0xFF1A1B26), Color(l.backgroundTop))
+        assertEquals(Color(0xFF0F1017), Color(l.backgroundBottom))
+        assertEquals(Color(0xFFECEDF3), Color(l.haze))
+        assertEquals(Color(0xFFB8BAC8), Color(l.edge))
+        assertEquals(Color(0xFF67EA94), Color(l.anchor))
+        assertEquals(Color(0xFFECEDF3), Color(l.text))
+        assertEquals(0.65, l.dimFloor)
+        assertEquals(false, l.keepBlack)
+        assertEquals(1.0, l.gain)
+    }
+
     // Regression: a 24 h cosine left 0.65 at 21:00 and 0.53 at 05:00, so evenings read as night.
     @Test
     fun `the default level is at full light from seven to twenty two and never leaves its floor`() {
@@ -95,16 +110,6 @@ class ThemeTest {
                 }
             }
         }
-    }
-
-    // Regression: a hard 2 dp ring at 0.45 to 0.70 read as a cursor.
-    @Test
-    fun `the anchor ring stays between a quarter and four tenths and breathes upward`() {
-        assertEquals(0.25f, anchorRingAlpha(0f), 1e-6f)
-        assertEquals(0.4f, anchorRingAlpha(1f), 1e-6f)
-        assertTrue(anchorRingAlpha(0.5f) > anchorRingAlpha(0.2f))
-        assertTrue(anchorFillAlpha(1f) < anchorRingAlpha(0f), "the fill is softer than the stroke")
-        assertTrue(anchorFillAlpha(0f) > 0f)
     }
 
     // Regression: a halo sprite with a hard rim or a bright rim shows as a disc instead of a glow.
