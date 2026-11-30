@@ -1,6 +1,6 @@
 # Aether: prior art report
 
-Scope: what the app can take (ideas, algorithms, code, constants) for a GPL-3.0-or-later KMP/CMP app that turns live Meshtastic traffic into generative ambient music and a full-screen visual. Researched 2026-11-25. Licenses below were read from the repo's LICENSE file, README or the source file header, through the GitHub API, unless marked otherwise.
+Scope: what the app can take (ideas, algorithms, code, constants) for a GPL-3.0-or-later KMP/CMP app that turns live Meshtastic traffic into generative ambient music and a full-screen visual. Researched 2026-11-25. Licenses below were read from the repo's LICENSE file, README or the source file header, through the GitHub API, unless marked otherwise. It records the survey as researched; [`design.md`](design.md) records what the app took, which sometimes differs from a recommendation here: kc-audio-bridge stayed reference reading, and the web sink schedules `AudioBufferSourceNode` chunks with no AudioWorklet, so the site needs no cross-origin isolation.
 
 License key for GPL-3.0-or-later: MIT, BSD, ISC, Apache-2.0, public domain and STK-4.3 can be copied in (keep notices). GPL-3.0 (-or-later or -only) can be copied in, but GPL-3.0-only code makes the combined binary effectively GPL-3.0-only. LGPL-3.0 is fine. MPL-2.0 is file-level copyleft and GPL-compatible unless a file is marked "Incompatible With Secondary Licenses". AGPL-3.0 and CC BY-NC-SA (Shadertoy default) are ideas only.
 
@@ -173,7 +173,7 @@ API design to imitate: `Transport` + `scheduleRepeat`/`scheduleOnce` on musical 
 
 ### Pitfalls
 - Kotlin/Native GC on a real-time thread produces gaps (campfire comment; Kotlin Slack reports of GC bursts in a K/N VST3 plugin). Mitigations: preallocate everything, render on a normal-priority thread into a ring buffer, keep big buffers.
-- In Kotlin/Wasm, synthesis on the main thread shares time with Compose rendering and GC. Keep the per-block render allocation-free and the FIFO deep (≥250 ms). Moving synthesis into a Worker or the AudioWorklet itself is unproven for Kotlin/Wasm today.
+- In Kotlin/Wasm, synthesis on the main thread shares time with Compose rendering and GC. Keep the per-block render allocation-free and the FIFO deep (≥250 ms). Moving synthesis into a Worker or the AudioWorklet itself is unproven for Kotlin/Wasm.
 - Web autoplay and COOP/COEP: design point 3.
 - Android RuntimeShader API 33: design point 4.
 - Seeded RNG: use one common `kotlin.random.Random(seed)` per subsystem so a session can be reproduced from a seed (useful for debugging "that sounded wrong at 3am").

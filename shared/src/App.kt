@@ -28,6 +28,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -188,7 +189,10 @@ internal fun AppRoot(
         LaunchedEffect(app.session, started) { if (started) backStack.follow(app.session) }
         IncomingLink(app, started, backStack)
         val engine = sessions.running?.engine
-        val content = rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine)
+        // The settings entries keep the lambda they were built with, so they read the content through state.
+        val content by rememberUpdatedState(
+            rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine),
+        )
         val directive = paneDirective()
         val input = paneInput(platform)
         val safeArea = SafeArea
