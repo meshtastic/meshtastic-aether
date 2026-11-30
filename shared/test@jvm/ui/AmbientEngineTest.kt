@@ -21,6 +21,8 @@ import org.meshtastic.aether.audio.FrameTime
 import org.meshtastic.aether.midi.FakeMidiOutput
 import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.mood.ParamKey
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
@@ -440,5 +442,33 @@ class AmbientEngineTest {
         job.cancel()
         assertEquals("activity", e.status.params.drivers.rotationSpeed, "overlay row names its driver")
         assertEquals(e.status.params, e.scene.params, "scene and overlay see the same values")
+    }
+
+    // The Debug Panel's pins and --tune: the scene and every genre's composer see the pinned value from the next tick.
+    @Test
+    fun `pins set on a playing engine reach the scene and the overlay`() = runTest {
+        val e = engine(FakeSink(), flow { emit(MeshEvent.Connection(ConnectionState.Connected, base)); awaitCancellation() })
+        val job = launch { e.run() }
+        runCurrent()
+        advanceTimeBy(300)
+        assertEquals(ParamValues.NEUTRAL.tiltDegrees, e.status.params.tiltDegrees)
+        e.pins = ParamPins.NONE.pin(ParamKey.Tilt, 12.0)
+        advanceTimeBy(300)
+        assertEquals(12.0, e.status.params.tiltDegrees)
+        assertEquals(12.0, e.scene.params.tiltDegrees)
+        e.pins = ParamPins.NONE
+        advanceTimeBy(300)
+        job.cancel()
+        assertEquals(ParamValues.NEUTRAL.tiltDegrees, e.status.params.tiltDegrees, "unpinning hands it back to the mesh")
+    }
+
+    @Test
+    fun `every registered genre honors pins`() {
+        for (genre in org.meshtastic.aether.Genres.all) {
+            val composer = genre.createComposer(1L, 48_000)
+            composer.pins = ParamPins.NONE.pin(ParamKey.ModeLean, -0.6)
+            composer.advance(0L, 4_800L, org.meshtastic.aether.music.LocalMoment(3, 600, base))
+            assertEquals(-0.6, composer.params().modeLean, genre.id)
+        }
     }
 }

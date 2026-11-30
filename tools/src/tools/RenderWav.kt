@@ -9,6 +9,7 @@ import org.meshtastic.aether.Genres
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.SimulatedMeshSource
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.synth.wavBytes
@@ -34,6 +35,7 @@ sealed interface Command {
         val startEpochMs: Long = START_EPOCH_MS,
         val genre: MusicGenre = Genres.default,
         val layout: ChannelLayout = ChannelLayout.Stereo,
+        val pins: ParamPins = ParamPins.NONE,
     ) : Command
 
     data class Analyze(val wav: String) : Command
@@ -44,6 +46,7 @@ sealed interface Command {
 }
 
 const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed] [--at <UTC instant>] " +
+    "[--tune key=value,...] " +
     "[--genre <id>] [--channels 2.0|5.1|7.1]  |  RenderWav analyze <wav>  |  " +
     "RenderWav video <seconds> <out.mp4> [--nodes N] [--speed X] " +
     "[--seed N] [--at <UTC instant>] [--warmup S] [--fps N] [--size WxH] [--brightness 0-100] " +
@@ -54,6 +57,7 @@ const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed
 private const val AT_FLAG = "--at"
 private const val GENRE_FLAG = "--genre"
 private const val CHANNELS_FLAG = "--channels"
+private const val TUNE_FLAG = "--tune"
 
 /** A render takes density, hours and the output path; an optional seed follows them. */
 private const val RENDER_ARGS = 3
@@ -71,7 +75,30 @@ internal fun startEpochMs(all: List<String>, at: Int): Long {
     }
 }
 
-fun parseArgs(all: List<String>): Command = when (all.firstOrNull()) {
+/**
+ * The command [all] names. Every render takes `--tune key=value[,key=value]`, repeatable, which holds Debug Panel
+ * parameters at a value for the whole render as the app's flag does.
+ */
+fun parseArgs(all: List<String>): Command {
+    val tuneAt = all.indices.filter { all[it] == TUNE_FLAG }
+    val tuneValues = tuneAt.map { requireNotNull(all.getOrNull(it + 1)) { "$TUNE_FLAG needs key=value; $USAGE" } }
+    val pins = ParamPins.parse(tuneValues).getOrElse {
+        throw IllegalArgumentException("$TUNE_FLAG: ${it.message}; ${ParamPins.usage()}", it)
+    }
+    val skip = tuneAt.flatMap { listOf(it, it + 1) }.toSet()
+    val rest = all.filterIndexed { i, _ -> i !in skip }
+    return when (val cmd = parseCommand(rest)) {
+        is Command.Render -> cmd.copy(pins = pins)
+        is Command.Video -> cmd.copy(spec = cmd.spec.copy(pins = pins))
+        is Command.Midi -> cmd.copy(spec = cmd.spec.copy(pins = pins))
+        is Command.Analyze -> {
+            require(tuneAt.isEmpty()) { "$TUNE_FLAG does not apply to analyze; $USAGE" }
+            cmd
+        }
+    }
+}
+
+private fun parseCommand(all: List<String>): Command = when (all.firstOrNull()) {
     "video" -> parseVideoArgs(all)
     "midi" -> parseMidiArgs(all)
     else -> parseRenderOrAnalyze(all)
