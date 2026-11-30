@@ -20,8 +20,8 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
 ## Non-goals
 
 - Sending anything to the mesh. The app is listen-only.
-- Multi-speaker spatial installs. Output is stereo, and pan stands in for the nearest speakers.
-- Stored history, accounts or settings sync. The app keeps only the saved link, the volume and mute, the headphone mode, the brightness level and the MIDI choices, on the device.
+- Multi-speaker spatial installs beyond one device's output. Output is stereo, 5.1 or 7.1 from one device, and pan stands in for the nearest speakers.
+- Stored history, accounts or settings sync. The app keeps only the saved connection and last transport, the volume and mute, the headphone mode, the brightness level, the speaker layout, the genre, the chosen visual and the MIDI choices, on the device.
 - App store publishing.
 - A web kiosk mode.
 
@@ -31,7 +31,7 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
 - Cacophony: a burst never smears. Per-packet notes are capped, expire, and give way to texture when the mesh is busy.
 - A wall of drone: the bed breathes, thins and sometimes nearly stops. Silence is part of the piece.
 - Dashboard look: no charts, node lists or chrome on the scene.
-- Anything leaving the device: the only network traffic is the link to the node and, on Android and desktop builds from CI, the update check against this repository's GitHub releases.
+- Anything leaving the device: the only network traffic is the connection to the node or MQTT broker, a headless `--stream` that serves the music on the local network, and, on Android and desktop builds from CI, the update check against this repository's GitHub releases.
 - Burn-in: nothing static on screen for long.
 
 ## Constraints
@@ -43,7 +43,7 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
   - Commands: `./kotlin build`, `./kotlin test -m <module> -p <platform>`, `./kotlin check`, `./kotlin run -m <module>`.
 - Browser links: the SDK's WebSocket transport needs a node that serves the phone API over WebSocket (firmware PRs #12412-12414). Bluetooth goes through Web Bluetooth, which only Chrome and Edge have, only on a secure page, and which offers a device chooser opened from a gesture instead of a scan.
 - Browser audio needs a user gesture.
-- Dependencies: only the SDK, kotlinx-coroutines and JetBrains Compose. Anything else is written in the repository on platform APIs.
+- Dependencies: only the SDK, MQTTastic (the MQTT client), kotlinx-coroutines and JetBrains Compose (with Navigation 3 and Material 3 adaptive), plus `androidx.activity`, Jetpack XR and ARCore in the Android entry point. Anything else is written in the repository on platform APIs; `AGENTS.md` holds the exact list.
 - The SDK's Wasm engine is tested on Node.js only, never in a browser.
 - License GPL-3.0-or-later. Ported code is GPL-3.0-or-later compatible (MIT, BSD, Apache-2.0 or public domain), and its notices live in `NOTICE`. Shadertoy code (non-commercial license) and Faust's `vital_rev` and `kb_rom_rev1` (GPL-3.0-only) are excluded.
 
@@ -59,14 +59,14 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
 ## How it works
 
 ```
-MeshSource ──MeshEvent──▶ Composer ──NoteEvent/ControlEvent (sample time)──▶ Synth ──PCM──▶ AudioSink
-     │                        │                                                              │
-     └──────MeshEvent─────────┴──SceneState──▶ Visual ◀────────── playback position ──────────┘
+MeshSource ──MeshEvent──▶ MusicComposer ──NoteEvent/ControlEvent (sample time)──▶ MusicSynth ──PCM──▶ AudioSink
+     │                          │                                                                    │
+     └──────MeshEvent───────────┴──SceneModel──▶ SceneVisual ──DisplayList──▶ host ◀── playback position ┘
 ```
 
 ### Clock
 
-One clock: the audio sample counter (a `Long`). The composer schedules every event at a sample frame inside a lookahead window (250-500 ms on desktop, Android and iOS; 1 s or more on web), filled by a timer, as in Chris Wilson's "A tale of two clocks". The synth renders ahead of playback, so GC pauses on Kotlin/Native and Wasm don't reach the speaker. The visual fires a packet's ripple when the sink's playback position reaches that note's frame, so sight and sound agree. Phases and times use `Double` or sample counts, never `Float`, so nothing drifts over days.
+One clock: the audio sample counter (a `Long`). The composer schedules every event at a sample frame inside a lookahead window (400 ms on desktop, Android and iOS; 1.2 s on web), filled by a timer, as in Chris Wilson's "A tale of two clocks". The synth renders ahead of playback, so GC pauses on Kotlin/Native and Wasm don't reach the speaker. The visual fires a packet's ripple when the sink's playback position reaches that note's frame, so sight and sound agree. Phases and times use `Double` or sample counts, never `Float`, so nothing drifts over days.
 
 ### MeshSource
 
@@ -89,22 +89,26 @@ Implementations:
   - Warm-up: `nodes` re-sends a full `Snapshot` after every reconnect and retained handshake packets flush at `Ready`, so for a short window after each `Connected` the source updates state silently and emits no `PacketHeard`.
   - Storage is `InMemoryStorageProvider`, and auto-reconnect is on.
 - `ReplayMeshSource(capture)` replays a capture of timestamped `FromRadio` frames at 1x or faster; the app ships a bundled synthetic capture. Real captures hold real names and positions, so they stay local and are never committed, and committed fixtures are synthetic or scrubbed.
-- `SimulatedMeshSource(seed)` runs 5-40 fake nodes, each broadcasting on its own period per portnum, roughly like firmware defaults (position, telemetry and nodeinfo on intervals of minutes to hours, with jitter), plus occasional text, a share of encrypted broadcasts and rare routing. Each node is heard at its own steady RSSI, SNR and route, with a little variation per packet, and environment sensors sit on about 4 percent of nodes, as in real captures. Traffic is periodic, not Poisson: real traffic is a set of slow loops of unrelated periods, which is Eno's tape-loop method for free, and the music is tuned against that.
+- `SimulatedMeshSource(seed)` runs up to 200 fake nodes (the offline renders use 6 for sparse and 150 for busy), each broadcasting on its own period per portnum, roughly like firmware defaults (position, telemetry and nodeinfo on intervals of minutes to hours, with jitter), plus occasional text, a share of encrypted broadcasts and rare routing. Each node is heard at its own steady RSSI, SNR and route, with a little variation per packet, and environment sensors sit on about 4 percent of nodes, as in real captures. Traffic is periodic, not Poisson: real traffic is a set of slow loops of unrelated periods, which is Eno's tape-loop method for free, and the music is tuned against that.
 - `DemoMeshSource` is a scripted five-minute mesh for the connect screen: nodes arrive one by one, traffic rises and falls, a router, a tracker and a sensor speak, and a pressure fall reverses the rotation. Behind the story a convention crowd of a few hundred nodes, an hour of the meshtastic-mcp `defcon` sim squeezed into the loop and moved onto the demo's origin (`scripts/demo-crowd.py` regenerates it), joins the node DB unwelcomed and carries most of the traffic, with no weather of its own. The mesh-driven parameters document describes the sweep.
 
-Links per target, picked on the connect screen:
+- `MqttMeshSource` subscribes to a Meshtastic MQTT broker's protobuf packets and map reports through MQTTastic, decrypts default-key channels and one private channel's key, plays a packet several gateways relay once, and lets in as many nodes as the device can draw at its full frame rate (`NodeAllowance`, never fewer than 200).
 
-| Target | Links |
+Transports per target, picked on the connect screen:
+
+| Target | Transports |
 | --- | --- |
-| Desktop | TCP, Bluetooth, USB serial, WebSocket |
-| Android | Bluetooth, TCP, USB serial, WebSocket |
-| iOS | Bluetooth, TCP, WebSocket |
-| Web | WebSocket, Bluetooth (Chrome and Edge) |
-| All | Demo, replay |
+| Desktop | Network (TCP or WebSocket), Bluetooth, USB serial, MQTT |
+| Android | Network (TCP or WebSocket), Bluetooth, USB serial, MQTT |
+| iOS | Network (TCP or WebSocket), Bluetooth, MQTT |
+| Web | Network (WebSocket only), Bluetooth (Chrome and Edge), MQTT (WebSocket brokers only) |
+| All | Demo Mode; replay by `--replay` (the `replay` extra on Android) |
 
-Desktop, Android (including TV) and iOS are the unattended install targets: the last demo, TCP, USB or WebSocket link is remembered and reconnects on launch, and audio starts with it. Web is a demo and development target: it opens on a "tap to start" screen.
+Desktop, Android (including TV) and iOS are the unattended install targets: the last Demo Mode, Network, USB or MQTT connection is remembered and reconnects on launch, and audio starts with it. Web is a demo and development target: it opens on a "tap to start" screen.
 
 ### Composer
+
+Each genre pairs a `MusicComposer` with a `MusicSynth` under `MusicGenre`, in its own module. This section and the next describe Ambient, the default genre and the only one in releases; Dub, Trance and House are experimental and step-sequenced on the shared `StepGrid`, Trance and House through the shared `StepSynth`.
 
 The composer is pure and deterministic given (events, clock, seed). This is where the character lives.
 
@@ -163,12 +167,13 @@ The `tools` module renders the synth offline to WAV for listening tests, from an
 
 ### Visual
 
-The scene is full screen, dark and on the shared clock.
+The scene is full screen, dark and on the shared clock. `SceneModel` (in `visual-api`) holds the facts: the anchor (the connected node, at the center), an orb per node, edges, ripples and pulses. A `SceneVisual` turns them into a `DisplayList` of sprites, lines and rings each frame, and every host draws that list: the flat Compose scene, the Android XR and phone AR views, WebXR and the offline video render. A switch of visual hands each node over at its own moment within four seconds while the backdrop blends. The bullets below describe Ambient, the default visual; Constellation, a draft reached only by `--visual constellation`, draws fixed stars on a night sky at each node's true bearing, and [`visuals.md`](visuals.md) is the guide to writing another.
 
 - Background: a slow gradient whose hue follows time of day and whose sway follows the texture (an integrated phase, so a change bends it and never jumps it), dithered by at most two code values so projectors don't band. Brightness at 30 and below draws no dither, so its black stays off.
 - Nodes: soft glowing orbs placed by position relative to the connected node, with robust auto-fit (percentile bounds; far outliers such as MQTT nodes pinned to the edge), or at a position seeded from the node number when there is no position. Glow follows activity, and orbs fade when a node goes quiet. A relayout glides each orb to its new place, and the gravity layer moves each orb a little around it (`OrbitalField`).
-- Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; encrypted traffic as a faint haze that follows the encrypted share of recent packets.
-- Renderer: plain Compose Canvas on every target. Skia runtime shaders (Skiko `RuntimeEffect` on desktop, iOS and web; `RuntimeShader` on Android 33 and later) are an optional enhancement for the background.
+- Edges: a faint line between two nodes that heard each other (from packets the connected node heard off the air, neighbor reports and traceroutes), weighted by SNR and fading unless heard again.
+- Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; a pulse from the sender to the anchor for each packet (through the relay when its byte names a known node) and along each leg of a traceroute; encrypted traffic as a faint haze that follows the encrypted share of recent packets.
+- Renderer: the flat host draws the display list on a plain Compose Canvas on every target. Skia runtime shaders (Skiko `RuntimeEffect` on desktop, iOS and web; `RuntimeShader` on Android 33 and later) are an optional enhancement for the background.
 - Burn-in: the field drifts slowly and dims at night. OLED screens are the real risk; most projectors are not.
 - A hidden HUD (tap, click or `H`) shows a status card with link state, node count, key and (where there is a choice) the genre, and a floating toolbar with volume and brightness popouts, the genre and visual pickers where a build offers more than one, headphones, fullscreen, Settings (which holds the Debug Panel while a session plays) and a two-press disconnect. It follows Material 3 Expressive with the standard motion scheme, so nothing overshoots. Fullscreen is available on desktop and on Android phones and tablets (system bars), and is hidden on a TV; keep-awake runs on every target. Where the browser has WebXR the web build's toolbar adds Spatial view: the cloud around a viewer who stands on the anchor ring, in AR where the device has passthrough and VR otherwise, with orbs, edges, pulses, the ring, ripples as rings that face the viewer with the flat scene's stroke widths and dashes, and the haze as a band of glow behind the cloud. A phone's web AR session shows the same hint and camera brightness slider over the cloud as the Android AR view. On an Android XR headset the Android build adds the same view natively, in a dark Full Space with the app panel in front of the viewer and the shared spatial bar on a panel below their gaze, its brightness slider on the passthrough's opacity, and on a phone or tablet with a camera it opens it in AR over the dimmed camera image through ARCore.
 
@@ -191,6 +196,8 @@ A standalone repository with these modules:
 - Synth: the reverb port's tail length, decay, denormal floor and tank tap are checked; no NaN; nothing past the limiter; silence after release; no allocation in the render loop on JVM.
 - Mesh mapping: hand-built `MeshPacket`s and `FromRadio` frames (from the proto) go through both mappers, including an encrypted frame reaching `PacketHeard` as `Encrypted` and a decoded `FromRadio.packet` being ignored by the raw mapper.
 - Each target makes sound and shows the scene once; iOS runs on a Mac.
+- Loudness: `LoudnessTargetTest` renders every registered genre offline and holds it to -16 LUFS on a busy mesh and a true peak at or below -1 dBTP ([`tools.md`](tools.md#loudness)).
+- Coverage: CI fails under 85 percent JVM line coverage of `engine`, the genre and visual modules, `shared` and `tools` (`scripts/coverage.sh`).
 
 ## Prior art used
 
@@ -220,7 +227,7 @@ Built:
 - An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, dmg, msi) and a web build deployed from every snapshot.
 - A file log on desktop, a HUD with key controls, and the `tools` render, analyze, video and MIDI export commands.
 - MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window.
-- Genres and visuals as modules: Ambient in every build, Dub, Trance and House as experimental genres in snapshot and local builds, and a visual picker that starts on Match genre and hands each node over within about four seconds.
+- Genres and visuals as modules: Ambient in every build, Dub, Trance and House as experimental genres in snapshot and local builds, and a visual registry whose picker starts on Match genre, appears once a build lists more than one visual, and hands each node over within about four seconds.
 - Surround output (stereo, 5.1 or 7.1 under Settings > Speakers) on every client, and Spatial view in WebXR browsers, on Android XR headsets and in phone AR.
 - Headless play on desktop with no window (`--headless`), to MIDI, the speakers or a stream on the local network, and `meshtastic://aether` deep links.
 - Mesh-driven parameters, pass 1: the per-event layer and palettes, `MeshMood` with `ParamValues`, rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the Debug Panel and the demo sweep. A 6 hour run on a Mac against a real mesh held 59.9 fps and 340 MB with no warnings; no person has judged the sound or the visuals from it.

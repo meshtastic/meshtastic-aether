@@ -69,7 +69,7 @@ cd meshtastic-aether
 | The same tests on Wasm, when any of those modules changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |
 | `BuildInfo` generator tests | `./kotlin test -m build-info` |
-| JVM line coverage of engine, shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
+| JVM line coverage of engine, the genre and visual modules, shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
 | Build the iOS app (macOS) | `./kotlin build -m iosApp` |
 | Run the desktop app | `./kotlin run -m desktopApp` |
 | Run the web app | `./kotlin run -m webApp` |
