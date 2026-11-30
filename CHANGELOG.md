@@ -4,24 +4,57 @@ All notable changes to Aether are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-30
+
+The first release. Aether is a slow generative piece of music with a scene to match, shaped by the packets a Meshtastic node or MQTT broker hears. It only listens and sends nothing to the mesh.
+
+Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), or try the latest build of `main` at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). The [documentation](https://meshtastic.github.io/meshtastic-aether/) covers installing, connecting and the controls.
+
 ### Added
 
-- A slow generative piece of music and visuals that plays on its own and is shaped by live Meshtastic traffic: packets are ornaments, nodes are voices, and mesh activity is the crowd. The app only listens and sends nothing to the mesh.
-- Desktop (JVM, on JetBrains Runtime), Android (phones, tablets, Android TV and Google TV), iOS and web (Wasm) targets on a shared Kotlin Multiplatform codebase, built with the Kotlin Toolchain.
-- Links to a node over TCP and Bluetooth (neither on web), USB serial (desktop and Android) and WebSocket (the firmware's `/api/v1/ws`, prefilled with `wss://` on web and `ws://` in the native apps), plus a scripted demo mesh and a replay of a bundled capture. Desktop, Android and iOS remember the last demo, TCP, USB or WebSocket link and reconnect after a cancelable countdown.
-- Mesh-driven parameters in four layers: per-packet facts (node role and hardware, hops, SNR, RSSI, MQTT, position, battery, payload size) shape each note and ripple; slow self-normalized signals from the whole mesh move the rotation, phrase speed, mode lean, the pull toward pentatonic and gravity; the cloud rotates with a mesh-driven speed, tilt and direction; and a gravity layer circles each orb around its place with Kepler-style timing, leans linked nodes together and kicks a node on each packet.
-- The wobble follows the median channel use that nearly every node reports when no node reports wind, which real meshes almost never do.
-- A clock skeleton under the mesh: weekday picks the key, time of day picks the mode and register, with an hour chime, dawn and dusk, a night dim and a long form.
-- About 15 instruments, 8 scales and 4 tempo bands, synthesized in pure Kotlin with a Clouds-topology reverb.
-- A headphone mode that places each dry voice to the side of the head with an interaural delay and head shadow, crossfaded over 0.3 s. Off by default; pads, reverb and limiter are unchanged.
-- A Material 3 Expressive connect screen: a connected group of link types (Network, Bluetooth, USB, WebSocket, Demo) that opens on Network or the type last chosen, with focus on it for a remote or keyboard, one pane at a time, inline field errors, a Bluetooth scan with a loading indicator, a countdown banner with a wavy progress bar, Connect now and Cancel, and layouts for compact, medium and expanded widths.
-- A floating-toolbar HUD with mute, volume, a Look menu (Standard, Projector, OLED night), headphones, Drivers, fullscreen and a two-press Disconnect, plus a status card, tooltips with a keyboard and haptic ticks. The Drivers panel lists each parameter with its live value and the signal driving it.
-- Keys: H HUD, F fullscreen, M mute, P headphones, Up and Down volume, D disconnect, Esc close; on a TV remote Select opens the HUD, Play/Pause mutes, Back closes the HUD and then the session, and the volume slider lets Left and Right move along the toolbar. A macOS menu bar mirrors the keys.
-- Android TV and Google TV: a leanback launcher entry with a banner, a focused Connect button and a larger safe margin on the connect screen.
-- Launch flags `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--ask`, `--fullscreen` and `--look standard|projector|oled` on desktop, and the same as intent extras on Android (`--es tcp host:port`, `--es serial <port>`, `--ez demo true`, `--ez replay true`, `--es look oled`, `--ez ask true`).
-- Fullscreen on desktop, on web and on Android phones and tablets, and keep-awake everywhere.
-- A status line that shows for 10 seconds after its text changes and for 10 seconds each minute, stepping down one of four heights so it never sits on the same pixels.
-- A local log with a session summary every minute and a coverage line that counts which telemetry fields the mesh reports, including channel use.
-- Desktop: `AETHER_RECORD_AUDIO=out.wav` records what the app plays for demo videos, across reconnects; an `out.wav.start` file holds the wall-clock start in epoch milliseconds.
-- The `tools` module renders the simulated mesh to a WAV file and analyzes it, and the `blescan` module scans for nodes over Bluetooth.
-- App icons for Android, iOS, desktop and web with branded launch backgrounds, an Android TV banner, and the in-app glyph and tagline, each with the Meshtastic M mark on the orb.
+- Desktop (Linux, macOS and Windows), Android (phones, tablets, Android TV and Google TV), iOS and web apps from one
+  Kotlin Multiplatform codebase, with the music synthesized in pure Kotlin on every target.
+- Connect over Network (TCP, or a `ws://` or `wss://` WebSocket address), Bluetooth (in Chrome and Edge on the web),
+  USB serial on desktop and Android, or a Meshtastic MQTT broker, the public one or your own, with default-key
+  channels decrypted. Demo Mode plays a scripted mesh with a convention crowd and needs no node.
+- The saved connection reconnects as soon as the app opens; Disconnect returns to the connect screen.
+- Mesh-driven music and visuals in layers: each packet's facts shape its note and ripple, slow signals from the whole
+  mesh move the tempo, mode, harmony and the cloud's motion, the faint lines follow who heard whom, and a clock
+  skeleton picks the key by weekday and the mode by time of day. It sounds complete with no traffic at all.
+- Suspended voicings that resolve across chord changes, slowly breathing pads that open up as packets arrive, a
+  feedback shimmer, and new voices that fade in as nodes are first heard.
+- Five genres: Ambient, plus Dub, Trance, Melodic House and Lo-Fi under Experimental. Dub drifts node loops in and
+  out of phase under long echoes, Trance builds an arpeggio as nodes are heard, Melodic House loops a melody that
+  packets add notes to, and Lo-Fi swings a downtempo beat under warm seventh chords. The Genre button in the HUD and
+  the spatial view's bar (`G` on a keyboard, the D-pad on a TV remote) fades the music over to a new pick in about
+  eight seconds and keeps it for next time; `--genre` picks one at launch.
+- Two visuals: Ambient, a slowly turning cloud of glowing orbs, and Constellation, the mesh as still points of light
+  on a night sky at each node's bearing, on a dome around you in a spatial view. The Visual button in the HUD (`V` on
+  a keyboard) starts on Match genre and hands each node over to a new pick within a few seconds; `--visual` picks one
+  at launch.
+- Each node has its own motif and voice, a choir among them, and one node that floods the mesh can't take over the
+  sound or the scene.
+- No fixed node cap: each device grows the scene for as long as it keeps its full frame rate, up to 120 fps on a
+  120 Hz display.
+- A HUD with volume, mute, a brightness slider from true-black OLED night to projector, headphone mode, fullscreen,
+  Settings and a two-press Disconnect, all reachable from a keyboard or a TV remote, and labeled for screen readers.
+- Surround sound: Settings > Speakers or `--channels 5.1` and `--channels 7.1` place each node around the room by its
+  bearing, on desktop, Android 13 and later, iPhone and iPad, and the browser. Stereo outputs are unchanged.
+- Spatial view: the cloud around you in phone AR on Android, natively on an Android XR headset, and in a WebXR
+  browser, with the music turning with your heading.
+- On desktop, `--midi NAME` plays the notes to an external synth or DAW over MPE, with timing clock, and Settings
+  has a MIDI output section. `--headless` plays with no window, to MIDI, the speakers, or a `--stream` on the local
+  network.
+- On Android the music and the connection keep playing in the background, with media controls.
+- Deep links (`meshtastic://aether/connections?address=…` and the same path on aether.meshtastic.org) open the
+  connect screen and ask before connecting.
+- Android and desktop builds check this repository's releases for a newer build and install it from
+  Settings > About, with a What's new list. Store installs, iOS and the web never update themselves.
+- Settings > About links to the documentation, the source code, the license and the project's notices.
+- Desktop installers with their own runtime: a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS (ad hoc
+  signed, not notarized: allow it under System Settings > Privacy & Security > Open Anyway) and an `.msi` for
+  Windows x64. Executable jars stay for Linux and macOS.
+- Launch flags on desktop for a connection, genre, visual, brightness, speakers, MIDI and the log level, and all but
+  MIDI as intent extras on Android. [Run from source](https://meshtastic.github.io/meshtastic-aether/docs/install.html#run-from-source)
+  lists them.
+

@@ -255,6 +255,7 @@ private fun VersionSection(updates: TrackedUpdates?) {
 
 private const val SOURCE_URL = "https://github.com/meshtastic/meshtastic-aether"
 private const val NOTICE_URL = "$SOURCE_URL/blob/main/NOTICE"
+private const val DOCS_URL = "https://meshtastic.github.io/meshtastic-aether/"
 private const val WEBSITE_URL = "https://meshtastic.org"
 private const val LICENSE_URL = "https://www.gnu.org/licenses/gpl-3.0.html"
 private const val PRIVACY_URL = "https://meshtastic.org/docs/legal/privacy/"
@@ -280,6 +281,7 @@ private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
     }
     val uriHandler = LocalUriHandler.current
     val links = listOf(
+        "Documentation" to ("meshtastic.github.io/meshtastic-aether" to DOCS_URL),
         "Source code" to ("github.com/meshtastic/meshtastic-aether" to SOURCE_URL),
         "Meshtastic website" to ("meshtastic.org" to WEBSITE_URL),
         "License" to ("GNU General Public License v3" to LICENSE_URL),
