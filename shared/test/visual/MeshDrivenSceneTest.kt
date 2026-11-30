@@ -339,17 +339,18 @@ class MeshDrivenSceneTest {
         val r = s.ripples.single()
         s.run(0.0, 30.0)
         val o = assertNotNull(s.orb(1))
-        assertEquals(1.0, o.coreSize, 0.0)
-        assertEquals(1.0, o.coreAlpha, 0.0)
-        assertEquals(0, o.haloHueDegrees)
-        assertEquals(1.0, o.haloScale, 0.0)
-        assertEquals(1.0, o.brightness, 0.0)
-        assertEquals(1.0, o.flicker, 0.0)
+        val st = s.look.style(o)
+        assertEquals(1.0, st.coreSize, 0.0)
+        assertEquals(1.0, st.coreAlpha, 0.0)
+        assertEquals(0, st.haloHueDegrees)
+        assertEquals(1.0, st.haloScale, 0.0)
+        assertEquals(1.0, st.brightness, 0.0)
+        assertEquals(1.0, st.flicker, 0.0)
         assertEquals(0.0, o.zOffset, 0.0)
-        assertEquals(1.0, r.widthTrim, 0.0)
-        assertEquals(0, r.hueDegrees)
-        assertEquals(0f, r.coolMix)
-        assertEquals(RingStyle.Solid, r.style)
+        assertEquals(1.0, RippleLook.widthTrim(r), 0.0)
+        assertEquals(0, RippleLook.hueDegrees(r))
+        assertEquals(0f, RippleLook.coolMix(r))
+        assertEquals(RingStyle.Solid, RippleLook.style(r))
     }
 
     @Test
@@ -357,13 +358,13 @@ class MeshDrivenSceneTest {
         val s = scene()
         s.onEvent(MeshEvent.NodeSeen(1, "r", null, true, 0, role = "ROUTER", hardware = "HELTEC_V3"), 0)
         s.onEvent(MeshEvent.NodeSeen(2, "t", null, true, 0, role = "TRACKER"), 0)
-        val r = s.orb(1)!!
+        val r = s.look.style(s.orb(1)!!)
         assertTrue(r.coreSize > 1.0 && r.coreAlpha < 1.0)
         assertEquals(EventLook.hardwareHueDegrees("HELTEC_V3"), r.haloHueDegrees)
-        assertTrue(s.orb(2)!!.coreSize < 1.0)
+        assertTrue(s.look.style(s.orb(2)!!).coreSize < 1.0)
         s.onEvent(MeshEvent.NodeSeen(1, "r", null, false, 0), 0)
         assertEquals("ROUTER", s.orb(1)!!.role)
-        assertTrue(s.orb(1)!!.coreSize > 1.0)
+        assertTrue(s.look.style(s.orb(1)!!).coreSize > 1.0)
     }
 
     // Regression: a flicker faster than two hertz is a flashing hazard. 15 percent is 1 Hz, empty is 2 Hz: count the dips in ten seconds.
@@ -373,7 +374,7 @@ class MeshDrivenSceneTest {
             val s = scene()
             s.onEvent(MeshEvent.Health(1, pct, null, null, 0), 0)
             s.at(0.0)
-            var prev = s.orb(1)!!.flicker
+            var prev = s.look.style(s.orb(1)!!).flicker
             var falling = false
             var count = 0
             var t = 0.0
@@ -381,7 +382,7 @@ class MeshDrivenSceneTest {
             while (t < 10.0 - 1e-9) {
                 t += 0.01
                 s.at(t)
-                val f = s.orb(1)!!.flicker
+                val f = s.look.style(s.orb(1)!!).flicker
                 lo = minOf(lo, f)
                 assertTrue(f in 0.88..1.0, "factor $f")
                 if (falling && f > prev) count++
@@ -402,12 +403,12 @@ class MeshDrivenSceneTest {
         s.onEvent(MeshEvent.Health(1, 80, 3.3f, 3600, 0), 0)
         s.onEvent(MeshEvent.Health(2, 101, 5.0f, 30L * 86400, 0), 0)
         s.onEvent(MeshEvent.Health(3, null, null, null, 0), 0)
-        assertEquals(0.85, s.orb(1)!!.brightness, 1e-6)
-        assertEquals(0.9, s.orb(1)!!.haloScale, 1e-9)
-        assertEquals(1.15, s.orb(2)!!.brightness, 1e-6)
-        assertEquals(1.1, s.orb(2)!!.haloScale, 1e-9)
-        assertEquals(1.0, s.orb(3)!!.brightness, 0.0)
-        assertEquals(1.0, s.orb(3)!!.haloScale, 0.0)
+        assertEquals(0.85, s.look.style(s.orb(1)!!).brightness, 1e-6)
+        assertEquals(0.9, s.look.style(s.orb(1)!!).haloScale, 1e-9)
+        assertEquals(1.15, s.look.style(s.orb(2)!!).brightness, 1e-6)
+        assertEquals(1.1, s.look.style(s.orb(2)!!).haloScale, 1e-9)
+        assertEquals(1.0, s.look.style(s.orb(3)!!).brightness, 0.0)
+        assertEquals(1.0, s.look.style(s.orb(3)!!).haloScale, 0.0)
     }
 
     @Test
@@ -454,23 +455,23 @@ class MeshDrivenSceneTest {
 
     @Test
     fun `payload size reaches the ripple width trim`() {
-        assertEquals(1.2, ripple(heard(1, payload = 233)).widthTrim, 1e-9)
+        assertEquals(1.2, RippleLook.widthTrim(ripple(heard(1, payload = 233))), 1e-9)
     }
 
     @Test
     fun `channel index reaches the ripple hue offset`() {
-        assertEquals(6, ripple(heard(1, channel = 2)).hueDegrees)
+        assertEquals(6, RippleLook.hueDegrees(ripple(heard(1, channel = 2))))
     }
 
     @Test
     fun `an mqtt packet gives a cool ripple and a radio packet does not`() {
-        assertEquals(0.35f, ripple(heard(1, viaMqtt = true)).coolMix, 1e-6f)
-        assertEquals(0f, ripple(heard(1, viaMqtt = false)).coolMix)
+        assertEquals(0.35f, RippleLook.coolMix(ripple(heard(1, viaMqtt = true))), 1e-6f)
+        assertEquals(0f, RippleLook.coolMix(ripple(heard(1, viaMqtt = false))))
     }
 
     @Test
     fun `a traceroute packet gives a dashed ripple`() {
-        assertEquals(RingStyle.Dashed, ripple(heard(1, PacketKind.Traceroute)).style)
+        assertEquals(RingStyle.Dashed, RippleLook.style(ripple(heard(1, PacketKind.Traceroute))))
     }
 
     @Test

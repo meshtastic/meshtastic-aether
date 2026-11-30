@@ -89,46 +89,28 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
     var rssi: Double? = null
         internal set
 
-    /** Core radius and opacity multipliers from the role (1.0 when unknown). */
-    var coreSize = 1.0
-        internal set
-    var coreAlpha = 1.0
-        internal set
+    /** Bumps whenever a fact a visual derives its look from changes: the role, hardware or health. */
+    internal var factsVersion = 0
+        private set
 
-    /** Halo tint offset in degrees from the hardware model (0 when unknown). */
-    var haloHueDegrees = 0
-        internal set
-
-    /** Halo size multiplier from uptime and brightness multiplier from voltage (1.0 when unknown). */
-    var haloScale = 1.0
-        internal set
-    var brightness = 1.0
-        internal set
-
-    /**
-     * Brightness multiplier of the low-battery flicker now, 1.0 when not flickering; see
-     * [BatteryFlicker.flickerFactor].
-     */
-    var flicker = 1.0
-        internal set
+    /** The visual's own state for this node, which only that visual reads or writes. */
+    internal var visualState: Any? = null
 
     /** Eased layout z offset from signal strength and altitude; negative is toward the camera. */
     var zOffset = 0.0
         internal set
-    internal var flickerPhase = 0.0
 
     /** Takes the name, place, role and hardware a [MeshEvent.NodeSeen] carries. */
     internal fun see(e: MeshEvent.NodeSeen) {
         name = e.name
         position = e.position
-        e.role?.let { r ->
-            role = r
-            coreSize = EventLook.coreSize(r)
-            coreAlpha = EventLook.coreAlpha(r)
+        if (e.role != null && e.role != role) {
+            role = e.role
+            factsVersion++
         }
-        e.hardware?.let { h ->
-            hardware = h
-            haloHueDegrees = EventLook.hardwareHueDegrees(h)
+        if (e.hardware != null && e.hardware != hardware) {
+            hardware = e.hardware
+            factsVersion++
         }
     }
 
@@ -137,8 +119,7 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
         if (e.batteryPct != null) batteryPct = e.batteryPct
         if (e.voltage != null) voltage = e.voltage
         if (e.uptimeSeconds != null) uptimeSeconds = e.uptimeSeconds
-        brightness = EventLook.brightness(voltage, batteryPct)
-        haloScale = EventLook.haloScale(uptimeSeconds)
+        factsVersion++
     }
 
     /** Folds a packet's RSSI into the smoothed [rssi]. */
@@ -147,22 +128,15 @@ class Orb internal constructor(val node: Long, var name: String?, internal var p
     }
 
     /**
-     * Eases the drawn place toward the laid-out one by [glide], the depth offset toward signal and altitude by [ease],
-     * and runs the low-battery flicker over [dtSeconds]; [refAltitude] is the mean altitude of the nodes.
+     * Eases the drawn place toward the laid-out one by [glide] and the depth offset toward signal and altitude by
+     * [ease]; [refAltitude] is the mean altitude of the nodes.
      */
-    internal fun easeLook(dtSeconds: Double, ease: Double, glide: Double, refAltitude: Int?) {
+    internal fun ease(ease: Double, glide: Double, refAltitude: Int?) {
         shownX += (x - shownX) * glide
         shownY += (y - shownY) * glide
         shownZ += (z - shownZ) * glide
         val target = EventLook.rssiDepthBias(rssi) + EventLook.altitudeLift(position?.altitudeM, refAltitude)
         zOffset += (target - zOffset) * ease
-        val hz = BatteryFlicker.flickerHz(batteryPct)
-        if (hz > 0.0) {
-            flickerPhase = BatteryFlicker.advanceFlicker(flickerPhase, hz, dtSeconds)
-            flicker = BatteryFlicker.flickerFactor(batteryPct, flickerPhase)
-        } else {
-            flicker = 1.0
-        }
     }
 
     companion object {
@@ -183,7 +157,7 @@ internal data class PacketTraits(
 
 /**
  * A ring from an orb. [echo] 0 is the packet itself, 1.. are the hop echoes, fainter and later. The packet's own
- * [traits] are already reduced to bounded drawing values by [RippleLook]; each is neutral when absent.
+ * [traits] are kept as heard; [RippleLook] turns them into drawing values, each neutral when absent.
  */
 class Ripple internal constructor(
     val node: Long,
@@ -194,10 +168,8 @@ class Ripple internal constructor(
     traits: PacketTraits = PacketTraits.NONE,
 ) {
     val viaMqtt: Boolean = traits.viaMqtt
-    val widthTrim: Double = RippleLook.payloadWidthTrim(traits.payloadBytes)
-    val hueDegrees: Int = RippleLook.channelHueDegrees(traits.channel)
-    val style: RingStyle = RippleLook.ringStyle(kind)
-    val coolMix: Float = RippleLook.mqttMix(viaMqtt)
+    val payloadBytes: Int? = traits.payloadBytes
+    val channel: Int? = traits.channel
 }
 
 /** Our own node: fixed at the scene centre, never an orb, and never named on screen. */
@@ -259,6 +231,9 @@ class SceneModel(internal val sampleRate: Int) {
         frameTiming.record(nowNanos, loop, orbs.size, refreshHz)
 
     private val roster = OrbRoster()
+
+    /** The ambient look's per-node state; it moves into the visual once visuals are modules. */
+    internal val look = AmbientLook()
     internal val edgeSet = EdgeSet(sampleRate)
     private val pulseQueue = PulseQueue(sampleRate)
     private val turning = SceneRotation()
@@ -463,7 +438,8 @@ class SceneModel(internal val sampleRate: Int) {
         val ease = 1 - exp(-dtSeconds / DEPTH_EASE_SECONDS)
         val glide = 1 - exp(-dtSeconds / RELAYOUT_GLIDE_SECONDS)
         val refAltitude = roster.meanAltitude
-        for (o in roster.orbs) o.easeLook(dtSeconds, ease, glide, refAltitude)
+        for (o in roster.orbs) o.ease(ease, glide, refAltitude)
+        look.step(roster.orbs, dtSeconds)
         turning.easeGravity(dtSeconds, params.gravity)
         if (OrbitalField.canStep(dtSeconds)) {
             val g = turning.gravity
