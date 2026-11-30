@@ -1,0 +1,18 @@
+# The starting point for a new visual: `scripts/new-visual.sh <id> <Name>` copies this module, renames it and registers
+# the copy. It builds and tests with the rest so it never drifts from visual-api, but nothing registers it, so no app
+# ships it. Read docs/visuals.md first.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+dependencies:
+  - //visual-api: exported
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it

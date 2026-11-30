@@ -91,6 +91,7 @@ nav:
       - Prior art: docs/prior-art.md
   - Contributing:
       - Contributing: CONTRIBUTING.md
+      - Write a visual: docs/visuals.md
       - Releasing: RELEASING.md
       - Security: SECURITY.md
       - Code of conduct: CODE_OF_CONDUCT.md
