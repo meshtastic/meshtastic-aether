@@ -16,7 +16,7 @@ The cloud starts below the phone and settles onto the first floor ARCore finds. 
 
 The music turns with the phone: each new note from a node with a position sounds from that node's direction as the phone faces it, so a node ahead plays in the middle and one behind you plays at the side it is on. A web AR or headset session turns the music with the viewer the same way.
 
-Tap to show the bar at the bottom: volume, the genre and visual pickers where there is a choice, and headphones (the same controls as the HUD), a brightness slider for the camera image, and Leave spatial view. The slider is remembered, and the sun inset at the bottom of its track blacks the camera out, leaving only the glows. Back also leaves. The cloud follows the HUD's brightness and blackout while the view is open.
+Tap to show the bar at the bottom: volume, the genre picker where there is a choice, the visual picker, and headphones (the same controls as the HUD), a brightness slider for the camera image, and Leave spatial view. The slider is remembered, and the sun inset at the bottom of its track blacks the camera out, leaving only the glows. Back also leaves. The cloud follows the HUD's brightness and blackout while the view is open.
 
 A phone's web AR session has the same brightness slider and blackout over the camera, without volume and headphones.
 

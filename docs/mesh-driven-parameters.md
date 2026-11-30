@@ -11,7 +11,7 @@ A very large parameter space where the mesh turns every dial, so the landscape n
 3. Rotation: the speed, angle and direction of the cloud, driven from both.
 4. Gravity: a small physics layer that moves each orb around its place, from link quality, links and packets.
 
-The signals (`MeshMood`, `ParamValues`, the rotation and `VisualClocks`) live in `engine/src/mood`, and every genre and visual reads the same values. The instruments, scales, tempo bands and per-event sonic mappings below are the Ambient genre's, in `genre-ambient`; the visual columns, gravity and orbits are the Ambient visual's, in `visual-ambient`. The experimental genres and the draft Constellation visual map the same signals their own way.
+The signals (`MeshMood`, `ParamValues`, the rotation and `VisualClocks`) live in `engine/src/mood`, and every genre and visual reads the same values. The instruments, scales, tempo bands and per-event sonic mappings below are the Ambient genre's, in `genre-ambient`; the visual columns, gravity and orbits are the Ambient visual's, in `visual-ambient`. The experimental genres and the Constellation visual map the same signals their own way.
 
 ## Goals
 
