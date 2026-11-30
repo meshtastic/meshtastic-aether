@@ -43,11 +43,3 @@ The first release. Aether is a slow generative piece of music with a scene to ma
 - Launch flags on desktop, and the same as intent extras on Android, for a link, brightness, speakers, MIDI and the
   log level. [Connect to a node](https://meshtastic.github.io/meshtastic-aether/connect.html) lists them.
 
-### Known limitations
-
-- Not yet run on real hardware: Bluetooth against a live node, the iOS app on an iPhone or iPad, the web app against
-  a node, an Android XR headset, and surround on a 5.1 or 7.1 system. See
-  [Verified on](https://meshtastic.github.io/meshtastic-aether/verified-on.html).
-- Two devices listening to the public MQTT broker at once can disconnect each other.
-- On Android, connect by IP address: a node's `.local` name did not resolve in testing.
-
