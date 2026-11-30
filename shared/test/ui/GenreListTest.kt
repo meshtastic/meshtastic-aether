@@ -27,7 +27,7 @@ class GenreListTest {
     }
 
     @Test
-    fun `every genre is listed, experimental ones included`() {
+    fun `every genre is listed with experimental ones included`() {
         assertTrue(Genres.all.any { it.experimental }, "an experimental genre is registered")
         val (finished, experimental) = genreListOrder(Genres.all)
         assertEquals(Genres.all.map { it.id }.toSet(), (finished + experimental).map { it.id }.toSet())
