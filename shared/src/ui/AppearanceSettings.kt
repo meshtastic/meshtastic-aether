@@ -16,13 +16,15 @@ import kotlin.math.roundToInt
 /** The pane opacity slider moves in steps of this many percent. */
 private const val OPACITY_STEP_PERCENT = 5
 
+private const val PERCENT = 100
+
 /** A pane opacity as the slider shows it: "85%". */
-internal fun opacityLabel(opacity: Float): String = "${(opacity * 100).roundToInt()}%"
+internal fun opacityLabel(opacity: Float): String = "${(opacity * PERCENT).roundToInt()}%"
 
 /** [value] on the slider's grid: a whole step of [OPACITY_STEP_PERCENT] within the allowed range. */
 internal fun snapOpacity(value: Float): Float {
-    val percent = (value * 100 / OPACITY_STEP_PERCENT).roundToInt() * OPACITY_STEP_PERCENT
-    return (percent / 100f).coerceIn(PANE_OPACITY_MIN, 1f)
+    val percent = (value * PERCENT / OPACITY_STEP_PERCENT).roundToInt() * OPACITY_STEP_PERCENT
+    return (percent.toFloat() / PERCENT).coerceIn(PANE_OPACITY_MIN, 1f)
 }
 
 /** The Appearance topic's state: the saved pane [opacity] and where a change goes. */
@@ -37,7 +39,7 @@ internal fun AppearanceSettings(state: AppearanceState) {
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleSmall,
     )
-    val stepCount = ((1f - PANE_OPACITY_MIN) * 100).roundToInt() / OPACITY_STEP_PERCENT - 1
+    val stepCount = ((1f - PANE_OPACITY_MIN) * PERCENT).roundToInt() / OPACITY_STEP_PERCENT - 1
     Slider(
         value = state.opacity,
         onValueChange = { v ->

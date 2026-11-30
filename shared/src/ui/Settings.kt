@@ -31,7 +31,7 @@ internal class MemoryStore : KeyValueStore {
 /** The least opaque a settings pane's background can be: below it the scene competes with the text. */
 internal const val PANE_OPACITY_MIN = 0.6f
 
-/** A settings pane's background opacity until one is chosen: the scene shows through and the text stays easy to read. */
+/** A settings pane's background opacity until one is chosen: the scene shows through, the text stays easy to read. */
 internal const val PANE_OPACITY_DEFAULT = 0.85f
 
 /** What the app remembers between launches: the last link choice, the brightness, the volume and the mute. */

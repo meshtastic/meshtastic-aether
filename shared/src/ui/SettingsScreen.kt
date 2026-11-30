@@ -95,13 +95,11 @@ internal enum class SettingsTopic(val title: String) {
 internal class SettingsContent(
     val updates: TrackedUpdates?,
     val midi: MidiSettingsState?,
-    val debug: (() -> EngineStatus)? = null,
+    val debug: DebugContent? = null,
     /** The speakers chosen and the ones the running session's output took; null leaves the topic out. */
     val speakers: SpeakersState? = null,
     /** A snapshot or local build's way to get the log out, shown in About; null in a release or where there is none. */
     val logExport: LogExport? = null,
-    /** The running session's pins, which the Debug Panel sets; null shows the panel without them. */
-    val pins: DebugPins? = null,
     /** The pane opacity; null leaves the topic out. */
     val appearance: AppearanceState? = null,
 ) {
@@ -203,7 +201,7 @@ internal fun SettingsTopicPane(
         when (topic) {
             SettingsTopic.Speakers -> content.speakers?.let { SpeakerSettings(it) }
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
-            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it(), pins = content.pins) }
+            SettingsTopic.Debug -> content.debug?.let { DebugPanel(it.status(), pins = it.pins) }
             SettingsTopic.Appearance -> content.appearance?.let { AppearanceSettings(it) }
             SettingsTopic.About -> AboutSection(content.updates, content.logExport)
         }

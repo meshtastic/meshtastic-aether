@@ -1,19 +1,27 @@
 package org.meshtastic.aether
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import org.meshtastic.aether.theme.LocalSceneLight
+import org.meshtastic.aether.ui.FocusVisibilityBox
+import org.meshtastic.aether.visual.AmbientScene
 
 /**
  * Settings closes after this long untouched, so an install left on a pane goes back to the scene. Longer than the HUD's
@@ -68,4 +76,34 @@ internal fun PaneAutoClose(
             if (!screenReader) onClose()
         }
     }
+}
+
+/**
+ * The window's field with the [running] session's scene under [screens], counting input over them so Settings closes
+ * after [PANE_IDLE_MILLIS] untouched (never while a screen reader is on).
+ */
+@Composable
+internal fun AppFrame(
+    running: RunningSession?,
+    backStack: MutableList<Screen>,
+    screenReaderActive: Boolean,
+    screens: @Composable () -> Unit,
+) {
+    val activity = remember { PaneActivity() }
+    PaneAutoClose(backStack.any(Screen::isSettings), activity, screenReaderActive, close = backStack::closeSettings)
+    val field = Color(LocalSceneLight.current.backgroundBottom)
+    FocusVisibilityBox(Modifier.fillMaxSize().background(field).paneActivity(activity)) {
+        SceneUnder(running, backStack)
+        screens()
+    }
+}
+
+/**
+ * The [running] session's scene, drawn once beneath every screen while the stack is over that session: the scene's own
+ * screen draws only its controls over it, and Settings shows it through its panes.
+ */
+@Composable
+private fun SceneUnder(running: RunningSession?, backStack: List<Screen>) {
+    val shown = running?.takeIf { backStack.firstOrNull() == Screen.Playing(it.session) } ?: return
+    key(shown.engine) { AmbientScene(shown.engine, Modifier.fillMaxSize()) }
 }

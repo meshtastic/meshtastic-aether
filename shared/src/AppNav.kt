@@ -102,8 +102,9 @@ internal fun EntryProviderScope<Screen>.settingsEntries(
     twoPanes: () -> Boolean,
     input: PaneInput,
     modifier: Modifier,
-    opacity: () -> Float = { 1f },
 ) {
+    // The Appearance topic carries the pane opacity; a content without it draws opaque panes.
+    val opacity = { content().appearance?.opacity ?: 1f }
     entry<Screen.SettingsHome>(
         metadata = { ListDetailSceneStrategy.listPane(detailPlaceholder = { NoTopic(opacity()) }) },
     ) {

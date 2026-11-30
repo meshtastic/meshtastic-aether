@@ -1,6 +1,5 @@
 package org.meshtastic.aether
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,7 +23,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,7 +31,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -47,15 +44,14 @@ import org.meshtastic.aether.midi.midiSupported
 import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.AmbientTheme
-import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.AppearanceState
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
+import org.meshtastic.aether.ui.DebugContent
 import org.meshtastic.aether.ui.DebugPins
-import org.meshtastic.aether.ui.FocusVisibilityBox
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
 import org.meshtastic.aether.ui.LinkChoice
@@ -75,7 +71,6 @@ import org.meshtastic.aether.ui.resolveBrightness
 import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.ui.transport
 import org.meshtastic.aether.ui.transportNamed
-import org.meshtastic.aether.visual.AmbientScene
 import org.meshtastic.aether.visual.SceneVisual
 import org.meshtastic.aether.visual.SpatialSource
 
@@ -206,14 +201,8 @@ internal fun AppRoot(
         val directive = paneDirective()
         val input = paneInput(platform)
         val safeArea = SafeArea
-        val activity = remember { PaneActivity() }
-        val settingsOpen = backStack.any(Screen::isSettings)
-        PaneAutoClose(settingsOpen, activity, host.screenReaderActive, close = backStack::closeSettings)
 
-        FocusVisibilityBox(
-            Modifier.fillMaxSize().background(Color(LocalSceneLight.current.backgroundBottom)).paneActivity(activity),
-        ) {
-            SceneUnder(sessions.running, backStack)
+        AppFrame(sessions.running, backStack, host.screenReaderActive) {
             AppNavDisplay(backStack, directive) {
                 entry<Screen.TapToStart> {
                     TapToStart {
@@ -228,14 +217,7 @@ internal fun AppRoot(
                         backStack.add(Screen.SettingsHome)
                     }
                 }
-                settingsEntries(
-                    backStack,
-                    { content },
-                    { showsTwoPanes(directive) },
-                    input,
-                    safeArea,
-                    { settingsState.paneOpacity },
-                )
+                settingsEntries(backStack, { content }, { showsTwoPanes(directive) }, input, safeArea)
                 entry<Screen.Playing> { key ->
                     sessions.running?.takeIf { it.session === key.session }?.let { running ->
                         val exits = RunningExits(app::disconnect) { backStack.add(Screen.SettingsHome) }
@@ -245,16 +227,6 @@ internal fun AppRoot(
             }
         }
     }
-}
-
-/**
- * The [running] session's scene, drawn once beneath every screen while the stack is over that session: the scene's own
- * screen draws only its controls over it, and Settings shows it through its panes.
- */
-@Composable
-private fun SceneUnder(running: RunningSession?, backStack: List<Screen>) {
-    val shown = running?.takeIf { backStack.firstOrNull() == Screen.Playing(it.session) } ?: return
-    key(shown.engine) { AmbientScene(shown.engine, Modifier.fillMaxSize()) }
 }
 
 /** What the settings panes edit: the speakers, the MIDI choices and the pane opacity, saved as they change. */
@@ -310,8 +282,9 @@ private fun rememberSettingsContent(
         updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
         speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
-        debug = engine?.let { running -> { running.status } },
-        pins = engine?.let { running -> DebugPins({ running.pins }, { running.pins = it }) },
+        debug = engine?.let { running ->
+            DebugContent({ running.status }, DebugPins({ running.pins }, { running.pins = it }))
+        },
         logExport = Diagnostics.logExport,
         appearance = AppearanceState(state.paneOpacity, state::choosePaneOpacity),
     )
