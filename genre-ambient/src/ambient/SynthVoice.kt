@@ -6,6 +6,7 @@ import org.meshtastic.aether.synth.Adsr
 import org.meshtastic.aether.synth.BinauralPanner
 import org.meshtastic.aether.synth.FmPair
 import org.meshtastic.aether.synth.KarplusString
+import org.meshtastic.aether.synth.Listener
 import org.meshtastic.aether.synth.ModalBody
 import org.meshtastic.aether.synth.ModalResonator
 import org.meshtastic.aether.synth.NoiseBurst
@@ -257,13 +258,14 @@ internal class SynthVoice(
         bright = clamp(note.brightness, 0f, 1f)
         framesLeft = max(note.durationFrames, 1L)
         val durSec = (framesLeft / sr).toFloat()
-        val pan = clamp(note.pan, -1f, 1f)
+        val heading = Listener.heading
+        val pan = clamp(Listener.turnedPan(note.pan, note.azimuth, heading), -1f, 1f)
         notePan = pan
         val angle = (pan + 1f) * PAN_TO_ANGLE
         panLeft = cos(angle)
         panRight = sin(angle)
         lateral = (pan / Ornaments.MAX_PAN).coerceIn(-1f, 1f)
-        panner.gains(note.azimuth, pan, gains)
+        panner.gains(Listener.turnedAzimuth(note.azimuth, heading), pan, gains)
         binaural.reset()
         send = clamp(note.reverbSend, 0f, 1f)
         fromNode = note.node != null

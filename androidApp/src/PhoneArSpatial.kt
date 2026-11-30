@@ -49,11 +49,13 @@ import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.synth.Listener
 import org.meshtastic.aether.ui.SpatialHud
 import org.meshtastic.aether.ui.ViewLight
 import org.meshtastic.aether.visual.DisplayRefresh
@@ -424,6 +426,7 @@ internal class PhoneArView(
         sensors?.unregisterListener(rotationListener)
         surface.onPause()
         session.pause()
+        Listener.heading = Float.NaN
         renderer.replace = true
     }
 
@@ -437,6 +440,7 @@ internal class PhoneArView(
         sensors?.unregisterListener(rotationListener)
         if (resumed) surface.onPause()
         resumed = false
+        Listener.heading = Float.NaN
         session.close()
         (root.parent as? ViewGroup)?.removeView(root)
         source.close()
@@ -790,6 +794,21 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         )
     }
 
+    /**
+     * Radians clockwise from the cloud's north that the phone faces, from [viewModel] (camera from cloud, column-major),
+     * so the music turns with the room. Pointed at the floor or the sky, the top of the screen is where the person faces.
+     */
+    private fun headingOf(viewModel: FloatArray): Float {
+        var fx = -viewModel[2]
+        var fz = -viewModel[10]
+        if (hypot(fx, fz) < MIN_HEADING_REACH) {
+            val down = viewModel[6] > 0f
+            fx = if (down) viewModel[1] else -viewModel[1]
+            fz = if (down) viewModel[9] else -viewModel[9]
+        }
+        return atan2(fx, -fz)
+    }
+
     private fun dropAnchor() {
         anchor?.detach()
         anchor = null
@@ -802,6 +821,7 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         shown = state
         camera.getProjectionMatrix(proj, 0, NEAR_CLIP, FAR_CLIP)
         Matrix.multiplyMM(viewModel, 0, view, 0, shownModel, 0)
+        Listener.heading = headingOf(viewModel)
         upload()
         drawCloud()
     }

@@ -49,4 +49,14 @@ object RippleLook {
      */
     fun rippleWidthDp(kind: PacketKind, trim: Double, progress: Double): Double =
         kindWidthDp(kind) * trim + 2.0 * (1.0 - progress)
+
+    /** [r]'s stroke width multiplier from its payload size. */
+    fun widthTrim(r: Ripple): Double = payloadWidthTrim(r.payloadBytes)
+
+    /** [r]'s hue offset from its channel. */
+    fun hueDegrees(r: Ripple): Int = channelHueDegrees(r.channel)
+
+    fun style(r: Ripple): RingStyle = ringStyle(r.kind)
+
+    fun coolMix(r: Ripple): Float = mqttMix(r.viaMqtt)
 }
