@@ -54,6 +54,7 @@ Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), o
 - Desktop installers with their own runtime: a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS (ad hoc
   signed, not notarized: allow it under System Settings > Privacy & Security > Open Anyway) and an `.msi` for
   Windows x64. Executable jars stay for Linux and macOS.
-- Launch flags on desktop, and the same as intent extras on Android, for a connection, brightness, speakers, MIDI and the
-  log level. [Connect to a node](https://meshtastic.github.io/meshtastic-aether/docs/connect.html) lists them.
+- Launch flags on desktop for a connection, genre, visual, brightness, speakers, MIDI and the log level, and all but
+  MIDI as intent extras on Android. [Run from source](https://meshtastic.github.io/meshtastic-aether/docs/install.html#run-from-source)
+  lists them.
 
