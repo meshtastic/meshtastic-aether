@@ -34,7 +34,7 @@ Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), o
 - On desktop, `--midi NAME` plays the notes to an external synth or DAW over MPE, with timing clock, and Settings
   has a MIDI output section. `--headless` plays with no window, to MIDI, the speakers, or a `--stream` on the local
   network.
-- On Android the music and the link keep playing in the background, with media controls.
+- On Android the music and the connection keep playing in the background, with media controls.
 - Deep links (`meshtastic://aether/connections?address=…` and the same path on aether.meshtastic.org) open the
   connect screen and ask before connecting.
 - Android and desktop builds check this repository's releases for a newer build and install it from
@@ -43,6 +43,6 @@ Listen in a browser at [aether.meshtastic.org](https://aether.meshtastic.org), o
 - Desktop installers with their own runtime: a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS (ad hoc
   signed, not notarized: allow it under System Settings > Privacy & Security > Open Anyway) and an `.msi` for
   Windows x64. Executable jars stay for Linux and macOS.
-- Launch flags on desktop, and the same as intent extras on Android, for a link, brightness, speakers, MIDI and the
+- Launch flags on desktop, and the same as intent extras on Android, for a connection, brightness, speakers, MIDI and the
   log level. [Connect to a node](https://meshtastic.github.io/meshtastic-aether/connect.html) lists them.
 
