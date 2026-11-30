@@ -109,6 +109,11 @@ class AudioStreamServer(
         start()
     }
 
+    /** Serves [path] with [handler] beside the WAV at `/`, on the same port and worker threads. */
+    fun route(path: String, handler: (HttpExchange) -> Unit) {
+        server.createContext(path, handler)
+    }
+
     /** The port it listens on: the one asked for, or the one the system picked for port 0. */
     val port: Int get() = server.address.port
 
