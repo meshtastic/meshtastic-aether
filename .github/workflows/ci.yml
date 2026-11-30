@@ -98,11 +98,44 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  ios:
-    name: iOS simulator tests
+  # Decides whether the iOS shards run; scripts/ios-ci-scope.sh has the rules. The merge queue tests the exact commit
+  # that lands, so pull requests and main skip iOS unless they change what only iOS builds, the toolchain or its pins.
+  ios-scope:
+    name: iOS scope
     if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.scope.outputs.run }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Decide
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -n "$BASE" ]; then git fetch --quiet --depth=1 origin "$BASE" || true; fi
+          scripts/ios-ci-scope.sh "$EVENT" "$GITHUB_REF" "$BASE" >> "$GITHUB_OUTPUT"
+
+  # Two shards so the Kotlin/Native links run side by side: shared (the slowest compile) with the app build, and the
+  # engine, genre and visual modules, which do not depend on shared. A failed scope job runs them rather than skip them.
+  ios-shard:
+    name: iOS simulator tests (${{ matrix.shard }})
+    needs: ios-scope
+    if: ${{ !cancelled() && !github.event.repository.private && needs.ios-scope.outputs.run != 'false' }}
     runs-on: macos-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: shared
+            modules: -m shared
+          - shard: modules
+            modules: -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,7 +146,7 @@ jobs:
           echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
 
       # Also ~/.konan, where Kotlin/Native downloads LLVM and the sysroot on its first compile. Saved only from main, as
-      # in the linux job.
+      # in the linux job, and only by the shared shard, whose dependencies cover the other's.
       - name: Restore the Kotlin Toolchain, Kotlin/Native and dependencies
         id: cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -125,21 +158,47 @@ jobs:
           restore-keys: |
             kotlin-konan-${{ runner.os }}-
 
-      - name: Engine, genre and shared tests on the iOS simulator
-        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m shared -p iosSimulatorArm64
+      - name: Tests on the iOS simulator
+        env:
+          MODULES: ${{ matrix.modules }}
+        run: |
+          # shellcheck disable=SC2086 # MODULES is a list of -m flags
+          ./kotlin test $MODULES -p iosSimulatorArm64
 
       # Links the KotlinModules framework and builds the Xcode project, which no other job compiles.
       - name: Build the iOS app
+        if: ${{ matrix.shard == 'shared' }}
         run: ./kotlin build -m iosApp
 
       - name: Save the toolchain and Kotlin/Native cache
-        if: ${{ github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
+        if: ${{ matrix.shard == 'shared' && github.ref == 'refs/heads/main' && steps.cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/kotlin-cache
             ~/.konan
           key: ${{ steps.cache.outputs.cache-primary-key }}
+
+  # The required check. It passes when both shards pass, or when the scope job skipped them, and fails otherwise.
+  ios:
+    name: iOS simulator tests
+    needs: [ios-scope, ios-shard]
+    if: ${{ always() && !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Shards passed or were not needed
+        env:
+          SCOPE: ${{ needs.ios-scope.outputs.run }}
+          SHARDS: ${{ needs.ios-shard.result }}
+        run: |
+          if [ "$SHARDS" = success ]; then exit 0; fi
+          if [ "$SHARDS" = skipped ] && [ "$SCOPE" = false ]; then
+            echo "iOS was not needed for this change (see the iOS scope job)"
+            exit 0
+          fi
+          echo "::error::iOS simulator shards: $SHARDS"
+          exit 1
 
   lint:
     name: Workflow and script lint
