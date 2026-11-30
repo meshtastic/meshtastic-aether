@@ -88,9 +88,9 @@ internal class FlatGround(size: Int) : Ground(size, stride = 1) {
 
 /**
  * The map around a viewer standing on the anchor ([SpatialLayout]'s axes: x east, y up, north at -z), each line at
- * its height between knee and chest, with a clearing round the viewer so nothing passes through them. It traces every
- * other grid point, cells about a third of a metre across, which keeps a busy terrain's lines within what a headset
- * draws in one frame.
+ * its height between shin and waist, low enough that the far side is seen from above, with a clearing round the
+ * viewer so nothing passes through them. It traces every other grid point, cells about 0.26 m across, which keeps a
+ * busy terrain's lines within what a headset draws in one frame.
  */
 internal class SpatialGround(size: Int) : Ground(size, stride = 2) {
     override val unit = RADIUS.toFloat()
@@ -133,11 +133,11 @@ internal class SpatialGround(size: Int) : Ground(size, stride = 2) {
         const val TINY = 1e-6
 
         /** The disc's rim, metres from the viewer. */
-        const val RADIUS = 4.2
+        const val RADIUS = 3.6
 
         /** The lowest line's height and how far above it the highest stands. */
-        const val BASE = 0.3
-        const val RISE = 0.9
+        const val BASE = 0.15
+        const val RISE = 0.75
 
         /** No line comes nearer the viewer than this share of the radius. */
         const val CLEARING = 0.14

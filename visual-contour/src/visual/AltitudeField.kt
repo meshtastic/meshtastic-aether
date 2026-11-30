@@ -6,7 +6,9 @@ import kotlin.math.hypot
 
 /**
  * The terrain the contour lines trace: a square grid over the disc and a margin past it, each point the altitude the
- * nearby nodes report, weighted by how near they are, settling to the mesh's mean altitude where no node is near. The
+ * nearby nodes report, weighted by how near they are, settling to the mesh's mean altitude where no node is near. Near
+ * the rim it falls away to the lowest altitude reported, so the terrain is an island and every line closes on itself
+ * inside the disc instead of ending at its edge. The
  * drawn terrain ([current]) eases toward the latest ([target]) over several seconds, so a node that joins or moves
  * reshapes the lines slowly, and [drift] creeps every line uphill one spacing every [SECONDS_PER_LEVEL].
  */
@@ -39,6 +41,7 @@ internal class AltitudeField(val size: Int = GRID) {
         weights.fill(0.0)
         var sum = 0.0
         var n = 0
+        var lowest = Double.MAX_VALUE
         for (o in scene.orbs) {
             val mark = o.visualState(ContourVisual) as? Mark
             val altitude = o.position?.altitudeM
@@ -46,14 +49,28 @@ internal class AltitudeField(val size: Int = GRID) {
                 splat(mark.x, mark.y, altitude.toDouble())
                 sum += altitude
                 n++
+                lowest = minOf(lowest, altitude.toDouble())
             }
         }
         val mean = if (n == 0) 0.0 else sum / n
         for (k in target.indices) target[k] = (target[k] + BACKGROUND_WEIGHT * mean) / (weights[k] + BACKGROUND_WEIGHT)
+        if (n > 0) shore(lowest)
         if (!shaped && n > 0) {
             target.copyInto(current)
             measure()
             shaped = true
+        }
+    }
+
+    /** Lowers [target] toward [lowest] across the disc's outer band, to [lowest] itself at the rim and past it. */
+    private fun shore(lowest: Double) {
+        for (j in 0 until size) {
+            for (i in 0 until size) {
+                val t = ((hypot(coordinate(i), coordinate(j)) - SHORE) / (1 - SHORE)).coerceIn(0.0, 1.0)
+                // Smoothstep, so the slope starts and ends flat and no line bunches where the fall begins.
+                val fall = t * t * (SMOOTH_A - SMOOTH_B * t)
+                target[j * size + i] += (lowest - target[j * size + i]) * fall
+            }
         }
     }
 
@@ -136,6 +153,11 @@ internal class AltitudeField(val size: Int = GRID) {
         /** How strongly the mean altitude holds where no node is near, against a node's weight of 1 on its spot. */
         private const val BACKGROUND_WEIGHT = 0.05
         private const val EASE_SECONDS = 8.0
+
+        /** The share of the radius where the terrain starts falling away to the shore at the rim. */
+        private const val SHORE = 0.8
+        private const val SMOOTH_A = 3.0
+        private const val SMOOTH_B = 2.0
         const val SECONDS_PER_LEVEL = 45.0
         private const val HALF = 0.5
     }

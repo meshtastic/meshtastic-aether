@@ -65,9 +65,9 @@ class ContourVisualTest {
             lowest = minOf(lowest, y0)
             highest = maxOf(highest, y0)
         }
-        // Between knee and chest, below the eyes, and spread over that band rather than on one plane.
-        assertTrue(lowest >= 0.3f && highest <= 1.2f, "lines from $lowest to $highest m")
-        assertTrue(highest - lowest > 0.3f, "lines from $lowest to $highest m")
+        // Between shin and waist, below the eyes, and spread over that band rather than on one plane.
+        assertTrue(lowest >= 0.15f && highest <= 0.9f, "lines from $lowest to $highest m")
+        assertTrue(highest - lowest > 0.25f, "lines from $lowest to $highest m")
     }
 
     @Test
@@ -101,6 +101,17 @@ class ContourVisualTest {
         s.update(10L * sr)
         assertEquals(10.0 / AltitudeField.SECONDS_PER_LEVEL, field(s).drift, 1e-9)
         assertTrue(AltitudeField.SECONDS_PER_LEVEL >= 20.0)
+    }
+
+    @Test
+    fun `the terrain is an island, so every line closes inside the rim`() {
+        val s = scene(40)
+        val f = field(s)
+        // Just past the rim, clear of the grid points inside it that the reading blends in.
+        val rim = (0 until 360 step 10).map { f.at(1.05 * cos(it * PI / 180), 1.05 * sin(it * PI / 180)) }
+        // The rim sits at the lowest altitude reported, so no line above it can cross the rim.
+        for (v in rim) assertEquals(rim.min(), v, 1.0)
+        assertTrue(f.at(0.0, -0.3) - rim.min() > 50, "the hill stands ${f.at(0.0, -0.3) - rim.min()} m above the shore")
     }
 
     @Test
