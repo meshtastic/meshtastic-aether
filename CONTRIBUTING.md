@@ -118,6 +118,14 @@ docs(readme): list the launch flags
 
 The squash-merge subject is what ships, so keep it readable.
 
+## Adding a visual
+
+A new look for the scene is a `visual-<name>` module on `visual-api` alone, registered in `shared/src/Visuals.kt`, the
+same path a genre takes. `scripts/new-visual.sh <id> <Name>` starts one from the template, and
+[`docs/visuals.md`](docs/visuals.md) has the contract, the rules every visual follows and the brand rules. A new visual
+starts as a draft that only `--visual <id>` reaches, and its PR carries the clip and stills from
+`scripts/visual-clips.sh <id>`.
+
 ## Icons and branding
 
 Edit `branding/*.svg`, run `scripts/icons.sh` and commit the regenerated outputs. The script needs `rsvg-convert` (or Nix, which it falls back to) and ImageMagick (`magick`) with the DejaVu Sans Bold font for the Android TV banner. Never alter or recolor the Meshtastic M mark, and use only palette colors from the design standards.
