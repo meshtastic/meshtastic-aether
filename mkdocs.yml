@@ -75,6 +75,17 @@ nav:
       - Connect to a node: docs/connect.md
   - Guides:
       - Controls: docs/controls.md
+      - Genres:
+          - docs/genres/README.md
+          - Ambient: docs/genres/ambient.md
+          - Dub: docs/genres/dub.md
+          - Trance: docs/genres/trance.md
+          - Melodic House: docs/genres/house.md
+          - Lo-Fi: docs/genres/lofi.md
+      - Visuals:
+          - docs/visuals/README.md
+          - Ambient: docs/visuals/ambient.md
+          - Constellation: docs/visuals/constellation.md
       - Spatial view: docs/spatial.md
       - MIDI output: docs/midi.md
       - Headless: docs/headless.md
