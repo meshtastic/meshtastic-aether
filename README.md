@@ -23,15 +23,15 @@ The score and the instruments are synthesized in pure Kotlin on every target, wi
 
 https://github.com/user-attachments/assets/1cd9f471-1ecd-4d73-8fed-7f31a4c19316
 
-The 90 second demo above has sound; it was rendered offline from the in-repo simulated mesh with `./kotlin run -m tools -- video`. Below, the scene while it listens to a generated DEF CON mesh (150 simulated nodes, from the `defcon` preset of `meshtastic-mcp replay`).
+The 90 second demo above has sound; it was rendered offline from the in-repo simulated mesh with `./kotlin run -m tools -- video`. Below, stills from the same render, with 150 simulated nodes.
 
 ![The scene under a simulated mesh](docs/screenshots/scene-1.jpg)
 
-![The scene, closer in](docs/screenshots/scene-2.jpg)
+![The scene a little later, with ripples from new packets](docs/screenshots/scene-2.jpg)
 
-![The scene around a busy node](docs/screenshots/scene-3.jpg)
+![The scene after the cloud has turned](docs/screenshots/scene-3.jpg)
 
-The HUD over the same mesh:
+The HUD in Demo Mode: the key, the connection, the node count and genre, the keyboard shortcuts, and the toolbar:
 
 ![The HUD with the status card and toolbar](docs/screenshots/hud.jpg)
 
@@ -39,7 +39,7 @@ The connect screen, with the settings cog at the top right, and Settings on a wi
 
 ![The connect screen with its transports and the settings cog](docs/screenshots/connect.jpg)
 
-![Settings with the MIDI output and About topics beside the MIDI output section](docs/screenshots/settings.jpg)
+![Settings with its topics beside the Speakers choice of stereo, 5.1 or 7.1](docs/screenshots/settings.jpg)
 
 ## Get Aether
 
