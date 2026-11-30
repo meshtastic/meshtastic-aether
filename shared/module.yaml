@@ -23,6 +23,7 @@ dependencies:
   - //genre-lofi: exported
   - //visual-api: exported
   - //visual-ambient: exported
+  - //visual-constellation: exported
   - $compose.runtime
   - $compose.foundation
   - $libs.compose.material3

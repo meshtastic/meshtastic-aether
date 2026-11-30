@@ -164,7 +164,7 @@ private fun rememberControls(engine: AmbientEngine, settings: Settings): Control
         val listed = Genres.listedHere
         val playing = Genres.byId(engine.status.genreId) ?: Genres.default
         val drawn = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings.visual)
-        Controls(settings.volume, settings.headphones, playing, listed, drawn, Visuals.all)
+        Controls(settings.volume, settings.headphones, playing, listed, drawn, Visuals.listed)
             .also { it.muted = settings.muted }
     }
     LaunchedEffect(controls, engine) {

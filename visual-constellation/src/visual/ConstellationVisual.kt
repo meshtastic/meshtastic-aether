@@ -1,0 +1,51 @@
+package org.meshtastic.aether.visual
+
+import org.meshtastic.aether.music.Texture
+
+/**
+ * A draft second visual: the mesh as a still night sky. Each node is a fixed point of light, placed by its bearing and
+ * distance from our node, that brightens when heard; links are faint lines, and a packet heard sends a thin ring out
+ * from its star. Nothing turns or drifts, which sets it apart from [AmbientVisual]'s cloud.
+ */
+object ConstellationVisual : SceneVisual {
+    override val id = "constellation"
+    override val name = "Constellation"
+    override val description = "Still points of light on a night sky, joined by faint lines."
+
+    /** A draft: only `--visual constellation` reaches it until it has been seen. */
+    override val experimental = true
+
+    override fun create(): VisualInstance = ConstellationInstance()
+}
+
+/** One scene's sky: where each star stands, and the slow clock its twinkle runs on. */
+internal class ConstellationInstance : VisualInstance {
+    /** Seconds of the visual's own clock, for the twinkle. */
+    var seconds = 0.0
+        private set
+
+    override fun onTexture(texture: Texture) = Unit
+
+    override fun onPacket(scene: SceneModel, node: Long, strength: Float) = Unit
+
+    override fun onLayout(scene: SceneModel) = StarLayout.place(scene, ConstellationVisual)
+
+    override fun step(scene: SceneModel, dtSeconds: Double) {
+        seconds += dtSeconds
+    }
+
+    override fun flatView(): FlatView {
+        val space = FlatSky()
+        val emitter = StarEmitter(this)
+        return FlatView { scene, light, _, width, height, dp, out ->
+            space.begin(width, height, dp)
+            emitter.emit(scene, light, space, out)
+        }
+    }
+
+    override fun spatialView(): SpatialView {
+        val space = DomeSky()
+        val emitter = StarEmitter(this)
+        return SpatialView { scene, light, _, out -> emitter.emit(scene, light, space, out) }
+    }
+}
