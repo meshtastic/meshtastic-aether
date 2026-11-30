@@ -3,6 +3,7 @@ package org.meshtastic.aether
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.visual.AmbientVisual
 import org.meshtastic.aether.visual.ConstellationVisual
+import org.meshtastic.aether.visual.ContourVisual
 import org.meshtastic.aether.visual.SceneVisual
 
 /**
@@ -12,7 +13,7 @@ import org.meshtastic.aether.visual.SceneVisual
 object Visuals {
     val default: SceneVisual = AmbientVisual
 
-    val all: List<SceneVisual> = listOf(AmbientVisual, ConstellationVisual)
+    val all: List<SceneVisual> = listOf(AmbientVisual, ConstellationVisual, ContourVisual)
 
     /** The visuals the picker offers: every one but the drafts, which only `--visual` and the tools reach. */
     val listed: List<SceneVisual> get() = all.filterNot { it.experimental }

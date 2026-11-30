@@ -104,7 +104,7 @@ class SpatialBoundsTest {
             s.update(frame)
             view.emit(s, light, frame.toDouble() / sr, out)
             check("$label at ${k.toDouble() / STEPS_PER_SECOND} s", out)
-            drew = drew || out.spriteCount > 0
+            drew = drew || out.spriteCount + out.lineVertexCount + out.ringCount > 0
         }
         assertTrue(drew, "$label drew nothing")
     }

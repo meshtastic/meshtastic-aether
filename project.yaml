@@ -16,6 +16,7 @@ modules:
   - visual-ambient
   - visual-constellation
   - visual-template
+  - visual-contour
   - visual-api
   - webApp
 

@@ -78,7 +78,9 @@ private const val MIN_SPATIAL_API = 3
 /** Frames to wait for head tracking in Full Space before opening anyway: about three seconds at 72 Hz. */
 private const val TRACKING_WAIT_FRAMES = 216
 private const val SPRITE_CAPACITY = 1024
-private const val LINE_CAPACITY = 1024
+
+/** Links, pulses and Contour's lines and stakes, which on a busy terrain run past a thousand. */
+private const val LINE_CAPACITY = 2048
 
 /** Ripple rings; a burst past this drops its newest rings for the six seconds the oldest take to fade. */
 private const val RING_CAPACITY = 128

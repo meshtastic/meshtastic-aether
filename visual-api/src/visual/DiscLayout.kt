@@ -1,0 +1,93 @@
+package org.meshtastic.aether.visual
+
+import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.music.Rng
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * A node's place in the unit disc ([x] east, [y] south, the rim at 1), as [DiscLayout] lays it out. A visual keeps
+ * its own subclass in the node's [Orb.visualState].
+ */
+open class DiscPoint {
+    var x = 0.0
+    var y = 0.0
+
+    /** Kilometres east and north of the layout's origin, for a node that reported a position. */
+    var east = 0.0
+    var north = 0.0
+
+    /** Whether the node reported a position, so it stands at its bearing rather than on the rim. */
+    var placed = false
+
+    val km: Double get() = hypot(east, north)
+}
+
+/**
+ * Lays nodes out in the unit disc as a map seen from above: a node that reported a position stands at its true bearing
+ * from the origin (our node, else the middle of the nodes that have a place), and its distance from the centre follows
+ * its rank from nearest to farthest, spread so the nodes fill the disc evenly however the mesh's distances bunch. A
+ * nearer node is always nearer the centre; the disc keeps the order of distances, not their scale. A node with no
+ * position stands on the rim at a bearing fixed by its node number.
+ */
+object DiscLayout {
+    private const val KM_PER_DEGREE = 111.32
+    private const val DEGREES_TO_RADIANS = PI / 180
+    private const val INNER = 0.12
+    private const val PLACED_REACH = 0.88
+    private const val RIM = 0.94
+    private const val RIM_SPREAD = 0.05
+    private const val BEARING_SALT = 21
+    private const val RIM_SALT = 22
+
+    /** Places every node of [scene], making its [P] under [visual] with [make] the first time. */
+    fun <P : DiscPoint> place(scene: SceneModel, visual: SceneVisual, make: (Orb) -> P) {
+        val origin = scene.origin ?: centroid(scene.orbs)
+        val placed = ArrayList<DiscPoint>()
+        for (o in scene.orbs) {
+            @Suppress("UNCHECKED_CAST")
+            val point = o.visualState(visual) as? P ?: make(o).also { o.setVisualState(visual, it) }
+            val p = o.position
+            point.placed = origin != null && p != null
+            if (origin != null && p != null) {
+                point.east = eastKm(origin, p)
+                point.north = northKm(origin, p)
+                placed += point
+            } else {
+                val bearing = SceneModel.unit(Rng.mix(o.node + BEARING_SALT)) * 2 * PI
+                val r = RIM + RIM_SPREAD * SceneModel.unit(Rng.mix(o.node + RIM_SALT))
+                point.x = r * sin(bearing)
+                point.y = -r * cos(bearing)
+            }
+        }
+        placed.sortBy { it.km }
+        val last = (placed.size - 1).coerceAtLeast(1)
+        for ((rank, point) in placed.withIndex()) {
+            val d = point.km
+            val r = INNER + (PLACED_REACH - INNER) * sqrt(rank.toDouble() / last)
+            point.x = if (d > 0) point.east / d * r else 0.0
+            point.y = if (d > 0) -point.north / d * r else -r
+        }
+    }
+
+    private fun eastKm(from: GeoPoint, to: GeoPoint): Double =
+        (to.lon - from.lon) * KM_PER_DEGREE * cos(from.lat * DEGREES_TO_RADIANS)
+
+    private fun northKm(from: GeoPoint, to: GeoPoint): Double = (to.lat - from.lat) * KM_PER_DEGREE
+
+    private fun centroid(orbs: Collection<Orb>): GeoPoint? {
+        var lat = 0.0
+        var lon = 0.0
+        var n = 0
+        for (o in orbs) {
+            val p = o.position ?: continue
+            lat += p.lat
+            lon += p.lon
+            n++
+        }
+        return if (n == 0) null else GeoPoint(lat / n, lon / n)
+    }
+}
