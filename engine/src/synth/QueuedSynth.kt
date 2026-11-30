@@ -18,6 +18,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
     private val notes = NoteQueue(NOTE_RING, PENDING_NOTES)
     private val controls = TextureQueue(CONTROL_RING, PENDING_CONTROLS)
+    private val tempos = TempoQueue(CONTROL_RING, PENDING_CONTROLS)
     private var nowFrame = 0L
     private val dropped = AtomicInt(0)
 
@@ -36,6 +37,9 @@ abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
     /** Render thread: starts [note] on a voice, calling [dropNote] when none can take it. */
     protected abstract fun trigger(note: NoteEvent)
 
+    /** Render thread: called when a [ControlEvent.SetTempo] takes effect at [bpm]. */
+    protected open fun onTempo(bpm: Double) = Unit
+
     /** Render thread: writes [n] frames of audio into [out] from frame [offset], with no event falling inside them. */
     protected abstract fun renderChunk(n: Int, out: FloatArray, offset: Int)
 
@@ -49,20 +53,26 @@ abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
             if (!notes.offer(n)) dropNote()
         }
         for (c in output.controls) {
-            if (c is ControlEvent.SetTexture) controls.offer(c)
+            when (c) {
+                is ControlEvent.SetTexture -> controls.offer(c)
+                is ControlEvent.SetTempo -> tempos.offer(c)
+            }
         }
     }
 
     final override fun render(out: FloatArray, frames: Int) {
         dropped.addAndFetch(notes.drain())
         controls.drain()
+        tempos.drain()
         var done = 0
         while (done < frames) {
             while (notes.isDue(nowFrame)) trigger(notes.pop())
             while (controls.isDue(nowFrame)) texture.setTargets(controls.pop().texture)
+            while (tempos.isDue(nowFrame)) onTempo(tempos.pop().bpm)
             var chunk = minOf(frames - done, MAX_CHUNK)
             chunk = notes.clampChunk(chunk, nowFrame)
             chunk = controls.clampChunk(chunk, nowFrame)
+            chunk = tempos.clampChunk(chunk, nowFrame)
             renderChunk(chunk, out, done)
             nowFrame += chunk
             done += chunk
@@ -72,9 +82,11 @@ abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
     final override fun skip(frames: Long) {
         dropped.addAndFetch(notes.drain())
         controls.drain()
+        tempos.drain()
         nowFrame += frames
         while (notes.isDue(nowFrame - 1)) notes.pop()
         while (controls.isDue(nowFrame)) texture.setTargets(controls.pop().texture)
+        while (tempos.isDue(nowFrame)) onTempo(tempos.pop().bpm)
     }
 
     companion object {
