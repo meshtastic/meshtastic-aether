@@ -108,6 +108,12 @@ interface MusicGenre {
     /** True while the genre is still being tuned: a release build leaves it out of the genre list. */
     val experimental: Boolean get() = false
 
+    /**
+     * The id of the visual this genre was made to be seen with, which the picker's Match genre follows; null, or an id
+     * this build has no visual for, draws the default visual.
+     */
+    val suggestedVisual: String? get() = null
+
     /** Creates a fresh composer for a session with [seed] at [sampleRate]. */
     fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions = ComposerOptions()): MusicComposer
 
