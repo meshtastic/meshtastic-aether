@@ -1,1 +1,0 @@
-- Step-sequenced genres now share `StepSynth` (including Dub), keep their stereo ping-pong delay locked to live tempo changes, and place repeating node loops, arps and melodies by bearing in surround.

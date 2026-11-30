@@ -1,1 +1,0 @@
-- A Lo-Fi genre (`--genre lofi`): a swung downtempo beat, warm seventh chords and drifting node chops over subtle tape dust. Snapshot builds list it under Experimental; releases leave it out.
