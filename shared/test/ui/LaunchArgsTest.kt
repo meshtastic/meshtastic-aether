@@ -184,6 +184,20 @@ class LaunchArgsTest {
     }
 
     @Test
+    fun `visual flag selects a registered visual and rejects an unknown one`() {
+        val ambient = parseLaunchArgs(arrayOf("--demo", "--visual", "Ambient"))
+        assertNull(ambient.error)
+        assertEquals("ambient", ambient.visual?.id)
+        assertEquals(LinkChoice.Demo, ambient.link)
+
+        assertNull(parseLaunchArgs(arrayOf("--demo")).visual)
+
+        val bad = parseLaunchArgs(arrayOf("--demo", "--visual", "lava"))
+        assertTrue(bad.error.orEmpty().contains("--visual"))
+        assertNull(bad.link)
+    }
+
+    @Test
     fun `channels flag asks for a speaker layout and rejects an unknown one`() {
         val surround = parseLaunchArgs(arrayOf("--demo", "--channels", "5.1"))
         assertNull(surround.error)

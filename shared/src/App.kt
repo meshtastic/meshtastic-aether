@@ -69,6 +69,7 @@ import org.meshtastic.aether.ui.resolveBrightness
 import org.meshtastic.aether.ui.startFailureText
 import org.meshtastic.aether.ui.transport
 import org.meshtastic.aether.ui.transportNamed
+import org.meshtastic.aether.visual.SceneVisual
 import org.meshtastic.aether.visual.SpatialSource
 
 /**
@@ -91,6 +92,8 @@ data class LaunchOptions(
     val genre: MusicGenre? = null,
     /** The `--channels` flag's speakers; null plays the ones chosen in Settings. */
     val channels: ChannelLayout? = null,
+    /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
+    val visual: SceneVisual? = null,
 )
 
 /**
@@ -119,6 +122,8 @@ internal class AppEnvironment(
     val genre: MusicGenre? = null,
     /** The `--channels` flag's speakers, in place of the saved ones for this launch; null asks for the saved ones. */
     val channels: ChannelLayout? = null,
+    /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
+    val visual: SceneVisual? = null,
 ) {
     /** The speakers a session asks the output for: the `--channels` flag's, else the ones chosen in Settings. */
     fun speakers(): ChannelLayout = channels ?: settings.speakers
@@ -128,6 +133,9 @@ internal class AppEnvironment(
 
     /** The genre a session starts on: the `--genre` flag's, else the one last chosen in the HUD. */
     fun startingGenre(): MusicGenre = Genres.starting(genre, settings.genre)
+
+    /** The visual a session draws: the `--visual` flag's, else the one last chosen. */
+    fun startingVisual(): SceneVisual = Visuals.starting(visual, settings.visual)
 }
 
 /** The app: a tap-to-start screen where the browser needs a gesture, then the connect screen, then the scene. */
@@ -161,7 +169,7 @@ internal fun AppRoot(
         val sessions = host.sessions ?: rememberWindowSessions()
         var started by remember { mutableStateOf(!platform.needsTapToStart) }
         val env = remember {
-            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels)
+            AppEnvironment(settings, platform, launch.midi, launch.genre, launch.channels, launch.visual)
         }
         val opening = rememberOpening(settings, launch, env, sessions, started)
         val app = opening.app
@@ -299,7 +307,7 @@ private fun rememberOpening(
         val app = AppSession(
             settings,
             sessions,
-            { createEngine(it, platform, env.midiChoice(), env.startingGenre(), env.speakers()) },
+            { createEngine(it, env) },
             failure,
             pending,
         )
