@@ -5,17 +5,14 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mood.ParamValues
-import org.meshtastic.aether.mood.RotationState
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
-import org.meshtastic.aether.music.Voice
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -178,7 +175,6 @@ class SceneModel(internal val sampleRate: Int) {
     internal val look = AmbientLook()
     internal val edgeSet = EdgeSet(sampleRate)
     private val pulseQueue = PulseQueue(sampleRate)
-    private val turning = SceneRotation()
 
     /** Our own node's position when known; else the layout centres on the centroid of positioned nodes. */
     var origin: GeoPoint? = null
@@ -206,57 +202,12 @@ class SceneModel(internal val sampleRate: Int) {
      */
     var linked: Boolean = true
 
-    /** 1.0 fully colored, easing toward [UNLINKED_SATURATION] while not [linked]. */
-    var saturation = 1.0
-        private set
-
-    /** Degrees the background hue is shifted by the sounding key and brightness, easing slowly toward its target. */
-    var hueShift = 0.0
-        private set
-
-    /** The pad layer's level 0..1, eased; it breathes the field. */
-    var padLevel = 0.0
-        private set
-
-    private var hueTarget = 0.0
-    private var padTarget = 0.0
-
     /** The mesh-driven parameters the scene is easing toward; the engine sets them with [onParams]. */
     var params: ParamValues = ParamValues.NEUTRAL
         private set
 
-    /** The integrated rotation as of the last [update]: yaw is the unwrapped angle, pitch is tilt plus wobble. */
-    val rotation: RotationState get() = turning.rotation
-
-    /** The eased pull of the rings, 0..1. */
-    internal val gravity: Double get() = turning.gravity
-
     /** The mean altitude of the nodes that report one, as of the last relayout; see [OrbRoster.meanAltitude]. */
     internal val meanAltitude: Int? get() = roster.meanAltitude
-
-    // The background gradient sways around the centre, faster with a rougher texture; the rate eases and the phase
-    // integrates, so a texture change bends the motion and never jumps it.
-    private var swayRate = NEUTRAL_SWAY_MOVE
-    private var swayTarget = NEUTRAL_SWAY_MOVE
-    private var swayPhase = 0.0
-
-    /** The gradient's horizontal sway, -[SWAY_WIDTH]..[SWAY_WIDTH] of the screen width. */
-    val sway: Double get() = sin(swayPhase) * SWAY_WIDTH
-
-    private val clocks = SceneClocks()
-    internal val driftClock: PhaseClock get() = clocks.drift
-    internal val orbBreathClock: PhaseClock get() = clocks.orbBreath
-
-    /**
-     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath, easing toward the mood's
-     * ([ParamValues.breathPeriodScale], [ParamValues.driftPeriodScale]); 1.0 is neutral. A change never jumps a phase.
-     */
-    val cloudBreathPeriodScale: Double get() = clocks.cloud.scale
-    val driftPeriodScale: Double get() = clocks.drift.scale
-    val orbBreathPeriodScale: Double get() = clocks.orbBreath.scale
-
-    /** Anchor ring breath period scale, easing toward [ParamValues.anchorPeriodScale]; it multiplies both periods. */
-    val anchorPeriodScale: Double get() = clocks.anchorScale
 
     private val pending = ArrayList<Pending>()
     private val active = ArrayList<Ripple>()
@@ -324,18 +275,8 @@ class SceneModel(internal val sampleRate: Int) {
         params = p
     }
 
-    /**
-     * Shifts the background hue toward the texture's key and brightness and the field's breathing toward its pad
-     * level.
-     */
-    fun onTexture(texture: Texture) {
-        val octaves = if (texture.rootHz > 0.0) ln(texture.rootHz / MIDDLE_C_HZ) / ln(2.0) else 0.0
-        val pitchClass = (octaves * SEMITONES_PER_OCTAVE).mod(SEMITONES_PER_OCTAVE)
-        hueTarget = HUE_SPAN * sin(2 * PI * pitchClass / SEMITONES_PER_OCTAVE) +
-            (texture.brightness - NEUTRAL_BRIGHTNESS) * BRIGHTNESS_HUE
-        padTarget = (texture.layerLevels[Voice.Pad] ?: 0f).toDouble().coerceIn(0.0, 1.0)
-        swayTarget = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (texture.detune + texture.noise)
-    }
+    /** Hands [texture] to the look: its key, brightness and pad level shift the field's hue and breathing. */
+    fun onTexture(texture: Texture) = look.onTexture(texture)
 
     private fun enqueue(e: MeshEvent.PacketHeard, dueFrame: Long) {
         if (e.limited) {
@@ -375,15 +316,6 @@ class SceneModel(internal val sampleRate: Int) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
         hazeShare.decay(dtSeconds)
-        hueShift += (hueTarget - hueShift) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
-        padLevel += (padTarget - padLevel) * (1 - exp(-dtSeconds / PAD_TAU_SECONDS))
-        swayRate += (swayTarget - swayRate) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
-        swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(2 * PI)
-        val satTarget = if (linked) 1.0 else UNLINKED_SATURATION
-        saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
-        clocks.step(dtSeconds, params, linked)
-        turning.step(dtSeconds, params)
-        turning.easeGravity(dtSeconds, params.gravity)
         look.step(this, dtSeconds)
 
         var i = 0
@@ -421,23 +353,12 @@ class SceneModel(internal val sampleRate: Int) {
     private fun spawn(p: Pending) {
         hazeShare.count(p.echo, p.kind)
         if (p.kind == PacketKind.Encrypted) return
-        roster.orb(p.node)?.let {
-            it.lastActiveFrame = p.dueFrame
-            if (p.echo == 0) look.kick(it, p.strength)
-        }
-        if (p.echo == 0) turning.kick()
+        val orb = roster.orb(p.node)
+        orb?.lastActiveFrame = p.dueFrame
+        if (p.echo == 0) look.kick(orb, p.strength)
         active += Ripple(p.node, p.dueFrame, p.kind, p.strength, p.echo, p.traits)
         if (active.size > MAX_RIPPLES) active.removeAt(0)
     }
-
-    /**
-     * Multiplier near 1.0 for every coordinate of the cloud: 3 percent over a minute, from its own phase accumulator.
-     */
-    val cloudBreath: Double
-        get() = CloudMotion.breathing(2 * PI * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
-
-    /** The anchor ring's breath 0..1: a calm 8 s cycle while linked, a slower, longer one while not. */
-    val anchorBreath: Double get() = (1 + sin(clocks.anchorPhase)) / 2
 
     companion object {
         const val RIPPLE_LIFE_SECONDS = 6.0
@@ -472,25 +393,6 @@ class SceneModel(internal val sampleRate: Int) {
 
         /** The least [nightDim] returns, from 00:00 to 05:00. */
         const val NIGHT_DIM_MIN = 0.65
-
-        private const val UNLINKED_SATURATION = 0.2
-        private const val SATURATION_TAU_SECONDS = 3.0
-        private const val HUE_TAU_SECONDS = 40.0
-
-        /** Sway speed: [SWAY_RATE] times [SWAY_MOVE] plus [SWAY_MOVE_PER_TEXTURE] per unit of detune and noise. */
-        const val SWAY_WIDTH = 0.15
-        private const val SWAY_RATE = 0.021
-        private const val SWAY_MOVE = 0.4
-        private const val SWAY_MOVE_PER_TEXTURE = 1.2
-
-        /** The move at the synth's neutral texture (detune 0.2, noise 0.1), before the first texture arrives. */
-        private const val NEUTRAL_SWAY_MOVE = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (0.2 + 0.1)
-        private const val PAD_TAU_SECONDS = 6.0
-        private const val HUE_SPAN = 24.0
-        private const val BRIGHTNESS_HUE = 20.0
-        private const val NEUTRAL_BRIGHTNESS = 0.5
-        private const val MIDDLE_C_HZ = 261.6255653005986
-        private const val SEMITONES_PER_OCTAVE = 12.0
 
         private const val NOON_MINUTE = 12 * 60
         private const val MIN_ASPECT = 0.25

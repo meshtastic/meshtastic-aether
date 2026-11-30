@@ -97,7 +97,7 @@ object SpatialLayout {
             pl.shownX + pl.phOx + scene.driftX(o.node),
             pl.shownY + pl.phOy + scene.driftY(o.node),
             pl.shownZ + pl.zOffset + scene.driftZ(o.node),
-            scene.cloudBreath,
+            scene.look.cloudBreath,
             out,
         )
     }

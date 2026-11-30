@@ -35,7 +35,7 @@ internal class AmbientEmitter {
         colors.use(light)
         dim = light.dim(scene.minuteOfDay).toFloat()
         coreDim = sqrt(dim)
-        sat = scene.saturation
+        sat = scene.look.saturation
         out.clear()
         // The haze leads the sprites so a renderer that draws in order keeps it behind the orbs.
         backdrop(scene, light, tSeconds, space, out)
@@ -53,11 +53,11 @@ internal class AmbientEmitter {
     }
 
     private fun backdrop(scene: SceneModel, light: SceneLight, tSeconds: Double, space: ViewSpace, out: DisplayList) {
-        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.hueShift
+        val hueDeg = timeHueOffset(scene.minuteOfDay) + scene.look.hueShift
         val shade = dim * scene.fieldBreath(tSeconds)
         out.top = shiftColor(light.backgroundTop, hueDeg, sat, shade).toArgb()
         out.bottom = shiftColor(light.backgroundBottom, hueDeg + BOTTOM_HUE_OFFSET_DEG, sat, shade).toArgb()
-        out.sway = scene.sway.toFloat()
+        out.sway = scene.look.sway.toFloat()
         out.keepBlack = light.keepBlack
         if (scene.haze > MIN_HAZE) {
             val color = desaturate(light.haze, sat)
@@ -76,7 +76,7 @@ internal class AmbientEmitter {
     }
 
     private fun anchor(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
-        val ring = scene.anchorBreath.toFloat()
+        val ring = scene.look.anchorBreath.toFloat()
         val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
         space.anchor(
             scene,

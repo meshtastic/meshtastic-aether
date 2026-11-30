@@ -55,12 +55,13 @@ fun SceneModel.glow(orb: Orb): Double {
 /** Slow breathing of an orb, 0.85..1.0, each at its own period and phase from the node number. */
 fun SceneModel.breath(node: Long): Double {
     val period = BREATH_MIN_PERIOD + BREATH_PERIOD_SPREAD * SceneModel.unit(Rng.mix(node + BREATH_PERIOD_SALT))
-    return BREATH_REST + BREATH_DEPTH * sin(2 * PI * orbBreathClock.seconds / period + phase(node, BREATH_PHASE_SALT))
+    val t = look.orbBreathClock.seconds
+    return BREATH_REST + BREATH_DEPTH * sin(2 * PI * t / period + phase(node, BREATH_PHASE_SALT))
 }
 
 /** Multiplier near 1.0 that the pad level breathes the field with: swells and recedes over about 11 s. */
 fun SceneModel.fieldBreath(tSeconds: Double): Double =
-    1.0 + FIELD_BREATH * padLevel * sin(2 * PI * tSeconds / FIELD_BREATH_PERIOD)
+    1.0 + FIELD_BREATH * look.padLevel * sin(2 * PI * tSeconds / FIELD_BREATH_PERIOD)
 
 /** 0..1 progress of [r] through its life. */
 fun SceneModel.progress(r: Ripple): Double =
@@ -75,12 +76,12 @@ fun SceneModel.edgeStrength(edge: Edge): Double = edgeSet.glow(edge, lastFrame)
 
 /** Slow drift of an orb around its laid-out place, in unit-disc units; the whole field wanders against burn-in. */
 fun SceneModel.driftX(node: Long): Double =
-    DRIFT * sin(driftClock.seconds * DRIFT_X_RATE + phase(node, DRIFT_X_SALT))
+    DRIFT * sin(look.driftClock.seconds * DRIFT_X_RATE + phase(node, DRIFT_X_SALT))
 
 fun SceneModel.driftY(node: Long): Double =
-    DRIFT * cos(driftClock.seconds * DRIFT_Y_RATE + phase(node, DRIFT_Y_SALT))
+    DRIFT * cos(look.driftClock.seconds * DRIFT_Y_RATE + phase(node, DRIFT_Y_SALT))
 
 fun SceneModel.driftZ(node: Long): Double =
-    DRIFT * sin(driftClock.seconds * DRIFT_Z_RATE + phase(node, DRIFT_Z_SALT))
+    DRIFT * sin(look.driftClock.seconds * DRIFT_Z_RATE + phase(node, DRIFT_Z_SALT))
 
 private fun phase(node: Long, salt: Int): Double = SceneModel.unit(Rng.mix(node + salt)) * 2 * PI
