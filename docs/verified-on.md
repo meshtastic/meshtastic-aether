@@ -37,6 +37,6 @@ What has run on real hardware, as of snapshot builds from November 2026. "Not ru
 | USB serial | - | Port labels tested; not exercised on a live node |
 | MIDI output | - | Covered by tests; not run with a hardware synth |
 | Headless and `--stream` | - | Covered by tests; not run on a Raspberry Pi |
-| Genres (Dub, Trance, Melodic House) and the genre picker | - | Offline renders only |
+| Genres (Dub, Trance, Melodic House, Lo-Fi) and the genre picker | - | Offline renders only |
 
 The live runs were watched through the log and frame statistics; nobody sat through them to judge the sound or the visuals. The real mesh sent no pressure or wind reports (6 nodes with temperature, 20 with battery), so those paths are proven only by tests and the demo. Android did not resolve a node's `.local` name in testing, so on Android connect by IP address.
