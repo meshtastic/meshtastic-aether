@@ -104,6 +104,14 @@ class ContourVisualTest {
     }
 
     @Test
+    fun `under reduced motion the lines hold still`() {
+        val s = scene(40)
+        s.reducedMotion = true
+        s.update(10L * sr)
+        assertEquals(0.0, field(s).drift)
+    }
+
+    @Test
     fun `terrain runs from teal through green to sand`() {
         assertEquals(0xFF2E8FA6.toInt(), terrain(0.0))
         assertEquals(0xFF67EA94.toInt(), terrain(0.5))

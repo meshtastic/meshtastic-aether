@@ -34,7 +34,8 @@ internal class ContourInstance : VisualInstance {
         field.rebuild(scene)
     }
 
-    override fun step(scene: SceneModel, dtSeconds: Double) = field.step(dtSeconds)
+    /** Under reduced motion the terrain still settles when nodes move, but the lines stop creeping. */
+    override fun step(scene: SceneModel, dtSeconds: Double) = field.step(dtSeconds, creep = !scene.reducedMotion)
 
     override fun flatView(): FlatView {
         val ground = FlatGround(field.size)

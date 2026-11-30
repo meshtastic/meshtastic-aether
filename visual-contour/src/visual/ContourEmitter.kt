@@ -87,14 +87,15 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         out.endGroup(ScenePasses.CORES)
     }
 
-    /** A thin ring out from a node for a packet heard, wider and fainter as it ages; echoes are fainter still. */
+    /** A thin ring out from a node for a packet heard, wider (unless motion is reduced) and fainter as it ages. */
     private fun rings(scene: SceneModel, ground: Ground, dim: Float, out: DisplayList) {
         for (r in scene.ripples) {
             val t = scene.progress(r).toFloat()
+            val spread = scene.spread(r).toFloat()
             val alpha = RING_ALPHA * r.strength * (1 - t) * (1 - t) * dim / (1 + r.echo)
             val drawn = alpha > 0f && scene.handover.draws(instance, r.node)
             if (drawn && place(scene, ground, r.node, 1f, at)) {
-                val radius = ground.unit * (RING_START + RING_GROWTH * t)
+                val radius = ground.unit * (RING_START + RING_GROWTH * spread)
                 out.ring(at, radius, ground.dp, tintOf(scene, r.node), alpha, dashes = 0)
             }
         }

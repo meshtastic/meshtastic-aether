@@ -76,12 +76,12 @@ internal class AltitudeField(val size: Int = GRID) {
         }
     }
 
-    /** Eases the drawn terrain toward the latest by [dtSeconds] and creeps the lines on. */
-    fun step(dtSeconds: Double) {
+    /** Eases the drawn terrain toward the latest by [dtSeconds] and, when [creep], creeps the lines on. */
+    fun step(dtSeconds: Double, creep: Boolean = true) {
         if (dtSeconds <= 0) return
         val k = 1 - exp(-dtSeconds / EASE_SECONDS)
         for (i in current.indices) current[i] += (target[i] - current[i]) * k
-        drift += dtSeconds / SECONDS_PER_LEVEL
+        if (creep) drift += dtSeconds / SECONDS_PER_LEVEL
         measure()
     }
 
