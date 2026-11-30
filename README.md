@@ -71,6 +71,7 @@ Reference and design:
 - [`docs/mesh-driven-parameters.md`](docs/mesh-driven-parameters.md): the parameter reference, for contributors.
 - [`docs/prior-art.md`](docs/prior-art.md): the survey of prior work and licenses behind the design.
 - [`docs/tools.md`](docs/tools.md): the offline render, analysis, video and MIDI export tools.
+- [`docs/visuals.md`](docs/visuals.md): how to write a new visual from the template.
 - [`docs/verified-on.md`](docs/verified-on.md): what has been built, tested and run on each target.
 - [`AGENTS.md`](AGENTS.md): architecture and rules for coding agents.
 - [`RELEASING.md`](RELEASING.md): versions, snapshots, the release workflow and the update manifest.
