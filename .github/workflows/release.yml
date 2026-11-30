@@ -110,9 +110,10 @@ jobs:
     needs: prepare
     uses: ./.github/workflows/ci.yml
 
+  # Builds alongside CI rather than after it: only the tag and the release wait for both.
   build:
     name: Build
-    needs: [prepare, ci]
+    needs: prepare
     uses: ./.github/workflows/build-artifacts.yml
     with:
       code: ${{ needs.prepare.outputs.code }}
@@ -123,7 +124,7 @@ jobs:
 
   publish:
     name: Tag and publish the GitHub Release
-    needs: [prepare, build]
+    needs: [prepare, ci, build]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
