@@ -84,8 +84,11 @@ class SpatialFrame internal constructor() {
 class SpatialSource internal constructor(
     private val engine: AmbientEngine,
     private val light: () -> SceneLight,
-    internal val controls: Controls = Controls(),
+    internal val controls: Controls,
 ) {
+    /** A view with controls of its own and no host, such as an offline render's. */
+    constructor(engine: AmbientEngine, light: () -> SceneLight) : this(engine, light, Controls())
+
     private val out = SpatialFrame()
     private val opened = TimeSource.Monotonic.markNow()
 

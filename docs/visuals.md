@@ -54,7 +54,7 @@ always matches `visual-api`.
 ## Tests
 
 Copy the template's three: both views draw, the draft flag is set, and 2,000 nodes fill a frame in under 50 ms, a
-bound that catches a frame walking every pair of nodes on CI's slowest test build. `shared/test/VisualsTest.kt` also switches every registered visual to and from Ambient in both views. Expected
+bound that catches a frame walking every pair of nodes on CI's slowest test build. `shared/test/VisualsTest.kt` also switches every registered visual to and from Ambient in both views, and `shared/test@jvm/visual/SpatialBoundsTest.kt` checks that every registered visual's spatial view of a busy mesh stays finite, on or above the floor and within `SpatialLayout.REACH_METERS` of the viewer's eyes. Expected
 values come from the design, never from running the code under test.
 
 ## Review clips
@@ -64,8 +64,12 @@ scripts/visual-clips.sh tide
 ```
 
 renders a 20 second night clip, a night still and an afternoon still at a bright level, all of the simulated 400 node
-mesh from one seed, into `build/visual-review/tide/`. Attach them to the PR; they are how a reviewer sees the visual
-without building it. Run it for `ambient` too to compare.
+mesh from one seed, into `build/visual-review/tide/`, once for each view. The `flat` files are the window's scene. The
+`spatial` files are the spatial view as a headset's eye sees it from the anchor, turning once round in the 20 seconds:
+the same triangles `SpatialMesh` builds for Android XR, through a 90 degree pinhole camera (`PinholeView`) and added
+onto the field color as the headset and AR views add them. Attach all six to the PR; they are how a reviewer sees the
+visual without building it or owning a headset. Run it for `ambient` too to compare. The tools take the same choice
+on their own as `video ... --view spatial`.
 
 ## Brand
 

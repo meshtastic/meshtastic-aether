@@ -14,6 +14,10 @@ import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.jetbrains.skia.Bitmap
+import org.jetbrains.skia.BlendMode
+import org.jetbrains.skia.Canvas
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.VertexMode
 import org.meshtastic.aether.Genres
 import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.AudioSink
@@ -29,7 +33,11 @@ import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
 import org.meshtastic.aether.ui.parseBrightness
 import org.meshtastic.aether.visual.AmbientScene
+import org.meshtastic.aether.visual.PinholeView
 import org.meshtastic.aether.visual.SceneVisual
+import org.meshtastic.aether.visual.SpatialFrame
+import org.meshtastic.aether.visual.SpatialMesh
+import org.meshtastic.aether.visual.SpatialSource
 import java.io.Closeable
 import java.io.File
 import java.io.IOException
@@ -88,6 +96,16 @@ class OfflineSink(override val sampleRate: Int) : AudioSink {
     }
 }
 
+/** Which picture a video shows: the flat scene, or a spatial view as a headset's eye sees it. */
+enum class VideoView { FLAT, SPATIAL }
+
+/**
+ * A spatial render's camera turns right once in this many seconds, from north at the first kept picture, so a 20
+ * second clip looks all the way round the viewer.
+ */
+private const val TURN_SECONDS = 20.0
+private const val FULL_TURN_DEGREES = 360.0
+
 /** What to render: the simulated mesh, the clock, the picture and how much to skip while the mesh fills in. */
 data class VideoSpec(
     val seconds: Double,
@@ -102,6 +120,7 @@ data class VideoSpec(
     val brightness: Float = Brightness.DEFAULT,
     val genre: MusicGenre = Genres.default,
     val visual: SceneVisual = Visuals.default,
+    val view: VideoView = VideoView.FLAT,
 ) {
     val audioFramesPerPicture: Int get() = VIDEO_SAMPLE_RATE / fps
     val warmupPictures: Int get() = (warmupSeconds * fps).roundToInt()
@@ -116,9 +135,10 @@ data class RenderClock(val audioFrames: Long, val virtualMillis: Long)
 
 /**
  * Runs the app's own [AmbientEngine] on a virtual clock over the simulated mesh and draws [AmbientScene] offscreen
- * at exactly [VideoSpec.fps]. Every audio block goes to [onAudio], from the first frame of the warm-up. Each picture
- * after the warm-up goes to [onPicture] as BGRA bytes, top row first, with its index and the playback frame it was
- * drawn at: picture k shows audio frame k times the frames per picture, before that picture's block is pulled.
+ * at exactly [VideoSpec.fps], or for [VideoView.SPATIAL] the session's spatial view through [PinholeView]. Every
+ * audio block goes to [onAudio], from the first frame of the warm-up. Each picture after the warm-up goes to
+ * [onPicture] as BGRA bytes, top row first, with its index and the playback frame it was drawn at: picture k shows
+ * audio frame k times the frames per picture, before that picture's block is pulled.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 fun renderFrames(
@@ -151,15 +171,14 @@ fun renderFrames(
         // The first composer tick and the sink's start happen at time zero; draining what is due is enough.
         repeat(START_DRAINS) { if (!sink.started) runCurrent() }
         check(sink.started) { "the engine never started its sink" }
-        val scene = ImageComposeScene(spec.width, spec.height, Density(1f)) {
-            CompositionLocalProvider(LocalSceneLight provides Brightness.light(spec.brightness)) {
-                AmbientScene(engine, Modifier.fillMaxSize())
-            }
+        val painter = when (spec.view) {
+            VideoView.FLAT -> FlatPainter(spec, engine)
+            VideoView.SPATIAL -> SpatialPainter(spec, engine)
         }
         try {
-            drive(spec, sink, scene, onAudio, onPicture)
+            drive(spec, sink, painter, onAudio, onPicture)
         } finally {
-            scene.close()
+            painter.close()
         }
         clock = RenderClock(sink.playbackFrame(), currentTime)
     }
@@ -170,7 +189,7 @@ fun renderFrames(
 private fun TestScope.drive(
     spec: VideoSpec,
     sink: OfflineSink,
-    scene: ImageComposeScene,
+    painter: Painter,
     onAudio: (FloatArray, Int) -> Unit,
     onPicture: (ByteArray, Int, Long) -> Unit,
 ) {
@@ -183,7 +202,8 @@ private fun TestScope.drive(
             advanceTimeBy((shown * MILLIS_PER_SECOND / VIDEO_SAMPLE_RATE - currentTime).coerceAtLeast(0))
             runCurrent()
             val keep = i >= spec.warmupPictures
-            val bgra = picture(scene, i * NANOS_PER_SECOND / spec.fps, if (keep) bitmap else null)
+            val nanos = i * NANOS_PER_SECOND / spec.fps
+            val bgra = painter.paint(nanos, i - spec.warmupPictures, if (keep) bitmap else null)
             if (bgra != null) onPicture(bgra, i - spec.warmupPictures, shown)
             sink.pull(block, spec.audioFramesPerPicture)
             onAudio(block, spec.audioFramesPerPicture)
@@ -200,13 +220,109 @@ private fun ffmpeg(vararg args: String): Process = try {
     throw IllegalStateException("ffmpeg is not on the PATH", e)
 }
 
-/** Draws one frame at [nanos]; its BGRA bytes when [into] is given, else null (a warm-up frame). */
-private fun picture(scene: ImageComposeScene, nanos: Long, into: Bitmap?): ByteArray? =
-    scene.render(nanos).use { image ->
+/** Draws the pictures of one render. */
+private interface Painter : Closeable {
+    /**
+     * Draws the frame at [nanos], the [kept]th picture after the warm-up (negative within it); its BGRA bytes when
+     * [into] is given, else null (a warm-up frame).
+     */
+    fun paint(nanos: Long, kept: Int, into: Bitmap?): ByteArray?
+}
+
+/** The flat scene, as the app's window draws it. */
+private class FlatPainter(spec: VideoSpec, engine: AmbientEngine) : Painter {
+    private val scene = ImageComposeScene(spec.width, spec.height, Density(1f)) {
+        CompositionLocalProvider(LocalSceneLight provides Brightness.light(spec.brightness)) {
+            AmbientScene(engine, Modifier.fillMaxSize())
+        }
+    }
+
+    override fun paint(nanos: Long, kept: Int, into: Bitmap?): ByteArray? = scene.render(nanos).use { image ->
         if (into == null) return@use null
         check(image.readPixels(into)) { "could not read the picture at $nanos ns" }
         checkNotNull(into.readPixels())
     }
+
+    override fun close() = scene.close()
+}
+
+/**
+ * The session's spatial view, as a headset's eye on the anchor sees it: [SpatialMesh]'s triangles, the ones the
+ * Android XR view uploads, through [PinholeView] onto the frame's own field color, added as the headset and AR
+ * passes add them. The camera turns once every [TURN_SECONDS].
+ */
+private class SpatialPainter(private val spec: VideoSpec, engine: AmbientEngine) : Painter {
+    private val source = SpatialSource(engine) { Brightness.light(spec.brightness) }
+    private val view = PinholeView(spec.width, spec.height)
+    private var mesh = SpatialMesh(INITIAL_SPRITES, INITIAL_LINES, INITIAL_RINGS)
+    private val paint = Paint().apply {
+        color = WHITE
+        blendMode = BlendMode.PLUS
+    }
+    private var canvas: Canvas? = null
+    private var target: Bitmap? = null
+
+    override fun paint(nanos: Long, kept: Int, into: Bitmap?): ByteArray? {
+        val frame = source.frame(nanos)
+        if (into == null) return null
+        fit(frame)
+        view.look(frame, mesh, -FULL_TURN_DEGREES * kept / spec.fps / TURN_SECONDS)
+        val c = canvasOn(into)
+        c.clear(argb(frame.background))
+        if (view.vertexCount > 0) {
+            c.drawVertices(VertexMode.TRIANGLES, view.positions, view.colors, null, null, BlendMode.MODULATE, paint)
+        }
+        return checkNotNull(into.readPixels())
+    }
+
+    /** Grows the mesh until it holds every sprite, line and ring of [frame]. */
+    private fun fit(frame: SpatialFrame) {
+        val sprites = capacityFor(frame.spriteCount, mesh.spriteCapacity)
+        val lines = capacityFor(frame.lineVertexCount / 2, mesh.lineCapacity)
+        val rings = capacityFor(frame.ringCount, mesh.ringCapacity)
+        if (sprites != mesh.spriteCapacity || lines != mesh.lineCapacity || rings != mesh.ringCapacity) {
+            mesh = SpatialMesh(sprites, lines, rings)
+        }
+    }
+
+    private fun capacityFor(needed: Int, now: Int): Int {
+        var c = now
+        while (c < needed) c *= 2
+        return c
+    }
+
+    private fun canvasOn(bitmap: Bitmap): Canvas {
+        if (target !== bitmap) {
+            canvas?.close()
+            canvas = Canvas(bitmap)
+            target = bitmap
+        }
+        return checkNotNull(canvas)
+    }
+
+    private fun argb(rgb: FloatArray): Int = OPAQUE or (channel(rgb[0]) shl RED_SHIFT) or
+        (channel(rgb[1]) shl GREEN_SHIFT) or channel(rgb[2])
+
+    private fun channel(v: Float): Int = (v.coerceIn(0f, 1f) * BYTE_MAX + HALF).toInt()
+
+    override fun close() {
+        canvas?.close()
+        paint.close()
+        source.close()
+    }
+
+    private companion object {
+        const val INITIAL_SPRITES = 1024
+        const val INITIAL_LINES = 1024
+        const val INITIAL_RINGS = 256
+        const val WHITE = -1
+        const val OPAQUE = -0x1000000
+        const val RED_SHIFT = 16
+        const val GREEN_SHIFT = 8
+        const val BYTE_MAX = 255f
+        const val HALF = 0.5f
+    }
+}
 
 /** Streams [spec]'s pictures into [encoder] and its audio into [wav]; the picture count. */
 private fun encodePictures(spec: VideoSpec, encoder: Process, wav: File): Int {
@@ -287,7 +403,7 @@ internal class WavStream(file: File, private val sampleRate: Int) : Closeable {
 }
 
 private val VIDEO_FLAGS =
-    setOf("nodes", "speed", "seed", "at", "warmup", "fps", "size", "brightness", "genre", "visual")
+    setOf("nodes", "speed", "seed", "at", "warmup", "fps", "size", "brightness", "genre", "visual", "view")
 
 /** The simulator's node limit. */
 internal const val MAX_VIDEO_NODES = 200
@@ -354,10 +470,18 @@ internal fun parseVideoArgs(all: List<String>): Command.Video {
         brightness = brightness ?: defaults.brightness,
         genre = genre,
         visual = parseVisualFlag(flags["visual"], genre),
+        view = parseViewFlag(flags["view"]),
     )
     require(spec.fps in 1..MAX_FPS && VIDEO_SAMPLE_RATE % spec.fps == 0) {
         "--fps must divide $VIDEO_SAMPLE_RATE and be at most $MAX_FPS"
     }
     require(spec.speed > 0.0) { "--speed must be above zero" }
     return Command.Video(spec, positional[1])
+}
+
+/** `--view flat|spatial`; flat when absent. */
+private fun parseViewFlag(raw: String?): VideoView {
+    if (raw == null) return VideoView.FLAT
+    return VideoView.entries.firstOrNull { it.name.equals(raw.trim(), ignoreCase = true) }
+        ?: throw IllegalArgumentException("--view takes flat or spatial: '$raw'")
 }

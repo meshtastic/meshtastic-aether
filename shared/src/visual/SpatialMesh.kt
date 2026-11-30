@@ -33,9 +33,10 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
     var vertexCount = 0
         private set
 
-    private val spriteCapacity = spriteCapacity
-    private val lineCapacity = lineCapacity
-    private val ringCapacity = ringCapacity
+    /** The most sprites, lines and rings one [build] keeps. */
+    val spriteCapacity = spriteCapacity
+    val lineCapacity = lineCapacity
+    val ringCapacity = ringCapacity
     private val right = FloatArray(XYZ)
     private val up = FloatArray(XYZ)
 

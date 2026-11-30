@@ -73,6 +73,20 @@ class RenderFramesTest {
         assertEquals(a.pictures.size, b.pictures.size)
         a.pictures.indices.forEach { assertContentEquals(a.pictures[it], b.pictures[it], "picture $it") }
     }
+
+    // The spatial review clip must show the cloud, not only the field behind it, and move as the camera turns. The
+    // camera turns round once in 20 s, so the first and the tenth second face opposite ways.
+    @Test
+    fun `a spatial render draws the cloud over its field and turns`() {
+        val run = render(spec.copy(seconds = 10.0, fps = 10, nodes = 60, view = VideoView.SPATIAL))
+        assertEquals(100, run.pictures.size)
+        assertTrue(run.pictures.all { it.size == 64 * 43 * 4 })
+        for ((k, p) in run.pictures.withIndex()) {
+            val field = p.copyOf(4)
+            assertTrue(p.indices.step(4).any { i -> (0 until 3).any { p[i + it] != field[it] } }, "picture $k is bare field")
+        }
+        assertFalse(run.pictures.first().contentEquals(run.pictures.last()), "the camera stood still")
+    }
 }
 
 class WavStreamTest {

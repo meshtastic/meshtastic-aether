@@ -48,6 +48,20 @@ object SpatialLayout {
      */
     const val HAZE_SPRITES = 8
 
+    /**
+     * Nothing a spatial view draws sits farther than this from the viewer's eyes: the cloud's rim with room for its
+     * breath and its height, and a dome of stars of about that radius. A sprite's or ring's own size may reach past it.
+     */
+    const val REACH_METERS = 5.0
+
+    /** A point a spatial view draws at is finite, on or above the floor and within [REACH_METERS] of the eyes. */
+    fun inReach(x: Float, y: Float, z: Float): Boolean {
+        val dy = y - EYE_METERS
+        val squared = x * x + dy * dy + z * z
+        // NaN fails every comparison and infinity is past any reach, so this one test also asks for finite values.
+        return y >= 0f && squared <= REACH_METERS * REACH_METERS
+    }
+
     /** A layout point this close to the centre has no bearing and is placed due north. */
     private const val NO_BEARING = 1e-9
 
