@@ -152,9 +152,10 @@ private class Pending(
  * The scene as pure state on the audio clock: nothing here reads a wall clock or a canvas. The caller feeds events
  * with the frame their note will sound at ([onEvent]) and calls [update] with the sink's playback frame; a ripple
  * exists only once that frame has been reached, so sight and sound agree. What the scene looks like at that frame
- * (glow, breath, drift, progress) is read through the functions in `SceneReadouts.kt`.
+ * (glow, breath, drift, progress) is read through the functions in `SceneReadouts.kt`, and [chosen] is the visual that
+ * lays it out, moves it and draws it.
  */
-class SceneModel(internal val sampleRate: Int) {
+class SceneModel(internal val sampleRate: Int, chosen: SceneVisual = AmbientVisual) {
     /** Which render loop is timed, and its frames; a spatial view hands its own loop back through [FrameTiming.end]. */
     val frameTiming = FrameTiming()
 
@@ -171,8 +172,8 @@ class SceneModel(internal val sampleRate: Int) {
 
     private val roster = OrbRoster()
 
-    /** The ambient look's per-node state; it moves into the visual once visuals are modules. */
-    internal val look = AmbientLook()
+    /** How the scene looks: the visual's own state, which it steps, lays out and draws from these facts. */
+    val visual: VisualInstance = chosen.create()
     internal val edgeSet = EdgeSet(sampleRate)
     private val pulseQueue = PulseQueue(sampleRate)
 
@@ -275,8 +276,8 @@ class SceneModel(internal val sampleRate: Int) {
         params = p
     }
 
-    /** Hands [texture] to the look: its key, brightness and pad level shift the field's hue and breathing. */
-    fun onTexture(texture: Texture) = look.onTexture(texture)
+    /** Hands [texture] to the visual, which may follow its key, brightness and layer levels. */
+    fun onTexture(texture: Texture) = visual.onTexture(texture)
 
     private fun enqueue(e: MeshEvent.PacketHeard, dueFrame: Long) {
         if (e.limited) {
@@ -316,7 +317,7 @@ class SceneModel(internal val sampleRate: Int) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
         hazeShare.decay(dtSeconds)
-        look.step(this, dtSeconds)
+        visual.step(this, dtSeconds)
 
         var i = 0
         while (i < pending.size) {
@@ -346,16 +347,15 @@ class SceneModel(internal val sampleRate: Int) {
         edgeSet.expire(playbackFrame)
         if (roster.dirty) {
             roster.relayout(origin)
-            look.relayout(roster.orbs, origin, aspect)
+            visual.onLayout(this)
         }
     }
 
     private fun spawn(p: Pending) {
         hazeShare.count(p.echo, p.kind)
         if (p.kind == PacketKind.Encrypted) return
-        val orb = roster.orb(p.node)
-        orb?.lastActiveFrame = p.dueFrame
-        if (p.echo == 0) look.kick(orb, p.strength)
+        roster.orb(p.node)?.lastActiveFrame = p.dueFrame
+        if (p.echo == 0) visual.onPacket(this, p.node, p.strength)
         active += Ripple(p.node, p.dueFrame, p.kind, p.strength, p.echo, p.traits)
         if (active.size > MAX_RIPPLES) active.removeAt(0)
     }
