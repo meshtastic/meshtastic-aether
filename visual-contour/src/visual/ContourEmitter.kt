@@ -34,7 +34,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
     private fun contours(scene: SceneModel, ground: Ground, dim: Float, out: DisplayList) {
         val field = instance.field
         val share = scene.handover.share(instance)
-        if (field.high - field.low >= AltitudeField.FLAT_METERS && share > 0f) {
+        if (field.reported && field.high - field.low >= AltitudeField.FLAT_METERS && share > 0f) {
             val whole = floor(field.drift)
             val creep = field.drift - whole
             for (k in 0 until LEVELS) {

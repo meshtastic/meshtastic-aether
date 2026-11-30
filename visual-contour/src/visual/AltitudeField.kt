@@ -35,23 +35,31 @@ internal class AltitudeField(val size: Int = GRID) {
     /** The disc coordinate of grid column or row [i]. */
     fun coordinate(i: Int): Double = -EXTENT + 2 * EXTENT * i / (size - 1)
 
-    /** Shapes [target] from the altitudes the nodes of [scene] report, each at its [Mark]'s place. */
+    /** Whether any node, our own included, reported an altitude at the last [rebuild]; no lines are drawn without. */
+    var reported = false
+        private set
+
+    private var sum = 0.0
+    private var n = 0
+    private var lowest = Double.MAX_VALUE
+
+    /**
+     * Shapes [target] from the altitudes the nodes of [scene] report, each at its [Mark]'s place, and our own node's
+     * at the centre when the layout is centred on it.
+     */
     fun rebuild(scene: SceneModel) {
         target.fill(0.0)
         weights.fill(0.0)
-        var sum = 0.0
-        var n = 0
-        var lowest = Double.MAX_VALUE
+        sum = 0.0
+        n = 0
+        lowest = Double.MAX_VALUE
         for (o in scene.orbs) {
             val mark = o.visualState(ContourVisual) as? Mark
             val altitude = o.position?.altitudeM
-            if (mark != null && mark.placed && altitude != null) {
-                splat(mark.x, mark.y, altitude.toDouble())
-                sum += altitude
-                n++
-                lowest = minOf(lowest, altitude.toDouble())
-            }
+            if (mark != null && mark.placed && altitude != null) sample(mark.x, mark.y, altitude.toDouble())
         }
+        scene.origin?.altitudeM?.let { sample(0.0, 0.0, it.toDouble()) }
+        reported = n > 0
         val mean = if (n == 0) 0.0 else sum / n
         for (k in target.indices) target[k] = (target[k] + BACKGROUND_WEIGHT * mean) / (weights[k] + BACKGROUND_WEIGHT)
         if (n > 0) shore(lowest)
@@ -60,6 +68,13 @@ internal class AltitudeField(val size: Int = GRID) {
             measure()
             shaped = true
         }
+    }
+
+    private fun sample(x: Double, y: Double, altitude: Double) {
+        splat(x, y, altitude)
+        sum += altitude
+        n++
+        lowest = minOf(lowest, altitude)
     }
 
     /** Lowers [target] toward [lowest] across the disc's outer band, to [lowest] itself at the rim and past it. */

@@ -115,6 +115,32 @@ class ContourVisualTest {
     }
 
     @Test
+    fun `our own node altitude shapes the terrain`() {
+        // Every other node at 100 m and ours at 300 m: a hill at the centre where we stand.
+        val s = scene(40) { 100 }
+        val f = field(s)
+        assertTrue(f.at(0.0, 0.0) - f.at(0.0, 0.6) > 50, "the centre stands ${f.at(0.0, 0.0) - f.at(0.0, 0.6)} m up")
+    }
+
+    @Test
+    fun `the lines go as soon as no node reports an altitude`() {
+        val s = scene(40)
+        val flat = DisplayList()
+        val view = FlatScene()
+        view.emit(s, light, 0.0, 640f, 360f, 2f, flat)
+        assertTrue(flat.lineVertexCount > 0)
+        s.onEvent(MeshEvent.Self(0L, null, GeoPoint(45.0, -93.0), 0), 0)
+        for (n in 1L..40) {
+            val p = s.orb(n)!!.position!!
+            s.onEvent(MeshEvent.NodeSeen(n, null, p.copy(altitudeM = null), true, 0), 0)
+        }
+        s.update(1)
+        view.emit(s, light, 0.0, 640f, 360f, 2f, flat)
+        assertEquals(0, flat.lineVertexCount)
+        assertEquals(41, flat.ringCount)
+    }
+
+    @Test
     fun `under reduced motion the lines hold still`() {
         val s = scene(40)
         s.reducedMotion = true
