@@ -77,13 +77,6 @@ private const val MIN_SPATIAL_API = 3
 
 /** Frames to wait for head tracking in Full Space before opening anyway: about three seconds at 72 Hz. */
 private const val TRACKING_WAIT_FRAMES = 216
-private const val SPRITE_CAPACITY = 1024
-
-/** Links, pulses and Contour's lines and stakes, which on a busy terrain run past a thousand. */
-private const val LINE_CAPACITY = 2048
-
-/** Ripple rings; a burst past this drops its newest rings for the six seconds the oldest take to fade. */
-private const val RING_CAPACITY = 128
 
 /** Position then a UBYTE4_NORM color: 12 + 4 bytes. */
 private const val VERTEX_BYTES = 16
@@ -182,7 +175,7 @@ internal class XrSpatial(
     private val session: Session,
     material: KhronosUnlitMaterial,
 ) : Choreographer.FrameCallback {
-    private val mesh = SpatialMesh(SPRITE_CAPACITY, LINE_CAPACITY, RING_CAPACITY)
+    private val mesh = SpatialMesh(SpatialMesh.HEADSET_SPRITES, SpatialMesh.HEADSET_LINES, SpatialMesh.HEADSET_RINGS)
     private val vertices = ByteBuffer.allocateDirect(mesh.maxVertices * VERTEX_BYTES).order(ByteOrder.nativeOrder())
     private val indices = ByteBuffer.allocateDirect(mesh.maxIndices * INDEX_BYTES).order(ByteOrder.nativeOrder())
     private val buffer: MeshBuffer

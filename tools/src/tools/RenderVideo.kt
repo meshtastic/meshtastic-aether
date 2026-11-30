@@ -36,7 +36,6 @@ import org.meshtastic.aether.ui.parseBrightness
 import org.meshtastic.aether.visual.AmbientScene
 import org.meshtastic.aether.visual.PinholeView
 import org.meshtastic.aether.visual.SceneVisual
-import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialMesh
 import org.meshtastic.aether.visual.SpatialSource
 import java.io.Closeable
@@ -251,12 +250,13 @@ private class FlatPainter(spec: VideoSpec, engine: AmbientEngine) : Painter {
 /**
  * The session's spatial view, as a headset's eye on the anchor sees it: [SpatialMesh]'s triangles, the ones the
  * Android XR view uploads, through [PinholeView] onto the frame's own field color, added as the headset and AR
- * passes add them. The camera turns once every [TURN_SECONDS].
+ * passes add them, in a mesh as big as the headset's, so the clip drops what a headset drops. The camera turns
+ * once every [TURN_SECONDS].
  */
 private class SpatialPainter(private val spec: VideoSpec, engine: AmbientEngine) : Painter {
     private val source = SpatialSource(engine) { Brightness.light(spec.brightness) }
     private val view = PinholeView(spec.width, spec.height)
-    private var mesh = SpatialMesh(INITIAL_SPRITES, INITIAL_LINES, INITIAL_RINGS)
+    private val mesh = SpatialMesh(SpatialMesh.HEADSET_SPRITES, SpatialMesh.HEADSET_LINES, SpatialMesh.HEADSET_RINGS)
     private val paint = Paint().apply {
         color = WHITE
         blendMode = BlendMode.PLUS
@@ -267,7 +267,6 @@ private class SpatialPainter(private val spec: VideoSpec, engine: AmbientEngine)
     override fun paint(nanos: Long, kept: Int, into: Bitmap?): ByteArray? {
         val frame = source.frame(nanos)
         if (into == null) return null
-        fit(frame)
         view.look(frame, mesh, -FULL_TURN_DEGREES * kept / spec.fps / TURN_SECONDS)
         val c = canvasOn(into)
         c.clear(argb(frame.background))
@@ -275,22 +274,6 @@ private class SpatialPainter(private val spec: VideoSpec, engine: AmbientEngine)
             c.drawVertices(VertexMode.TRIANGLES, view.positions, view.colors, null, null, BlendMode.MODULATE, paint)
         }
         return checkNotNull(into.readPixels())
-    }
-
-    /** Grows the mesh until it holds every sprite, line and ring of [frame]. */
-    private fun fit(frame: SpatialFrame) {
-        val sprites = capacityFor(frame.spriteCount, mesh.spriteCapacity)
-        val lines = capacityFor(frame.lineVertexCount / 2, mesh.lineCapacity)
-        val rings = capacityFor(frame.ringCount, mesh.ringCapacity)
-        if (sprites != mesh.spriteCapacity || lines != mesh.lineCapacity || rings != mesh.ringCapacity) {
-            mesh = SpatialMesh(sprites, lines, rings)
-        }
-    }
-
-    private fun capacityFor(needed: Int, now: Int): Int {
-        var c = now
-        while (c < needed) c *= 2
-        return c
     }
 
     private fun canvasOn(bitmap: Bitmap): Canvas {
@@ -314,9 +297,6 @@ private class SpatialPainter(private val spec: VideoSpec, engine: AmbientEngine)
     }
 
     private companion object {
-        const val INITIAL_SPRITES = 1024
-        const val INITIAL_LINES = 1024
-        const val INITIAL_RINGS = 256
         const val WHITE = -1
         const val OPAQUE = -0x1000000
         const val RED_SHIFT = 16
