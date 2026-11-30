@@ -154,7 +154,7 @@ private fun tcpLink(value: String): LaunchLink {
 
 /**
  * The saved link to reconnect to at launch: none with `--ask`, a launch link, a launch error or where a tap comes
- * first.
+ * first, and never Demo Mode, which waits on the connect screen for its Start rather than playing by itself.
  */
 internal fun autoConnectLink(
     saved: LinkChoice?,
@@ -165,5 +165,5 @@ internal fun autoConnectLink(
 ): LinkChoice? {
     val launchDecides = hasLaunchLink || hasLaunchError
     val reconnects = autoConnects && !ask
-    return if (reconnects && !launchDecides) saved else null
+    return saved.takeIf { reconnects && !launchDecides && it != LinkChoice.Demo }
 }
