@@ -53,7 +53,7 @@ jobs:
       - name: Test names are valid on Kotlin/Native
         run: |
           # shellcheck disable=SC2016 # the backticks are literal: they delimit Kotlin test names
-          if grep -rn 'fun `[^`]*[,()][^`]*`' engine/test/ genre-ambient/test/ genre-dub/test/ genre-trance/test/ genre-house/test/ visual-api/test/ visual-ambient/test/ shared/test/; then
+          if grep -rn 'fun `[^`]*[,()][^`]*`' engine/test/ genre-ambient/test/ genre-dub/test/ genre-trance/test/ genre-house/test/ genre-lofi/test/ visual-api/test/ visual-ambient/test/ shared/test/; then
             echo "::error::Test names in engine/test, genre-*/test and shared/test must not contain commas or parentheses"
             exit 1
           fi
@@ -69,7 +69,7 @@ jobs:
         run: scripts/coverage.sh
 
       - name: Engine, genre and shared tests (Android and Wasm)
-        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m visual-api -m visual-ambient -m shared -p android -p wasmJs
+        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m shared -p android -p wasmJs
 
       - name: Build info plugin tests
         run: ./kotlin test -m build-info
@@ -111,7 +111,7 @@ jobs:
             kotlin-${{ runner.os }}-
 
       - name: Engine, genre and shared tests on the iOS simulator
-        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m visual-api -m visual-ambient -m shared -p iosSimulatorArm64
+        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m shared -p iosSimulatorArm64
 
       # Links the KotlinModules framework and builds the Xcode project, which no other job compiles.
       - name: Build the iOS app

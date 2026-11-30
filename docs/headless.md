@@ -8,7 +8,7 @@ java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local -
 ```
 
 - The connection comes from `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT` or `--mqtt [BROKER]` (with `--mqtt-topic ROOT`), else from the saved connection. Bluetooth needs the connect screen's scan, so a headless run uses Network, USB, MQTT or Demo Mode.
-- `--genre <id>` picks the music generator (`ambient`, the default, or the experimental `dub`, `trance` and `house`). `--genre-list` prints the available genres.
+- `--genre <id>` picks the music generator (`ambient`, the default, or the experimental `dub`, `trance`, `house` and `lofi`). `--genre-list` prints the available genres.
 - With a MIDI output, from `--midi NAME` or saved under Settings > MIDI output, only that output plays. No sound card is opened, and the built-in synth isn't run, so it costs little. `--midi-list` prints the outputs.
 - `--stream [PORT]` serves the built-in synth over the network instead of the speakers, at `http://<this computer>:PORT/` (port 8000 when none is given). No sound card is needed. See [Stream](#stream).
 - With no MIDI output and no stream, the built-in synth plays through the speakers.

@@ -20,6 +20,7 @@ dependencies:
   - //genre-dub: exported
   - //genre-trance: exported
   - //genre-house: exported
+  - //genre-lofi: exported
   - //visual-api: exported
   - //visual-ambient: exported
   - $compose.runtime
