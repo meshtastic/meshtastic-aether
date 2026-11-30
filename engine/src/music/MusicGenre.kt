@@ -105,7 +105,7 @@ interface MusicGenre {
      */
     val description: String
 
-    /** True while the genre is still being tuned: a release build leaves it out of the genre list. */
+    /** True while the genre is still being tuned: the genre list shows it under an Experimental heading. */
     val experimental: Boolean get() = false
 
     /**
