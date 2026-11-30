@@ -1,54 +1,31 @@
 package org.meshtastic.aether.ambient
 import org.meshtastic.aether.audio.ChannelLayout
-import org.meshtastic.aether.music.ComposerOutput
-import org.meshtastic.aether.music.ControlEvent
-import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.synth.Ensemble
-import org.meshtastic.aether.synth.NoteQueue
 import org.meshtastic.aether.synth.PeakLimiter
 import org.meshtastic.aether.synth.PitchShifter
+import org.meshtastic.aether.synth.QueuedSynth
 import org.meshtastic.aether.synth.Reverb
 import org.meshtastic.aether.synth.Rng
-import org.meshtastic.aether.synth.SmoothedTexture
 import org.meshtastic.aether.synth.SpeakerBus
 import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
-import org.meshtastic.aether.synth.TextureQueue
-import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.abs
 import kotlin.math.exp
 
 /**
- * The app's one synthesizer: [schedule] queues events by sample frame, [render] processes them sample-accurately.
- *
- * [schedule] may be called from one producer thread while another thread renders; the hand-off is a lock-free ring and
- * a full ring drops the event. The render path allocates nothing. Time is the count of frames rendered so far.
+ * The ambient genre's synthesizer, timing its events sample-accurately through [QueuedSynth]. The render path
+ * allocates nothing.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLayout.Stereo) : MusicSynth {
+class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLayout.Stereo) : QueuedSynth(sampleRate) {
     private val bus = SpeakerBus(sampleRate, layout, MAX_CHUNK)
     private val channels = layout.channels
     private val voices = Array(VOICE_COUNT) {
         SynthVoice(sampleRate, VOICE_SEED + it * VOICE_SEED_STRIDE, SpeakerPanner(layout))
     }
-
-    private val notes = NoteQueue(NOTE_RING, PENDING_NOTES)
-    private val controls = TextureQueue(CONTROL_RING, PENDING_CONTROLS)
-
-    private var nowFrame = 0L
-
-    private val dropped = AtomicInt(0)
-
-    /**
-     * Notes dropped because a ring was full or no voice could be taken; counted from both the producer and render
-     * threads.
-     */
-    override val droppedNotes: Int get() = dropped.load()
-
-    private val texture = SmoothedTexture(sampleRate)
 
     private val limiter = PeakLimiter(sampleRate, layout.channels)
     private val reverb = Reverb(sampleRate)
@@ -86,7 +63,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
     internal val activeVoices: Int get() = voices.count { it.active }
 
     /** Notes accepted from the rings that are still waiting for their frame. */
-    internal val pendingNoteTotal: Int get() = notes.size
+    internal val pendingNoteTotal: Int get() = pendingNotes
 
     /** Pitch of every sounding voice that is not on its way out, in voice order. */
     internal fun soundingPitches(): DoubleArray =
@@ -99,32 +76,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
         texture.applyNow()
     }
 
-    override fun schedule(output: ComposerOutput) {
-        for (n in output.notes) {
-            if (!notes.offer(n)) dropped.addAndFetch(1)
-        }
-        for (c in output.controls) {
-            if (c is ControlEvent.SetTexture) controls.offer(c)
-        }
-    }
-
-    override fun render(out: FloatArray, frames: Int) {
-        dropped.addAndFetch(notes.drain())
-        controls.drain()
-        var done = 0
-        while (done < frames) {
-            while (notes.isDue(nowFrame)) trigger(notes.pop())
-            while (controls.isDue(nowFrame)) texture.setTargets(controls.pop().texture)
-            var chunk = minOf(frames - done, MAX_CHUNK)
-            chunk = notes.clampChunk(chunk, nowFrame)
-            chunk = controls.clampChunk(chunk, nowFrame)
-            renderChunk(chunk, out, done)
-            nowFrame += chunk
-            done += chunk
-        }
-    }
-
-    private fun trigger(note: NoteEvent) {
+    override fun trigger(note: NoteEvent) {
         for (v in voices) {
             if (continues(v, note) && v.begin(note, carryOn = true)) return
         }
@@ -136,7 +88,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
             }
         }
         if (pick < 0) pick = pickVictim()
-        if (pick < 0 || !voices[pick].begin(note)) dropped.addAndFetch(1)
+        if (pick < 0 || !voices[pick].begin(note)) dropNote()
     }
 
     /**
@@ -159,7 +111,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
         return best
     }
 
-    private fun renderChunk(n: Int, out: FloatArray, offset: Int) {
+    override fun renderChunk(n: Int, out: FloatArray, offset: Int) {
         texture.ease(n)
         easeOutputMode(n)
 
@@ -261,12 +213,6 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
 
     companion object {
         const val VOICE_COUNT = 24
-        private const val MAX_CHUNK = 64
-
-        private const val NOTE_RING = 4096
-        private const val CONTROL_RING = 256
-        private const val PENDING_NOTES = 2048
-        private const val PENDING_CONTROLS = 128
 
         /** Each voice's noise seed; the stride is prime so no two voices share a sequence. */
         private const val VOICE_SEED = 0x1234567

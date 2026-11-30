@@ -43,12 +43,17 @@ private class LevelSynth(
     override var headphones = false
     override val droppedNotes = 0
     var rendered = 0L
+    var skipped = 0L
 
     override fun schedule(output: ComposerOutput) = Unit
 
     override fun render(out: FloatArray, frames: Int) {
         out.fill(level, 0, layout.channels * frames)
         rendered += frames
+    }
+
+    override fun skip(frames: Long) {
+        skipped += frames
     }
 }
 
@@ -155,6 +160,40 @@ class GenreSwitchTest {
         assertNull(fade.finished)
         fade.skip(pair, 600)
         assertSame(pair, fade.finished)
+    }
+
+    // Regression: a synth made mid-session counted from frame zero while its notes came on the engine's frame, so a new
+    // genre stayed silent for as long as the session had run.
+    @Test
+    fun `a synth that joins mid-session starts on the engine clock`() {
+        val fade = GenreFade(1_000)
+        val first = LevelSynth(0f)
+        val out = FloatArray(2 * 500)
+        val start = SynthPair(first, null)
+        fade.render(start, out, 500)
+        fade.skip(start, 300)
+        fade.render(start, out, 200)
+        assertEquals(300L, first.skipped, "the first synth only skips the silence")
+        val second = LevelSynth(1f)
+        val switched = SynthPair(second, first)
+        fade.render(switched, out, 100)
+        assertEquals(1_000L, second.skipped, "the new synth skips to the frame the engine has reached")
+        assertEquals(300L, first.skipped, "the leaving synth keeps its own clock")
+        fade.render(SynthPair(second, null), out, 100)
+        assertEquals(1_000L, second.skipped, "dropping the leaving synth does not move the new one")
+    }
+
+    @Test
+    fun `silence moves both synths of a fade on`() {
+        val fade = GenreFade(1_000)
+        val active = LevelSynth(1f)
+        val fading = LevelSynth(1f)
+        val pair = SynthPair(active, fading)
+        fade.render(pair, FloatArray(2 * 10), 10)
+        val joined = active.skipped
+        fade.skip(pair, 400)
+        assertEquals(joined + 400, active.skipped)
+        assertEquals(400L, fading.skipped)
     }
 
     // A composer that joins mid-session must know the nodes, but greet none of them as new.
