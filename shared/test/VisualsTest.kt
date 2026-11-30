@@ -4,6 +4,7 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.SceneLight
+import org.meshtastic.aether.visual.ConstellationVisual
 import org.meshtastic.aether.visual.DisplayList
 import org.meshtastic.aether.visual.FlatScene
 import org.meshtastic.aether.visual.SceneModel
@@ -52,6 +53,12 @@ class VisualsTest {
     fun `ids are looked up without regard to case or spaces`() {
         assertSame(Visuals.default, Visuals.byId("  AMBIENT "))
         assertNull(Visuals.byId("lava"))
+    }
+
+    @Test
+    fun `the picker offers ambient and constellation and keeps constellation as a pin`() {
+        assertEquals(listOf("ambient", "constellation"), Visuals.listed.map { it.id })
+        assertSame(ConstellationVisual, Visuals.pinned("constellation"))
     }
 
     @Test
