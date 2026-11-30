@@ -132,6 +132,7 @@ internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine 
             genre = env.startingGenre(),
             visual = env.startingVisual(),
             onSinkStall = env.onAudioStall,
+            pins = env.tune,
         ),
     ).also { platform.resumeAudio() }
 }

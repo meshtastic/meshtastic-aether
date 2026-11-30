@@ -222,4 +222,21 @@ class LaunchArgsTest {
         assertNull(a.error)
         assertFalse(parseLaunchArgs(arrayOf("--demo")).kiosk)
     }
+
+    @Test
+    fun `tune flags pin parameters for the launch and a bad one is an error`() {
+        val tuned = parseLaunchArgs(arrayOf("--demo", "--tune", "tilt=8,wobble=2", "--tune", "phrase-speed=0.75"))
+        assertNull(tuned.error)
+        assertEquals(LinkChoice.Demo, tuned.link)
+        assertEquals(8.0, tuned.tune[org.meshtastic.aether.mood.ParamKey.Tilt])
+        assertEquals(2.0, tuned.tune[org.meshtastic.aether.mood.ParamKey.Wobble])
+        assertEquals(0.75, tuned.tune[org.meshtastic.aether.mood.ParamKey.PhraseSpeed])
+
+        assertTrue(parseLaunchArgs(arrayOf("--demo")).tune.isEmpty)
+
+        val bad = parseLaunchArgs(arrayOf("--demo", "--tune", "signal-gain=2"))
+        assertTrue(bad.error.orEmpty().contains("--tune"))
+        assertTrue(bad.error.orEmpty().contains("turn-time"), "the error lists the keys")
+        assertNull(bad.link)
+    }
 }

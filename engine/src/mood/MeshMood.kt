@@ -88,6 +88,9 @@ internal const val UTIL_FULL_PCT = 50.0
  * pace). Single-threaded.
  */
 class MeshMood {
+    /** The parameters held for this session in place of what the mesh drives; read once per [advance]. */
+    var pins: ParamPins = ParamPins.NONE
+
     private var clock = Long.MIN_VALUE
     private val rate = Decay(ACTIVITY_TAU)
     private val fast = Decay(FAST_TAU)
@@ -258,7 +261,7 @@ class MeshMood {
                     (1.0 - TENSION_UTIL * untrustedUtil) + TENSION_FRICTION * friction,
             ),
             rotation = rotation,
-            params = paramsFor(s, choice, rotation),
+            params = pins.applyTo(paramsFor(s, choice, rotation)),
             channelUse = s.channel.value,
             channelUseConfidence = s.channel.confidence,
             silence = silence.value,
@@ -490,6 +493,9 @@ private class ActivityTrend {
     }
 }
 
+/** The phrase tempo bands, slowest first: the only speeds the phrase speed takes, driven or pinned. */
+internal val PHRASE_SPEED_BANDS = doubleArrayOf(0.5, 0.75, 1.0, 1.5)
+
 /** Hysteretic tempo band so a value on a threshold does not flicker; neutral 1.0 until activity is trusted. */
 private class PhraseBand {
     private var band = NEUTRAL_BAND
@@ -501,13 +507,12 @@ private class PhraseBand {
             while (band < BAND_EDGES.size && activity > BAND_EDGES[band] + BAND_HYST) band++
             while (band > 0 && activity < BAND_EDGES[band - 1] - BAND_HYST) band--
         }
-        return BAND_SPEEDS[band]
+        return PHRASE_SPEED_BANDS[band]
     }
 
     private companion object {
         val BAND_EDGES = doubleArrayOf(0.2, 0.45, 0.75)
         const val BAND_HYST = 0.04
-        val BAND_SPEEDS = doubleArrayOf(0.5, 0.75, 1.0, 1.5)
 
         /** The band whose speed is 1.0. */
         const val NEUTRAL_BAND = 2

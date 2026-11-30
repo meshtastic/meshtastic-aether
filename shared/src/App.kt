@@ -44,6 +44,7 @@ import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.midiSupported
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.AmbientTheme
 import org.meshtastic.aether.theme.LocalSceneLight
@@ -52,6 +53,7 @@ import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
+import org.meshtastic.aether.ui.DebugPins
 import org.meshtastic.aether.ui.FocusVisibilityBox
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
@@ -98,6 +100,8 @@ data class LaunchOptions(
     /** The `--visual` flag's visual, in place of the saved one for this launch; null draws the saved one. */
     val visual: SceneVisual? = null,
     val kiosk: Boolean = false,
+    /** The `--tune` flags' pins, held for every session this launch starts. */
+    val tune: ParamPins = ParamPins.NONE,
 )
 
 /**
@@ -131,6 +135,9 @@ internal class AppEnvironment(
     private val launch: LaunchOptions = LaunchOptions(),
     val onAudioStall: (() -> Unit)? = null,
 ) {
+    /** The `--tune` flags' pins, which every session this launch starts begins with. */
+    val tune: ParamPins get() = launch.tune
+
     /** The speakers a session asks the output for: the `--channels` flag's, else the ones chosen in Settings. */
     fun speakers(): ChannelLayout = launch.channels ?: settings.speakers
 
@@ -268,6 +275,7 @@ private fun rememberSettingsContent(
         midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
         speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
         debug = engine?.let { running -> { running.status } },
+        pins = engine?.let { running -> DebugPins({ running.pins }, { running.pins = it }) },
         logExport = Diagnostics.logExport,
     )
 }

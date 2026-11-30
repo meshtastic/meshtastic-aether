@@ -27,7 +27,7 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
-./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --kiosk, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation, --visual-list, --channels 2.0|5.1|7.1, --log-level debug|info|warn|error
+./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --kiosk, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation, --visual-list, --channels 2.0|5.1|7.1, --tune key=value[,key=value], --log-level debug|info|warn|error
 ./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator

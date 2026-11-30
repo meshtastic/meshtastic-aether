@@ -12,6 +12,7 @@ import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.MidiLiveOutput
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.openLiveOutput
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
@@ -45,6 +46,8 @@ internal class HeadlessPlan(
     val genre: MusicGenre = Genres.default,
     /** The speakers asked for: the `--stream` WAV carries exactly these, the speakers as many as the device takes. */
     val channels: ChannelLayout = ChannelLayout.Stereo,
+    /** The `--tune` flags' pins, held for the run. */
+    val pins: ParamPins = ParamPins.NONE,
 ) {
     /** No sound card and no stream: MIDI plays on its own, so a clock keeps time and the built-in synth is left out. */
     val midiOnly: Boolean get() = streamPort == null && midi.output != null && !midi.playAlongside
@@ -113,6 +116,7 @@ internal fun headlessPlan(
                 streamPort = stream,
                 genre = Genres.starting(launch.genre, savedGenre),
                 channels = launch.channels ?: ChannelLayout.Stereo,
+                pins = launch.tune,
             ),
         )
     }
@@ -168,6 +172,7 @@ private fun play(plan: HeadlessPlan) {
                 builtInSynth = !plan.midiOnly,
                 genre = plan.genre,
                 onSinkStall = ::exitOnAudioStall,
+                pins = plan.pins,
             ),
         )
         logTargets(output, stream, plan.midiOnly, plan.genre)

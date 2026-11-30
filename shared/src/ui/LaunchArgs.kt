@@ -5,6 +5,7 @@ import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.log.parseLevel
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.visual.SceneVisual
@@ -27,6 +28,8 @@ data class LaunchArgs(
     val visual: SceneVisual? = null,
     /** The `--kiosk` flag: Settings and Disconnect are hidden, for a public install. */
     val kiosk: Boolean = false,
+    /** The `--tune` flags' pins, held for every session this launch starts; none by default. */
+    val tune: ParamPins = ParamPins.NONE,
 )
 
 /** The `--log-level` asked for, or null for the build's default or a bad value, which [parseLaunchArgs] reports. */
@@ -60,9 +63,10 @@ fun resolveBrightness(flag: Float?, saved: Float?, fullscreenLaunch: Boolean): F
  * `--replay`, `--tcp` or `--mqtt` and shows the connect screen, `--midi NAME` also plays to the MIDI output whose name
  * is or contains NAME, `--log-level debug|info|warn|error` overrides the build's log level, `--channels 2.0|5.1|7.1`
  * asks for surround output (stereo when the device has fewer channels), `--visual ID` draws the scene with that
- * visual, and `--kiosk` hides Settings and Disconnect. A bad `--tcp`, `--mqtt`, `--brightness`, `--log-level`,
- * `--genre`, `--channels` or `--visual` value is an error to show, not a choice. A deep link ([parseDeepLink]) among
- * the arguments shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
+ * visual, `--tune KEY=VALUE[,KEY=VALUE]` (repeatable) holds Debug Panel parameters at a value for each session, and
+ * `--kiosk` hides Settings and Disconnect. A bad `--tcp`, `--mqtt`, `--brightness`, `--log-level`, `--genre`,
+ * `--channels`, `--visual` or `--tune` value is an error to show, not a choice. A deep link ([parseDeepLink]) among the
+ * arguments shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val fullscreen = "--fullscreen" in args
@@ -77,6 +81,8 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val channels = channelsValue?.let(ChannelLayout::parse)
     val visualValue = valueAfter(args, "--visual")
     val visual = visualValue?.let(Visuals::byId)
+    val tuneValues = args.indices.filter { args[it] == "--tune" }.map { args.getOrNull(it + 1).orEmpty() }
+    val tune = ParamPins.parse(tuneValues)
     val launch = when {
         brightnessValue != null && brightness == null ->
             LaunchLink(null, "Cannot use --brightness \"$brightnessValue\": expected a level from 0 to 100.")
@@ -88,11 +94,27 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
             LaunchLink(null, "Cannot use --channels \"$channelsValue\": expected 2.0, 5.1 or 7.1.")
         visualValue != null && visual == null ->
             LaunchLink(null, "Cannot use --visual \"$visualValue\": expected ${Visuals.idList()}.")
+        tune.isFailure -> LaunchLink(
+            null,
+            "Cannot use --tune \"${tuneValues.joinToString(",")}\": ${tune.exceptionOrNull()?.message}; " +
+                "${ParamPins.usage()}.",
+        )
         else -> launchLink(args)
     }
     val midi = valueAfter(args, "--midi")?.trim()?.takeIf { it.isNotEmpty() }
-    val kiosk = "--kiosk" in args
-    return LaunchArgs(launch.link, launch.error, fullscreen, brightness, ask, midi, genre, channels, visual, kiosk)
+    return LaunchArgs(
+        launch.link,
+        launch.error,
+        fullscreen,
+        brightness,
+        ask,
+        midi,
+        genre,
+        channels,
+        visual,
+        tune = tune.getOrDefault(ParamPins.NONE),
+        kiosk = "--kiosk" in args,
+    )
 }
 
 /** The link a launch flag asks for, or the error its bad value is; both null when no flag names a link. */

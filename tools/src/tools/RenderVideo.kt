@@ -20,6 +20,7 @@ import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.FrameTime
 import org.meshtastic.aether.mesh.SimulatedMeshSource
+import org.meshtastic.aether.mood.ParamPins
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.synth.wavBytes
 import org.meshtastic.aether.theme.Brightness
@@ -102,6 +103,7 @@ data class VideoSpec(
     val brightness: Float = Brightness.DEFAULT,
     val genre: MusicGenre = Genres.default,
     val visual: SceneVisual = Visuals.default,
+    val pins: ParamPins = ParamPins.NONE,
 ) {
     val audioFramesPerPicture: Int get() = VIDEO_SAMPLE_RATE / fps
     val warmupPictures: Int get() = (warmupSeconds * fps).roundToInt()
@@ -144,7 +146,7 @@ fun renderFrames(
             sink,
             spec.seed,
             timing,
-            EngineOptions(genre = spec.genre, visual = spec.visual),
+            EngineOptions(genre = spec.genre, visual = spec.visual, pins = spec.pins),
         )
         engine.volume = 1f
         backgroundScope.launch { engine.run() }

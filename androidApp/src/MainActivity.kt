@@ -1,5 +1,6 @@
 package org.meshtastic.aether
 
+import android.animation.ValueAnimator
 import android.app.UiModeManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -32,6 +33,7 @@ import org.meshtastic.aether.ui.launchLogLevel
 import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.launchPrompt
 import org.meshtastic.aether.ui.parseLaunchArgs
+import org.meshtastic.aether.visual.ReducedMotion
 
 class MainActivity : ComponentActivity() {
     private val accessibility by lazy { getSystemService(ACCESSIBILITY_SERVICE) as AccessibilityManager }
@@ -42,6 +44,12 @@ class MainActivity : ComponentActivity() {
     private var bleRequester: (suspend () -> Boolean)? = null
     private var localNetworkRequester: (suspend () -> Boolean)? = null
     private var displayRate: DisplayRate? = null
+
+    override fun onResume() {
+        super.onResume()
+        // Remove animations sets the animator scale to 0; the setting is changed outside the app, so a return reads it.
+        ReducedMotion.enabled = !ValueAnimator.areAnimatorsEnabled()
+    }
 
     override fun onDestroy() {
         displayRate?.stop()
@@ -109,6 +117,7 @@ class MainActivity : ComponentActivity() {
                     channels = launch.channels,
                     visual = launch.visual,
                     kiosk = Playback.kiosk(launch.kiosk),
+                    tune = launch.tune,
                 ),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {
@@ -153,7 +162,7 @@ class MainActivity : ComponentActivity() {
 /**
  * The desktop flags, from intent extras, so a TV with no keyboard can be started from adb:
  * `am start -n org.meshtastic.aether/.MainActivity --es tcp host:port` (also `--es serial <port>`, `--ez demo true`, `--ez replay true`,
- * `--es brightness 40`, `--ez ask true`, `--es log_level debug`, `--es mqtt <broker>` or `--ez mqtt true` for the public broker, with
+ * `--es brightness 40`, `--es tune tilt=8,wobble=2`, `--ez ask true`, `--es log_level debug`, `--es mqtt <broker>` or `--ez mqtt true` for the public broker, with
  * `--es mqtt_topic msh/US`). A deep link's URI comes along as it would on the desktop command line.
  */
 internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = buildList {
@@ -172,6 +181,7 @@ internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = bu
     intent?.getStringExtra("genre")?.let { add("--genre"); add(it) }
     intent?.getStringExtra("channels")?.let { add("--channels"); add(it) }
     intent?.getStringExtra("visual")?.let { add("--visual"); add(it) }
+    intent?.getStringExtra("tune")?.let { add("--tune"); add(it) }
     if (intent?.getBooleanExtra("demo", false) == true) add("--demo")
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")

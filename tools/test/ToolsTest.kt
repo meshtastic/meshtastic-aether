@@ -271,4 +271,23 @@ class LoudnessTest {
         val st = analyze(SR * 4) { i -> (0.5f + sine(0.2, 1000.0, i)).let { it to it } }.single()
         assertTrue(st.lowBandRatio < 0.01, "low band ${st.lowBandRatio} from DC")
     }
+
+    // --tune sets the same pins as the app's flag, so an offline render can be heard with a parameter held.
+    @Test
+    fun `every render takes tune and analyze refuses it`() {
+        val wav = parseArgs(listOf("sparse", "--tune", "tilt=8,wobble=2", "1", "o.wav")) as Command.Render
+        assertEquals(8.0, wav.pins[org.meshtastic.aether.mood.ParamKey.Tilt])
+        assertEquals(2.0, wav.pins[org.meshtastic.aether.mood.ParamKey.Wobble])
+        val video = parseArgs(listOf("video", "10", "o.mp4", "--tune", "phrase-speed=0.5")) as Command.Video
+        assertEquals(0.5, video.spec.pins[org.meshtastic.aether.mood.ParamKey.PhraseSpeed])
+        val midi = parseArgs(
+            listOf("midi", "10", "o.mid", "--tune", "turn-time=60", "--tune", "gravity=0.9"),
+        ) as Command.Midi
+        assertEquals(150.0, midi.spec.pins[org.meshtastic.aether.mood.ParamKey.TurnTime], "held at the floor")
+        assertEquals(0.9, midi.spec.pins[org.meshtastic.aether.mood.ParamKey.Gravity])
+        assertTrue((parseArgs(listOf("busy", "1", "o.wav")) as Command.Render).pins.isEmpty)
+        assertFailsWith<IllegalArgumentException> { parseArgs(listOf("analyze", "a.wav", "--tune", "tilt=2")) }
+        assertFailsWith<IllegalArgumentException> { parseArgs(listOf("busy", "1", "o.wav", "--tune", "gain=2")) }
+        assertFailsWith<IllegalArgumentException> { parseArgs(listOf("busy", "1", "o.wav", "--tune")) }
+    }
 }
