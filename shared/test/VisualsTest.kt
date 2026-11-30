@@ -56,7 +56,7 @@ class VisualsTest {
     }
 
     @Test
-    fun `the picker offers ambient and constellation, and constellation can be pinned`() {
+    fun `the picker offers ambient and constellation and keeps constellation as a pin`() {
         assertEquals(listOf("ambient", "constellation"), Visuals.listed.map { it.id })
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
     }
