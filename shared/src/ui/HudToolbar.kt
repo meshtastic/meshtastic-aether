@@ -16,12 +16,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PlainTooltip
-import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipAnchorPosition
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -40,7 +34,7 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stacked: Boolean) {
     val focusFirst = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusFirst.requestFocus() }
+    LaunchedEffect(Unit) { if (controls.focusOnOpen) focusFirst.requestFocus() }
     val tooltips = input.hasKeyboard
     val colors = FloatingToolbarDefaults.standardFloatingToolbarColors()
     val volume: @Composable RowScope.() -> Unit = {
@@ -76,20 +70,6 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
             })
         }
     }
-}
-
-@Composable
-internal fun HudTooltip(label: String, enabled: Boolean, content: @Composable () -> Unit) {
-    if (!enabled) {
-        content()
-        return
-    }
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-        tooltip = { PlainTooltip { Text(label, style = MaterialTheme.typography.bodyLarge) } },
-        state = rememberTooltipState(),
-        content = content,
-    )
 }
 
 @Composable

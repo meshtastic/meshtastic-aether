@@ -108,6 +108,13 @@ internal class Controls(
 
     var overlayOpen by mutableStateOf(false)
 
+    /**
+     * Whether the HUD puts focus on its first control when it opens, so the D-pad, arrows, Tab and a screen reader
+     * start there. A tap or click opens it without: Material shows a focused control's tooltip until focus leaves,
+     * and a focused HUD never hides on its own.
+     */
+    var focusOnOpen by mutableStateOf(true)
+
     val disconnect = DisconnectConfirm()
 
     /** Keyboard or screen-reader focus is inside the HUD; the auto-hide timer waits. */
@@ -140,6 +147,7 @@ internal class Controls(
     fun apply(action: KeyAction, fullscreen: Boolean, canFullscreen: Boolean, now: Long = nowMillis()): Result =
         when (action) {
             KeyAction.ToggleOverlay -> {
+                focusOnOpen = true
                 overlayOpen = !overlayOpen
                 Result(true, Effect.None)
             }
@@ -162,6 +170,7 @@ internal class Controls(
     /** G opens the HUD with the genre list over its button; unused when there is no choice to offer. */
     private fun chooseGenre(): Result {
         if (!choosesGenre) return Result(false, Effect.None)
+        focusOnOpen = true
         overlayOpen = true
         genreListOpen = true
         return Result(true, Effect.None)
@@ -184,8 +193,15 @@ internal class Controls(
     private fun disconnectPress(now: Long): Result = if (disconnect.press(now)) {
         Result(true, Effect.Disconnect)
     } else {
+        focusOnOpen = true
         overlayOpen = true
         Result(true, Effect.None)
+    }
+
+    /** A tap or click on the scene shows or hides the HUD, leaving focus where it is. */
+    fun togglePointer() {
+        focusOnOpen = false
+        overlayOpen = !overlayOpen
     }
 
     /**
