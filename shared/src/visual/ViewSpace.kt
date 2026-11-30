@@ -68,11 +68,12 @@ internal class ScreenSpace : ViewSpace {
     override fun orbAt(index: Int): Orb? = projector.orbAt(index)
 
     override fun placeOrb(scene: SceneModel, o: Orb, out: Placed): Double {
-        out.x = o.projX
-        out.y = o.projY
+        val pl = scene.look.place(o)
+        out.x = pl.projX
+        out.y = pl.projY
         out.z = 0.0
-        out.scale = o.projScale
-        return CloudMotion.depthT(o.projDepth)
+        out.scale = pl.projScale
+        return CloudMotion.depthT(pl.projDepth)
     }
 
     override fun resolve(scene: SceneModel, node: Long?, out: Placed): Boolean {

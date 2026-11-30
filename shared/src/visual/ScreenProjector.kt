@@ -57,16 +57,17 @@ internal class ScreenProjector {
         buffers.fit(n)
         var oi = 0
         for (o in scene.orbs) {
+            val pl = scene.look.place(o)
             project(
-                o.shownX + o.phOx + scene.driftX(o.node),
-                o.shownY + o.phOy + scene.driftY(o.node),
-                o.shownZ + o.zOffset + scene.driftZ(o.node),
+                pl.shownX + pl.phOx + scene.driftX(o.node),
+                pl.shownY + pl.phOy + scene.driftY(o.node),
+                pl.shownZ + pl.zOffset + scene.driftZ(o.node),
                 tmp,
             )
-            o.projX = tmp.x
-            o.projY = tmp.y
-            o.projScale = tmp.scale
-            o.projDepth = tmp.depth
+            pl.projX = tmp.x
+            pl.projY = tmp.y
+            pl.projScale = tmp.scale
+            pl.projDepth = tmp.depth
             buffers.orbs[oi] = o
             buffers.depth[oi] = tmp.depth
             oi++
@@ -87,10 +88,11 @@ internal class ScreenProjector {
         }
         val o = scene.orb(node)
         if (o != null) {
-            out.x = o.projX
-            out.y = o.projY
-            out.scale = o.projScale
-            out.depth = o.projDepth
+            val pl = scene.look.place(o)
+            out.x = pl.projX
+            out.y = pl.projY
+            out.scale = pl.projScale
+            out.depth = pl.projDepth
         }
         return o != null
     }

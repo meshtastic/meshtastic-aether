@@ -91,13 +91,16 @@ object SpatialLayout {
     }
 
     /** Writes where [o] stands this frame into [out]; returns its layout radius. */
-    internal fun placeOrb(scene: SceneModel, o: Orb, out: FloatArray): Double = place(
-        o.shownX + o.phOx + scene.driftX(o.node),
-        o.shownY + o.phOy + scene.driftY(o.node),
-        o.shownZ + o.zOffset + scene.driftZ(o.node),
-        scene.cloudBreath,
-        out,
-    )
+    internal fun placeOrb(scene: SceneModel, o: Orb, out: FloatArray): Double {
+        val pl = scene.look.place(o)
+        return place(
+            pl.shownX + pl.phOx + scene.driftX(o.node),
+            pl.shownY + pl.phOy + scene.driftY(o.node),
+            pl.shownZ + pl.zOffset + scene.driftZ(o.node),
+            scene.cloudBreath,
+            out,
+        )
+    }
 }
 
 /**
