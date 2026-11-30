@@ -50,7 +50,7 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
 ## Decisions
 
 1. Synth in shared Kotlin, with a thin per-platform PCM sink. It is self-contained on every target and testable offline; the sound is limited to what the repository writes.
-2. MIDI out is an addition to the built-in synth, never a replacement: a synth app or DAW can sound better, but it needs setup per install and works only on desktop today. On desktop the composer's notes can also go to a MIDI output, each as the nearest key plus a pitch bend on its own MPE channel, with the built-in synth muted by default while it plays.
+2. MIDI out is an addition to the built-in synth, never a replacement: a synth app or DAW can sound better, but it needs setup per install and works only on desktop. On desktop the composer's notes can also go to a MIDI output, each as the nearest key plus a pitch bend on its own MPE channel, with the built-in synth muted by default while it plays.
 3. Synth in shared Kotlin with a note-event seam, which the MIDI output also takes.
 4. Every audio sink is an `expect`/`actual` on platform APIs with no third-party audio library. kc-audio-bridge (Apache-2.0) is reference reading only.
 5. The Kotlin Toolchain is the build tool, with Gradle as the fallback.
@@ -170,14 +170,16 @@ The scene is full screen, dark and on the shared clock.
 - Packets: a ripple from the sender's orb when its note sounds, colored by articulation and sized by SNR; hop echoes as fainter rings; encrypted traffic as a faint haze that follows the encrypted share of recent packets.
 - Renderer: plain Compose Canvas on every target. Skia runtime shaders (Skiko `RuntimeEffect` on desktop, iOS and web; `RuntimeShader` on Android 33 and later) are an optional enhancement for the background.
 - Burn-in: the field drifts slowly and dims at night. OLED screens are the real risk; most projectors are not.
-- A hidden HUD (tap, click or `H`) shows a status card with link state, node count and key, and a floating toolbar with volume and brightness popouts, headphones, fullscreen, Settings (which holds the Debug Panel while a session plays) and a two-press disconnect. It follows Material 3 Expressive with the standard motion scheme, so nothing overshoots. Fullscreen is available on desktop and on Android phones and tablets (system bars), and is hidden on a TV; keep-awake runs on every target. Where the browser has WebXR the web build's toolbar adds Spatial view: the cloud around a viewer who stands on the anchor ring, in AR where the device has passthrough and VR otherwise, with orbs, edges, pulses, the ring, ripples as rings that face the viewer with the flat scene's stroke widths and dashes, and the haze as a band of glow behind the cloud. A phone's web AR session shows the same hint and camera brightness slider over the cloud as the Android AR view. On an Android XR headset the Android build adds the same view natively, in a dark Full Space with the app panel in front of the viewer and the shared spatial bar on a panel below their gaze, its brightness slider on the passthrough's opacity, and on a phone or tablet with a camera it opens it in AR over the dimmed camera image through ARCore.
+- A hidden HUD (tap, click or `H`) shows a status card with link state, node count, key and (where there is a choice) the genre, and a floating toolbar with volume and brightness popouts, the genre and visual pickers where a build offers more than one, headphones, fullscreen, Settings (which holds the Debug Panel while a session plays) and a two-press disconnect. It follows Material 3 Expressive with the standard motion scheme, so nothing overshoots. Fullscreen is available on desktop and on Android phones and tablets (system bars), and is hidden on a TV; keep-awake runs on every target. Where the browser has WebXR the web build's toolbar adds Spatial view: the cloud around a viewer who stands on the anchor ring, in AR where the device has passthrough and VR otherwise, with orbs, edges, pulses, the ring, ripples as rings that face the viewer with the flat scene's stroke widths and dashes, and the haze as a band of glow behind the cloud. A phone's web AR session shows the same hint and camera brightness slider over the cloud as the Android AR view. On an Android XR headset the Android build adds the same view natively, in a dark Full Space with the app panel in front of the viewer and the shared spatial bar on a panel below their gaze, its brightness slider on the passthrough's opacity, and on a phone or tablet with a camera it opens it in AR over the dimmed camera image through ARCore.
 
 ## Project shape
 
 A standalone repository with these modules:
 
-- `engine`: a KMP library without Compose for all targets: sources, mood, composer, synth, the audio and MIDI sinks and the log.
-- `shared`: a KMP library with Compose for all targets that exports `engine`: visual, UI, the app shell, the link pickers and updates.
+- `engine`: a KMP library without Compose for all targets: sources, mood, the music contracts and shared theory, the synth primitives, the audio and MIDI sinks and the log.
+- `genre-ambient`, `genre-dub`, `genre-trance`, `genre-house`: one composer and synth pair each, on `engine`. Ambient is the only genre in releases; the others are experimental and listed only in snapshot and local builds.
+- `visual-api`: the contract a visual draws through, on `engine`, with no Compose. `visual-ambient` is the default visual; `visual-constellation` is an experimental draft reached only by `--visual`; `visual-template` is the starting point that `scripts/new-visual.sh` copies, never registered.
+- `shared`: a KMP library with Compose for all targets that exports `engine`, the genres and the visuals and registers them: the scene hosts, UI, the app shell, the link pickers and updates.
 - `desktopApp`, `androidApp`, `iosApp`, `webApp`: thin entry points.
 - `tools`: offline render and analyze commands.
 - `blescan`: a Bluetooth scan check.
@@ -213,12 +215,15 @@ Exact presets and timbres, the chord vocabulary and progression rules, the weekd
 Built:
 
 - Mesh, composer, synth and audio sink, with the visual and UI reading the engine, on jvm, android, iOS (source and simulator build) and wasmJs.
-- SDK, simulated, replay and demo sources; a connect screen with TCP, Bluetooth, USB serial, WebSocket and a saved link with auto-connect.
+- SDK, simulated, replay and demo sources; a connect screen with TCP, Bluetooth, USB serial, WebSocket, MQTT and a saved link with auto-connect.
 - Clouds-topology reverb, polyBLEP, FM, modal, Karplus-Strong and pitch-shifter voices in pure Kotlin.
 - An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, dmg, msi) and a web build deployed from every snapshot.
-- A file log on desktop, an overlay with key controls, and the `tools` render, analyze, video and MIDI export commands.
+- A file log on desktop, a HUD with key controls, and the `tools` render, analyze, video and MIDI export commands.
 - MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window.
-- Mesh-driven parameters, pass 1: the per-event layer and palettes, `MeshMood` with `ParamValues`, rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the overlay Drivers panel and the demo sweep. A 6 hour run on a Mac against a real mesh held 59.9 fps and 340 MB with no warnings; no person has judged the sound or the visuals from it.
+- Genres and visuals as modules: Ambient in every build, Dub, Trance and House as experimental genres in snapshot and local builds, and a visual picker that starts on Match genre and hands each node over within about four seconds.
+- Surround output (stereo, 5.1 or 7.1 under Settings > Speakers) on every client, and Spatial view in WebXR browsers, on Android XR headsets and in phone AR.
+- Headless play on desktop with no window (`--headless`), to MIDI, the speakers or a stream on the local network, and `meshtastic://aether` deep links.
+- Mesh-driven parameters, pass 1: the per-event layer and palettes, `MeshMood` with `ParamValues`, rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the Debug Panel and the demo sweep. A 6 hour run on a Mac against a real mesh held 59.9 fps and 340 MB with no warnings; no person has judged the sound or the visuals from it.
 
 Not built:
 
@@ -226,4 +231,4 @@ Not built:
 - A desktop capture mode; replay plays a bundled synthetic capture.
 - WebSerial.
 - MIDI output on Android, iOS and the web, MIDI texture controllers, MIDI hot-plug while Settings is open, and an OSC output.
-- A run of iOS on a device, of web in a browser past the connect screen, and of Android on a phone or tablet (Android TV has run on a Chromecast with Google TV).
+- A run of iOS on a device, and of web in a browser against a node.

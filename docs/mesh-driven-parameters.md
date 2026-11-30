@@ -15,7 +15,7 @@ A very large parameter space where the mesh turns every dial, so the landscape n
 
 - A large palette: about 15 instruments, 8 scales and 4 tempo bands, chosen by the mesh.
 - Every parameter outside the skeleton below has a named mapping from mesh data. Rotation has three: speed, angle and direction.
-- The mapping is visible: the overlay lists each parameter, its live value and its driver (or "no data").
+- The mapping is visible: Settings' Debug Panel lists each parameter, its live value and its driver (or "no data").
 - Convincing on the real mesh: signals are measured before they are relied on, and relative signals are self-normalized so they move.
 
 ## Non-goals
@@ -139,11 +139,11 @@ MeshEvent ─▶ MeshMood (composer tick) ─▶ ParamValues (immutable, in Tick
                                             ├─▶ Texture (generated from it)
                                             ├─▶ Composer / Synth
                                             └─▶ Scene and Projection (ease toward it per frame)
-Overlay: lists each parameter, value, driver or "no data" (metadata over plain functions)
+Debug Panel: lists each parameter, value, driver or "no data" (metadata over plain functions)
 ```
 
 - `MeshMood` is the one source of truth for rate, SNR and utilization. It runs inside the composer tick off the main thread, `TickResult` carries an immutable `ParamValues` to the UI thread, and the scene eases toward it per frame.
-- Mappings are plain, tested functions. The table in the overlay is metadata describing them, because a generic table cannot express the rotation state machine or the driver fallbacks.
+- Mappings are plain, tested functions. The table in the Debug Panel is metadata describing them, because a generic table cannot express the rotation state machine or the driver fallbacks.
 - Events: `NodeSeen` carries role and hardware, `Health(node, batteryPct, voltage, uptime)` carries device metrics, `Stats` carries LocalStats with uptime, and `Environment` carries wind direction, gust and lull. RSSI is on `PacketHeard`.
 
 ## Coverage log
@@ -167,7 +167,7 @@ The scripted demo sweeps the signals and the per-event attributes so every mappi
 
 Built:
 
-- The per-event layer and palettes, `MeshMood` with `ParamValues`, the rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the overlay Drivers panel and the demo sweep.
+- The per-event layer and palettes, `MeshMood` with `ParamValues`, the rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the Debug Panel and the demo sweep.
 
 Not built:
 
@@ -175,4 +175,4 @@ Not built:
 
 ## Tuned in code
 
-Curve shapes inside the stated ranges, the confidence ramp, the exact overlay layout, how instruments are voiced from the blocks, and the order of table rows are set in the source.
+Curve shapes inside the stated ranges, the confidence ramp, the exact Debug Panel layout, how instruments are voiced from the blocks, and the order of table rows are set in the source.

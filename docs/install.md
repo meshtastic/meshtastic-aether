@@ -18,7 +18,7 @@ The Android app installs on Android TV and Google TV with a launcher banner. Use
 # a build from source; a release is org.meshtastic.aether, a snapshot org.meshtastic.aether.snapshot
 adb shell am start -n org.meshtastic.aether.dev/org.meshtastic.aether.MainActivity --es tcp 192.168.1.20:4403
 # also: --es serial <port>, --ez demo true, --ez replay true, --ez mqtt true (or --es mqtt <broker>, --es mqtt_topic <root>),
-#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house, --es visual ambient, --es channels 5.1, --es log_level debug
+#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house, --es visual ambient|constellation, --es channels 5.1, --es log_level debug
 ```
 
 After the first connect the saved connection reconnects on its own. tvOS is not possible: Compose Multiplatform and meshtastic-sdk publish no tvOS variants. On an Apple TV, mirror the iOS app with AirPlay.
@@ -27,12 +27,12 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
-./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house, --genre-list, --visual ambient, --visual-list, --channels 2.0|5.1|7.1, --log-level debug|info|warn|error
+./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house, --genre-list, --visual ambient|constellation, --visual-list, --channels 2.0|5.1|7.1, --log-level debug|info|warn|error
 ./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator
 ./kotlin run -m iosApp                          # Mac only
-./kotlin test -m engine -m shared -p jvm        # engine and shared tests (wasmJs: -p wasmJs)
+./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m shared -p jvm   # engine, genre, visual and shared tests (wasmJs: -p wasmJs)
 ```
 
 The `./kotlin` wrapper downloads the Kotlin Toolchain on first use. [`CONTRIBUTING.md`](../CONTRIBUTING.md) lists the build and test commands, and [Connect to a node](connect.md) covers the connection flags.
