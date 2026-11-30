@@ -44,7 +44,7 @@ The connect screen, with the settings cog at the top right, and Settings on a wi
 ## Get Aether
 
 - In a browser: [aether.meshtastic.org](https://aether.meshtastic.org) plays the latest release, and [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org) the latest snapshot from `main`.
-- Desktop and Android: download a build from [Releases](https://github.com/meshtastic/meshtastic-aether/releases).
+- Desktop and Android: download a build from [Releases](https://github.com/meshtastic/meshtastic-aether/releases). On Linux, the deb can [update through apt](docs/install.md#linux-updates-through-apt).
 - Documentation: [meshtastic.github.io/meshtastic-aether](https://meshtastic.github.io/meshtastic-aether/), the same pages as [`docs/`](docs/). [Install Aether](docs/install.md) covers every target, Android TV, and running from source.
 
 ## Design and branding
@@ -57,11 +57,11 @@ Using Aether:
 
 - [Install Aether](docs/install.md): the web build, downloads, Android TV, and running from source.
 - [Connect to a node](docs/connect.md): the transports, the saved connection, and the launch flags.
-- [Controls](docs/controls.md): the HUD, the toolbar, and the keys.
+- [Controls](docs/controls.md): the HUD, the toolbar, the keys, reduced motion, and kiosk mode for a public install.
 - [Genres](docs/genres/README.md) and [Visuals](docs/visuals/README.md): each way Aether can sound and look, with a sample of each.
 - [MIDI output](docs/midi.md): playing the notes to a synth or DAW from the desktop app.
 - [Spatial view](docs/spatial.md): the scene around you on an Android phone, a headset, or a browser that supports WebXR.
-- [Headless](docs/headless.md): playing with no window, to MIDI, the speakers, or a stream on the local network.
+- [Headless](docs/headless.md): playing with no window, to MIDI, the speakers, or an audio or video stream.
 - [Troubleshooting](docs/troubleshooting.md): common problems and where the log is.
 - [Updates and privacy](docs/privacy.md): what Aether keeps and when it checks for updates.
 

@@ -41,5 +41,9 @@ What has run on real hardware. "Not run" means nobody has tried it on a device, 
 | Headless and `--stream` | - | Covered by tests; not run on a Raspberry Pi |
 | Headless `--video` | - | 540p and 720p at 30 fps on 4 x86 cloud cores; not run on a Raspberry Pi, `--video-to` not run against a media server |
 | Genres (Dub, Trance, Melodic House, Lo-Fi) and the genre picker | - | Offline renders only |
+| Kiosk mode and the audio output watchdog | - | Covered by tests; not run on a device or left running as an install |
+| Reduced motion from the system setting | - | Covered by tests; not run with the setting on a device |
+| Debug Panel pins and `--tune` | - | Covered by tests and offline renders; not judged by ear on a device |
+| apt repository | - | The snapshot repository's signature and package list check out with apt (`aether-snapshot` 0.1.0+179); not installed or upgraded on a desktop. 0.1.0 shipped before it, so the release repository starts with the next release |
 
 The live runs were watched through the log and frame statistics; nobody sat through them to judge the sound or the visuals. The real mesh sent no pressure or wind reports (6 nodes with temperature, 20 with battery), so those paths are proven only by tests and the demo. Android did not resolve a node's `.local` name in testing, so on Android connect by IP address.
