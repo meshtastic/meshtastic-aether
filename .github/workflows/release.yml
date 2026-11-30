@@ -1,8 +1,8 @@
 name: Release
 
 # Cut a release on main with `scripts/changelog.sh cut X.Y.Z` and `scripts/version.sh set X.Y.Z`, merge it, then
-# dispatch this workflow with the version or push the vX.Y.Z tag. Every check runs before anything is tagged, so a
-# refused release leaves no tag behind. Skipped in a private repository, like CI. Process: RELEASING.md.
+# dispatch this workflow with the version or push the vX.Y.Z tag. Every check, CI on the commit included, passes before
+# anything is tagged, so a refused release leaves no tag behind. Skipped in a private repository, like CI. Process: RELEASING.md.
 on:
   push:
     tags:
@@ -15,6 +15,11 @@ on:
         type: string
       dry_run:
         description: 'Run every check and build every artifact, but tag and release nothing'
+        required: false
+        type: boolean
+        default: false
+      skip_ci_check:
+        description: 'Publish without waiting for a passing CI run on the commit (the maintainer vouches for it)'
         required: false
         type: boolean
         default: false
@@ -105,12 +110,51 @@ jobs:
           name: release-notes
           path: release-notes.md
 
+  # Every commit on main passed CI in the merge queue, which lands the exact commit it tested, so a release does not run
+  # the tests again: it waits for a successful CI run of this commit from the merge queue, a push to main (an admin
+  # merge skips the queue) or a manual run, and fails if every one failed or was cancelled; `gh workflow run ci.yml`
+  # on main gives such a commit a fresh run. A dry run, which may build a branch, runs CI itself instead.
+  ci-passed:
+    name: CI passed on this commit
+    needs: prepare
+    if: ${{ !inputs.dry_run && !inputs.skip_ci_check }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    permissions:
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.sha }}
+    steps:
+      - name: Wait for CI on this commit
+        run: |
+          deadline=$((SECONDS + 90 * 60))
+          while :; do
+            runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=100" \
+              --jq '.workflow_runs[] | select(.event == "push" or .event == "merge_group" or .event == "workflow_dispatch") | "\(.status) \(.conclusion) \(.event) \(.html_url)"')
+            echo "$runs"
+            if grep -q '^completed success ' <<<"$runs"; then
+              exit 0
+            fi
+            if [ -n "$runs" ] && ! grep -qv '^completed ' <<<"$runs"; then
+              echo "::error::no CI run on ${SHA:0:7} passed; fix main and release a commit whose CI passed"
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "::error::no finished CI run on ${SHA:0:7} after 90 minutes"
+              exit 1
+            fi
+            echo "Waiting for CI on ${SHA:0:7}"
+            sleep 60
+          done
+
   ci:
     name: CI
     needs: prepare
+    if: ${{ inputs.dry_run }}
     uses: ./.github/workflows/ci.yml
 
-  # Builds alongside CI rather than after it: only the tag and the release wait for both.
+  # Builds alongside the CI check: only the tag and the release wait for both.
   build:
     name: Build
     needs: prepare
@@ -124,8 +168,11 @@ jobs:
 
   publish:
     name: Tag and publish the GitHub Release
-    needs: [prepare, ci, build]
-    if: ${{ !inputs.dry_run }}
+    needs: [prepare, ci-passed, build]
+    # The CI check passed, or a manual run skipped it with skip_ci_check.
+    if: >-
+      ${{ !cancelled() && !inputs.dry_run && needs.prepare.result == 'success' && needs.build.result == 'success' &&
+      (needs.ci-passed.result == 'success' || (inputs.skip_ci_check && needs.ci-passed.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
