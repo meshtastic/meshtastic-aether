@@ -38,8 +38,8 @@ internal class ScreenProjector {
         rx = width / 2 * FIELD_FILL
         ry = height / 2 * FIELD_FILL
         radius = minOf(rx, ry)
-        k = scene.cloudBreath
-        projection.update(scene.rotation, CloudMotion.CAMERA_DISTANCE)
+        k = scene.look.cloudBreath
+        projection.update(scene.look.rotation, CloudMotion.CAMERA_DISTANCE)
         zReach = CloudMotion.Z_EXTENT * k
     }
 

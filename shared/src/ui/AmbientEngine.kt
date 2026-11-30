@@ -379,7 +379,7 @@ class AmbientEngine(
             section = r.status.section,
             headline = r.status.headline,
             params = r.params,
-            turningDirection = scene.rotation.direction,
+            turningDirection = scene.look.rotation.direction,
             limitedTotal = senderLimit.limitedTotal,
             limited = limited,
         )

@@ -1,15 +1,105 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.mood.RotationState
+import org.meshtastic.aether.music.Texture
+import org.meshtastic.aether.music.Voice
+import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.sin
+
+private const val UNLINKED_SATURATION = 0.2
+private const val SATURATION_TAU_SECONDS = 3.0
+private const val HUE_TAU_SECONDS = 40.0
+
+/** Sway speed: [SWAY_RATE] times [SWAY_MOVE] plus [SWAY_MOVE_PER_TEXTURE] per unit of detune and noise. */
+private const val SWAY_RATE = 0.021
+private const val SWAY_MOVE = 0.4
+private const val SWAY_MOVE_PER_TEXTURE = 1.2
+
+/** The move at the synth's neutral texture (detune 0.2, noise 0.1), before the first texture arrives. */
+private const val NEUTRAL_SWAY_MOVE = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (0.2 + 0.1)
+private const val PAD_TAU_SECONDS = 6.0
+private const val HUE_SPAN = 24.0
+private const val BRIGHTNESS_HUE = 20.0
+private const val NEUTRAL_BRIGHTNESS = 0.5
+private const val MIDDLE_C_HZ = 261.6255653005986
+private const val SEMITONES_PER_OCTAVE = 12.0
 
 /**
- * The ambient look's own state, apart from the scene's facts: where it lays each orb out and how the orb moves there
- * ([OrbPlace]), and what the node's role, hardware and health make of it ([OrbStyle]). Each orb carries its state in
- * [Orb.visualState], made the first time the look asks for it, so a frame allocates nothing once every orb has one.
+ * The ambient look's own state, apart from the scene's facts. Scene-wide: the cloud's turning and pull, its slow
+ * clocks, the field's hue, sway, pad breath and saturation, each easing toward what the mood and the music ask for so
+ * the picture never jumps. Per node: where it lays each orb out and how the orb moves there ([OrbPlace]), and what the
+ * node's role, hardware and health make of it ([OrbStyle]). Each orb carries its state in [Orb.visualState], made the
+ * first time the look asks for it, so a frame allocates nothing once every orb has one.
  */
 internal class AmbientLook {
     private val layout = SceneLayout(this)
+    private val turning = SceneRotation()
+    private val clocks = SceneClocks()
+
+    /** The integrated rotation as of the last [step]: yaw is the unwrapped angle, pitch is tilt plus wobble. */
+    val rotation: RotationState get() = turning.rotation
+
+    /** The eased pull of the rings, 0..1. */
+    val gravity: Double get() = turning.gravity
+
+    val driftClock: PhaseClock get() = clocks.drift
+    val orbBreathClock: PhaseClock get() = clocks.orbBreath
+
+    /**
+     * Multipliers on the period of the cloud breathing, the orb drift and the orb breath, easing toward the mood's
+     * ([org.meshtastic.aether.mood.ParamValues.breathPeriodScale], its driftPeriodScale); 1.0 is neutral. A change
+     * never jumps a phase.
+     */
+    val cloudBreathPeriodScale: Double get() = clocks.cloud.scale
+    val driftPeriodScale: Double get() = clocks.drift.scale
+    val orbBreathPeriodScale: Double get() = clocks.orbBreath.scale
+
+    /** Anchor ring breath period scale, easing toward the mood's; it multiplies both periods. */
+    val anchorPeriodScale: Double get() = clocks.anchorScale
+
+    /** Multiplier near 1.0 for every coordinate of the cloud: 3 percent over a minute, from its own clock. */
+    val cloudBreath: Double
+        get() = CloudMotion.breathing(2 * PI * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
+
+    /** The anchor ring's breath 0..1: a calm 8 s cycle while linked, a slower, longer one while not. */
+    val anchorBreath: Double get() = (1 + sin(clocks.anchorPhase)) / 2
+
+    /** 1.0 fully colored, easing toward [UNLINKED_SATURATION] while the radio link is down. */
+    var saturation = 1.0
+        private set
+
+    /** Degrees the background hue is shifted by the sounding key and brightness, easing slowly toward its target. */
+    var hueShift = 0.0
+        private set
+
+    /** The pad layer's level 0..1, eased; it breathes the field. */
+    var padLevel = 0.0
+        private set
+
+    private var hueTarget = 0.0
+    private var padTarget = 0.0
+
+    // The background gradient sways around the centre, faster with a rougher texture; the rate eases and the phase
+    // integrates, so a texture change bends the motion and never jumps it.
+    private var swayRate = NEUTRAL_SWAY_MOVE
+    private var swayTarget = NEUTRAL_SWAY_MOVE
+    private var swayPhase = 0.0
+
+    /** The gradient's horizontal sway, -[SWAY_WIDTH]..[SWAY_WIDTH] of the screen width. */
+    val sway: Double get() = sin(swayPhase) * SWAY_WIDTH
+
+    /** Shifts the hue toward the texture's key and brightness, the field's breathing toward its pad level. */
+    fun onTexture(texture: Texture) {
+        val octaves = if (texture.rootHz > 0.0) ln(texture.rootHz / MIDDLE_C_HZ) / ln(2.0) else 0.0
+        val pitchClass = (octaves * SEMITONES_PER_OCTAVE).mod(SEMITONES_PER_OCTAVE)
+        hueTarget = HUE_SPAN * sin(2 * PI * pitchClass / SEMITONES_PER_OCTAVE) +
+            (texture.brightness - NEUTRAL_BRIGHTNESS) * BRIGHTNESS_HUE
+        padTarget = (texture.layerLevels[Voice.Pad] ?: 0f).toDouble().coerceIn(0.0, 1.0)
+        swayTarget = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (texture.detune + texture.noise)
+    }
 
     /** [o]'s style, up to date with its facts. */
     fun style(o: Orb): OrbStyle = node(o).also { it.refresh(o) }
@@ -22,14 +112,18 @@ internal class AmbientLook {
     /** Lays [orbs] out again around [origin] in an ellipse of [aspect]: someone joined, left or moved. */
     fun relayout(orbs: Collection<Orb>, origin: GeoPoint?, aspect: Double) = layout.layout(orbs, origin, aspect)
 
-    /** A packet from [o] at [strength] 0..1 nudges it off its ring. */
-    fun kick(o: Orb, strength: Float) = OrbitalField.kick(place(o), strength)
+    /** A packet sounds: it nudges the cloud's turning, and its sender [o], when known, off its ring. */
+    fun kick(o: Orb?, strength: Float) {
+        if (o != null) OrbitalField.kick(place(o), strength)
+        turning.kick()
+    }
 
     /**
-     * Over [dtSeconds]: glides every orb toward its laid-out place and depth, runs its low-battery flicker, then moves
-     * the orbital field along the scene's fresh edges.
+     * Over [dtSeconds]: eases the scene-wide state toward the mood and the music, glides every orb toward its laid-out
+     * place and depth, runs its low-battery flicker, then moves the orbital field along the scene's fresh edges.
      */
     fun step(scene: SceneModel, dtSeconds: Double) {
+        stepField(scene, dtSeconds)
         val ease = 1 - exp(-dtSeconds / SceneModel.DEPTH_EASE_SECONDS)
         val glide = 1 - exp(-dtSeconds / SceneModel.RELAYOUT_GLIDE_SECONDS)
         val refAltitude = scene.meanAltitude
@@ -39,7 +133,7 @@ internal class AmbientLook {
             st.step(o, dtSeconds)
         }
         if (OrbitalField.canStep(dtSeconds)) {
-            val g = scene.gravity
+            val g = gravity
             val edges = scene.edgeSet
             OrbitalField.pullAlongEdges(
                 edges.values,
@@ -48,8 +142,25 @@ internal class AmbientLook {
                 scene.anchor?.node,
                 g,
             )
-            OrbitalField.advance(dtSeconds, scene.orbs, this, scene.rotation.direction, g)
+            OrbitalField.advance(dtSeconds, scene.orbs, this, rotation.direction, g)
         }
+    }
+
+    private fun stepField(scene: SceneModel, dtSeconds: Double) {
+        hueShift += (hueTarget - hueShift) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
+        padLevel += (padTarget - padLevel) * (1 - exp(-dtSeconds / PAD_TAU_SECONDS))
+        swayRate += (swayTarget - swayRate) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
+        swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(2 * PI)
+        val satTarget = if (scene.linked) 1.0 else UNLINKED_SATURATION
+        saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
+        clocks.step(dtSeconds, scene.params, scene.linked)
+        turning.step(dtSeconds, scene.params)
+        turning.easeGravity(dtSeconds, scene.params.gravity)
+    }
+
+    companion object {
+        /** The gradient's sway reaches this share of the screen width either side of centre. */
+        const val SWAY_WIDTH = 0.15
     }
 }
 
