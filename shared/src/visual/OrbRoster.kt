@@ -4,10 +4,9 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import kotlin.math.roundToInt
 
-/** The orbs by node number, our own node (never an orb), and whether the layout is stale. */
+/** The orbs by node number, our own node (never an orb), and whether who is here or where has changed. */
 internal class OrbRoster {
     private val map = LinkedHashMap<Long, Orb>()
-    private val layout = SceneLayout()
 
     var selfNode: Long? = null
         private set
@@ -60,9 +59,9 @@ internal class OrbRoster {
         remove(node)
     }
 
-    fun relayout(origin: GeoPoint?, aspect: Double) {
+    /** Clears [dirty] and refreshes [meanAltitude]; the visual lays the orbs out again. */
+    fun relayout(origin: GeoPoint?) {
         dirty = false
-        layout.layout(map.values, origin, aspect)
         meanAltitude = meanAltitudeOf(origin)
     }
 

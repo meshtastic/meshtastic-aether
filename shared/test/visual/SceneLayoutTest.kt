@@ -20,7 +20,7 @@ class SceneLayoutTest {
     @Test
     fun theGridKeepsTheSamePlacesAsCheckingEveryPair() {
         val orbs = crowd(600, 7)
-        SceneLayout().layout(orbs, GeoPoint(41.8, -87.6), 1.6)
+        SceneLayout(AmbientLook()).layout(orbs, GeoPoint(41.8, -87.6), 1.6)
         val expected = crowd(600, 7)
         BruteForceLayout.layout(expected, GeoPoint(41.8, -87.6), 1.6)
         for ((a, b) in orbs.sortedBy { it.node }.zip(expected.sortedBy { it.node })) {
@@ -43,7 +43,7 @@ class SceneLayoutTest {
     fun aCrowdPastTheDiscsRoomStillGetsApart() {
         val orbs = crowd(2500, 11)
         val aspect = 1.78
-        SceneLayout().layout(orbs, GeoPoint(41.8, -87.6), aspect)
+        SceneLayout(AmbientLook()).layout(orbs, GeoPoint(41.8, -87.6), aspect)
         val sep = separationFor(orbs.size, aspect)
         var crowded = 0
         for (i in orbs.indices) {
@@ -60,7 +60,7 @@ class SceneLayoutTest {
     @Test
     fun aRegionsWorthOfNodesLaysOutQuickly() {
         val orbs = crowd(3000, 3)
-        val layout = SceneLayout()
+        val layout = SceneLayout(AmbientLook())
         layout.layout(orbs, null, 1.78)
         val took = measureTime { layout.layout(orbs, null, 1.78) }
         // Generous for unoptimized Kotlin/Native test builds on CI: about 3 s on the iOS simulator, under 0.2 s on the
