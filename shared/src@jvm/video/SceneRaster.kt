@@ -90,8 +90,15 @@ internal class SceneRaster(
     /** Plays [picture] into [frame], a band per thread, and returns it; any thread but one already in [play]. */
     fun play(picture: Picture): ByteArray {
         val rest = bands.drop(1).map { s -> checkNotNull(pool).submit(Callable { play(s, picture) }) }
-        play(bands[0], picture)
-        rest.forEach { it.get() }
+        // Every band finishes before this returns or throws: the caller closes the picture the others still read.
+        val failures = buildList {
+            runCatching { play(bands[0], picture) }.exceptionOrNull()?.let(::add)
+            rest.forEach { f -> runCatching { f.get() }.exceptionOrNull()?.let(::add) }
+        }
+        failures.firstOrNull()?.let { first ->
+            failures.drop(1).forEach(first::addSuppressed)
+            throw first
+        }
         return frame
     }
 

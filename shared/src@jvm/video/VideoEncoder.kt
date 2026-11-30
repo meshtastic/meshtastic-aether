@@ -11,6 +11,7 @@ import java.net.ServerSocket
 import java.net.SocketTimeoutException
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "video"
 
@@ -26,6 +27,12 @@ private const val TS_READ_PACKETS = 64
 private const val AUDIO_QUEUE_BLOCKS = 192
 private const val ACCEPT_TIMEOUT_MILLIS = 10_000
 private const val STOP_WAIT_SECONDS = 2L
+
+/** Silence written at a time in place of dropped audio, a whole number of frames for up to eight channels. */
+private const val SILENCE_CHUNK = 16 * 1024
+
+/** The audio socket's address, IPv4 on both ends: ffmpeg dials this literal, so the server binds it too. */
+private const val LOOPBACK = "127.0.0.1"
 
 /** The audio's bitrate in the video: AAC at this many kbit/s per channel. */
 private const val AAC_KBPS_PER_CHANNEL = 80
@@ -66,7 +73,7 @@ fun ffmpegArgs(format: VideoFormat, audio: PcmInput, serve: Boolean = true, push
     )
     val pcm = listOf(
         "-f", "s16le", "-ar", "${audio.sampleRate}", "-ac", "${audio.layout.channels}", "-thread_queue_size", "512",
-        "-i", "tcp://127.0.0.1:${audio.port}",
+        "-i", "tcp://$LOOPBACK:${audio.port}",
     )
     val encode = listOf(
         "-map", "0:v", "-map", "1:a",
@@ -78,10 +85,20 @@ fun ffmpegArgs(format: VideoFormat, audio: PcmInput, serve: Boolean = true, push
     val out = when {
         pushTo == null -> listOf("-f", "mpegts", "pipe:1")
         !serve -> listOf("-f", pushFormat(pushTo), pushTo)
-        else -> listOf("-f", "tee", "[f=mpegts]pipe:1|[f=${pushFormat(pushTo)}:onfail=ignore]$pushTo")
+        else -> listOf("-f", "tee", "[f=mpegts]pipe:1|[f=${pushFormat(pushTo)}:onfail=ignore]${teeEscaped(pushTo)}")
     }
     return listOf(FFMPEG, "-hide_banner", "-loglevel", "error") + video + pcm + encode + out
 }
+
+/** [url] escaped for one of the tee muxer's outputs, where `|`, `[`, `]`, `\` and `'` are its own syntax. */
+internal fun teeEscaped(url: String): String = buildString {
+    for (c in url) {
+        if (c in TEE_SPECIAL) append('\\')
+        append(c)
+    }
+}
+
+private const val TEE_SPECIAL = "\\'|[]"
 
 /** The container ffmpeg pushes to [url] in: RTSP's own, FLV for RTMP, else MPEG-TS (SRT, UDP and the rest). */
 internal fun pushFormat(url: String): String = when (url.substringBefore("://").lowercase()) {
@@ -113,7 +130,7 @@ class VideoEncoder(
     /** Takes the MPEG-TS for HTTP viewers; null when the video is only pushed to [pushTo]. */
     private val onStream: ((ByteArray, Int) -> Unit)?,
 ) : AutoCloseable {
-    private val audioServer = ServerSocket(0, 1, InetAddress.getLoopbackAddress()).apply {
+    private val audioServer = ServerSocket(0, 1, InetAddress.getByName(LOOPBACK)).apply {
         soTimeout = ACCEPT_TIMEOUT_MILLIS
     }
     private val process: Process = ProcessBuilder(
@@ -127,6 +144,9 @@ class VideoEncoder(
 
     @Volatile private var closed = false
     private var droppedAudio = 0L
+
+    /** Bytes of audio dropped since the pump last wrote, made up in silence so the sound stays on the picture. */
+    private val gapBytes = AtomicLong()
 
     private val audioThread = Thread(::pumpAudio, "aether-video-audio").apply {
         isDaemon = true
@@ -149,8 +169,14 @@ class VideoEncoder(
             bytes[2 * i] = s.toByte()
             bytes[2 * i + 1] = (s shr Byte.SIZE_BITS).toByte()
         }
-        if (!audio.offer(bytes) && droppedAudio++ % AUDIO_QUEUE_BLOCKS == 0L) {
-            Log.w(TAG, "ffmpeg is behind on audio; dropped $droppedAudio blocks")
+        if (!audio.offer(bytes)) {
+            gapBytes.addAndGet(bytes.size.toLong())
+            if (droppedAudio++ % AUDIO_QUEUE_BLOCKS == 0L) {
+                Log.w(
+                    TAG,
+                    "ffmpeg is behind on audio; dropped $droppedAudio blocks"
+                )
+            }
         }
     }
 
@@ -164,8 +190,10 @@ class VideoEncoder(
         try {
             audioServer.accept().use { socket ->
                 val out = socket.getOutputStream()
+                val silence = ByteArray(SILENCE_CHUNK)
                 while (!closed) {
                     val block = audio.poll(STOP_WAIT_SECONDS, TimeUnit.SECONDS) ?: continue
+                    writeSilence(out, silence, gapBytes.getAndSet(0))
                     out.write(block)
                 }
             }
@@ -175,6 +203,15 @@ class VideoEncoder(
             if (!closed) Log.w(TAG, "audio to ffmpeg stopped: ${e.message}")
         } catch (e: InterruptedException) {
             Log.d(TAG, "audio pump interrupted: ${e.message}")
+        }
+    }
+
+    private fun writeSilence(out: OutputStream, silence: ByteArray, bytes: Long) {
+        var left = bytes
+        while (left > 0) {
+            val n = minOf(left, silence.size.toLong()).toInt()
+            out.write(silence, 0, n)
+            left -= n
         }
     }
 
@@ -195,7 +232,12 @@ class VideoEncoder(
     override fun close() {
         if (closed) return
         closed = true
-        runCatching { pictures.close() }
+        // Closing stdin can block while the pipe is full, so it gets its own thread and a deadline before the kill.
+        Thread({ runCatching { pictures.close() } }, "aether-video-close").apply {
+            isDaemon = true
+            start()
+            join(TimeUnit.SECONDS.toMillis(STOP_WAIT_SECONDS))
+        }
         audioServer.close()
         audioThread.interrupt()
         if (!process.waitFor(STOP_WAIT_SECONDS, TimeUnit.SECONDS)) process.destroyForcibly()

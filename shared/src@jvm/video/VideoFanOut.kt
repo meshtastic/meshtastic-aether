@@ -121,7 +121,7 @@ class VideoFanOut {
                     v.queue.offer(start)
                 }
             }
-            if (!sent) v.dropped = true
+            if (!sent) drop(v)
         }
     }
 
@@ -198,9 +198,15 @@ class VideoFanOut {
         }
     }
 
+    /** Frees [viewer]'s place at once: its writer may sit blocked on a stalled socket long after it falls behind. */
+    private fun drop(viewer: Viewer) {
+        viewer.dropped = true
+        viewers -= viewer
+    }
+
     /** Ends every viewer's stream. */
     fun close() {
         closed = true
-        viewers.forEach { it.dropped = true }
+        viewers.forEach(::drop)
     }
 }

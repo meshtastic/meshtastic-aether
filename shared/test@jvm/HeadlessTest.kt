@@ -155,4 +155,11 @@ class HeadlessTest {
         ).plan
         assertEquals(0.9f, saved.video!!.brightness)
     }
+
+    @Test
+    fun `a push url is logged without its key or password`() {
+        assertEquals("rtmp://live.example:1935", redacted("rtmp://user:pw@live.example:1935/app/secret-key"))
+        assertEquals("srt://10.0.0.2", redacted("srt://10.0.0.2?streamid=secret"))
+        assertEquals("rtmp://(hidden)", redacted("rtmp://bad host/key"))
+    }
 }

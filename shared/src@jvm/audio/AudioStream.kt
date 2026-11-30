@@ -95,14 +95,14 @@ class AudioStreamServer(
     private val encoded = ByteArray(PUMP_BLOCK_FRAMES * bytesPerFrame)
     private val header = wavStreamHeader(sampleRate, layout)
     private val executor: ExecutorService = ThreadPoolExecutor(
-        0,
+        MAX_LISTENERS + EXTRA_WORKERS,
         MAX_LISTENERS + EXTRA_WORKERS,
         IDLE_THREAD_SECONDS,
         TimeUnit.SECONDS,
         LinkedBlockingQueue(MAX_PENDING_REQUESTS),
         { r -> Thread(r, "aether-stream").apply { isDaemon = true } },
         ThreadPoolExecutor.DiscardPolicy(),
-    )
+    ).apply { allowCoreThreadTimeOut(true) } // all workers start before requests queue, and idle ones still exit
     private val server = HttpServer.create(InetSocketAddress(port), 0).apply {
         createContext("/", ::serve)
         executor = this@AudioStreamServer.executor

@@ -1,5 +1,6 @@
 package org.meshtastic.aether
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -17,6 +18,8 @@ import org.meshtastic.aether.video.VideoFormat
 import org.meshtastic.aether.video.VideoLoop
 import org.meshtastic.aether.visual.SceneVisual
 import java.io.IOException
+import java.net.URI
+import java.net.URISyntaxException
 import java.util.concurrent.Executors
 
 private const val TAG = "headless"
@@ -121,7 +124,13 @@ internal fun openVideo(plan: VideoPlan, layout: ChannelLayout, stream: AudioStre
 internal fun CoroutineScope.launchVideo(video: VideoOut, engine: AmbientEngine): Job {
     val light = Brightness.light(video.plan.brightness)
     return launch {
-        VideoLoop(engine, video.raster, video.encoder, { light }, STREAM_RATE, video.pixels).run()
+        try {
+            VideoLoop(engine, video.raster, video.encoder, { light }, STREAM_RATE, video.pixels).run()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (@Suppress("TooGenericExceptionCaught") e: RuntimeException) {
+            Log.e(TAG, "drawing the video failed", e) // a bug in the picture must not take the music with it
+        }
         Log.w(TAG, "the video stopped; the music plays on")
     }
 }
@@ -133,5 +142,17 @@ internal fun logVideo(video: VideoOut, stream: AudioStreamServer?) {
         "video=${f.width}x${f.height}@${f.fps} H.264 under ${f.maxKbps} kbit/s, ${video.raster.strips} drawing threads"
     )
     stream?.let { Log.i(TAG, "video at http://${hostName()}:${it.port}$VIDEO_PATH") }
-    video.plan.pushTo?.let { Log.i(TAG, "video pushed to $it") }
+    video.plan.pushTo?.let { Log.i(TAG, "video pushed to ${redacted(it)}") }
+}
+
+/** [url] as scheme://host:port, so a stream key or password in its path, query or user info stays out of the log. */
+internal fun redacted(url: String): String {
+    val u = try {
+        URI(url)
+    } catch (_: URISyntaxException) {
+        null
+    }
+    val host = u?.host ?: return "${url.substringBefore("://", "unknown")}://(hidden)"
+    val port = if (u.port >= 0) ":${u.port}" else ""
+    return "${u.scheme}://$host$port"
 }
