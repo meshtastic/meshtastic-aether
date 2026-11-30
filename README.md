@@ -21,7 +21,7 @@ The score and the instruments are synthesized in pure Kotlin on every target, wi
 
 ## Screenshots
 
-https://github.com/user-attachments/assets/1cd9f471-1ecd-4d73-8fed-7f31a4c19316
+https://github.com/user-attachments/assets/744589c1-d363-423a-bf20-7f4a5e68d3e4
 
 The 90 second demo above has sound; it was rendered offline from the in-repo simulated mesh with `./kotlin run -m tools -- video`. Below, stills from the same render, with 150 simulated nodes.
 
