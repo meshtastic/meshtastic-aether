@@ -110,10 +110,11 @@ jobs:
           name: release-notes
           path: release-notes.md
 
-  # Every commit on main passed CI in the merge queue, which lands the exact commit it tested, so a release does not run
-  # the tests again: it waits for a successful CI run of this commit from the merge queue, a push to main (an admin
-  # merge skips the queue) or a manual run, and fails if every one failed or was cancelled; `gh workflow run ci.yml`
-  # on main gives such a commit a fresh run. A dry run, which may build a branch, runs CI itself instead.
+  # Every commit on main passed CI in the merge queue or on its push, so a release reuses that run: it waits for a
+  # passing CI run of this commit (merge queue, push or manual) and fails if every one failed or was cancelled. CI skips
+  # the iOS shards when a change does not need them (scripts/ios-ci-scope.sh), so a passing run counts as verified only
+  # when its iOS shards ran and passed; without one, the ci job below runs the whole of CI on the commit. A dry run,
+  # which may build a branch, always runs CI itself.
   ci-passed:
     name: CI passed on this commit
     needs: prepare
@@ -122,18 +123,31 @@ jobs:
     timeout-minutes: 100
     permissions:
       actions: read
+    outputs:
+      verified: ${{ steps.wait.outputs.verified }}
     env:
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.sha }}
     steps:
       - name: Wait for CI on this commit
+        id: wait
         run: |
           deadline=$((SECONDS + 90 * 60))
           while :; do
             runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$SHA&per_page=100" \
-              --jq '.workflow_runs[] | select(.event == "push" or .event == "merge_group" or .event == "workflow_dispatch") | "\(.status) \(.conclusion) \(.event) \(.html_url)"')
+              --jq '.workflow_runs[] | select(.event == "push" or .event == "merge_group" or .event == "workflow_dispatch") | "\(.status) \(.conclusion) \(.id) \(.event) \(.html_url)"')
             echo "$runs"
-            if grep -q '^completed success ' <<<"$runs"; then
+            while read -r id; do
+              shards=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" \
+                --jq '[.jobs[] | select(.name | startswith("iOS simulator tests (")) | .conclusion]')
+              if [ "$(jq 'length > 0 and all(. == "success")' <<<"$shards")" = true ]; then
+                echo "verified=true" >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+            done < <(awk '$1 == "completed" && $2 == "success" { print $3 }' <<<"$runs")
+            if grep -q '^completed success ' <<<"$runs" && ! grep -qv '^completed ' <<<"$runs"; then
+              echo "::notice::CI passed on ${SHA:0:7} without the iOS shards; the release runs CI itself"
+              echo "verified=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
             if [ -n "$runs" ] && ! grep -qv '^completed ' <<<"$runs"; then
@@ -150,8 +164,10 @@ jobs:
 
   ci:
     name: CI
-    needs: prepare
-    if: ${{ inputs.dry_run }}
+    needs: [prepare, ci-passed]
+    if: >-
+      ${{ !cancelled() && needs.prepare.result == 'success' &&
+      (inputs.dry_run || (needs.ci-passed.result == 'success' && needs.ci-passed.outputs.verified == 'false')) }}
     uses: ./.github/workflows/ci.yml
 
   # Builds alongside the CI check: only the tag and the release wait for both.
@@ -168,11 +184,12 @@ jobs:
 
   publish:
     name: Tag and publish the GitHub Release
-    needs: [prepare, ci-passed, build]
-    # The CI check passed, or a manual run skipped it with skip_ci_check.
+    needs: [prepare, ci-passed, ci, build]
+    # CI passed with its iOS shards (on an earlier run or the ci job), or a manual run skipped the check.
     if: >-
       ${{ !cancelled() && !inputs.dry_run && needs.prepare.result == 'success' && needs.build.result == 'success' &&
-      (needs.ci-passed.result == 'success' || (inputs.skip_ci_check && needs.ci-passed.result == 'skipped')) }}
+      ((needs.ci-passed.result == 'success' && (needs.ci-passed.outputs.verified == 'true' || needs.ci.result == 'success')) ||
+      (inputs.skip_ci_check && needs.ci-passed.result == 'skipped')) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
