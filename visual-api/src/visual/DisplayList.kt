@@ -39,6 +39,11 @@ class DisplayList {
     /** The haze over the field's centre as ARGB with its opacity, 0 for none. */
     var haze = 0
 
+    /** Where a flat view centres the haze and how far it reaches, in the view's units; a spatial view ignores them. */
+    var hazeX = 0f
+    var hazeY = 0f
+    var hazeRadius = 0f
+
     /** Black is kept black: nothing may lift it, not even dither. */
     var keepBlack = false
 
@@ -52,6 +57,9 @@ class DisplayList {
         ringCount = 0
         groupCount = 0
         haze = 0
+        hazeX = 0f
+        hazeY = 0f
+        hazeRadius = 0f
     }
 
     fun sprite(at: Placed, radius: Float, argb: Int, alpha: Float, crisp: Boolean) =

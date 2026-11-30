@@ -84,8 +84,12 @@ internal class ScreenSpace : ViewSpace {
         return true
     }
 
-    /** The flat scene's haze is part of its backdrop. */
-    override fun haze(out: DisplayList, argb: Int, alpha: Float) = Unit
+    /** The flat scene's haze is part of its backdrop: this says where it centres and how far it reaches. */
+    override fun haze(out: DisplayList, argb: Int, alpha: Float) {
+        out.hazeX = projector.cx
+        out.hazeY = projector.cy
+        out.hazeRadius = unit * HAZE_SPREAD
+    }
 
     override fun anchor(
         scene: SceneModel,

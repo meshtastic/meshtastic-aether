@@ -83,16 +83,16 @@ private const val LINE = DisplayList.LINE_STRIDE
 private const val RING = DisplayList.RING_STRIDE
 
 /**
- * Draws one frame of the flat scene: the [AmbientEmitter] fills a [DisplayList] in pixels, the same list the spatial
- * views draw in metres, and this draws it on a Compose canvas. Holds every buffer a frame needs, so a steady frame
- * allocates nothing new.
+ * Draws one frame of the flat scene: the scene's visual fills a [DisplayList] in pixels through its [FlatView], the
+ * same list the spatial views draw in metres, and this draws it on a Compose canvas. Holds every buffer a frame needs,
+ * so a steady frame allocates nothing new.
  */
 internal class SceneRenderer {
     private val gradient = ditheredGradient()
     private val ditherBrush by lazy { ShaderBrush(ImageShader(ditherTile(), TileMode.Repeated, TileMode.Repeated)) }
     private val backdrop = Backdrop()
-    private val space = ScreenSpace()
-    private val emitter = AmbientEmitter()
+    private var view: FlatView? = null
+    private var viewOf: VisualInstance? = null
     private val list = DisplayList()
     private val group = Group()
     private val haloImage = haloSprite()
@@ -113,8 +113,12 @@ internal class SceneRenderer {
     ) {
         with(scope) {
             scene.aspect = size.width.toDouble() / size.height.coerceAtLeast(1f)
-            space.begin(scene, size.width, size.height, 1.dp.toPx())
-            emitter.emit(scene, light, engine.playbackSeconds(), space, list)
+            val visual = scene.visual
+            val v = view?.takeIf { viewOf === visual } ?: visual.flatView().also {
+                view = it
+                viewOf = visual
+            }
+            v.emit(scene, light, engine.playbackSeconds(), size.width, size.height, 1.dp.toPx(), list)
             if (ScenePasses.on(ScenePasses.BACKGROUND)) drawBackdrop()
             for (g in 0 until list.groupCount) drawGroup(g, haloLayer)
         }
@@ -124,8 +128,8 @@ internal class SceneRenderer {
         val sway = list.sway
         val start = Offset(size.width * (GRADIENT_CENTER + sway), 0f)
         val end = Offset(size.width * (GRADIENT_CENTER - sway), size.height)
-        val center = Offset(space.projector.cx, space.projector.cy)
-        val hazeRadius = space.unit * HAZE_SPREAD
+        val center = Offset(list.hazeX, list.hazeY)
+        val hazeRadius = list.hazeRadius
         if (gradient != null) {
             backdrop.top = Color(list.top)
             backdrop.bottom = Color(list.bottom)
