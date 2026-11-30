@@ -4,6 +4,7 @@ import org.meshtastic.aether.Genres
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class GenreListTest {
     private val ambient = TestGenre("ambient")
@@ -18,13 +19,18 @@ class GenreListTest {
     }
 
     @Test
-    fun `the launch flag wins then the saved genre when listed then the default`() {
-        val listed = listOf(Genres.default, dub)
-        assertEquals("dub", Genres.starting(dub, saved = "ambient", listed = listed).id)
-        assertEquals("dub", Genres.starting(null, saved = "dub", listed = listed).id)
-        assertEquals(Genres.default.id, Genres.starting(null, saved = "dub", listed = listOf(Genres.default)).id)
-        assertEquals(Genres.default.id, Genres.starting(null, saved = "nonesuch", listed = listed).id)
-        assertEquals(Genres.default.id, Genres.starting(null, saved = null, listed = listed).id)
+    fun `the launch flag wins then the saved genre then the default`() {
+        assertEquals("dub", Genres.starting(dub, saved = "ambient").id)
+        assertEquals("dub", Genres.starting(null, saved = "dub").id)
+        assertEquals(Genres.default.id, Genres.starting(null, saved = "nonesuch").id)
+        assertEquals(Genres.default.id, Genres.starting(null, saved = null).id)
+    }
+
+    @Test
+    fun `every genre is listed, experimental ones included`() {
+        assertTrue(Genres.all.any { it.experimental }, "an experimental genre is registered")
+        val (finished, experimental) = genreListOrder(Genres.all)
+        assertEquals(Genres.all.map { it.id }.toSet(), (finished + experimental).map { it.id }.toSet())
     }
 
     @Test
