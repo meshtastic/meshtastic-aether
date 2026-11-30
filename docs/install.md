@@ -12,10 +12,10 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 ## Linux updates through apt
 
-The Linux `.deb` updates with apt once its repository is added. Each release is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
+The Linux `.deb` updates with apt once its repository is added. Each release after 0.1.0 is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
 
 ```sh
-# a release ("aether")
+# a release ("aether"), from the first release after 0.1.0
 sudo curl -fsSLo /usr/share/keyrings/aether-archive-keyring.gpg https://github.com/meshtastic/meshtastic-aether/releases/latest/download/aether-archive-keyring.gpg
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/latest/download/ ./" | sudo tee /etc/apt/sources.list.d/aether.list
 sudo apt update && sudo apt install aether
@@ -36,7 +36,8 @@ The Android app installs on Android TV and Google TV with a launcher banner. Use
 # a build from source; a release is org.meshtastic.aether, a snapshot org.meshtastic.aether.snapshot
 adb shell am start -n org.meshtastic.aether.dev/org.meshtastic.aether.MainActivity --es tcp 192.168.1.20:4403
 # also: --es serial <port>, --ez demo true, --ez replay true, --ez mqtt true (or --es mqtt <broker>, --es mqtt_topic <root>),
-#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house|lofi, --es visual ambient|constellation, --es channels 5.1, --es log_level debug
+#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house|lofi, --es visual ambient|constellation, --es channels 5.1, --es tune turn-time=900,
+#       --ez kiosk true, --es log_level debug
 ```
 
 After the first connect the saved connection reconnects on its own. tvOS is not possible: Compose Multiplatform and meshtastic-sdk publish no tvOS variants. On an Apple TV, mirror the iOS app with AirPlay.
@@ -46,7 +47,7 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
 ./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --kiosk, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation, --visual-list, --channels 2.0|5.1|7.1, --tune key=value[,key=value], --log-level debug|info|warn|error
-./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, or --stream [PORT]; see headless.md
+./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, --stream [PORT] or --video; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator
 ./kotlin run -m iosApp                          # Mac only
