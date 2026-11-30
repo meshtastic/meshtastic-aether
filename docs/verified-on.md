@@ -1,15 +1,41 @@
 # Verified on
 
+What has run on real hardware, as of snapshot builds from November 2026. "Not run" means nobody has tried it on a device yet, not that it is known to fail.
+
+## Targets
+
 | Target | Built | Tests | Run |
 | --- | --- | --- | --- |
-| jvm (Linux) | yes | shared, tools and Compose UI tests pass | offline renders only on Linux |
-| jvm (macOS, M4) | yes | - | 6 h live run against a real mesh (about 210 nodes): 59.9 fps, p95 18 ms, 340 MB, about 27% of one core, LocalStats delivered, no warnings. On JetBrains Runtime the visible window holds 60 fps |
+| jvm (Linux) | yes | engine, genre, shared, tools and Compose UI tests pass | offline renders only |
+| jvm (macOS, M4) | yes | - | 6 h live run against a real mesh (about 210 nodes): 59.9 fps, p95 18 ms, 340 MB, about 27% of one core, LocalStats delivered, no warnings. On JetBrains Runtime the visible window holds 60 fps. MQTT on the public broker connects in 2 s with the shared login and decrypts default-key channels |
 | wasmJs | yes | shared tests pass in the browser runner | Chrome on Linux: the connect screen, and the Bluetooth chooser path against a stubbed `navigator.bluetooth`; never against a node |
-| Android TV | release build | - | Chromecast with Google TV (Android 14) over TCP: HUD, remote keys and Back checked; about 27 fps under a 150-node simulated mesh (GPU bound), audio thread under half a core, no underruns |
-| Android phone or tablet | compiles | - | never run |
-| iOS | shared compiles for the simulator | see `docs/design.md` | never run |
-| Bluetooth | - | - | not exercised on a live node |
-| USB serial | - | port labels tested | not exercised on a live node |
-| Self-update | - | manifest, digest and signer checks tested | desktop jar on Linux against a local manifest: checked, installed and restarted on the new build; the Android install was never run on a device |
+| Android phone (Pixel 9 Pro) | release and snapshot builds | - | Live MQTT on the public broker: renders at the panel's 120 Hz with up to about 1,550 nodes; earlier builds held 60 fps past 1,600 nodes with frame p50 8 to 10 ms and no jank. Packets keep flowing once the node window is full. Live TCP to a node, Demo Mode, phone AR and self-update also run (below) |
+| Android phone (Pixel, Android 10) | snapshot build | - | Background playback's notification buttons (below) |
+| Android TV (Chromecast with Google TV, Android 14) | release and snapshot builds | - | Live MQTT on the public broker: 56 to 59 fps with up to about 1,080 nodes (frame p50 40 ms, p95 57 ms, under 5% janky). Demo Mode with about 340 orbs: 59.5 to 59.9 fps with no slow frames on current builds, up from 45 fps before the frame-time work, and the node allowance grows to about 390. HUD, remote keys, Back, and the connect screen opening with no tooltip or focus until the first D-pad press checked. Audio thread under half a core, no underruns |
+| iOS | shared compiles for the simulator; iOS app built in CI | iOS simulator tests pass | never run on an iPhone or iPad |
+| Android XR headset | compiles | - | never run |
 
-The live run was watched through the log and frame statistics; nobody sat through it to judge the sound or the visuals. The real mesh sent no pressure or wind reports (6 nodes with temperature, 20 with battery), so those paths are proven only by tests and the demo.
+## Features
+
+| Feature | Device | Result |
+| --- | --- | --- |
+| MQTT, `--ez mqtt true` launch extra | TV, 9 Pro | Pass: connects at once, packets every minute, the window turns over after two idle minutes |
+| Per-sender rate limit | TV, 9 Pro | Pass: a handful of packets limited each minute on the public broker |
+| Node allowance from the frame rate | TV, 9 Pro | Pass: grows past 1,000 nodes on both while frames keep up |
+| Self-update, Android | 9 Pro | Pass, twice, from the Install button; Play Protect asks for a fingerprint to install without scanning |
+| Self-update, desktop | Linux, Mac | Found, downloaded, verified and restarted on Linux against a local manifest; pressing Install in a desktop window has not been run |
+| Background playback | 9 Pro, Android 10 Pixel | Pass: keeps playing with a live connection after a swipe from recents, pauses for an alarm and resumes, media keys and the notification's Pause, Play and Stop work. A phone call and a headphone unplug were reported fine, but the log never showed either |
+| Phone AR: open, track, find the floor, Home and back, 180° turn, ripples and haze | 9 Pro | Pass |
+| Phone AR: Play Services for AR install prompt, a phone without ARCore | - | Not run: every phone at hand has ARCore |
+| Web AR, Android XR headset | - | Not run: no headset |
+| Surround from Settings > Speakers | TV | Falls back to stereo as designed, since the TV's output reports two channels; never heard on a 5.1 or 7.1 system |
+| Surround on iPhone, AirPods spatial audio, Android spatial audio, the browser | - | Not run |
+| TalkBack | 9 Pro | Every HUD control is labeled in the accessibility tree; nobody has listened with TalkBack on |
+| Shedding nodes after a reconnect | - | Not run: forcing a reconnect also drops the wireless debugging link used to read the log |
+| Bluetooth | - | Not exercised on a live node |
+| USB serial | - | Port labels tested; not exercised on a live node |
+| MIDI output | - | Covered by tests; not run with a hardware synth |
+| Headless and `--stream` | - | Covered by tests; not run on a Raspberry Pi |
+| Genres (Dub, Trance, Melodic House) and the genre picker | - | Offline renders only |
+
+The live runs were watched through the log and frame statistics; nobody sat through them to judge the sound or the visuals. The real mesh sent no pressure or wind reports (6 nodes with temperature, 20 with battery), so those paths are proven only by tests and the demo. Android did not resolve a node's `.local` name in testing, so on Android connect by IP address.
