@@ -1,6 +1,8 @@
 # Verified on
 
-What has run on real hardware, as of snapshot builds from November 2026. "Not run" means nobody has tried it on a device, not that it is known to fail.
+What has run on real hardware. "Not run" means nobody has tried it on a device, not that it is known to fail.
+
+[0.1.0](https://github.com/meshtastic/meshtastic-aether/releases/tag/v0.1.0) (build 170, released 30 November 2026) was built and tested by the release workflow: the web build, the Android APK and AAB, and the Linux, Windows and macOS desktop installers all built; the engine, genre, visual and shared tests passed on the JVM, on Wasm and on the iOS simulator; and the web build was deployed to [aether.meshtastic.org](https://aether.meshtastic.org), where the workflow checked that it serves. The device runs below come from the snapshot builds of November 2026 that led up to 0.1.0, not from the 0.1.0 build itself.
 
 ## Targets
 
