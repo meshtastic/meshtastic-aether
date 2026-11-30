@@ -6,6 +6,7 @@
 - Silent on web: browsers block audio until a gesture, so tap the start screen.
 - No Bluetooth on web: the type is listed only where the browser has Web Bluetooth (Chrome and Edge, not Firefox or Safari; Chrome on Linux has it off by default), and the page must be served over HTTPS or from `localhost`.
 - No sound on desktop: check M (mute) and the volume in the HUD.
+- MQTT drops when another device joins: a phone and a TV on the same public broker have been seen disconnecting each other, and the cause is not known yet. The log names each connection's MQTT client id when it connects and the broker's reason when it drops, so include those lines when you report it.
 
 ## Logs
 
