@@ -1,0 +1,1 @@
+- In the Spatial view on an Android XR headset the music plays as a sound field fixed in the room: nodes keep sounding from where they hang as you turn your head, all around you with Settings > Speakers at 5.1 or 7.1.

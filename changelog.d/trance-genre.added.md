@@ -1,0 +1,1 @@
+- A Trance genre (`--genre trance`): a four-on-the-floor drive with an arpeggio that fills in as nodes are heard, and breakdowns when traffic thins. Snapshot builds list it under Experimental; releases leave it out.

@@ -1,0 +1,1 @@
+- A Dub genre (`--genre dub`): a slow pulse with node loops that drift in and out of phase and long echoes. Snapshot builds list it under Experimental; releases leave it out.
