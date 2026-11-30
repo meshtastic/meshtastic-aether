@@ -131,6 +131,7 @@ internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine 
             midiMutesBuiltIn = !midi.playAlongside,
             genre = env.startingGenre(),
             visual = env.startingVisual(),
+            pins = env.tune,
         ),
     ).also { platform.resumeAudio() }
 }
