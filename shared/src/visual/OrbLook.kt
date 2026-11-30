@@ -33,19 +33,20 @@ internal class OrbLook {
     fun fill(scene: SceneModel, o: Orb, depthT: Double, colors: SceneColors, saturation: Double) {
         val g = scene.glow(o)
         val breath = scene.breath(o.node).toFloat()
-        val lift = (o.brightness * o.flicker).toFloat()
+        val st = scene.look.style(o)
+        val lift = (st.brightness * st.flicker).toFloat()
         val coolMix = CloudMotion.coolMix(depthT)
         color = cool(desaturate(colors.node(o.node), saturation), coolMix)
-        haloColor = if (o.haloHueDegrees == 0) {
+        haloColor = if (st.haloHueDegrees == 0) {
             color
         } else {
-            cool(desaturate(colors.shifted(o.node, o.haloHueDegrees), saturation), coolMix)
+            cool(desaturate(colors.shifted(o.node, st.haloHueDegrees), saturation), coolMix)
         }
-        haloRadius = HALO_RADIUS * (1f + g.toFloat()) * breath * o.haloScale.toFloat() * HALO_SPRITE_SPREAD
+        haloRadius = HALO_RADIUS * (1f + g.toFloat()) * breath * st.haloScale.toFloat() * HALO_SPRITE_SPREAD
         haloAlpha = (orbHaloAlpha(g) * CloudMotion.brightness(depthT) * lift).coerceAtMost(ORB_ALPHA_CAP / 2)
         coreGlowRadius = CORE_RADIUS * (CORE_REST + g.toFloat() * CORE_GLOW_GROWTH)
-        coreScale = breath * o.coreSize.toFloat()
-        coreAlpha = (CloudMotion.shadeAlpha(orbCoreAlpha(g), depthT) * o.coreAlpha.toFloat() * lift)
+        coreScale = breath * st.coreSize.toFloat()
+        coreAlpha = (CloudMotion.shadeAlpha(orbCoreAlpha(g), depthT) * st.coreAlpha.toFloat() * lift)
             .coerceAtMost(ORB_ALPHA_CAP)
     }
 }

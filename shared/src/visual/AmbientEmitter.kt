@@ -124,10 +124,12 @@ internal class AmbientEmitter {
             val p = scene.progress(rp).toFloat()
             val fade = (1f - p) * (1f - p) * (if (rp.echo == 0) RIPPLE_ALPHA else ECHO_RIPPLE_ALPHA) * dim
             val reach = space.unit * (RIPPLE_REACH + RIPPLE_REACH_PER_STRENGTH * rp.strength) * s
-            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, rp.hueDegrees)
-            val color: Color = cool(desaturate(base, sat), rp.coolMix)
-            val width = RippleLook.rippleWidthDp(rp.kind, rp.widthTrim, p.toDouble()).toFloat() * space.dp * s
-            val dashes = if (rp.style == RingStyle.Dashed) DASH_COUNT else 0
+            val hue = RippleLook.hueDegrees(rp)
+            val base = if (rp.kind == PacketKind.Other) light.text else colors.shifted(rp.node, hue)
+            val color: Color = cool(desaturate(base, sat), RippleLook.coolMix(rp))
+            val widthDp = RippleLook.rippleWidthDp(rp.kind, RippleLook.widthTrim(rp), p.toDouble())
+            val width = widthDp.toFloat() * space.dp * s
+            val dashes = if (RippleLook.style(rp) == RingStyle.Dashed) DASH_COUNT else 0
             out.ring(a, reach * p, width, color, fade, dashes)
         }
     }
