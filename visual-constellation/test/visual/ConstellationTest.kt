@@ -73,7 +73,7 @@ class ConstellationTest {
     }
 
     @Test
-    fun `two thousand stars fill a frame quickly`() {
+    fun `two thousand stars fill a frame without walking every pair`() {
         val s = scene(*Array(2000) { (it + 1L) to GeoPoint((it % 50) * 0.003, (it / 50) * 0.003) })
         val view = FlatScene()
         val out = DisplayList()
@@ -82,7 +82,10 @@ class ConstellationTest {
         repeat(20) { view.emit(s, light, it.toDouble(), 1920f, 1080f, 2f, out) }
         val perFrame = start.elapsedNow().inWholeMicroseconds / 20.0 / 1000
         assertEquals(4000, out.spriteCount)
-        assertTrue(perFrame < 8.0, "$perFrame ms a frame")
+        // Under 1 ms on a desktop JVM and about 10 ms under CI's coverage agent; Wasm and iOS test builds are slower
+        // still. The bound catches a frame that walks every pair of nodes, not a few percent of tuning.
+        assertTrue(perFrame < 50.0, "$perFrame ms a frame")
+        println("Constellation 2000 stars: $perFrame ms a frame")
     }
 
     @Test
