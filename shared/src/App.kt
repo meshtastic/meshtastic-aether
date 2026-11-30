@@ -50,6 +50,7 @@ import org.meshtastic.aether.ui.AppCommands
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.ConnectContext
 import org.meshtastic.aether.ui.ConnectScreen
+import org.meshtastic.aether.ui.FocusVisibilityBox
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
 import org.meshtastic.aether.ui.LinkChoice
@@ -192,7 +193,7 @@ internal fun AppRoot(
         val input = paneInput(platform)
         val safeArea = SafeArea
 
-        Box(Modifier.fillMaxSize().background(Color(LocalSceneLight.current.backgroundBottom))) {
+        FocusVisibilityBox(Modifier.fillMaxSize().background(Color(LocalSceneLight.current.backgroundBottom))) {
             AppNavDisplay(backStack, directive) {
                 entry<Screen.TapToStart> {
                     TapToStart {
