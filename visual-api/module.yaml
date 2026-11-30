@@ -1,0 +1,14 @@
+# The contract a visual draws through: the display list every view (the flat scene, AR, XR and the web) draws, and the
+# passes that meter it. No Compose and no engine, so a visual module and any host can share it.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it

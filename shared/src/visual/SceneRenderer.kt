@@ -78,9 +78,9 @@ private const val HALO_LAYER_SCALE = 4f
 
 private val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
-private const val SPRITE = SpatialFrame.SPRITE_STRIDE
-private const val LINE = SpatialFrame.LINE_STRIDE
-private const val RING = SpatialFrame.RING_STRIDE
+private const val SPRITE = DisplayList.SPRITE_STRIDE
+private const val LINE = DisplayList.LINE_STRIDE
+private const val RING = DisplayList.RING_STRIDE
 
 /**
  * Draws one frame of the flat scene: the [AmbientEmitter] fills a [DisplayList] in pixels, the same list the spatial
@@ -127,22 +127,23 @@ internal class SceneRenderer {
         val center = Offset(space.projector.cx, space.projector.cy)
         val hazeRadius = space.unit * HAZE_SPREAD
         if (gradient != null) {
-            backdrop.top = list.top
-            backdrop.bottom = list.bottom
+            backdrop.top = Color(list.top)
+            backdrop.bottom = Color(list.bottom)
             backdrop.start = start
             backdrop.end = end
-            backdrop.haze = list.haze
+            backdrop.haze = Color(list.haze)
             backdrop.hazeCenter = center
             backdrop.hazeRadius = hazeRadius
             backdrop.keepBlack = list.keepBlack
             gradient.paint.shader = gradient.shader(backdrop)
             drawIntoCanvas { it.drawRect(0f, 0f, size.width, size.height, gradient.paint) }
         } else {
-            drawRect(Brush.linearGradient(listOf(list.top, list.bottom), start = start, end = end))
+            drawRect(Brush.linearGradient(listOf(Color(list.top), Color(list.bottom)), start = start, end = end))
             if (!list.keepBlack) drawRect(ditherBrush)
-            if (list.haze.alpha > 0f) {
+            if (list.haze != 0) {
+                val haze = listOf(Color(list.haze), Color.Transparent)
                 drawCircle(
-                    Brush.radialGradient(listOf(list.haze, Color.Transparent), center = center, radius = hazeRadius),
+                    Brush.radialGradient(haze, center = center, radius = hazeRadius),
                     radius = hazeRadius,
                     center = center,
                 )

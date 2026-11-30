@@ -20,6 +20,7 @@ dependencies:
   - //genre-dub: exported
   - //genre-trance: exported
   - //genre-house: exported
+  - //visual-api: exported
   - $compose.runtime
   - $compose.foundation
   - $libs.compose.material3
