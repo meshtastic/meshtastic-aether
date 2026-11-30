@@ -1,1 +1,0 @@
-- Hardened audio sinks, MIDI output, MQTT ingestion, spatial AR/XR views, headless audio streaming, and self-update handling against crashes, leaks, and long-session drift.

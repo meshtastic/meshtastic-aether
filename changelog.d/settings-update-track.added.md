@@ -1,1 +1,0 @@
-- A settings screen, opened from the cog on the connect screen, checks for an update on demand, and carries the project links and notices.

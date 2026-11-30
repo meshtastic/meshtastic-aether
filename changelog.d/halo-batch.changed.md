@@ -1,1 +1,0 @@
-- Busy scenes draw faster: every orb's glow now goes to the GPU in a single draw.

@@ -1,1 +1,0 @@
-- The mix sits a little lower, near -16 LUFS on a busy mesh, so the limiter no longer flattens every peak and none passes -1 dBTP.

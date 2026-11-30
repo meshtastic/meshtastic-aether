@@ -1,1 +1,0 @@
-- In the Spatial view on a phone, and in a web AR or headset session, the music turns with the viewer: each new note from a node with a position sounds from that node's direction in the room.
