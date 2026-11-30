@@ -9,7 +9,7 @@ What has run on real hardware, as of snapshot builds from November 2026. "Not ru
 | jvm (Linux) | yes | engine, genre, shared, tools and Compose UI tests pass | offline renders only |
 | jvm (macOS, M4) | yes | - | 6 h live run against a real mesh (about 210 nodes): 59.9 fps, p95 18 ms, 340 MB, about 27% of one core, LocalStats delivered, no warnings. On JetBrains Runtime the visible window holds 60 fps. MQTT on the public broker connects in 2 s with the shared login and decrypts default-key channels |
 | wasmJs | yes | shared tests pass in the browser runner | Chrome on Linux: the connect screen, and the Bluetooth chooser path against a stubbed `navigator.bluetooth`; never against a node |
-| Android phone (Pixel 9 Pro) | release and snapshot builds | - | Live MQTT on the public broker: renders at the panel's 120 Hz with up to about 1,550 nodes; earlier builds held 60 fps past 1,600 nodes with frame p50 8 to 10 ms and no jank. Packets keep flowing once the node window is full. Live TCP to a node, Demo Mode, phone AR and self-update also run (below) |
+| Android phone (Pixel 9 Pro) | release and snapshot builds | - | Live MQTT on the public broker: renders at the panel's 120 Hz with up to about 2,000 nodes; earlier builds held 60 fps past 1,600 nodes with frame p50 8 to 10 ms and no jank. Packets keep flowing once the node window is full. Live TCP to a node, Demo Mode, phone AR and self-update also run (below) |
 | Android phone (Pixel, Android 10) | snapshot build | - | Background playback's notification buttons (below) |
 | Android TV (Chromecast with Google TV, Android 14) | release and snapshot builds | - | Live MQTT on the public broker: 56 to 59 fps with up to about 1,080 nodes (frame p50 40 ms, p95 57 ms, under 5% janky). Demo Mode with about 340 orbs: 59.5 to 59.9 fps with no slow frames on current builds, up from 45 fps before the frame-time work, and the node allowance grows to about 390. HUD, remote keys, Back, and the connect screen opening with no tooltip or focus until the first D-pad press checked. Audio thread under half a core, no underruns |
 | iOS | shared compiles for the simulator; iOS app built in CI | iOS simulator tests pass | never run on an iPhone or iPad |
@@ -31,7 +31,8 @@ What has run on real hardware, as of snapshot builds from November 2026. "Not ru
 | Surround from Settings > Speakers | TV | Falls back to stereo as designed, since the TV's output reports two channels; never heard on a 5.1 or 7.1 system |
 | Surround on iPhone, AirPods spatial audio, Android spatial audio, the browser | - | Not run |
 | TalkBack | 9 Pro | Every HUD control is labeled in the accessibility tree; nobody has listened with TalkBack on |
-| Shedding nodes after a reconnect | - | Not run: forcing a reconnect also drops the wireless debugging link used to read the log |
+| Keeping nodes through reconnects | 9 Pro | Pass: six reconnects across a Wi-Fi drop on MQTT dropped no orbs, nodes kept climbing from 743 to 2,032, and frames held 120 fps |
+| A TV and a phone on the public broker at once | TV, 9 Pro | Known issue: they disconnect each other; the cause is not confirmed yet |
 | Bluetooth | - | Not exercised on a live node |
 | USB serial | - | Port labels tested; not exercised on a live node |
 | MIDI output | - | Covered by tests; not run with a hardware synth |
