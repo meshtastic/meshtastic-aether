@@ -8,12 +8,13 @@ import org.meshtastic.aether.synth.StepTuning
  */
 internal val HouseTuning = StepTuning(
     voiceSeed = 0x40c5e21,
+    neutralBpm = HousePatterns.NEUTRAL_BPM,
     minRt60 = 3.0,
     maxRt60 = 6.5,
     reverbInputGain = 0.3f,
     wetGain = 0.85f,
-    delayLeftSeconds = 0.372,
-    delayRightSeconds = 0.496,
+    delayLeftBeats = 0.75,
+    delayRightBeats = 1.0,
     delayLpHz = 3200.0,
     delayFeedbackBase = 0.36f,
     delayFeedbackSpan = 0.15f,

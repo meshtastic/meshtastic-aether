@@ -5,8 +5,9 @@ modules:
   - engine
   - genre-ambient
   - genre-dub
-  - genre-trance
   - genre-house
+  - genre-lofi
+  - genre-trance
   - iosApp
   - plugins/build-info
   - plugins/detekt
