@@ -1,0 +1,1 @@
+- The log names the MQTT client id on each connect and the broker's reason code when it drops the link.
