@@ -341,6 +341,7 @@ internal fun parseVideoArgs(all: List<String>): Command.Video {
     val size = flags.size()
     val brightness = flags["brightness"]?.let { requireNotNull(parseBrightness(it)) { "--brightness is 0 to 100" } }
     val seed = flags["seed"]?.let { requireNotNull(it.toLongOrNull()) { "--seed must be an integer" } }
+    val genre = parseGenreFlag(flags["genre"])
     val spec = defaults.copy(
         nodes = flags.number("nodes", defaults.nodes.toDouble()).toInt().coerceIn(0, MAX_VIDEO_NODES),
         speed = flags.number("speed", defaults.speed),
@@ -351,8 +352,8 @@ internal fun parseVideoArgs(all: List<String>): Command.Video {
         height = size[1],
         warmupSeconds = flags.number("warmup", defaults.warmupSeconds),
         brightness = brightness ?: defaults.brightness,
-        genre = parseGenreFlag(flags["genre"]),
-        visual = parseVisualFlag(flags["visual"]),
+        genre = genre,
+        visual = parseVisualFlag(flags["visual"], genre),
     )
     require(spec.fps in 1..MAX_FPS && VIDEO_SAMPLE_RATE % spec.fps == 0) {
         "--fps must divide $VIDEO_SAMPLE_RATE and be at most $MAX_FPS"

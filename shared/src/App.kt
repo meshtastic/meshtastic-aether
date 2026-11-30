@@ -135,8 +135,8 @@ internal class AppEnvironment(
     /** The genre a session starts on: the `--genre` flag's, else the one last chosen in the HUD. */
     fun startingGenre(): MusicGenre = Genres.starting(genre, settings.genre)
 
-    /** The visual a session draws: the `--visual` flag's, else the one last chosen. */
-    fun startingVisual(): SceneVisual = Visuals.starting(visual, settings.visual)
+    /** The visual a session draws: the `--visual` flag's, else the one pinned, else the one that matches the genre. */
+    fun startingVisual(): SceneVisual = Visuals.starting(visual, settings.visual, startingGenre())
 }
 
 /** The app: a tap-to-start screen where the browser needs a gesture, then the connect screen, then the scene. */

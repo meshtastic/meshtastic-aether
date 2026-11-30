@@ -154,21 +154,30 @@ internal fun Running(
 }
 
 /**
- * The viewer's controls, starting from the saved volume, mute and headphones and the genre the engine plays, and
- * saving their changes. A genre the viewer picks fades in on the engine and is saved for the next session.
+ * The viewer's controls, starting from the saved volume, mute and headphones and the genre and visual the engine plays,
+ * and saving their changes. A genre or visual the viewer picks fades in on the engine and is saved for the next
+ * session; a visual left on Match genre follows the genre.
  */
 @Composable
 private fun rememberControls(engine: AmbientEngine, settings: Settings): Controls {
     val controls = remember(engine) {
         val listed = Genres.listedHere
         val playing = Genres.byId(engine.status.genreId) ?: Genres.default
-        Controls(settings.volume, settings.headphones, playing, listed).also { it.muted = settings.muted }
+        val drawn = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings.visual)
+        Controls(settings.volume, settings.headphones, playing, listed, drawn, Visuals.all)
+            .also { it.muted = settings.muted }
     }
     LaunchedEffect(controls, engine) {
         snapshotFlow { controls.genre }.drop(1).collect {
             engine.genre = it
             settings.genre = it.id
         }
+    }
+    LaunchedEffect(controls, engine) {
+        snapshotFlow { controls.visual }.drop(1).collect { engine.visual = it }
+    }
+    LaunchedEffect(controls) {
+        snapshotFlow { controls.pinnedVisual }.drop(1).collect { settings.visual = it?.id }
     }
     LaunchedEffect(controls.headphones, engine) {
         engine.headphones = controls.headphones

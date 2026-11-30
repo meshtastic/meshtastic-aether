@@ -79,6 +79,7 @@ internal fun SpatialBar(controls: Controls, light: ViewLight, onExit: () -> Unit
             VolumeButton(controls, tooltips = false)
             ViewLightButton(light, controls)
             GenreButton(controls, tooltips = false)
+            VisualButton(controls, tooltips = false)
             HeadphonesButton(controls, tooltips = false)
             HudButton("Leave spatial view", HudIcons.Spatial, tooltips = false, onClick = onExit)
         }

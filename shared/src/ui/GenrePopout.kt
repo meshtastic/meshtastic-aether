@@ -36,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -68,41 +69,30 @@ internal fun genreListOrder(genres: List<MusicGenre>): Pair<List<MusicGenre>, Li
 @Composable
 internal fun GenreButton(controls: Controls, tooltips: Boolean, modifier: Modifier = Modifier) {
     if (!controls.choosesGenre) return
-    val open = controls.genreListOpen
-    var closedAt by remember { mutableLongStateOf(0L) }
-    DisposableEffect(open) {
-        if (open) controls.popouts++
-        onDispose { if (open) controls.popouts-- }
-    }
-    // The HUD going away takes the list with it, so it does not come back open with the HUD.
-    DisposableEffect(Unit) { onDispose { controls.genreListOpen = false } }
-    Box {
-        HudTooltip("Genre", tooltips && !open) {
-            IconButton(
-                onClick = {
-                    if (nowMillis() - closedAt > REOPEN_GUARD_MILLIS) controls.genreListOpen = !open
-                },
-                modifier = modifier.size(MinTouch).semantics {
-                    contentDescription = "Genre"
-                    stateDescription = controls.genre.name
-                },
-            ) { HudIcon(HudIcons.Genre) }
-        }
-        if (open) {
-            GenreList(controls) {
-                controls.genreListOpen = false
-                closedAt = nowMillis()
-            }
+    PickerButton(
+        "Genre",
+        HudIcons.Genre,
+        controls.genre.name,
+        controls,
+        tooltips,
+        controls.genreListOpen,
+        { controls.genreListOpen = it },
+        modifier,
+    ) { close ->
+        GenreRows(controls.genres, controls.genre) {
+            controls.genre = it
+            close()
         }
     }
 }
 
 /**
- * The list over the button: closes on a pick, an outside tap, Esc or Back, or after [POPOUT_IDLE_MILLIS] untouched.
- * Focus starts on the genre playing, so a remote's Up and Down move through the list and Select picks.
+ * A list over its HUD button, shared by the genre and visual lists: closes on an outside tap, Esc or Back, or after
+ * [POPOUT_IDLE_MILLIS] untouched, and [content] closes it on a pick. Focus starts on the row chosen, so a remote's Up
+ * and Down move through the list and Select picks.
  */
 @Composable
-private fun GenreList(controls: Controls, onClose: () -> Unit) {
+internal fun PickerPopout(onClose: () -> Unit, content: @Composable () -> Unit) {
     var touchedAt by remember { mutableLongStateOf(nowMillis()) }
     LaunchedEffect(touchedAt) {
         delay(POPOUT_IDLE_MILLIS)
@@ -134,12 +124,50 @@ private fun GenreList(controls: Controls, onClose: () -> Unit) {
                     },
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.large,
-            ) {
-                GenreRows(controls.genres, controls.genre) {
-                    controls.genre = it
-                    onClose()
-                }
+            ) { content() }
+        }
+    }
+}
+
+/**
+ * A HUD button that opens a [PickerPopout] above it: [open] and [setOpen] hold whether it is open, and it counts as a
+ * popout while it is, so the HUD stays. The HUD going away takes the list with it, so it does not come back open.
+ */
+@Suppress("LongParameterList")
+@Composable
+internal fun PickerButton(
+    label: String,
+    icon: ImageVector,
+    state: String,
+    controls: Controls,
+    tooltips: Boolean,
+    open: Boolean,
+    setOpen: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    list: @Composable (close: () -> Unit) -> Unit,
+) {
+    var closedAt by remember { mutableLongStateOf(0L) }
+    DisposableEffect(open) {
+        if (open) controls.popouts++
+        onDispose { if (open) controls.popouts-- }
+    }
+    DisposableEffect(Unit) { onDispose { setOpen(false) } }
+    Box {
+        HudTooltip(label, tooltips && !open) {
+            IconButton(
+                onClick = { if (nowMillis() - closedAt > REOPEN_GUARD_MILLIS) setOpen(!open) },
+                modifier = modifier.size(MinTouch).semantics {
+                    contentDescription = label
+                    stateDescription = state
+                },
+            ) { HudIcon(icon) }
+        }
+        if (open) {
+            val close = {
+                setOpen(false)
+                closedAt = nowMillis()
             }
+            PickerPopout(close) { list(close) }
         }
     }
 }
@@ -151,7 +179,7 @@ internal fun GenreRows(genres: List<MusicGenre>, chosen: MusicGenre, onPick: (Mu
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Column(Modifier.padding(vertical = 8.dp).selectableGroup()) {
-        for (g in finished) GenreRow(g, g.id == chosen.id, focus, onPick)
+        for (g in finished) PickerRow(g.name, g.description, g.id == chosen.id, focus) { onPick(g) }
         if (experimental.isNotEmpty()) {
             if (finished.isNotEmpty()) HorizontalDivider(Modifier.padding(top = 4.dp))
             Text(
@@ -160,14 +188,20 @@ internal fun GenreRows(genres: List<MusicGenre>, chosen: MusicGenre, onPick: (Mu
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            for (g in experimental) GenreRow(g, g.id == chosen.id, focus, onPick)
+            for (g in experimental) PickerRow(g.name, g.description, g.id == chosen.id, focus) { onPick(g) }
         }
     }
 }
 
-/** One genre: a check while it is chosen, its name, and its one-line description. */
+/** One choice in a picker list: a check while it is chosen, its name, and its one-line description. */
 @Composable
-private fun GenreRow(genre: MusicGenre, selected: Boolean, focus: FocusRequester, onPick: (MusicGenre) -> Unit) {
+internal fun PickerRow(
+    name: String,
+    description: String,
+    selected: Boolean,
+    focus: FocusRequester,
+    onPick: () -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
     val colors = MaterialTheme.colorScheme
     Row(
@@ -178,7 +212,7 @@ private fun GenreRow(genre: MusicGenre, selected: Boolean, focus: FocusRequester
             .background(if (selected) colors.secondaryContainer else Color.Transparent)
             .selectable(selected = selected, role = Role.RadioButton) {
                 haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                onPick(genre)
+                onPick()
             }
             .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -189,11 +223,11 @@ private fun GenreRow(genre: MusicGenre, selected: Boolean, focus: FocusRequester
         }
         Column {
             Text(
-                genre.name,
+                name,
                 style = MaterialTheme.typography.titleMedium,
                 color = if (selected) colors.onSecondaryContainer else colors.onSurface,
             )
-            Text(genre.description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
         }
     }
 }

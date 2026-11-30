@@ -30,7 +30,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 
-/** One toolbar on wide windows; on a narrow one the volume, brightness and genre share a row above the actions. */
+/**
+ * One toolbar on wide windows; on a narrow one the volume, brightness, genre and visual share a row above the actions.
+ */
 @Composable
 internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stacked: Boolean) {
     val focusFirst = remember { FocusRequester() }
@@ -41,6 +43,7 @@ internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stac
         VolumeButton(controls, tooltips, Modifier.focusRequester(focusFirst))
         BrightnessButton(host.brightness, controls, tooltips)
         GenreButton(controls, tooltips)
+        VisualButton(controls, tooltips)
     }
     val actions: @Composable RowScope.() -> Unit = {
         HeadphonesButton(controls, tooltips)

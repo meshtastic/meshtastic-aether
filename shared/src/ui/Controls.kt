@@ -8,7 +8,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.music.MusicGenre
+import org.meshtastic.aether.visual.SceneVisual
 
 /** What a key press asks for; [keyActionFor] is the one table that maps keys to these. */
 internal enum class KeyAction(
@@ -24,11 +26,12 @@ internal enum class KeyAction(
     Disconnect,
     ToggleHeadphones,
     ChooseGenre,
+    ChooseVisual,
 }
 
 /**
  * H overlay, F fullscreen, Esc close or leave fullscreen, Up and Down volume, M mute, P headphones, D disconnect, G
- * the genre list; null for any other key.
+ * the genre list, V the visual list; null for any other key.
  * A TV remote has no letters: Select (D-pad center) opens the HUD and Play/Pause mutes. A focused HUD button
  * consumes Select first, so the HUD's own buttons still work.
  */
@@ -42,6 +45,7 @@ internal fun keyActionFor(key: Key): KeyAction? = when (key) {
     Key.D -> KeyAction.Disconnect
     Key.P -> KeyAction.ToggleHeadphones
     Key.G -> KeyAction.ChooseGenre
+    Key.V -> KeyAction.ChooseVisual
     else -> null
 }
 
@@ -85,14 +89,17 @@ internal class DisconnectConfirm {
 }
 
 /**
- * The viewer's controls: overlay, volume, mute, headphones and genre. Plain state, so a key table can be tested without
- * a window. [genres] is what the genre list offers; with fewer than two there is no list.
+ * The viewer's controls: overlay, volume, mute, headphones, genre and visual. Plain state, so a key table can be tested
+ * without a window. [genres] and [visuals] are what the two lists offer; with fewer than two there is no list.
  */
+@Suppress("LongParameterList")
 internal class Controls(
     volume: Float = 1f,
     headphones: Boolean = false,
     genre: MusicGenre = Genres.default,
     val genres: List<MusicGenre> = emptyList(),
+    pinnedVisual: SceneVisual? = null,
+    val visuals: List<SceneVisual> = emptyList(),
 ) {
     /** Whether the sound is placed for headphones; the engine and the saved setting follow it. */
     var headphones by mutableStateOf(headphones)
@@ -105,6 +112,18 @@ internal class Controls(
 
     /** Whether the genre list is open over its HUD button. */
     var genreListOpen by mutableStateOf(false)
+
+    /** The visual the viewer picked by hand, which stays until changed; null is Match genre. Saved as it changes. */
+    var pinnedVisual by mutableStateOf(pinnedVisual)
+
+    /** The visual drawn: the pinned one, else the one that matches the [genre]; the engine hands the scene to it. */
+    val visual: SceneVisual get() = pinnedVisual ?: Visuals.matching(genre)
+
+    /** Whether there is a choice of visual to offer. */
+    val choosesVisual: Boolean get() = visuals.size > 1
+
+    /** Whether the visual list is open over its HUD button. */
+    var visualListOpen by mutableStateOf(false)
 
     var overlayOpen by mutableStateOf(false)
 
@@ -165,6 +184,7 @@ internal class Controls(
             }
             KeyAction.Disconnect -> disconnectPress(now)
             KeyAction.ChooseGenre -> chooseGenre()
+            KeyAction.ChooseVisual -> chooseVisual()
         }
 
     /** G opens the HUD with the genre list over its button; unused when there is no choice to offer. */
@@ -173,6 +193,14 @@ internal class Controls(
         focusOnOpen = true
         overlayOpen = true
         genreListOpen = true
+        return Result(true, Effect.None)
+    }
+
+    /** V opens the HUD with the visual list over its button; unused when there is no choice to offer. */
+    private fun chooseVisual(): Result {
+        if (!choosesVisual) return Result(false, Effect.None)
+        overlayOpen = true
+        visualListOpen = true
         return Result(true, Effect.None)
     }
 
