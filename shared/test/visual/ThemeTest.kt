@@ -65,8 +65,8 @@ class ThemeTest {
 
     @Test
     fun `the true-black level has a black bottom and the top a brighter field than the default`() {
-        assertEquals(Color(0xFF000000), Brightness.light(Brightness.BLACK_UNTIL).backgroundBottom)
-        assertTrue(Brightness.light(1f).backgroundTop.toRgb().relativeLuminance > Brightness.light(Brightness.DEFAULT).backgroundTop.toRgb().relativeLuminance)
+        assertEquals(Color(0xFF000000), Color(Brightness.light(Brightness.BLACK_UNTIL).backgroundBottom))
+        assertTrue(Color(Brightness.light(1f).backgroundTop).toRgb().relativeLuminance > Color(Brightness.light(Brightness.DEFAULT).backgroundTop).toRgb().relativeLuminance)
     }
 
     // Design standards 9: text and the accent must reach 4.5:1 on the background they sit on.
@@ -74,9 +74,9 @@ class ThemeTest {
     fun `text and anchor contrast with every background at every level`() {
         for (c in everyStop()) {
             val p = Brightness.light(c)
-            for (bg in listOf(p.backgroundTop, p.backgroundBottom)) {
-                assertTrue(contrastRatio(p.text.toRgb(), bg.toRgb()) >= 4.5, "$c text")
-                assertTrue(contrastRatio(p.anchor.toRgb(), bg.toRgb()) >= 4.5, "$c anchor")
+            for (bg in listOf(Color(p.backgroundTop), Color(p.backgroundBottom))) {
+                assertTrue(contrastRatio(Color(p.text).toRgb(), bg.toRgb()) >= 4.5, "$c text")
+                assertTrue(contrastRatio(Color(p.anchor).toRgb(), bg.toRgb()) >= 4.5, "$c anchor")
             }
         }
     }
@@ -87,9 +87,9 @@ class ThemeTest {
     fun `the scene status line and hint keep text contrast at their alpha on every background`() {
         for (c in everyStop()) {
             val p = Brightness.light(c)
-            for (bg in listOf(p.backgroundTop, p.backgroundBottom)) {
+            for (bg in listOf(Color(p.backgroundTop), Color(p.backgroundBottom))) {
                 for (alpha in listOf(STATUS_ALPHA, HINT_ALPHA)) {
-                    val text = p.text.copy(alpha = alpha).compositeOver(bg)
+                    val text = Color(p.text).copy(alpha = alpha).compositeOver(bg)
                     assertTrue(contrastRatio(text.toRgb(), bg.toRgb()) >= 4.5, "$c text at $alpha")
                 }
             }

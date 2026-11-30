@@ -38,7 +38,7 @@ class BrightnessTest {
             val l = Brightness.light(level(stop))
             val black = level(stop) <= Brightness.BLACK_UNTIL
             assertEquals(black, l.keepBlack, "stop $stop")
-            if (black) assertEquals(Color.Black, l.backgroundBottom, "stop $stop")
+            if (black) assertEquals(Color.Black, Color(l.backgroundBottom), "stop $stop")
         }
     }
 
@@ -51,9 +51,9 @@ class BrightnessTest {
             for (minute in listOf(2 * 60, 12 * 60)) {
                 assertTrue(hi.dim(minute) >= lo.dim(minute) - 1e-9, "stop $stop dim at $minute")
             }
-            assertTrue(hi.backgroundTop.luminance() >= lo.backgroundTop.luminance(), "stop $stop top")
-            assertTrue(hi.backgroundBottom.luminance() >= lo.backgroundBottom.luminance(), "stop $stop bottom")
-            assertTrue(hi.haze.luminance() >= lo.haze.luminance(), "stop $stop haze")
+            assertTrue(Color(hi.backgroundTop).luminance() >= Color(lo.backgroundTop).luminance(), "stop $stop top")
+            assertTrue(Color(hi.backgroundBottom).luminance() >= Color(lo.backgroundBottom).luminance(), "stop $stop bottom")
+            assertTrue(Color(hi.haze).luminance() >= Color(lo.haze).luminance(), "stop $stop haze")
         }
     }
 

@@ -20,7 +20,7 @@ internal class SceneColors {
     fun use(light: SceneLight) {
         if (light == this.light) return
         this.light = light
-        background = light.backgroundTop.toRgb()
+        background = Color(light.backgroundTop).toRgb()
         colors.clear()
         shifted.clear()
     }

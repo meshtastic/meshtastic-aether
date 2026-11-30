@@ -28,6 +28,7 @@ import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -275,7 +276,7 @@ private fun StatusLine(link: ConnectionState, error: String?, modifier: Modifier
                 .padding(top = ScreenGutter + StatusShift * statusLineShiftSteps(elapsed))
                 .clearAndSetSemantics {},
             style = MaterialTheme.typography.bodyLarge,
-            color = LocalSceneLight.current.text.copy(alpha = alpha),
+            color = Color(LocalSceneLight.current.text).copy(alpha = alpha),
         )
     }
 }
@@ -296,7 +297,7 @@ private fun ControlsHint(hasKeyboard: Boolean, isTelevision: Boolean, modifier: 
             controlsHint(hasKeyboard, isTelevision),
             modifier = modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = ScreenGutter + 4.dp),
             style = MaterialTheme.typography.bodyLarge,
-            color = LocalSceneLight.current.text.copy(alpha = alpha),
+            color = Color(LocalSceneLight.current.text).copy(alpha = alpha),
         )
     }
 }

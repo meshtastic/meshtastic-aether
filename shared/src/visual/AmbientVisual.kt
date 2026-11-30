@@ -46,3 +46,6 @@ internal class AmbientInstance : VisualInstance {
 
 /** The scene's ambient look, for the ambient visual's own code and its tests. */
 internal val SceneModel.look: AmbientLook get() = (visual as AmbientInstance).look
+
+/** A scene at [sampleRate] that today's look draws. */
+fun SceneModel(sampleRate: Int): SceneModel = SceneModel(sampleRate, AmbientVisual)
