@@ -233,13 +233,13 @@ class MeshDrivenSceneTest {
         s.at(0.0)
         s.run(0.0, 100.0, 0.1)
         val cloud = s.look.cloudBreath
-        val orb = s.breath(0x1234)
-        val dx = s.driftX(7)
+        val orb = s.look.breath(0x1234)
+        val dx = s.look.driftX(7)
         s.onParams(ParamValues(breathPeriodScale = 4.0, driftPeriodScale = 4.0))
         s.at(100.1)
         assertTrue(abs(s.look.cloudBreath - cloud) < 0.001, "cloud ${s.look.cloudBreath - cloud}")
-        assertTrue(abs(s.breath(0x1234) - orb) < 0.01, "orb ${s.breath(0x1234) - orb}")
-        assertTrue(abs(s.driftX(7) - dx) < 1e-4, "drift ${s.driftX(7) - dx}")
+        assertTrue(abs(s.look.breath(0x1234) - orb) < 0.01, "orb ${s.look.breath(0x1234) - orb}")
+        assertTrue(abs(s.look.driftX(7) - dx) < 1e-4, "drift ${s.look.driftX(7) - dx}")
     }
 
     @Test
@@ -325,7 +325,7 @@ class MeshDrivenSceneTest {
         assertTrue(first.all { it in 0.97 - 1e-9..1.03 + 1e-9 })
         assertTrue(first.max() > 1.029 && first.min() < 0.971, "it uses the full range")
         for (node in listOf(0x1234L, 7L, 99L)) {
-            assertTrue(abs(s.driftX(node)) <= 0.012 + 1e-9 && abs(s.driftY(node)) <= 0.012 + 1e-9)
+            assertTrue(abs(s.look.driftX(node)) <= 0.012 + 1e-9 && abs(s.look.driftY(node)) <= 0.012 + 1e-9)
         }
     }
 

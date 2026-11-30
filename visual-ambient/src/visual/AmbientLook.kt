@@ -31,10 +31,10 @@ private const val SEMITONES_PER_OCTAVE = 12.0
  * The ambient look's own state, apart from the scene's facts. Scene-wide: the cloud's turning and pull, its slow
  * clocks, the field's hue, sway, pad breath and saturation, each easing toward what the mood and the music ask for so
  * the picture never jumps. Per node: where it lays each orb out and how the orb moves there ([OrbPlace]), and what the
- * node's role, hardware and health make of it ([OrbStyle]). Each orb carries its state in [Orb.visualState], made the
- * first time the look asks for it, so a frame allocates nothing once every orb has one.
+ * node's role, hardware and health make of it ([OrbStyle]). Each orb carries it as [visual]'s state
+ * ([Orb.visualState]), made the first time the look asks for it, so a frame allocates nothing once every orb has one.
  */
-internal class AmbientLook {
+internal class AmbientLook(private val visual: SceneVisual = AmbientVisual) {
     private val layout = SceneLayout(this)
     private val turning = SceneRotation()
     private val clocks = SceneClocks()
@@ -107,7 +107,8 @@ internal class AmbientLook {
     /** Where [o] is laid out and how it moves. */
     fun place(o: Orb): OrbPlace = node(o).place
 
-    private fun node(o: Orb): OrbStyle = o.visualState as? OrbStyle ?: OrbStyle(o).also { o.visualState = it }
+    private fun node(o: Orb): OrbStyle =
+        o.visualState(visual) as? OrbStyle ?: OrbStyle(o).also { o.setVisualState(visual, it) }
 
     /** Lays [orbs] out again around [origin] in an ellipse of [aspect]: someone joined, left or moved. */
     fun relayout(orbs: Collection<Orb>, origin: GeoPoint?, aspect: Double) = layout.layout(orbs, origin, aspect)

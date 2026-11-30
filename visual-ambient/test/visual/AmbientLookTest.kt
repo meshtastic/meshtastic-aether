@@ -15,9 +15,9 @@ class AmbientLookTest {
     @Test
     fun `an orb carries no look state until the look first asks for it`() {
         val s = scene().also { it.onEvent(MeshEvent.NodeSeen(1, "a", null, true, 0), 0) }
-        assertNull(s.orb(1)!!.visualState)
+        assertNull(s.orb(1)!!.visualState(AmbientVisual))
         val st = s.look.style(s.orb(1)!!)
-        assertSame(st, s.orb(1)!!.visualState)
+        assertSame(st, s.orb(1)!!.visualState(AmbientVisual))
         assertSame(st, s.look.style(s.orb(1)!!))
     }
 

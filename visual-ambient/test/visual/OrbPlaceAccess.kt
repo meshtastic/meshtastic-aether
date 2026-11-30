@@ -1,7 +1,8 @@
 package org.meshtastic.aether.visual
 
 /** Where the ambient look puts an orb, read as if on the orb, for tests of the layout and the orbital field. */
-internal val Orb.at: OrbPlace get() = (visualState as? OrbStyle ?: OrbStyle(this).also { visualState = it }).place
+internal val Orb.at: OrbPlace
+    get() = (visualState(AmbientVisual) as? OrbStyle ?: OrbStyle(this).also { setVisualState(AmbientVisual, it) }).place
 
 internal var Orb.x: Double
     get() = at.x

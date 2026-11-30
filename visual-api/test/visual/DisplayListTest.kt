@@ -65,4 +65,55 @@ class DisplayListTest {
         assertEquals(64 / 255f, DisplayList.green(argb))
         assertEquals(0f, DisplayList.blue(argb))
     }
+
+    @Test
+    fun `a fade adds the leaving list after this one and blends the backdrop toward this one`() {
+        val now = DisplayList()
+        now.top = 0xFF0000FF.toInt()
+        now.sprite(at, 1f, 0, 1f, crisp = true)
+        now.ring(at, 1f, 1f, 0, 1f, dashes = 0)
+        now.endGroup(ScenePasses.CORES)
+        val leaving = DisplayList()
+        leaving.top = 0xFFFF0000.toInt()
+        leaving.line(at, at, 0, 1f, width = 3f)
+        leaving.sprite(at, 2f, 0, 1f, crisp = false)
+        leaving.endGroup(ScenePasses.EDGES, softPass = ScenePasses.HALOS, lowResSoft = true)
+        now.fadeFrom(leaving, 0.75f)
+        assertEquals(DisplayList.mix(0xFFFF0000.toInt(), 0xFF0000FF.toInt(), 0.75f), now.top)
+        assertEquals(2, now.spriteCount)
+        assertEquals(2, now.lineVertexCount)
+        assertEquals(3f, now.lineWidths[0])
+        assertEquals(1, now.ringCount)
+        val g = Group().also { now.group(1, it) }
+        assertEquals(1, g.spriteStart)
+        assertEquals(2, g.spriteEnd)
+        assertEquals(0, g.segmentStart)
+        assertEquals(1, g.segmentEnd)
+        assertEquals(1, g.ringStart)
+        assertEquals(1, g.ringEnd)
+        assertEquals(ScenePasses.EDGES, g.pass)
+        assertTrue(g.lowResSoft)
+    }
+
+    @Test
+    fun `a fade keeps the haze where one side has none and blends it where both do`() {
+        val now = DisplayList()
+        val leaving = DisplayList().apply {
+            hazeX = 10f
+            hazeY = 20f
+            hazeRadius = 30f
+        }
+        now.fadeFrom(leaving, 0.5f)
+        assertEquals(30f, now.hazeRadius)
+        assertEquals(10f, now.hazeX)
+        val both = DisplayList().apply {
+            hazeX = 30f
+            hazeY = 40f
+            hazeRadius = 50f
+        }
+        both.fadeFrom(leaving, 0.25f)
+        assertEquals(15f, both.hazeX)
+        assertEquals(25f, both.hazeY)
+        assertEquals(35f, both.hazeRadius)
+    }
 }

@@ -182,6 +182,8 @@ The stock M3 `Shapes` scale. Round means touchable; square means place.
 - Take every spec from `MaterialTheme.motionScheme`: effects specs for fades, spatial specs for size and position.
   No literal `tween()` in UI code.
 - Nothing staggers or slides over a running scene. The HUD fades in and out.
+- A change of visual never cuts: over about four seconds each node passes from the old look to the new at its own
+  moment while the backdrop blends, so the scene keeps its calm and its frame rate.
 - `LoadingIndicator` for scans: a slow wave is the piece's own gesture.
 - Honor reduced motion where the platform reports it.
 
