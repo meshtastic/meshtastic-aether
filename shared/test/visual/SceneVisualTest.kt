@@ -47,7 +47,7 @@ class SceneVisualTest {
     }
 
     @Test
-    fun `the scene steps its visual, lays it out on a new node and tells it each packet once, not its echoes`() {
+    fun `the scene steps its visual and lays it out on a new node and tells it each packet once but not its echoes`() {
         val rec = Recorder()
         val sr = 1000
         val s = SceneModel(sr, Fixed(rec))
