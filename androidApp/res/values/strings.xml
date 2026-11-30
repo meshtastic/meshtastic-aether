@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Aether</string>
+    <string name="app_name">Aether Dev</string>
     <string name="playback_channel">Playback</string>
     <string name="playback_playing">Listening to the mesh</string>
     <string name="playback_paused">Paused</string>

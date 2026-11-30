@@ -15,11 +15,11 @@ The log records the session's connection, connection state changes, Bluetooth sc
 
 ## Snapshot diagnostics
 
-Snapshot builds (Aether Snapshot) and local builds log at debug level: on top of the lines above, one line per packet heard (kind, the sender's `!xxxxxxxx` id, hops, SNR, RSSI and MQTT) and per node seen (role, hardware, and whether it has a name and a position, never the name or position themselves), plus the update check's URL and files. A release logs at info level and has none of the below. `--log-level debug|info|warn|error` sets the level on any build, on desktop and in a headless run, and Android takes it as an intent extra (`--es log_level debug`).
+Snapshot builds (Aether Snapshot) and local builds (Aether Dev) log at debug level: on top of the lines above, one line per packet heard (kind, the sender's `!xxxxxxxx` id, hops, SNR, RSSI and MQTT) and per node seen (role, hardware, and whether it has a name and a position, never the name or position themselves), plus the update check's URL and files. A release logs at info level and has none of the below. `--log-level debug|info|warn|error` sets the level on any build, on desktop and in a headless run, and Android takes it as an intent extra (`--es log_level debug`).
 
 Settings > About in a snapshot has **Share log** on Android, which sends the newest 2,000 lines to any app that takes text, and **Open log folder** on desktop.
 
-On Android, adb reaches a snapshot through broadcasts that only the shell can send. Name the snapshot's package:
+On Android, adb reaches a snapshot through broadcasts that only the shell can send. Name the snapshot's package, or `org.meshtastic.aether.dev` for a local build (Aether Dev), which installs beside the snapshot:
 
 ```sh
 adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.DUMP          # build, update check, session, link, music and every parameter
