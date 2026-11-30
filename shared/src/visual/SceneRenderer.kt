@@ -42,35 +42,6 @@ private const val WHITE_SHARE = 0.5
 /** The background gradient sways around the centre. */
 private const val GRADIENT_CENTER = 0.5f
 
-internal const val MIN_HAZE = 0.005
-internal const val HAZE_SPREAD = 1.4f
-
-/** The haze's opacity at its centre for a full haze of 1. */
-internal const val HAZE_ALPHA = 0.12
-
-/** The anchor ring breathes from 0.9 to 1.1 of its size. */
-internal const val ANCHOR_RING_REST = 0.9f
-internal const val ANCHOR_RING_BREATH = 0.2f
-
-// Orb sizes as fractions of the scene radius; the halo sprite fades to nothing over three halo radii.
-internal const val HALO_RADIUS = 0.04f
-internal const val HALO_SPRITE_SPREAD = 3f
-internal const val CORE_RADIUS = 0.008f
-internal const val CORE_REST = 0.9f
-internal const val CORE_GLOW_GROWTH = 0.6f
-
-/** A pulse draws a trail this much of its path long, fainter once it arrives. */
-internal const val PULSE_TAIL = 0.25f
-internal const val PULSE_ALPHA = 0.85f
-internal const val ARRIVED_PULSE_ALPHA = 0.4f
-
-internal const val RIPPLE_ALPHA = 0.8f
-internal const val ECHO_RIPPLE_ALPHA = 0.35f
-internal const val RIPPLE_REACH = 0.12f
-internal const val RIPPLE_REACH_PER_STRENGTH = 0.25f
-
-/** A dashed ring is this many dashes with a gap after each. */
-internal const val DASH_COUNT = 16
 private const val FULL_CIRCLE_DEG = 360f
 
 /** The low-resolution soft sprites are drawn at this fraction of the frame's width and height, then scaled back up. */
@@ -253,19 +224,19 @@ internal class SceneRenderer {
             val radius = r[i + SpatialFrame.RING_RADIUS]
             val width = r[i + SpatialFrame.RING_WIDTH]
             if (r[i + SpatialFrame.RING_DASHES] > 0f) {
-                drawDashedRing(color, center, radius, width)
+                drawDashedRing(color, center, radius, width, r[i + SpatialFrame.RING_DASHES].toInt())
             } else {
                 drawCircle(color, radius = radius, center = center, style = Stroke(width = width))
             }
         }
     }
 
-    private fun DrawScope.drawDashedRing(color: Color, center: Offset, radius: Float, width: Float) {
-        val sweep = FULL_CIRCLE_DEG / DASH_COUNT
+    private fun DrawScope.drawDashedRing(color: Color, center: Offset, radius: Float, width: Float, dashes: Int) {
+        val sweep = FULL_CIRCLE_DEG / dashes
         val stroke = Stroke(width = width)
         val topLeft = Offset(center.x - radius, center.y - radius)
         val box = Size(radius * 2, radius * 2)
-        for (d in 0 until DASH_COUNT) {
+        for (d in 0 until dashes) {
             drawArc(
                 color,
                 startAngle = d * sweep,

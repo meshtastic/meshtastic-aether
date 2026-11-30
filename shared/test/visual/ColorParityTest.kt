@@ -58,6 +58,17 @@ class ColorParityTest {
 
     private companion object {
         const val CASES = 20_000
+
+        // The hexcone, as visual-ambient's ColorSpace.kt has it.
+        const val HUE_SECTORS = 6.0
+        const val SECTOR_DEG = 60.0
+        const val FULL_TURN_DEG = 360.0
+        const val RED_SECTOR = 0
+        const val YELLOW_SECTOR = 1
+        const val GREEN_SECTOR = 2
+        const val CYAN_SECTOR = 3
+        const val BLUE_SECTOR = 4
+        const val GREY_EPSILON = 1e-12
         val COOL_TINT = Color(0.55f, 0.70f, 1.0f)
 
         fun composeShift(c: Color, hueDeg: Double, saturation: Double, value: Double): Color {
