@@ -1,6 +1,7 @@
 package org.meshtastic.aether.tools
 
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.midi.MidiConfig
 import org.meshtastic.aether.midi.MidiLayout
@@ -9,6 +10,7 @@ import org.meshtastic.aether.midi.MidiStats
 import org.meshtastic.aether.midi.StandardMidiFile
 import org.meshtastic.aether.music.ComposerOutput
 import org.meshtastic.aether.music.MusicGenre
+import org.meshtastic.aether.visual.SceneVisual
 
 private const val MIDI_SAMPLE_RATE = 48_000
 private const val MIDI_BLOCK = 512
@@ -106,3 +108,9 @@ fun formatMidiStats(s: MidiStats): String =
         "retriggered=${s.retriggered} fallbacks=${s.fallbacks} maxFallbackCents=${"%.1f".format(s.maxFallbackCents)} " +
         "otherProgram=${s.otherProgram} " +
         "late=${s.late} shifted=${s.shifted}"
+
+/** Resolves `--visual <id>` to a [SceneVisual], defaulting to [Visuals.default] when absent. */
+internal fun parseVisualFlag(value: String?): SceneVisual {
+    if (value == null) return Visuals.default
+    return requireNotNull(Visuals.byId(value)) { "--visual must be ${Visuals.idList()}: '$value'" }
+}

@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.Genres
+import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.ChannelLayout
@@ -40,6 +41,7 @@ import org.meshtastic.aether.music.MusicStatus
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.visual.SceneModel
+import org.meshtastic.aether.visual.SceneVisual
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
@@ -118,6 +120,7 @@ class EngineTiming(
  * the pluggable composer and synthesizer pair the session starts on (defaults to [Genres.default]);
  * setting [AmbientEngine.genre] moves to another while it plays.
  */
+@Suppress("LongParameterList") // Each option has a default; callers name the few they set.
 class EngineOptions(
     val pinFormFull: Boolean = false,
     val failureText: (Throwable) -> String = { unreachableText(null) },
@@ -125,6 +128,7 @@ class EngineOptions(
     val midiMutesBuiltIn: Boolean = true,
     val builtInSynth: Boolean = true,
     val genre: MusicGenre = Genres.default,
+    val visual: SceneVisual = Visuals.default,
 )
 
 /**
@@ -180,7 +184,7 @@ class AmbientEngine(
     private var lastLogged = ""
 
     /** Drawn by [org.meshtastic.aether.visual.AmbientScene]; only the [run] coroutine and the frame loop touch it. */
-    val scene = SceneModel(sampleRate).also { it.linked = false }
+    val scene = SceneModel(sampleRate, options.visual).also { it.linked = false }
 
     var status by mutableStateOf(EngineStatus(genreId = options.genre.id, genreName = options.genre.name))
         private set
