@@ -104,7 +104,7 @@ class ContourVisualTest {
     }
 
     @Test
-    fun `the terrain is an island, so every line closes inside the rim`() {
+    fun `the terrain is an island so every line closes inside the rim`() {
         val s = scene(40)
         val f = field(s)
         // Just past the rim, clear of the grid points inside it that the reading blends in.
