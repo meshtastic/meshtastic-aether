@@ -1,6 +1,6 @@
 # Dub
 
-*A slow pulse, phasing loops and long echoes.* Experimental: snapshot and local builds list it, releases don't.
+*A slow pulse, phasing loops and long echoes.*
 
 <audio controls preload="none" src="media/dub.mp3"><a href="media/dub.mp3">Listen to the Dub sample</a></audio>
 

@@ -12,7 +12,6 @@ object LofiGenre : MusicGenre {
     override val id: String = "lofi"
     override val name: String = "Lo-Fi"
     override val description: String = "A swung beat, warm chords and drifting chops"
-    override val experimental: Boolean = true
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         LofiComposer(seed, sampleRate, options.pinFormFull)

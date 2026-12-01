@@ -1,6 +1,6 @@
 # Lo-Fi
 
-*A swung beat, warm chords and drifting chops.* Experimental: snapshot and local builds list it, releases don't.
+*A swung beat, warm chords and drifting chops.*
 
 <audio controls preload="none" src="media/lofi.mp3"><a href="media/lofi.mp3">Listen to the Lo-Fi sample</a></audio>
 
