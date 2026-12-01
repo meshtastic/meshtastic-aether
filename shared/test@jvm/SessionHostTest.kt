@@ -163,6 +163,32 @@ class SessionHostTest {
         assertEquals(visual.id, settings.visual)
     }
 
+    // Regression: a skip pressed while the previous session was still closing showed the new genre but never played it.
+    @Test
+    fun `a genre skipped before the session gets going still reaches the engine and the save`() = runTest {
+        val host = host()
+        val settings = Settings(MemoryStore())
+        val a = played()
+        host.start(a.session, a.engine, settings)
+        host.nextGenre()
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(Genres.all[1].id, settings.genre)
+    }
+
+    // A launch flag's genre or visual is for that launch: untouched, it must not become the saved one.
+    @Test
+    fun `untouched picks are never saved`() = runTest {
+        val host = host()
+        val settings = Settings(MemoryStore())
+        val a = played()
+        host.start(a.session, a.engine, settings)
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertNull(settings.genre)
+        assertNull(settings.visual)
+    }
+
     @Test
     fun `nothing plays and no skip does anything once the session ends`() = runTest {
         val host = host()

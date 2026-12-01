@@ -11,7 +11,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.aether.audio.createAudioSink
@@ -60,11 +60,15 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
         val previous = running
         paused = false
         var active: RunningSession? = null
+        val playing = engine.genre
+        // A visual the engine starts on other than the genre's own was pinned, by the viewer or the --visual flag.
+        val pinned = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings?.visual)
+        val baseline = Picks(playing, pinned)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             previous?.job?.cancelAndJoin()
             val started = now()
             val current = checkNotNull(active)
-            follow(current.picks, engine, settings)
+            follow(current.picks, baseline, engine, settings)
             launch {
                 while (current.fade < 1f) {
                     delay(FADE_STEP_MS)
@@ -78,9 +82,6 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
                 withContext(NonCancellable) { session.close() }
             }
         }
-        val playing = engine.genre
-        // A visual the engine starts on other than the genre's own was pinned, by the viewer or the --visual flag.
-        val pinned = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings?.visual)
         val next = RunningSession(session, engine, job, this, Picks(playing, pinned))
         active = next
         running = next
@@ -126,18 +127,22 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
 }
 
 /**
- * Hands the genre and visual picked to [engine] as they change, and saves the genre and the pinned visual to
- * [settings], each only when it changed, so a launch flag's pick is never saved unasked.
+ * Hands the genre and visual picked to [engine] as they change from the [start] the engine was built with, and saves
+ * the genre and the pinned visual to [settings], each only once it changed, so a launch flag's pick is never saved
+ * unasked. A pick made before this runs, while the previous session closes, still counts.
  */
-private fun CoroutineScope.follow(picks: Picks, engine: AmbientEngine, settings: Settings?) {
+private fun CoroutineScope.follow(picks: Picks, start: Picks, engine: AmbientEngine, settings: Settings?) {
     launch {
-        snapshotFlow { picks.genre }.drop(1).collect {
+        snapshotFlow { picks.genre }.dropWhile { it === start.genre }.collect {
             engine.genre = it
             settings?.genre = it.id
         }
     }
-    launch { snapshotFlow { picks.visual }.drop(1).collect { engine.visual = it } }
-    launch { snapshotFlow { picks.pinnedVisual }.drop(1).collect { settings?.visual = it?.id } }
+    launch { snapshotFlow { picks.visual }.dropWhile { it === start.visual }.collect { engine.visual = it } }
+    launch {
+        snapshotFlow { picks.pinnedVisual }.dropWhile { it === start.pinnedVisual }
+            .collect { settings?.visual = it?.id }
+    }
 }
 
 /** A session [sessions] is running, with the engine that plays it and the genre and visual picked for it. */
