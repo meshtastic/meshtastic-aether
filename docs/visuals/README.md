@@ -1,12 +1,13 @@
 # Visuals
 
-A visual is a way the scene can look, as a genre is a way it can sound. Every build lists Ambient and Constellation. Pick one from the Visual button in the HUD, or start on one with `--visual <id>`. The list starts on Match genre, which draws the visual the playing genre was made with; picking a visual by hand keeps it until you choose again. A switch hands each node over to the new visual at its own moment within about four seconds, so the scene never cuts.
+A visual is a way the scene can look, as a genre is a way it can sound. Every build lists Ambient, Constellation and Contour. Pick one from the Visual button in the HUD, or start on one with `--visual <id>`. The list starts on Match genre, which draws the visual the playing genre was made with; picking a visual by hand keeps it until you choose again. A switch hands each node over to the new visual at its own moment within about four seconds, so the scene never cuts.
 
 | Visual | Id | Look |
 | --- | --- | --- |
 | [Ambient](ambient.md) | `ambient` | a slowly turning cloud of glowing orbs |
 | [Constellation](constellation.md) | `constellation` | still points of light on a night sky |
+| [Contour](contour.md) | `contour` | slow contour lines of the mesh's terrain |
 
-Both follow the brightness slider and its blackout, dim gently at night, and fill the Spatial view as well as the flat screen.
+All three follow the brightness slider and its blackout, dim gently at night, and fill the Spatial view as well as the flat screen.
 
 The clips on these pages are 12 seconds of the simulated mesh with 400 nodes at 9 PM, rendered offline with the [offline tools](../tools.md). [Write a visual](../visuals.md) covers adding another.

@@ -10,6 +10,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.TimeSource
 
@@ -166,8 +167,8 @@ class ContourVisualTest {
     }
 
     @Test
-    fun `a new visual starts as a draft`() {
-        assertTrue(ContourVisual.experimental)
+    fun `contour is a finished visual the picker offers`() {
+        assertFalse(ContourVisual.experimental)
     }
 
     @Test
