@@ -30,6 +30,10 @@ Haptics fire where the device has them: a confirmed Disconnect plays a confirm t
 
 Volume, mute, brightness and the headphone mode are remembered; a blackout is not. Each session ramps the master from silence over 3 s. `--brightness 0-100` starts the slider at that level for that launch. With `--fullscreen` and nothing saved it starts at 100, otherwise 65.
 
+## Android media controls
+
+On Android a session keeps playing with the screen off or the app in the background, and shows in the system's media controls: the notification, the lock screen, a TV's Now Playing and the phone's TV remote. They show the genre as the title and the visual, the source and the nodes heard beneath it, with the æther mark, as a live piece with no scrubber. Play and Pause pause the session, Stop ends it, Skip next moves to the next genre, and Next visual changes the visual. A call or an alarm pauses it and it resumes afterwards; another app taking the audio, or unplugging headphones, pauses it until Play.
+
 ## Kiosk
 
 `--kiosk` (the `kiosk` boolean extra on Android and Android TV) locks a public install so passers-by can't change it. The HUD keeps volume, brightness, genre, visual, headphones and fullscreen, but has no Settings or Disconnect button. The D key and the macOS File > Disconnect menu item do nothing, and the shortcut line leaves D out. On Android, Back only closes the HUD and never leaves the scene, and the lock holds until the app's process ends, so it survives the window being recreated or reopened from the launcher.
