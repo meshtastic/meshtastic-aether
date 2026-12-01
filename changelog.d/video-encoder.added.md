@@ -1,1 +1,0 @@
-- `--video-encoder nvenc` encodes the headless video on an NVIDIA GPU in place of x264; `x264` stays the default.

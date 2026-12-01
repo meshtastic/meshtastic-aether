@@ -17,7 +17,7 @@ settings:
     # A local build is its own app, Aether Dev, beside a release and a snapshot; CI stamps their ids (scripts/stamp-build.sh).
     applicationId: org.meshtastic.aether.dev
     versionCode: 1 # CI stamps the commit count (scripts/stamp-build.sh)
-    versionName: 0.1.0
+    versionName: 0.2.0
     namespace: org.meshtastic.aether
     minSdk: 26 # meshtastic-sdk's floor
     # Pinned so a Toolchain update cannot move them: a new targetSdk changes runtime behavior. Bump them on purpose.
