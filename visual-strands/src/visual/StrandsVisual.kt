@@ -42,18 +42,27 @@ internal class Strand(node: Long) : DiscPoint() {
         private set
 
     /** The pendulum's phase in radians and its period in seconds; a longer strand swings more slowly. */
-    val phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
+    var phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
+        private set
     private val jitter: Double = 1 + PERIOD_JITTER * (2 * SceneModel.unit(Rng.mix(node + PERIOD_SALT)) - 1)
     var period = SHORTEST_PERIOD
         private set
+    private var settled = false
 
-    /** Derives the bearing, length, color and period from the place [DiscLayout] just gave the strand. */
-    fun settle() {
+    /**
+     * Derives the bearing, length, color and period from the place [DiscLayout] just gave the strand, at [seconds] of
+     * the visual's clock. A node joining farther out re-ranks the others and so changes their periods; the phase moves
+     * with it so the pendulum carries on from where it was instead of jumping.
+     */
+    fun settle(seconds: Double) {
         bearing = atan2(x, -y)
         reach = ((1 - hypot(x, y)) / NEAREST_SPAN).coerceIn(0.0, 1.0)
         tint = DisplayList.mix(FAR, NEAR, reach.toFloat())
         // A pendulum's period goes with the square root of its length.
-        period = SHORTEST_PERIOD * sqrt(1 + (LONGEST_RATIO - 1) * reach) * jitter
+        val next = SHORTEST_PERIOD * sqrt(1 + (LONGEST_RATIO - 1) * reach) * jitter
+        if (settled && next != period) phase = (phase + 2 * PI * seconds * (1 / period - 1 / next)).mod(2 * PI)
+        period = next
+        settled = true
     }
 
     /** The strand's swing from hanging straight down at [seconds] of the visual's clock, in radians. */
@@ -95,7 +104,7 @@ internal class StrandsInstance : VisualInstance {
 
     override fun onLayout(scene: SceneModel) {
         DiscLayout.place(scene, StrandsVisual) { Strand(it.node) }
-        for (o in scene.orbs) (o.visualState(StrandsVisual) as? Strand)?.settle()
+        for (o in scene.orbs) (o.visualState(StrandsVisual) as? Strand)?.settle(seconds)
     }
 
     /** Under reduced motion the strands sway at [turnScale] of their pace. */

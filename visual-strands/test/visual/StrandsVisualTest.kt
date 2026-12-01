@@ -153,6 +153,21 @@ class StrandsVisualTest {
     }
 
     @Test
+    fun `a strand carries on swinging when a farther node joins and changes its length`() {
+        val s = scene(10)
+        s.update(37L * sr)
+        val strand = strand(s, 10)
+        val seconds = (s.visual as StrandsInstance).seconds
+        val before = strand.swing(seconds)
+        val period = strand.period
+        // A node far beyond the rest re-ranks every other node, so node 10 hangs longer and swings more slowly.
+        s.onEvent(MeshEvent.NodeSeen(NEAR, null, at(500.0, 45.0), true, 0), 37L * sr)
+        s.update(37L * sr)
+        assertTrue(strand.period != period, "the period moved from $period to ${strand.period}")
+        assertEquals(before, strand.swing(seconds), 1e-9)
+    }
+
+    @Test
     fun `under reduced motion the strands sway at half pace`() {
         val calm = scene(10).apply { reducedMotion = true }
         val usual = scene(10)
