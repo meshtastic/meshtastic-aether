@@ -5,6 +5,7 @@ import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.theme.SceneLight
 import org.meshtastic.aether.visual.ConstellationVisual
+import org.meshtastic.aether.visual.ContourVisual
 import org.meshtastic.aether.visual.DisplayList
 import org.meshtastic.aether.visual.FlatScene
 import org.meshtastic.aether.visual.SceneModel
@@ -57,9 +58,11 @@ class VisualsTest {
     }
 
     @Test
-    fun `the picker offers ambient constellation and strands and keeps each as a pin`() {
-        assertEquals(listOf("ambient", "constellation", "strands"), Visuals.listed.map { it.id })
+    fun `the picker offers every finished visual and keeps each as a pin`() {
+        assertEquals(listOf("ambient", "constellation", "contour", "strands"), Visuals.listed.map { it.id })
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
+        assertSame(ContourVisual, Visuals.pinned("contour"))
+        assertSame(StrandsVisual, Visuals.pinned("strands"))
         assertSame(StrandsVisual, Visuals.pinned("strands"))
     }
 

@@ -36,7 +36,7 @@ The Android app installs on Android TV and Google TV with a launcher banner. Use
 # a build from source; a release is org.meshtastic.aether, a snapshot org.meshtastic.aether.snapshot
 adb shell am start -n org.meshtastic.aether.dev/org.meshtastic.aether.MainActivity --es tcp 192.168.1.20:4403
 # also: --es serial <port>, --ez demo true, --ez replay true, --ez mqtt true (or --es mqtt <broker>, --es mqtt_topic <root>),
-#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house|lofi, --es visual ambient|constellation|strands, --es channels 5.1, --es tune turn-time=900,
+#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house|lofi, --es visual ambient|constellation|contour|strands, --es channels 5.1, --es tune turn-time=900,
 #       --ez kiosk true, --es log_level debug
 ```
 
@@ -46,7 +46,7 @@ After the first connect the saved connection reconnects on its own. tvOS is not 
 
 ```sh
 ./kotlin run -m desktopApp                      # desktop
-./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --kiosk, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation|strands, --visual-list, --channels 2.0|5.1|7.1, --tune key=value[,key=value], --log-level debug|info|warn|error
+./kotlin run -m desktopApp -- --fullscreen      # also: --demo, --replay, --tcp host[:port], --serial PORT, --mqtt [BROKER], --mqtt-topic ROOT, --ask, --kiosk, --brightness 0-100, --midi NAME, --midi-list, --genre ambient|dub|trance|house|lofi, --genre-list, --visual ambient|constellation|contour|strands, --visual-list, --channels 2.0|5.1|7.1, --tune key=value[,key=value], --log-level debug|info|warn|error
 ./kotlin run -m desktopApp -- --headless --demo --midi NAME   # no window: MIDI, the speakers, --stream [PORT] or --video; see headless.md
 ./kotlin run -m webApp                          # browser; tap to start audio
 ./kotlin run -m androidApp                      # device or emulator

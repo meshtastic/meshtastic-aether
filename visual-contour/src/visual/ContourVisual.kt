@@ -12,9 +12,6 @@ object ContourVisual : SceneVisual {
     override val name = "Contour"
     override val description = "Slow contour lines of the mesh's terrain, each node a small ring."
 
-    /** A draft until both review clips and a phone AR run have been seen. */
-    override val experimental = true
-
     override fun create(): VisualInstance = ContourInstance()
 }
 
