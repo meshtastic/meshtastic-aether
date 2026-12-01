@@ -1,1 +1,0 @@
-- MQTT stays connected to brokers that send topic aliases unasked, instead of dropping with Topic Alias Invalid.
