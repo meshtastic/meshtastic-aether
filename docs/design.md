@@ -233,6 +233,7 @@ Built:
 - Surround output (stereo, 5.1 or 7.1 under Settings > Speakers) on every client, and Spatial view in WebXR browsers, on Android XR headsets and in phone AR.
 - Headless play on desktop with no window (`--headless`), to MIDI, the speakers, a WAV stream or H.264 video (`--video`), and `meshtastic://aether` deep links.
 - Kiosk mode (`--kiosk`) on desktop and Android, which hides Settings and Disconnect, and an audio output watchdog that exits with status 3 when the output stalls, in a desktop kiosk or headless run.
+- Background playback on Android with the system media controls and a TV's Now Playing, which name the genre, visual, source and nodes heard, skip to the next genre and change the visual.
 - Reduced motion from the system setting (Windows has none the app can read), and Debug Panel pins with `--tune` to hold a parameter for a session or a render.
 - Mesh-driven parameters, pass 1: the per-event layer and palettes, `MeshMood` with `ParamValues`, rotation (speed, tilt and wobble, direction), gravity and orbits, the coverage log, the Debug Panel and the demo sweep. A 6 hour run on a Mac against a real mesh held 59.9 fps and 340 MB with no warnings; no person has judged the sound or the visuals from it.
 

@@ -13,8 +13,8 @@ What has run on real hardware. "Not run" means nobody has tried it on a device, 
 | wasmJs | yes | shared tests pass in the browser runner | Chrome on Linux: the connect screen, and the Bluetooth chooser path against a stubbed `navigator.bluetooth`; never against a node |
 | Android phone (Pixel 9 Pro) | release and snapshot builds | - | Live MQTT on the public broker: renders at the panel's 120 Hz with up to about 2,000 nodes; earlier builds held 60 fps past 1,600 nodes with frame p50 8 to 10 ms and no jank. Packets keep flowing once the node window is full. Live TCP to a node, Demo Mode, phone AR and self-update also run (below) |
 | Android phone (Pixel, Android 10) | snapshot build | - | Background playback's notification buttons (below) |
-| Android TV (Chromecast with Google TV, Android 14) | release and snapshot builds | - | Live MQTT on the public broker: 56 to 59 fps with up to about 1,080 nodes (frame p50 40 ms, p95 57 ms, under 5% janky). Demo Mode with about 340 orbs: 59.5 to 59.9 fps with no slow frames on current builds, up from 45 fps before the frame-time work, and the node allowance grows to about 390. HUD, remote keys, Back, and the connect screen opening with no tooltip or focus until the first D-pad press checked. Audio thread under half a core, no underruns |
-| iOS | shared compiles for the simulator; iOS app built in CI | iOS simulator tests pass | never run on an iPhone or iPad |
+| Android TV (Chromecast with Google TV, Android 14) | release and snapshot builds | - | Live MQTT on the public broker: 56 to 59 fps with up to about 1,080 nodes (frame p50 40 ms, p95 57 ms, under 5% janky). Demo Mode with about 340 orbs: 59.5 to 59.9 fps with no slow frames on current builds, up from 45 fps before the frame-time work, and the node allowance grows to about 390. HUD, remote keys, Back, and the connect screen opening with no tooltip or focus until the first D-pad press checked. Audio thread under half a core, no underruns. On 1 December 2026 a build from `main` held about 45 fps on live MQTT, with or without the snapshot app running beside it; the cause is not known yet |
+| iOS | shared compiles for the simulator; iOS app built in CI | iOS simulator tests pass | never run on an iPhone or iPad: no iOS device is at hand, so iOS stays simulator-only |
 | Android XR headset | compiles | - | never run |
 
 ## Features
@@ -28,19 +28,20 @@ What has run on real hardware. "Not run" means nobody has tried it on a device, 
 | Self-update, desktop | Linux, Mac | Found, downloaded, verified and restarted on Linux against a local manifest; pressing Install in a desktop window has not been run |
 | Background playback | 9 Pro, Android 10 Pixel | Pass: keeps playing with a live connection after a swipe from recents, pauses for an alarm and resumes, media keys and the notification's Pause, Play and Stop work. A phone call and a headphone unplug were reported fine, but the log never showed either |
 | Phone AR: open, track, find the floor, Home and back, 180° turn, ripples and haze | 9 Pro | Pass |
+| Phone AR with Contour (`--visual contour`) | 9 Pro | Pass: tracked a lit room, drew the contour lines and stems on the floor at about 59 fps (p95 13 ms), no crash |
 | Phone AR: Play Services for AR install prompt, a phone without ARCore | - | Not run: every phone at hand has ARCore |
 | Web AR, Android XR headset | - | Not run: no headset |
 | Surround from Settings > Speakers | TV | Falls back to stereo as designed, since the TV's output reports two channels; never heard on a 5.1 or 7.1 system |
 | Surround on iPhone, AirPods spatial audio, Android spatial audio, the browser | - | Not run |
-| TalkBack | 9 Pro | Every HUD control is labeled in the accessibility tree; nobody has listened with TalkBack on |
+| TalkBack | 9 Pro | Every HUD control is labeled in the accessibility tree; nobody has listened with TalkBack on, and the 0.2.0 pass left it out |
 | Keeping nodes through reconnects | 9 Pro | Pass: six reconnects across a Wi-Fi drop on MQTT dropped no orbs, nodes kept climbing from 743 to 2,032, and frames held 120 fps |
-| A TV and a phone on the public broker at once | TV, 9 Pro | Known issue: they disconnect each other; the cause is not confirmed |
+| A TV and a phone on the public broker at once | TV, 9 Pro | The drops were never the two devices: the broker sends MQTT topic aliases the client never allowed (`TOPIC_ALIAS_INVALID`, 0x94), and each device dropped on its own about every 1.3 minutes, 18 drops in 13 minutes, each back in about 2.5 s. A build that accepts topic aliases ran 13 minutes on both with no drops, the phone at 119 to 120 fps past 1,700 nodes |
 | Bluetooth | - | Not exercised on a live node |
 | USB serial | - | Port labels tested; not exercised on a live node |
 | MIDI output | - | Covered by tests; not run with a hardware synth |
 | Headless and `--stream` | - | Covered by tests; not run on a Raspberry Pi |
 | Headless `--video` | - | 540p and 720p at 30 fps on 4 x86 cloud cores; not run on a Raspberry Pi, `--video-to` not run against a media server |
-| Genres (Dub, Trance, Melodic House, Lo-Fi) and the genre picker | - | Offline renders only |
+| Genres (Dub, Trance, Melodic House, Lo-Fi) and the genre picker | - | An hour of each genre rendered offline at a silent, a sparse and a busy mesh for the 0.2.0 listening pass, which graduated all four; not heard on a device |
 | Kiosk mode and the audio output watchdog | - | Covered by tests; not run on a device or left running as an install |
 | Reduced motion from the system setting | - | Covered by tests; not run with the setting on a device |
 | Debug Panel pins and `--tune` | - | Covered by tests and offline renders; not judged by ear on a device |
