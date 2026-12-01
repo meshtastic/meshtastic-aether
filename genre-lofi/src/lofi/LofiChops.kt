@@ -7,8 +7,6 @@ import org.meshtastic.aether.music.Voice
 private const val SLOT_SHIFT = 5
 private const val ROLE_SHIFT = 13
 private const val OCTAVE_SHIFT = 19
-private const val LOOP_DECAY = 0.84f
-private const val ENERGY_FLOOR = 0.12f
 
 /**
  * One lit chop in the two-bar loop: [node] plays [voice] on 16th [slot] (0..31) on chord [role] and [octave] (0 or 1),
@@ -58,15 +56,19 @@ internal class LofiChops {
         byNode.remove(node)?.let { slots[it] = null }
     }
 
-    /** One time round the two-bar loop: every chop fades and those under the floor drop out. */
-    fun decayLoop() {
+    /** One time round the two-bar loop: every chop keeps [decay] of its energy and those under the floor drop out. */
+    fun decayLoop(decay: Float = LOOP_DECAY) {
         for (c in slots.filterNotNull()) {
-            c.energy *= LOOP_DECAY
+            c.energy *= decay
             if (c.energy < ENERGY_FLOOR) forget(c.node)
         }
     }
 
     companion object {
+        /** A chop's energy kept each time round on a busy mesh; `NodeFade` slows it on a quiet one. */
+        const val LOOP_DECAY = 0.84f
+        const val ENERGY_FLOOR = 0.12f
+
         fun slotOf(step: Long): Int = step.mod(LofiPatterns.CHOP_STEPS.toLong()).toInt()
     }
 }

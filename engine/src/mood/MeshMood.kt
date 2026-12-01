@@ -129,6 +129,9 @@ class MeshMood {
     /** Packets per second over about 2 s: what ornament thinning reacts to. */
     val fastRate: Double get() = fast.value
 
+    /** Packets per minute over about 5 minutes, unnormalized: how long the mesh's gaps between packets are. */
+    val packetsPerMinute: Double get() = rate.value * SECONDS_PER_MINUTE
+
     /** Distinct nodes heard within the last [windowMs] before the clock. */
     fun activeNodes(windowMs: Long): Int {
         var n = 0

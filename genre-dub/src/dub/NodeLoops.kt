@@ -9,8 +9,6 @@ private const val PHASE_SHIFT = 9
 private const val ROLE_SHIFT = 17
 private const val SECOND_HIT_SHIFT = 23
 private const val ROLE_CHOICES = 4
-private const val BAR_DECAY = 0.82f
-private const val ENERGY_FLOOR = 0.1f
 private const val MAX_LOOPS = 10
 
 /**
@@ -35,6 +33,12 @@ internal class NodeLoop(val node: Long, val voice: Voice, var energy: Float) {
 
 /** Node loops: every node that speaks gets a loop of its own length, and quiet loops fade away. */
 internal class NodeLoops {
+    companion object {
+        /** A loop's energy kept each bar on a busy mesh; `NodeFade` slows it on a quiet one. */
+        const val BAR_DECAY = 0.82f
+        const val ENERGY_FLOOR = 0.1f
+    }
+
     private val loops = LinkedHashMap<Long, NodeLoop>()
 
     val size: Int get() = loops.size
@@ -57,12 +61,12 @@ internal class NodeLoops {
         loops.remove(node)
     }
 
-    /** One bar of quiet: every loop loses energy, and those below the floor stop. */
-    fun decayBar() {
+    /** One bar of quiet: every loop keeps [decay] of its energy, and those below the floor stop. */
+    fun decayBar(decay: Float = BAR_DECAY) {
         val it = loops.values.iterator()
         while (it.hasNext()) {
             val loop = it.next()
-            loop.energy *= BAR_DECAY
+            loop.energy *= decay
             if (loop.energy < ENERGY_FLOOR) it.remove()
         }
     }

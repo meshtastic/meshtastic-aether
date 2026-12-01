@@ -17,6 +17,7 @@ import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicStatus
 import org.meshtastic.aether.music.NodeRegistry
+import org.meshtastic.aether.music.NodeFade
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
@@ -189,7 +190,8 @@ class TranceComposer(seed: Long, private val sampleRate: Int, private val pinFor
      */
     private fun beginBar(day: DayState): Boolean {
         // Demo mode holds the arp twice as long, so a short demo script keeps a full one.
-        if (barIndex > 0 && (!pinFormFull || barIndex % 2 == 0)) cast.arp.decayBar()
+        val barsPerFade = if (pinFormFull) 2 else 1
+        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.arp.decayBar(fadeEvery(barsPerFade))
         if (barInPhrase == TrancePatterns.BARS_PER_PHRASE - 1) nextDrive = wantsDrive
         if (barInPhrase == 0) {
             bpm = TrancePatterns.targetBpm(snapshot)
@@ -207,6 +209,14 @@ class TranceComposer(seed: Long, private val sampleRate: Int, private val pinFor
     /** The drive holds while any of the arp is lit and comes back once enough of it is; demo mode always drives. */
     private val wantsDrive: Boolean
         get() = pinFormFull || cast.arp.size >= if (drive) 1 else TrancePatterns.DRIVE_MIN_STEPS
+
+    /** The arp's decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh. */
+    private fun fadeEvery(bars: Int): Float = NodeFade.decay(
+        TranceArp.BAR_DECAY,
+        TranceArp.ENERGY_FLOOR,
+        bars * TrancePatterns.STEPS_PER_BAR * checkNotNull(grid).stepFrames / sampleRate,
+        mood.packetsPerMinute,
+    )
 
     private fun stepAt(at: Long, g: StepGrid, day: DayState) =
         TranceStep(at, stepIndex, barIndex, g.stepFrames, keyHz, chord, day.brightness, g, drive, rolling)
