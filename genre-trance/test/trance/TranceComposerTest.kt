@@ -114,7 +114,11 @@ class TranceComposerTest {
         val hits = notes.filter { it.pitchHz == arpHz }.map { it.atFrame }
         val gaps = hits.zipWithNext { a, b -> ((b - a) / stepFrames(composer)).roundToInt() }.toSet()
         assertEquals(setOf(16), gaps, "arp step gaps in 16ths")
+        // One packet is a quiet mesh, so the step outlasts the busy-mesh fade of about 25 s, then goes dark once the
+        // longest fade has passed.
         run(composer, ticks = 600, from = 70 * tick)
+        assertNotNull(composer.arp.stepOf(42L), "the step faded at the busy-mesh pace on a quiet mesh")
+        run(composer, ticks = 2000, from = 670 * tick)
         assertNull(composer.arp.stepOf(42L))
     }
 

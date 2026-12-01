@@ -16,6 +16,7 @@ import org.meshtastic.aether.music.Harmony
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicStatus
+import org.meshtastic.aether.music.NodeFade
 import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
@@ -174,7 +175,13 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
         val loopBars = HousePatterns.MELODY_STEPS / HousePatterns.STEPS_PER_BAR
         // Demo mode holds the melody twice as long, so a short demo script keeps a full one.
         val loopsPerFade = if (pinFormFull) 2 else 1
-        if (barIndex > 0 && barIndex % (loopBars * loopsPerFade) == 0) cast.melody.decayLoop()
+        if (barIndex > 0 && barIndex % (loopBars * loopsPerFade) == 0) {
+            // Each fade is the genre's own, slower on a quiet mesh (NodeFade).
+            val loopSeconds = loopBars * HousePatterns.STEPS_PER_BAR * checkNotNull(grid).stepFrames / sampleRate
+            val floor = HouseMelody.ENERGY_FLOOR
+            val decay = NodeFade.decay(HouseMelody.LOOP_DECAY, floor, loopSeconds, mood.packetsPerMinute)
+            cast.melody.decayLoop(decay)
+        }
         val changes = barIndex > 0 && barIndex % HousePatterns.BARS_PER_CHORD == 0
         if (changes) {
             keySemitones = day.rootSemitones

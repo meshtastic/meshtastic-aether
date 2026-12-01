@@ -4,8 +4,6 @@ import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Voice
 
 private const val SLOT_SHIFT = 5
-private const val BAR_DECAY = 0.85f
-private const val ENERGY_FLOOR = 0.12f
 private const val TONES_PER_OCTAVE = 4
 
 /**
@@ -24,6 +22,12 @@ internal class ArpStep(val node: Long, val slot: Int, val voice: Voice, var ener
 
 /** The arpeggio heard nodes fill in: every node that speaks lights a step of its own, and quiet steps go dark. */
 internal class TranceArp {
+    companion object {
+        /** A step's energy kept each bar on a busy mesh; `NodeFade` slows it on a quiet one. */
+        const val BAR_DECAY = 0.85f
+        const val ENERGY_FLOOR = 0.12f
+    }
+
     private val steps = arrayOfNulls<ArpStep>(TrancePatterns.ARP_STEPS)
     private val bySlotOf = HashMap<Long, Int>()
 
@@ -60,10 +64,10 @@ internal class TranceArp {
         bySlotOf.remove(node)?.let { steps[it] = null }
     }
 
-    /** One bar: every step loses energy, and those below the floor go dark. */
-    fun decayBar() {
+    /** One bar: every step keeps [decay] of its energy, and those below the floor go dark. */
+    fun decayBar(decay: Float = BAR_DECAY) {
         for (s in steps.filterNotNull()) {
-            s.energy *= BAR_DECAY
+            s.energy *= decay
             if (s.energy < ENERGY_FLOOR) forget(s.node)
         }
     }

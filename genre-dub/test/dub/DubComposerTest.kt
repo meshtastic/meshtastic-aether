@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -98,8 +99,11 @@ class DubComposerTest {
         }
         assertTrue(gaps.isNotEmpty(), "the loop never repeated")
         assertEquals(allowed, gaps, "gaps in 16ths for a loop of ${loop.length}")
-        // About forty quiet bars later the loop has faded out.
+        // One packet is a quiet mesh, so the loop outlasts the busy-mesh fade of about 25 s...
         run(composer, ticks = 900, from = 70 * tick)
+        assertNotNull(composer.loops.loopOf(42L), "the loop faded at the busy-mesh pace on a quiet mesh")
+        // ...and is gone once the longest fade has passed.
+        run(composer, ticks = 1700, from = 970 * tick)
         assertNull(composer.loops.loopOf(42L))
     }
 

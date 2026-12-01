@@ -5,8 +5,6 @@ import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Voice
 
 private const val STEP_SHIFT = 7
-private const val LOOP_DECAY = 0.8f
-private const val ENERGY_FLOOR = 0.12f
 private const val TOP_DEGREE = 9
 private val MOVES = intArrayOf(-2, -1, 1, 2)
 
@@ -52,16 +50,20 @@ internal class HouseMelody(seed: Long = 0x405E1L) {
         for (i in notes.indices) if (notes[i]?.node == node) notes[i] = null
     }
 
-    /** One time round the loop: every note fades, and those below the floor drop out. */
-    fun decayLoop() {
+    /** One time round the loop: every note keeps [decay] of its energy, and those below the floor drop out. */
+    fun decayLoop(decay: Float = LOOP_DECAY) {
         for (i in notes.indices) {
             val n = notes[i] ?: continue
-            n.energy *= LOOP_DECAY
+            n.energy *= decay
             if (n.energy < ENERGY_FLOOR) notes[i] = null
         }
     }
 
     companion object {
+        /** A note's energy kept each time round on a busy mesh; `NodeFade` slows it on a quiet one. */
+        const val LOOP_DECAY = 0.8f
+        const val ENERGY_FLOOR = 0.12f
+
         fun slotOf(step: Long): Int = step.mod(HousePatterns.MELODY_STEPS.toLong()).toInt()
     }
 }
