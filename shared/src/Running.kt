@@ -22,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -41,10 +40,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.drop
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.theme.LocalSceneLight
-import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.BrightnessState
 import org.meshtastic.aether.ui.Controls
 import org.meshtastic.aether.ui.Effect
@@ -97,7 +94,7 @@ internal fun Running(
     // A spatial view shows this session only: leaving it (Disconnect, Back) closes the view.
     val spatial = remember(engine) { SpatialViews() }
     DisposableEffect(spatial) { onDispose { spatial.closeAll() } }
-    val controls = rememberControls(engine, env.settings)
+    val controls = rememberControls(running, env.settings)
     val disconnect = onStop?.let { confirmedStop(haptics, it) }
     // One action path for the keys, the host menu and Back, so every route gets the two-press disconnect and the
     // haptics.
@@ -154,29 +151,20 @@ internal fun Running(
 }
 
 /**
- * The viewer's controls, starting from the saved volume, mute and headphones and the genre and visual the engine plays,
- * and saving their changes. A genre or visual the viewer picks fades in on the engine and is saved for the next
- * session; a visual left on Match genre follows the genre.
+ * The viewer's controls, starting from the saved volume, mute and headphones, over the genre and visual picked for the
+ * [running] session, which hands them to its engine and saves them. A visual left on Match genre follows the genre.
  */
 @Composable
-private fun rememberControls(engine: AmbientEngine, settings: Settings): Controls {
-    val controls = remember(engine) {
-        val playing = Genres.byId(engine.status.genreId) ?: Genres.default
-        val drawn = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings.visual)
-        Controls(settings.volume, settings.headphones, playing, Genres.all, drawn, Visuals.listed)
-            .also { it.muted = settings.muted }
-    }
-    LaunchedEffect(controls, engine) {
-        snapshotFlow { controls.genre }.drop(1).collect {
-            engine.genre = it
-            settings.genre = it.id
-        }
-    }
-    LaunchedEffect(controls, engine) {
-        snapshotFlow { controls.visual }.drop(1).collect { engine.visual = it }
-    }
-    LaunchedEffect(controls) {
-        snapshotFlow { controls.pinnedVisual }.drop(1).collect { settings.visual = it?.id }
+private fun rememberControls(running: RunningSession, settings: Settings): Controls {
+    val engine = running.engine
+    val controls = remember(running) {
+        Controls(
+            volume = settings.volume,
+            headphones = settings.headphones,
+            genres = Genres.all,
+            visuals = Visuals.listed,
+            picks = running.picks,
+        ).also { it.muted = settings.muted }
     }
     LaunchedEffect(controls.headphones, engine) {
         engine.headphones = controls.headphones

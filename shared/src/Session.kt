@@ -167,7 +167,7 @@ internal class AppSession(
 
     /** Plays [session], ending any running one. */
     fun begin(session: Session) {
-        host.start(session, engineFor(session))
+        host.start(session, engineFor(session), settings)
     }
 
     /**

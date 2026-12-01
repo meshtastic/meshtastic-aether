@@ -10,10 +10,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.Icon
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
+import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
 import android.os.Build
@@ -24,6 +27,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.log.Log
 
@@ -55,6 +62,7 @@ class PlaybackService : Service() {
     private lateinit var audio: AudioManager
     private lateinit var focus: AudioFocusRequest
     private var resumeOnGain = false
+    private val artwork by lazy(::markArtwork)
 
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -82,8 +90,12 @@ class PlaybackService : Service() {
                     override fun onPlay() = play()
                     override fun onPause() = pause(resume = false)
                     override fun onStop() = sessions.stop()
+                    override fun onSkipToNext() = sessions.nextGenre()
                     override fun onCustomAction(action: String, extras: Bundle?) {
-                        if (action == ACTION_STOP) sessions.stop()
+                        when (action) {
+                            ACTION_STOP -> sessions.stop()
+                            ACTION_NEXT_VISUAL -> sessions.nextVisual()
+                        }
                     }
                 },
             )
@@ -106,6 +118,14 @@ class PlaybackService : Service() {
                 }
             }
         }
+        scope.launch {
+            // The node count climbs quickly at the start of a session: at most one update every few seconds, the
+            // latest one.
+            snapshotFlow { sessions.nowPlaying }.filterNotNull().distinctUntilChanged().conflate().collect {
+                describe(it)
+                delay(METADATA_INTERVAL_MS)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -113,6 +133,7 @@ class PlaybackService : Service() {
             ACTION_PLAY -> play()
             ACTION_PAUSE -> pause(resume = false)
             ACTION_STOP -> sessions.stop()
+            ACTION_NEXT_GENRE -> sessions.nextGenre()
         }
         val notification = notification(sessions.paused)
         // The system may refuse the foreground state (a start it no longer allows from the background, or a stale
@@ -162,18 +183,56 @@ class PlaybackService : Service() {
     }
 
     private fun publish(paused: Boolean) {
+        // No seek, rewind or fast-forward, and no duration in the metadata: the piece is endless, so the controls show
+        // it as live, with no scrubber. Skip to next moves to the next genre.
         val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_PLAY_PAUSE or
-            PlaybackState.ACTION_STOP
+            PlaybackState.ACTION_STOP or PlaybackState.ACTION_SKIP_TO_NEXT
+        val visual = PlaybackState.CustomAction.Builder(
+            ACTION_NEXT_VISUAL,
+            getString(R.string.playback_next_visual),
+            R.drawable.ic_visual,
+        ).build()
         // Android 13 and later draw the controls from this state and offer no stop of their own, so stop is a custom action.
         val stop = PlaybackState.CustomAction.Builder(ACTION_STOP, getString(R.string.playback_stop), STOP_ICON).build()
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
+                .addCustomAction(visual)
                 .addCustomAction(stop)
                 .setState(if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
                 .build(),
         )
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(paused))
+    }
+
+    /**
+     * Gives the system media controls the genre as the title, the visual, source and nodes heard as the subtitle and
+     * the æther mark as the artwork: a TV's Now Playing card, the phone remote's and the notification all read it.
+     */
+    private fun describe(playing: NowPlaying) {
+        session.setMetadata(
+            MediaMetadata.Builder()
+                .putString(MediaMetadata.METADATA_KEY_TITLE, playing.title)
+                .putString(MediaMetadata.METADATA_KEY_DISPLAY_TITLE, playing.title)
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, playing.subtitle)
+                .putString(MediaMetadata.METADATA_KEY_DISPLAY_SUBTITLE, playing.subtitle)
+                .putBitmap(MediaMetadata.METADATA_KEY_ART, artwork)
+                .build(),
+        )
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(sessions.paused))
+    }
+
+    /** The æther mark, the launcher icon's layers drawn full bleed, square, for the artwork. */
+    private fun markArtwork(): Bitmap {
+        val bitmap = Bitmap.createBitmap(ARTWORK_PX, ARTWORK_PX, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        for (layer in intArrayOf(R.drawable.ic_launcher_background, R.drawable.ic_launcher_foreground)) {
+            getDrawable(layer)?.run {
+                setBounds(0, 0, ARTWORK_PX, ARTWORK_PX)
+                draw(canvas)
+            }
+        }
+        return bitmap
     }
 
     private fun notification(paused: Boolean): Notification {
@@ -182,16 +241,22 @@ class PlaybackService : Service() {
         } else {
             action(android.R.drawable.ic_media_pause, R.string.playback_pause, ACTION_PAUSE)
         }
+        val playing = sessions.nowPlaying
+        val text = if (paused) getString(R.string.playback_paused) else playing?.subtitle
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(if (paused) R.string.playback_paused else R.string.playback_playing))
+            .setContentTitle(playing?.title ?: getString(R.string.app_name))
+            .setContentText(text ?: getString(R.string.playback_playing))
             .setContentIntent(openApp())
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .addAction(toggle)
+            .addAction(action(android.R.drawable.ic_media_next, R.string.playback_next_genre, ACTION_NEXT_GENRE))
             .addAction(action(STOP_ICON, R.string.playback_stop, ACTION_STOP))
-            .setStyle(Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1))
+            .setStyle(
+                Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2),
+            )
             .build()
     }
 
@@ -216,6 +281,10 @@ class PlaybackService : Service() {
         const val ACTION_PLAY = "org.meshtastic.aether.PLAY"
         const val ACTION_PAUSE = "org.meshtastic.aether.PAUSE"
         const val ACTION_STOP = "org.meshtastic.aether.STOP"
+        const val ACTION_NEXT_GENRE = "org.meshtastic.aether.NEXT_GENRE"
+        const val ACTION_NEXT_VISUAL = "org.meshtastic.aether.NEXT_VISUAL"
+        const val METADATA_INTERVAL_MS = 3_000L
+        const val ARTWORK_PX = 320
         val STOP_ICON = android.R.drawable.ic_menu_close_clear_cancel
     }
 }
