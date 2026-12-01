@@ -87,6 +87,7 @@ nav:
           - Ambient: docs/visuals/ambient.md
           - Constellation: docs/visuals/constellation.md
           - Contour: docs/visuals/contour.md
+          - Strands: docs/visuals/strands.md
       - Spatial view: docs/spatial.md
       - MIDI output: docs/midi.md
       - Headless: docs/headless.md

@@ -132,6 +132,8 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
         autoReconnect = false
         cleanStart = true
         keepAliveSeconds = KEEP_ALIVE_SECONDS
+        // Some brokers send topic aliases to a client that offered none, a protocol error that drops the link.
+        topicAliasMaximum = TOPIC_ALIAS_MAXIMUM
         choice.username.takeIf { it.isNotBlank() }?.let { username = it }
         choice.password.takeIf { it.isNotEmpty() }?.let { password = it.encodeToByteString() }
     }
@@ -209,5 +211,6 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
     private companion object {
         const val HEX = 16
         const val KEEP_ALIVE_SECONDS = 60
+        const val TOPIC_ALIAS_MAXIMUM = 32
     }
 }

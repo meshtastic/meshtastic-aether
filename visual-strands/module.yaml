@@ -1,0 +1,18 @@
+# Strands: the mesh as strands hung around the compass, one swaying thread and one bead of light a node, filled into the
+# display list in visual-api with lines, sprites and rings. In the spatial view they hang around the viewer at their
+# bearings. No Compose, so any host draws it.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+dependencies:
+  - //visual-api: exported
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it
