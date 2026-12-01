@@ -108,7 +108,7 @@ Desktop, Android (including TV) and iOS are the unattended install targets: the 
 
 ### Composer
 
-Each genre pairs a `MusicComposer` with a `MusicSynth` under `MusicGenre`, in its own module. This section and the next describe Ambient, the default genre and the only one in releases; Dub, Trance, Melodic House and Lo-Fi are experimental and step-sequenced on the shared `StepGrid` and play through the shared tempo-synced `StepSynth`, each with its own tuning.
+Each genre pairs a `MusicComposer` with a `MusicSynth` under `MusicGenre`, in its own module. This section and the next describe Ambient, the default genre; Dub, Trance, Melodic House and Lo-Fi are step-sequenced on the shared `StepGrid` and play through the shared tempo-synced `StepSynth`, each with its own tuning.
 
 The composer is pure and deterministic given (events, clock, seed). This is where the character lives.
 
@@ -184,7 +184,7 @@ The scene is full screen, dark and on the shared clock. `SceneModel` (in `visual
 A standalone repository with these modules:
 
 - `engine`: a KMP library without Compose for all targets: sources, mood, the music contracts and shared theory, the synth primitives, the audio and MIDI sinks and the log.
-- `genre-ambient`, `genre-dub`, `genre-trance`, `genre-house`, `genre-lofi`: one composer and synth pair each, on `engine`. Ambient is the only genre in releases; the others are experimental and listed only in snapshot and local builds.
+- `genre-ambient`, `genre-dub`, `genre-trance`, `genre-house`, `genre-lofi`: one composer and synth pair each, on `engine`. Every build lists all five.
 - `visual-api`: the contract a visual draws through, on `engine`, with no Compose. `visual-ambient` is the default visual; `visual-constellation` is the second visual, fixed stars on a night sky; `visual-contour` is the third, contour lines of the mesh's terrain; `visual-template` is the starting point that `scripts/new-visual.sh` copies, never registered.
 - `shared`: a KMP library with Compose for all targets that exports `engine`, the genres and the visuals and registers them: the scene hosts, UI, the app shell, the link pickers and updates.
 - `desktopApp`, `androidApp`, `iosApp`, `webApp`: thin entry points.
@@ -229,7 +229,7 @@ Built:
 - An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, dmg, msi), a signed apt repository beside the deb on each release and snapshot, and a web build deployed from every snapshot.
 - A file log on desktop, a HUD with key controls, and the `tools` render, analyze, video and MIDI export commands.
 - MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window, over the running scene, which is drawn once beneath the whole stack; the panes' background takes the Appearance opacity and their text stays opaque.
-- Genres and visuals as modules: Ambient in every build, Dub, Trance, Melodic House and Lo-Fi as experimental genres in snapshot and local builds, and Ambient, Constellation and Contour as visuals in every build, picked from a list that starts on Match genre, with each node handed over within about four seconds.
+- Genres and visuals as modules: Ambient, Dub, Trance, Melodic House and Lo-Fi in every build, and Ambient, Constellation and Contour as visuals in every build, picked from a list that starts on Match genre, with each node handed over within about four seconds.
 - Surround output (stereo, 5.1 or 7.1 under Settings > Speakers) on every client, and Spatial view in WebXR browsers, on Android XR headsets and in phone AR.
 - Headless play on desktop with no window (`--headless`), to MIDI, the speakers, a WAV stream or H.264 video (`--video`), and `meshtastic://aether` deep links.
 - Kiosk mode (`--kiosk`) on desktop and Android, which hides Settings and Disconnect, and an audio output watchdog that exits with status 3 when the output stalls, in a desktop kiosk or headless run.

@@ -13,6 +13,7 @@ import kotlin.math.abs
 import kotlin.math.round
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class LofiComposerTest {
@@ -124,7 +125,7 @@ class LofiComposerTest {
     fun `the genre registers as lofi with a tempo headline`() {
         assertEquals("lofi", LofiGenre.id)
         assertEquals("Lo-Fi", LofiGenre.name)
-        assertTrue(LofiGenre.experimental)
+        assertFalse(LofiGenre.experimental)
         val composer = LofiGenre.createComposer(seed = 3L, sampleRate = sr, options = ComposerOptions(pinFormFull = true))
         composer.advance(0L, lookahead, moment(0L))
         val status = composer.statusAt(0L, moment(0L))

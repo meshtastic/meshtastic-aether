@@ -12,7 +12,6 @@ object DubGenre : MusicGenre {
     override val id: String = "dub"
     override val name: String = "Dub"
     override val description: String = "A slow pulse, phasing loops and long echoes"
-    override val experimental: Boolean = true
 
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         DubComposer(seed, sampleRate, options.pinFormFull)

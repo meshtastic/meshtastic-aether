@@ -4,7 +4,6 @@ import org.meshtastic.aether.Genres
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 
 class GenreListTest {
     private val ambient = TestGenre("ambient")
@@ -27,8 +26,7 @@ class GenreListTest {
     }
 
     @Test
-    fun `every genre is listed with experimental ones included`() {
-        assertTrue(Genres.all.any { it.experimental }, "an experimental genre is registered")
+    fun `every registered genre is listed`() {
         val (finished, experimental) = genreListOrder(Genres.all)
         assertEquals(Genres.all.map { it.id }.toSet(), (finished + experimental).map { it.id }.toSet())
     }
