@@ -1,5 +1,6 @@
 package org.meshtastic.aether
 
+import androidx.compose.runtime.snapshots.Snapshot
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +20,8 @@ import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineTiming
 import org.meshtastic.aether.ui.FADE_IN_MILLIS
+import org.meshtastic.aether.ui.MemoryStore
+import org.meshtastic.aether.ui.Settings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -139,5 +142,60 @@ class SessionHostTest {
         host.start(b.session, b.engine)
         advanceTimeBy(FADE_IN_MILLIS + 100)
         assertEquals(0.5f, b.engine.volume)
+    }
+
+    // Regression: a genre or visual skipped from a TV remote with no window open never reached the engine or the save.
+    @Test
+    fun `the system controls change the genre and visual with no window and save them`() = runTest {
+        val host = host()
+        val settings = Settings(MemoryStore())
+        val a = played()
+        host.start(a.session, a.engine, settings)
+        runCurrent()
+        host.nextGenre()
+        host.nextVisual()
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(Genres.all[1].id, settings.genre)
+        assertEquals(Genres.all[1].name, host.nowPlaying?.title)
+        val visual = Visuals.listed.first { it !== Visuals.matching(Genres.all[1]) }
+        assertSame(visual, a.engine.visual)
+        assertEquals(visual.id, settings.visual)
+    }
+
+    // Regression: a skip pressed while the previous session was still closing showed the new genre but never played it.
+    @Test
+    fun `a genre skipped before the session gets going still reaches the engine and the save`() = runTest {
+        val host = host()
+        val settings = Settings(MemoryStore())
+        val a = played()
+        host.start(a.session, a.engine, settings)
+        host.nextGenre()
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertEquals(Genres.all[1].id, settings.genre)
+    }
+
+    // A launch flag's genre or visual is for that launch: untouched, it must not become the saved one.
+    @Test
+    fun `untouched picks are never saved`() = runTest {
+        val host = host()
+        val settings = Settings(MemoryStore())
+        val a = played()
+        host.start(a.session, a.engine, settings)
+        Snapshot.sendApplyNotifications()
+        runCurrent()
+        assertNull(settings.genre)
+        assertNull(settings.visual)
+    }
+
+    @Test
+    fun `nothing plays and no skip does anything once the session ends`() = runTest {
+        val host = host()
+        val a = played()
+        host.start(a.session, a.engine)
+        host.stop()
+        host.nextGenre()
+        assertNull(host.nowPlaying)
     }
 }

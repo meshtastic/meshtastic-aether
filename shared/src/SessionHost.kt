@@ -4,12 +4,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.aether.audio.createAudioSink
@@ -17,6 +19,8 @@ import org.meshtastic.aether.midi.openLiveOutput
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
+import org.meshtastic.aether.ui.Picks
+import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.fadeIn
 import org.meshtastic.aether.ui.nowMillis
 
@@ -43,18 +47,28 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
 
     private var volume = 0f
 
+    /** What the system media controls show for the running session; null while none runs. */
+    val nowPlaying: NowPlaying?
+        get() = running?.let { nowPlaying(it.picks, it.session.transport, it.engine.status.nodes) }
+
     /**
      * Plays [session] on [engine], fading in from silence, in place of any running session. It never passes through not
-     * running, which would stop Android's foreground service under the new session.
+     * running, which would stop Android's foreground service under the new session. The session's picks start from what
+     * the engine plays and the visual pinned in [settings], and are saved there as they change.
      */
-    internal fun start(session: Session, engine: AmbientEngine) {
+    internal fun start(session: Session, engine: AmbientEngine, settings: Settings? = null) {
         val previous = running
         paused = false
         var active: RunningSession? = null
+        val playing = engine.genre
+        // A visual the engine starts on other than the genre's own was pinned, by the viewer or the --visual flag.
+        val pinned = engine.visual.takeIf { it !== Visuals.matching(playing) } ?: Visuals.pinned(settings?.visual)
+        val baseline = Picks(playing, pinned)
         val job = scope.launch(start = CoroutineStart.LAZY) {
             previous?.job?.cancelAndJoin()
             val started = now()
             val current = checkNotNull(active)
+            follow(current.picks, baseline, engine, settings)
             launch {
                 while (current.fade < 1f) {
                     delay(FADE_STEP_MS)
@@ -68,7 +82,7 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
                 withContext(NonCancellable) { session.close() }
             }
         }
-        val next = RunningSession(session, engine, job, this)
+        val next = RunningSession(session, engine, job, this, Picks(playing, pinned))
         active = next
         running = next
         apply()
@@ -81,6 +95,16 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
         running = null
         paused = false
         current.job.cancel()
+    }
+
+    /** Moves the running session to the next genre, as the system media controls' skip asks. */
+    fun nextGenre() {
+        running?.picks?.nextGenre()
+    }
+
+    /** Moves the running session to the next visual the picker lists, as the system media controls ask. */
+    fun nextVisual() {
+        running?.picks?.nextVisual()
     }
 
     /** Silences the session or restores it, without touching the saved mute. */
@@ -102,12 +126,32 @@ class SessionHost internal constructor(private val scope: CoroutineScope, privat
     }
 }
 
-/** A session [sessions] is running, with the engine that plays it. */
+/**
+ * Hands the genre and visual picked to [engine] as they change from the [start] the engine was built with, and saves
+ * the genre and the pinned visual to [settings], each only once it changed, so a launch flag's pick is never saved
+ * unasked. A pick made before this runs, while the previous session closes, still counts.
+ */
+private fun CoroutineScope.follow(picks: Picks, start: Picks, engine: AmbientEngine, settings: Settings?) {
+    launch {
+        snapshotFlow { picks.genre }.dropWhile { it === start.genre }.collect {
+            engine.genre = it
+            settings?.genre = it.id
+        }
+    }
+    launch { snapshotFlow { picks.visual }.dropWhile { it === start.visual }.collect { engine.visual = it } }
+    launch {
+        snapshotFlow { picks.pinnedVisual }.dropWhile { it === start.pinnedVisual }
+            .collect { settings?.visual = it?.id }
+    }
+}
+
+/** A session [sessions] is running, with the engine that plays it and the genre and visual picked for it. */
 internal class RunningSession(
     val session: Session,
     val engine: AmbientEngine,
     val job: Job,
     val sessions: SessionHost,
+    val picks: Picks,
 ) {
     internal var fade = 0f
 }

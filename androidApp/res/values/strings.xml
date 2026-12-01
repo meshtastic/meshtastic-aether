@@ -6,6 +6,8 @@
     <string name="playback_play">Play</string>
     <string name="playback_pause">Pause</string>
     <string name="playback_stop">Stop</string>
+    <string name="playback_next_genre">Next genre</string>
+    <string name="playback_next_visual">Next visual</string>
     <string name="ar_unsupported">This phone can\'t run AR</string>
     <string name="ar_no_camera">AR needs the camera</string>
     <string name="ar_declined">AR needs Google Play Services for AR</string>

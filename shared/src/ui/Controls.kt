@@ -8,7 +8,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.input.key.Key
 import org.meshtastic.aether.Genres
-import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.visual.SceneVisual
 
@@ -100,12 +99,14 @@ internal class Controls(
     val genres: List<MusicGenre> = emptyList(),
     pinnedVisual: SceneVisual? = null,
     val visuals: List<SceneVisual> = emptyList(),
+    /** The genre and visual picked; a running session's own, so the system media controls change them too. */
+    val picks: Picks = Picks(genre, pinnedVisual),
 ) {
     /** Whether the sound is placed for headphones; the engine and the saved setting follow it. */
     var headphones by mutableStateOf(headphones)
 
     /** The genre chosen; the engine fades to it and the saved setting follows. */
-    var genre by mutableStateOf(genre)
+    var genre: MusicGenre by picks::genre
 
     /** Whether there is a choice of genre to offer. */
     val choosesGenre: Boolean get() = genres.size > 1
@@ -114,10 +115,10 @@ internal class Controls(
     var genreListOpen by mutableStateOf(false)
 
     /** The visual the viewer picked by hand, which stays until changed; null is Match genre. Saved as it changes. */
-    var pinnedVisual by mutableStateOf(pinnedVisual)
+    var pinnedVisual: SceneVisual? by picks::pinnedVisual
 
     /** The visual drawn: the pinned one, else the one that matches the [genre]; the engine hands the scene to it. */
-    val visual: SceneVisual get() = pinnedVisual ?: Visuals.matching(genre)
+    val visual: SceneVisual get() = picks.visual
 
     /** Whether there is a choice of visual to offer. */
     val choosesVisual: Boolean get() = visuals.size > 1
