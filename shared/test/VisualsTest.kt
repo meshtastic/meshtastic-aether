@@ -8,7 +8,9 @@ import org.meshtastic.aether.visual.ConstellationVisual
 import org.meshtastic.aether.visual.ContourVisual
 import org.meshtastic.aether.visual.DisplayList
 import org.meshtastic.aether.visual.FlatScene
+import org.meshtastic.aether.visual.Group
 import org.meshtastic.aether.visual.SceneModel
+import org.meshtastic.aether.visual.ScenePasses
 import org.meshtastic.aether.visual.SpatialScene
 import org.meshtastic.aether.visual.StrandsVisual
 import kotlin.test.Test
@@ -95,6 +97,70 @@ class VisualsTest {
                 SpatialScene().emit(s, light, 2.0, spatial)
                 assertTrue(flat.spriteCount > 0 && spatial.spriteCount > 0, "${from.id} to ${to.id}")
             }
+        }
+    }
+
+    @Test
+    fun `every registered visual draws the anchor and distinct nodes in their own colors`() {
+        val testLight = SceneLight(0xFF0F1017.toInt(), 0xFF0F1017.toInt(), 0, -1, 0xFFFFFFFF.toInt(), -1, dimFloor = 1.0)
+        val selfNode = 0x0AE050B0L
+        val redNode = 0x0AF05060L
+        val greenNode = 0x0A40F060L
+        val g = Group()
+        for (v in Visuals.all) {
+            val s = SceneModel(1000, v)
+            s.onEvent(MeshEvent.Self(selfNode, null, GeoPoint(45.0, -93.0, 300), 0), 0)
+            s.onEvent(MeshEvent.NodeSeen(redNode, null, GeoPoint(45.02, -93.0, 500), true, 0), 0)
+            s.onEvent(MeshEvent.NodeSeen(greenNode, null, GeoPoint(45.0, -92.98, 100), true, 0), 0)
+            s.update(0)
+            s.update(500)
+            val flat = DisplayList()
+            FlatScene().emit(s, testLight, 0.5, 800f, 600f, 2f, flat)
+
+            var anchorChecked = false
+            var sawRed = false
+            var sawGreen = false
+            for (gi in 0 until flat.groupCount) {
+                flat.group(gi, g)
+                when (g.pass) {
+                    ScenePasses.ANCHOR -> {
+                        for (ri in g.ringStart until g.ringEnd) {
+                            val at = ri * DisplayList.RING_STRIDE
+                            assertEquals(224 / 255f, flat.rings[at + 5], 1e-5f, "${v.id} anchor r")
+                            assertEquals(80 / 255f, flat.rings[at + 6], 1e-5f, "${v.id} anchor g")
+                            assertEquals(176 / 255f, flat.rings[at + 7], 1e-5f, "${v.id} anchor b")
+                            anchorChecked = true
+                        }
+                        for (si in g.segmentStart until g.segmentEnd) {
+                            val at = 2 * si * DisplayList.LINE_STRIDE
+                            assertEquals(224 / 255f, flat.lines[at + 3], 1e-5f, "${v.id} anchor line r")
+                            assertEquals(80 / 255f, flat.lines[at + 4], 1e-5f, "${v.id} anchor line g")
+                            assertEquals(176 / 255f, flat.lines[at + 5], 1e-5f, "${v.id} anchor line b")
+                            anchorChecked = true
+                        }
+                    }
+                    ScenePasses.CORES -> {
+                        for (si in g.spriteStart until g.spriteEnd) {
+                            val at = si * DisplayList.SPRITE_STRIDE
+                            val r = flat.sprites[at + 4]
+                            val gr = flat.sprites[at + 5]
+                            val b = flat.sprites[at + 6]
+                            if (r > gr + 0.3f && r > b + 0.2f) sawRed = true
+                            if (gr > r + 0.3f && gr > b + 0.2f) sawGreen = true
+                        }
+                        for (ri in g.ringStart until g.ringEnd) {
+                            val at = ri * DisplayList.RING_STRIDE
+                            val r = flat.rings[at + 5]
+                            val gr = flat.rings[at + 6]
+                            val b = flat.rings[at + 7]
+                            if (r > gr + 0.3f && r > b + 0.2f) sawRed = true
+                            if (gr > r + 0.3f && gr > b + 0.2f) sawGreen = true
+                        }
+                    }
+                }
+            }
+            assertTrue(anchorChecked, "${v.id} anchor checked")
+            assertTrue(sawRed && sawGreen, "${v.id} distinct node colors (red=$sawRed green=$sawGreen)")
         }
     }
 }

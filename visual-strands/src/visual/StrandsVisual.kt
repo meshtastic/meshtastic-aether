@@ -37,10 +37,6 @@ internal class Strand(node: Long) : DiscPoint() {
     var reach = 0.0
         private set
 
-    /** The strand's color, from Meshtastic green when near to a pale blue when far. */
-    var tint = FAR
-        private set
-
     /** The pendulum's phase in radians and its period in seconds; a longer strand swings more slowly. */
     var phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
         private set
@@ -50,14 +46,13 @@ internal class Strand(node: Long) : DiscPoint() {
     private var settled = false
 
     /**
-     * Derives the bearing, length, color and period from the place [DiscLayout] just gave the strand, at [seconds] of
+     * Derives the bearing, length and period from the place [DiscLayout] just gave the strand, at [seconds] of
      * the visual's clock. A node joining farther out re-ranks the others and so changes their periods; the phase moves
      * with it so the pendulum carries on from where it was instead of jumping.
      */
     fun settle(seconds: Double) {
         bearing = atan2(x, -y)
         reach = ((1 - hypot(x, y)) / NEAREST_SPAN).coerceIn(0.0, 1.0)
-        tint = DisplayList.mix(FAR, NEAR, reach.toFloat())
         // A pendulum's period goes with the square root of its length.
         val next = SHORTEST_PERIOD * sqrt(1 + (LONGEST_RATIO - 1) * reach) * jitter
         if (settled && next != period) phase = (phase + 2 * PI * seconds * (1 / period - 1 / next)).mod(2 * PI)
@@ -87,8 +82,6 @@ internal class Strand(node: Long) : DiscPoint() {
         private const val NEAREST_SPAN = 0.88
         private const val PHASE_SALT = 31
         private const val PERIOD_SALT = 32
-        val NEAR = 0xFF67EA94.toInt()
-        val FAR = 0xFFB0BFF0.toInt()
     }
 }
 

@@ -73,11 +73,13 @@ internal class Dot(node: Long) {
  * it allocates nothing on a steady frame.
  */
 internal class TemplateEmitter(private val instance: TemplateInstance) {
+    private val colors = SceneColors()
     private val a = Placed()
     private val b = Placed()
 
     @Suppress("LongParameterList")
     fun emit(scene: SceneModel, light: SceneLight, cx: Float, cy: Float, unit: Float, dp: Float, out: DisplayList) {
+        colors.use(light)
         out.clear()
         out.top = light.backgroundTop
         out.bottom = light.backgroundBottom
@@ -93,7 +95,7 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
         for (o in scene.orbs) {
             if (scene.handover.draws(instance, o.node) && place(scene, o.node, cx, cy, unit, a)) {
                 val g = scene.glow(o).toFloat()
-                out.sprite(a, unit * DOT_RADIUS * (1 + g), WHITE, g * dim, crisp = false)
+                out.sprite(a, unit * DOT_RADIUS * (1 + g), colors.node(o.node), g * dim, crisp = false)
             }
         }
         out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS)
@@ -101,7 +103,7 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
             if (scene.handover.draws(instance, r.node) && place(scene, r.node, cx, cy, unit, a)) {
                 val t = scene.progress(r).toFloat()
                 val radius = unit * RING_REACH * scene.spread(r).toFloat()
-                out.ring(a, radius, dp, WHITE, (1 - t) * r.strength * dim, dashes = 0)
+                out.ring(a, radius, dp, colors.node(r.node), (1 - t) * r.strength * dim, dashes = 0)
             }
         }
         out.endGroup(ScenePasses.RIPPLES)
@@ -122,6 +124,5 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
         const val EDGE_ALPHA = 0.2
         const val DOT_RADIUS = 0.02f
         const val RING_REACH = 0.1f
-        const val WHITE = 0xFFFFFFFF.toInt()
     }
 }

@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
@@ -169,6 +170,106 @@ class ContourVisualTest {
     @Test
     fun `contour is a finished visual the picker offers`() {
         assertFalse(ContourVisual.experimental)
+    }
+
+    @Test
+    fun `node marks pulses rings and the anchor wear their nodes own colors while terrain lines stay terrain colored`() {
+        val bg = 0xFF0F1017.toInt()
+        val testLight = light.copy(backgroundTop = bg, anchor = 0xFF67EA94.toInt())
+        val anchorless = SceneModel(sr, ContourVisual)
+        anchorless.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(45.01, -93.0, 400), true, 0), 0)
+        anchorless.update(0)
+        val flat = DisplayList()
+        FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
+        val g = Group()
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            if (g.pass == ScenePasses.ANCHOR) {
+                val at = g.ringStart * DisplayList.RING_STRIDE
+                assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
+                assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
+                assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
+            }
+        }
+
+        val selfNode = 0x0A40C8F0L
+        val brightNode = 0x0AE06040L
+        val darkNode = 0x000010L
+        val s = SceneModel(sr, ContourVisual)
+        s.onEvent(MeshEvent.Self(selfNode, null, GeoPoint(45.0, -93.0, 300), 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(brightNode, null, GeoPoint(45.01, -93.0, 500), true, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(darkNode, null, GeoPoint(45.0, -92.99, 100), true, 0), 0)
+        s.update(0)
+        s.onEvent(MeshEvent.Route(listOf(brightNode, selfNode), 0), 0)
+        s.onEvent(MeshEvent.PacketHeard(brightNode, PacketKind.Text, 5f, -80, 0, false, 0), 0)
+        s.update(sr / 5L)
+        FlatScene().emit(s, testLight, 0.2, 640f, 360f, 2f, flat)
+
+        val bgRgb = rgbOf(bg)
+        val selfColor = nodeRgb(selfNode, bgRgb)
+        val brightColor = nodeRgb(brightNode, bgRgb)
+        val darkColor = nodeRgb(darkNode, bgRgb)
+
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            when (g.pass) {
+                ScenePasses.EDGES -> {
+                    assertTrue(g.segmentEnd > g.segmentStart)
+                    for (seg in g.segmentStart until g.segmentEnd) {
+                        val at = 2 * seg * DisplayList.LINE_STRIDE
+                        assertFalse(
+                            flat.lines[at + 3] > 0.8f && flat.lines[at + 4] < 0.45f,
+                            "contour lines keep terrain colors instead of node red",
+                        )
+                    }
+                }
+                ScenePasses.PULSES -> {
+                    assertEquals(1, g.segmentEnd - g.segmentStart)
+                    val at = 2 * g.segmentStart * DisplayList.LINE_STRIDE
+                    assertEquals(brightColor.r / 255f, flat.lines[at + 3], 1e-5f)
+                    assertEquals(brightColor.g / 255f, flat.lines[at + 4], 1e-5f)
+                    assertEquals(brightColor.b / 255f, flat.lines[at + 5], 1e-5f)
+                }
+                ScenePasses.CORES -> {
+                    assertEquals(2, g.ringEnd - g.ringStart)
+                    val markRgbs = (g.ringStart until g.ringEnd).map { ri ->
+                        val at = ri * DisplayList.RING_STRIDE
+                        Rgb((flat.rings[at + 5] * 255).toInt(), (flat.rings[at + 6] * 255).toInt(), (flat.rings[at + 7] * 255).toInt())
+                    }.toSet()
+                    assertEquals(setOf(brightColor, darkColor), markRgbs)
+                }
+                ScenePasses.RIPPLES -> {
+                    assertTrue(g.ringEnd > g.ringStart)
+                    for (ri in g.ringStart until g.ringEnd) {
+                        val at = ri * DisplayList.RING_STRIDE
+                        assertEquals(brightColor.r / 255f, flat.rings[at + 5], 1e-5f)
+                        assertEquals(brightColor.g / 255f, flat.rings[at + 6], 1e-5f)
+                        assertEquals(brightColor.b / 255f, flat.rings[at + 7], 1e-5f)
+                    }
+                }
+                ScenePasses.ANCHOR -> {
+                    assertEquals(1, g.ringEnd - g.ringStart)
+                    val at = g.ringStart * DisplayList.RING_STRIDE
+                    assertEquals(selfColor.r / 255f, flat.rings[at + 5], 1e-5f)
+                    assertEquals(selfColor.g / 255f, flat.rings[at + 6], 1e-5f)
+                    assertEquals(selfColor.b / 255f, flat.rings[at + 7], 1e-5f)
+                }
+            }
+        }
+
+        val spatial = DisplayList()
+        SpatialScene().emit(s, testLight, 0.2, spatial)
+        for (gi in 0 until spatial.groupCount) {
+            spatial.group(gi, g)
+            if (g.pass == ScenePasses.CORES) {
+                assertEquals(2, g.segmentEnd - g.segmentStart)
+                val stakeRgbs = (g.segmentStart until g.segmentEnd).map { seg ->
+                    val at = 2 * seg * DisplayList.LINE_STRIDE
+                    Rgb((spatial.lines[at + 3] * 255).toInt(), (spatial.lines[at + 4] * 255).toInt(), (spatial.lines[at + 5] * 255).toInt())
+                }.toSet()
+                assertEquals(setOf(brightColor, darkColor), stakeRgbs)
+            }
+        }
     }
 
     @Test

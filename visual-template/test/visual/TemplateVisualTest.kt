@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,6 +34,37 @@ class TemplateVisualTest {
     @Test
     fun `a new visual starts as a draft`() {
         assertTrue(TemplateVisual.experimental)
+    }
+
+    @Test
+    fun `each dot and ripple wears its nodes own color`() {
+        val bg = 0xFF0F1017.toInt()
+        val testLight = light.copy(backgroundTop = bg)
+        val brightNode = 0x0A40C8F0L
+        val darkNode = 0x000010L
+        val s = SceneModel(1000, TemplateVisual)
+        s.onEvent(MeshEvent.NodeSeen(brightNode, null, GeoPoint(0.01, 0.0), true, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(darkNode, null, GeoPoint(0.02, 0.0), true, 0), 0)
+        s.update(0)
+        s.onEvent(MeshEvent.PacketHeard(brightNode, PacketKind.Text, 5f, -80, 0, false, 0), 0)
+        s.update(200)
+        val flat = DisplayList()
+        FlatScene().emit(s, testLight, 0.2, 640f, 360f, 2f, flat)
+
+        val bgRgb = rgbOf(bg)
+        val brightColor = nodeRgb(brightNode, bgRgb)
+        val darkColor = nodeRgb(darkNode, bgRgb)
+        assertEquals(2, flat.spriteCount)
+        val spriteRgbs = (0 until flat.spriteCount).map { si ->
+            val at = si * DisplayList.SPRITE_STRIDE
+            Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
+        }.toSet()
+        assertEquals(setOf(brightColor, darkColor), spriteRgbs)
+        assertTrue(flat.ringCount >= 1)
+        val rAt = 0
+        assertEquals(brightColor.r / 255f, flat.rings[rAt + 5], 1e-5f)
+        assertEquals(brightColor.g / 255f, flat.rings[rAt + 6], 1e-5f)
+        assertEquals(brightColor.b / 255f, flat.rings[rAt + 7], 1e-5f)
     }
 
     @Test

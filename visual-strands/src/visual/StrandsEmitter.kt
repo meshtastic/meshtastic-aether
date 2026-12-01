@@ -10,10 +10,12 @@ import kotlin.math.sin
  * [instance], so a switch hands each node over at its own moment, and allocates nothing on a steady frame.
  */
 internal class StrandsEmitter(private val instance: StrandsInstance) {
+    private val colors = SceneColors()
     private val top = Placed()
     private val bead = Placed()
 
     fun emit(scene: SceneModel, light: SceneLight, loom: Loom, out: DisplayList) {
+        colors.use(light)
         out.clear()
         out.top = light.backgroundTop
         out.bottom = light.backgroundBottom
@@ -32,7 +34,7 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
             val strand = drawn(scene, o.node) ?: continue
             loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
             val g = scene.glow(o).toFloat()
-            out.line(top, bead, strand.tint, (STRAND_REST + STRAND_GLOW * g) * dim, width)
+            out.line(top, bead, colors.node(o.node), (STRAND_REST + STRAND_GLOW * g) * dim, width)
         }
         out.endGroup(ScenePasses.EDGES)
     }
@@ -43,7 +45,8 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
             loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
             val g = scene.glow(o).toFloat()
             val radius = maxOf(loom.minBead, loom.unit * (BEAD_RADIUS + BEAD_GROWTH * g))
-            out.sprite(bead, radius, strand.tint, ((BEAD_REST + (1 - BEAD_REST) * g) * dim).coerceAtMost(1f), true)
+            val alpha = ((BEAD_REST + (1 - BEAD_REST) * g) * dim).coerceAtMost(1f)
+            out.sprite(bead, radius, colors.node(o.node), alpha, crisp = true)
         }
         out.endGroup(ScenePasses.CORES)
     }
@@ -51,7 +54,8 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
     private fun anchor(scene: SceneModel, light: SceneLight, loom: Loom, dim: Float, out: DisplayList) {
         if (scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) {
             loom.anchor(bead)
-            out.ring(bead, loom.unit * ANCHOR_RADIUS, loom.dp, light.anchor, ANCHOR_ALPHA * dim, dashes = 0)
+            val color = colors.anchor(scene, light)
+            out.ring(bead, loom.unit * ANCHOR_RADIUS, loom.dp, color, ANCHOR_ALPHA * dim, dashes = 0)
         }
         out.endGroup(ScenePasses.ANCHOR)
     }
@@ -65,7 +69,7 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
             if (strand == null) continue
             loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
             val radius = loom.unit * (RING_START + RING_GROWTH * scene.spread(r).toFloat())
-            out.ring(bead, radius, loom.dp, strand.tint, alpha, dashes = 0)
+            out.ring(bead, radius, loom.dp, colors.node(r.node), alpha, dashes = 0)
         }
         out.endGroup(ScenePasses.RIPPLES)
     }
