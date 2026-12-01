@@ -16,8 +16,8 @@ import org.meshtastic.aether.music.Harmony
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicStatus
-import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NodeFade
+import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
@@ -176,7 +176,11 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
         // Demo mode holds the melody twice as long, so a short demo script keeps a full one.
         val loopsPerFade = if (pinFormFull) 2 else 1
         if (barIndex > 0 && barIndex % (loopBars * loopsPerFade) == 0) {
-            cast.melody.decayLoop(fadeEvery(loopBars))
+            // Each fade is the genre's own, slower on a quiet mesh (NodeFade).
+            val loopSeconds = loopBars * HousePatterns.STEPS_PER_BAR * checkNotNull(grid).stepFrames / sampleRate
+            val floor = HouseMelody.ENERGY_FLOOR
+            val decay = NodeFade.decay(HouseMelody.LOOP_DECAY, floor, loopSeconds, mood.packetsPerMinute)
+            cast.melody.decayLoop(decay)
         }
         val changes = barIndex > 0 && barIndex % HousePatterns.BARS_PER_CHORD == 0
         if (changes) {
@@ -186,17 +190,6 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
         }
         return barIndex == 0 || changes
     }
-
-    /**
-     * The melody's decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh.
-     * Demo mode applies it half as often, so it holds parts twice as long on any mesh.
-     */
-    private fun fadeEvery(bars: Int): Float = NodeFade.decay(
-        HouseMelody.LOOP_DECAY,
-        HouseMelody.ENERGY_FLOOR,
-        bars * HousePatterns.STEPS_PER_BAR * checkNotNull(grid).stepFrames / sampleRate,
-        mood.packetsPerMinute,
-    )
 
     private fun stepAt(at: Long, total: Long, g: StepGrid, day: DayState) = HouseStep(
         at = at,

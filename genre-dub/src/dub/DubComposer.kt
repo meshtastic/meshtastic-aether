@@ -17,8 +17,8 @@ import org.meshtastic.aether.music.Harmony
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.MusicComposer
 import org.meshtastic.aether.music.MusicStatus
-import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NodeFade
+import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
@@ -197,7 +197,10 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
         if (barIndex % DubPatterns.BARS_PER_PHRASE == 0) bpm = DubPatterns.targetBpm(snapshot)
         // Demo mode holds the loops twice as long, so a short demo script keeps a full groove.
         val barsPerFade = if (pinFormFull) 2 else 1
-        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.loops.decayBar(fadeEvery(1))
+        // Each fade is the genre's own, slower on a quiet mesh (NodeFade).
+        val barSeconds = DubPatterns.STEPS_PER_BAR * checkNotNull(grid).stepFrames / sampleRate
+        val decay = NodeFade.decay(NodeLoops.BAR_DECAY, NodeLoops.ENERGY_FLOOR, barSeconds, mood.packetsPerMinute)
+        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.loops.decayBar(decay)
         val changes = barIndex > 0 && barIndex % DubPatterns.BARS_PER_CHORD == 0
         if (changes) {
             keySemitones = day.rootSemitones
@@ -206,17 +209,6 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
         }
         return barIndex == 0 || changes
     }
-
-    /**
-     * The loops' decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh.
-     * Demo mode applies it half as often, so it holds parts twice as long on any mesh.
-     */
-    private fun fadeEvery(bars: Int): Float = NodeFade.decay(
-        NodeLoops.BAR_DECAY,
-        NodeLoops.ENERGY_FLOOR,
-        bars * DubPatterns.STEPS_PER_BAR * checkNotNull(grid).stepFrames / sampleRate,
-        mood.packetsPerMinute,
-    )
 
     private fun stepAt(at: Long, g: StepGrid, day: DayState) =
         DubStep(at, stepIndex, barIndex, g.stepFrames, keyHz, chord, day.brightness, g)
