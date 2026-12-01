@@ -176,7 +176,7 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
         // Demo mode holds the melody twice as long, so a short demo script keeps a full one.
         val loopsPerFade = if (pinFormFull) 2 else 1
         if (barIndex > 0 && barIndex % (loopBars * loopsPerFade) == 0) {
-            cast.melody.decayLoop(fadeEvery(loopBars * loopsPerFade))
+            cast.melody.decayLoop(fadeEvery(loopBars))
         }
         val changes = barIndex > 0 && barIndex % HousePatterns.BARS_PER_CHORD == 0
         if (changes) {
@@ -187,7 +187,10 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
         return barIndex == 0 || changes
     }
 
-    /** The melody's decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh. */
+    /**
+     * The melody's decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh.
+     * Demo mode applies it half as often, so it holds parts twice as long on any mesh.
+     */
     private fun fadeEvery(bars: Int): Float = NodeFade.decay(
         HouseMelody.LOOP_DECAY,
         HouseMelody.ENERGY_FLOOR,

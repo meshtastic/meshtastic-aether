@@ -179,7 +179,7 @@ class LofiComposer(seed: Long, private val sampleRate: Int, private val pinFormF
         val loopBars = LofiPatterns.CHOP_STEPS / LofiPatterns.STEPS_PER_BAR
         val loopsPerFade = if (pinFormFull) 2 else 1
         if (barIndex > 0 && barIndex % (loopBars * loopsPerFade) == 0) {
-            cast.chops.decayLoop(fadeEvery(loopBars * loopsPerFade))
+            cast.chops.decayLoop(fadeEvery(loopBars))
         }
         val changes = barIndex > 0 && barIndex % LofiPatterns.BARS_PER_CHORD == 0
         if (changes) {
@@ -190,7 +190,10 @@ class LofiComposer(seed: Long, private val sampleRate: Int, private val pinFormF
         return barIndex == 0 || changes
     }
 
-    /** The chops' decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh. */
+    /**
+     * The chops' decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh.
+     * Demo mode applies it half as often, so it holds parts twice as long on any mesh.
+     */
     private fun fadeEvery(bars: Int): Float = NodeFade.decay(
         LofiChops.LOOP_DECAY,
         LofiChops.ENERGY_FLOOR,

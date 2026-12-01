@@ -197,7 +197,7 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
         if (barIndex % DubPatterns.BARS_PER_PHRASE == 0) bpm = DubPatterns.targetBpm(snapshot)
         // Demo mode holds the loops twice as long, so a short demo script keeps a full groove.
         val barsPerFade = if (pinFormFull) 2 else 1
-        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.loops.decayBar(fadeEvery(barsPerFade))
+        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.loops.decayBar(fadeEvery(1))
         val changes = barIndex > 0 && barIndex % DubPatterns.BARS_PER_CHORD == 0
         if (changes) {
             keySemitones = day.rootSemitones
@@ -207,7 +207,10 @@ class DubComposer(seed: Long, private val sampleRate: Int, private val pinFormFu
         return barIndex == 0 || changes
     }
 
-    /** The loops' decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh. */
+    /**
+     * The loops' decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh.
+     * Demo mode applies it half as often, so it holds parts twice as long on any mesh.
+     */
     private fun fadeEvery(bars: Int): Float = NodeFade.decay(
         NodeLoops.BAR_DECAY,
         NodeLoops.ENERGY_FLOOR,

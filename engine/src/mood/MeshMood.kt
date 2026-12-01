@@ -5,6 +5,7 @@ import org.meshtastic.aether.mesh.MAX_HOP_LIMIT
 import org.meshtastic.aether.mesh.MeshEvent
 import kotlin.math.exp
 import kotlin.math.ln
+import kotlin.math.max
 
 /**
  * The mood signals at one instant. Each signal is 0..1 with a confidence 0..1; a signal with no data holds its neutral
@@ -129,8 +130,17 @@ class MeshMood {
     /** Packets per second over about 2 s: what ornament thinning reacts to. */
     val fastRate: Double get() = fast.value
 
-    /** Packets per minute over about 5 minutes, unnormalized: how long the mesh's gaps between packets are. */
-    val packetsPerMinute: Double get() = rate.value * SECONDS_PER_MINUTE
+    /**
+     * Packets per minute over about 5 minutes, unnormalized: how long the mesh's gaps between packets are. The average
+     * starts at zero, so for its first minutes it is scaled up by how far it has filled, counting at least
+     * [RATE_MIN_FILL_SECONDS] so that a single early packet still reads as a quiet mesh.
+     */
+    val packetsPerMinute: Double
+        get() {
+            if (packets == 0L) return 0.0
+            val elapsed = max(RATE_MIN_FILL_SECONDS, (clock - firstPacketMs) / MS_PER_SECOND)
+            return rate.value / (1.0 - exp(-elapsed / ACTIVITY_TAU)) * SECONDS_PER_MINUTE
+        }
 
     /** Distinct nodes heard within the last [windowMs] before the clock. */
     fun activeNodes(windowMs: Long): Int {
@@ -367,6 +377,9 @@ class MeshMood {
 
     private companion object {
         const val ACTIVITY_TAU = 300.0
+
+        /** The least time [packetsPerMinute] counts its average as filling over. */
+        const val RATE_MIN_FILL_SECONDS = 60.0
         const val FAST_TAU = 2.0
         const val SLOW_TAU = 60.0
         const val REACH_TAU = 900.0

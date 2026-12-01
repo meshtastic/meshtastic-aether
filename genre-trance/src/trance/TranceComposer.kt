@@ -191,7 +191,7 @@ class TranceComposer(seed: Long, private val sampleRate: Int, private val pinFor
     private fun beginBar(day: DayState): Boolean {
         // Demo mode holds the arp twice as long, so a short demo script keeps a full one.
         val barsPerFade = if (pinFormFull) 2 else 1
-        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.arp.decayBar(fadeEvery(barsPerFade))
+        if (barIndex > 0 && barIndex % barsPerFade == 0) cast.arp.decayBar(fadeEvery(1))
         if (barInPhrase == TrancePatterns.BARS_PER_PHRASE - 1) nextDrive = wantsDrive
         if (barInPhrase == 0) {
             bpm = TrancePatterns.targetBpm(snapshot)
@@ -210,7 +210,10 @@ class TranceComposer(seed: Long, private val sampleRate: Int, private val pinFor
     private val wantsDrive: Boolean
         get() = pinFormFull || cast.arp.size >= if (drive) 1 else TrancePatterns.DRIVE_MIN_STEPS
 
-    /** The arp's decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh. */
+    /**
+     * The arp's decay for a fade every [bars] bars at the current tempo, slower on a quiet mesh.
+     * Demo mode applies it half as often, so it holds parts twice as long on any mesh.
+     */
     private fun fadeEvery(bars: Int): Float = NodeFade.decay(
         TranceArp.BAR_DECAY,
         TranceArp.ENERGY_FLOOR,

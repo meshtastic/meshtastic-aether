@@ -651,4 +651,18 @@ class MeshMoodTest {
         assertTrue(sim.run(60, 6.0).friction < 0.01)
         assertEquals(0.0, calm.friction)
     }
+
+    @Test
+    fun `the packet rate reads close to the mesh's pace from its first minute`() {
+        val busy = Sim()
+        busy.run(minutes = 1, perMinute = 20.0)
+        assertTrue(busy.mood.packetsPerMinute in 15.0..25.0, "busy after a minute: ${busy.mood.packetsPerMinute}")
+        busy.run(minutes = 30, perMinute = 20.0)
+        assertTrue(busy.mood.packetsPerMinute in 18.0..22.0, "busy settled: ${busy.mood.packetsPerMinute}")
+        val lone = MeshMood()
+        lone.onEvent(packet(1L, 0L))
+        lone.advance(10_000L)
+        assertTrue(lone.packetsPerMinute < 2.0, "one packet reads quiet: ${lone.packetsPerMinute}")
+        assertEquals(0.0, MeshMood().packetsPerMinute)
+    }
 }
