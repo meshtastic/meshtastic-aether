@@ -9,6 +9,7 @@ import org.meshtastic.aether.visual.DisplayList
 import org.meshtastic.aether.visual.FlatScene
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.aether.visual.SpatialScene
+import org.meshtastic.aether.visual.StrandsVisual
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -56,9 +57,10 @@ class VisualsTest {
     }
 
     @Test
-    fun `the picker offers ambient and constellation and keeps constellation as a pin`() {
-        assertEquals(listOf("ambient", "constellation"), Visuals.listed.map { it.id })
+    fun `the picker offers ambient constellation and strands and keeps each as a pin`() {
+        assertEquals(listOf("ambient", "constellation", "strands"), Visuals.listed.map { it.id })
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
+        assertSame(StrandsVisual, Visuals.pinned("strands"))
     }
 
     @Test
