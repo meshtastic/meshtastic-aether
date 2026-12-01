@@ -1,6 +1,6 @@
 # Melodic House
 
-*A warm, steady groove under a looping melody.* Experimental: snapshot and local builds list it, releases don't.
+*A warm, steady groove under a looping melody.*
 
 <audio controls preload="none" src="media/house.mp3"><a href="media/house.mp3">Listen to the Melodic House sample</a></audio>
 

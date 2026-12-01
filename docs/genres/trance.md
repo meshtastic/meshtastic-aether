@@ -1,6 +1,6 @@
 # Trance
 
-*A four-on-the-floor drive, a rising arpeggio and breakdowns.* Experimental: snapshot and local builds list it, releases don't.
+*A four-on-the-floor drive, a rising arpeggio and breakdowns.*
 
 <audio controls preload="none" src="media/trance.mp3"><a href="media/trance.mp3">Listen to the Trance sample</a></audio>
 
