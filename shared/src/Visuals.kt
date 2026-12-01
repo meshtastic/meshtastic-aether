@@ -5,6 +5,7 @@ import org.meshtastic.aether.visual.AmbientVisual
 import org.meshtastic.aether.visual.ConstellationVisual
 import org.meshtastic.aether.visual.ContourVisual
 import org.meshtastic.aether.visual.SceneVisual
+import org.meshtastic.aether.visual.StrandsVisual
 
 /**
  * All built-in visuals registered with Aether, in display order, as [Genres] holds the music genres.
@@ -13,7 +14,7 @@ import org.meshtastic.aether.visual.SceneVisual
 object Visuals {
     val default: SceneVisual = AmbientVisual
 
-    val all: List<SceneVisual> = listOf(AmbientVisual, ConstellationVisual, ContourVisual)
+    val all: List<SceneVisual> = listOf(AmbientVisual, ConstellationVisual, ContourVisual, StrandsVisual)
 
     /** The visuals the picker offers: every one but the drafts, which only `--visual` and the tools reach. */
     val listed: List<SceneVisual> get() = all.filterNot { it.experimental }
