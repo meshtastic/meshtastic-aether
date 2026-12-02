@@ -144,6 +144,26 @@ class NodeBudgetTest {
         assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
     }
 
+    @Test
+    fun `slipping frames with more orbs than allowance still shrink allowance`() {
+        run(20, orbs = { budget.nodes })
+        budget.restart()
+        val grown = budget.nodes
+        run(6, orbs = { grown + 500 }, slowEvery = 4)
+        assertEquals((grown * 0.9).toInt(), budget.nodes)
+    }
+
+    @Test
+    fun `restart clears a prior slow window`() {
+        run(20, orbs = { budget.nodes })
+        budget.restart()
+        val grown = budget.nodes
+        run(3, orbs = { grown }, slowEvery = 4)
+        budget.restart()
+        run(3, orbs = { grown }, slowEvery = 4)
+        assertEquals(grown, budget.nodes, "restarting prevented the second slow window from shrinking allowance")
+    }
+
     private companion object {
         const val FRAME = 16_666_667L
         const val FAST = 8_333_333L

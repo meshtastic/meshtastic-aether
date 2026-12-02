@@ -1,9 +1,13 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.mood.RotationTargets
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -25,8 +29,8 @@ object StrandsVisual : SceneVisual {
 }
 
 /**
- * One node's strand: its place in the disc ([DiscPoint]), from which its bearing and length follow, and its own sway.
- * Kept in the node's [Orb.visualState] under [StrandsVisual].
+ * One node's strand: its place in the disc ([DiscPoint]), smoothed bearing and reach, per-node styling, and its
+ * pendulum sway with transient packet kicks. Kept in the node's [Orb.visualState] under [StrandsVisual].
  */
 internal class Strand(node: Long) : DiscPoint() {
     /** Radians clockwise from north, -PI..PI, as the node stands from our own node. */
@@ -37,6 +41,14 @@ internal class Strand(node: Long) : DiscPoint() {
     var reach = 0.0
         private set
 
+    /** Smoothed bearing (-PI..PI) and reach (0..1) eased on MQTT churn so strands glide rather than snap. */
+    var shownBearing = 0.0
+        private set
+    var shownReach = 0.0
+        private set
+
+    val style = NodeStyle()
+
     /** The pendulum's phase in radians and its period in seconds; a longer strand swings more slowly. */
     var phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
         private set
@@ -44,6 +56,11 @@ internal class Strand(node: Long) : DiscPoint() {
     var period = SHORTEST_PERIOD
         private set
     private var settled = false
+
+    // Damped harmonic impulse from packets heard: position in radians, velocity in rad/s.
+    private var kPos = 0.0
+    private var kVel = 0.0
+    private var kickSign = if (SceneModel.unit(Rng.mix(node + SIGN_SALT)) >= 0.5) 1.0 else -1.0
 
     /**
      * Derives the bearing, length and period from the place [DiscLayout] just gave the strand, at [seconds] of
@@ -55,15 +72,66 @@ internal class Strand(node: Long) : DiscPoint() {
         reach = ((1 - hypot(x, y)) / NEAREST_SPAN).coerceIn(0.0, 1.0)
         // A pendulum's period goes with the square root of its length.
         val next = SHORTEST_PERIOD * sqrt(1 + (LONGEST_RATIO - 1) * reach) * jitter
-        if (settled && next != period) phase = (phase + 2 * PI * seconds * (1 / period - 1 / next)).mod(2 * PI)
+        if (settled) {
+            if (next != period) phase = (phase + 2 * PI * seconds * (1 / period - 1 / next)).mod(2 * PI)
+        } else {
+            shownBearing = bearing
+            shownReach = reach
+        }
         period = next
         settled = true
+    }
+
+    /** Gives the strand a gentle velocity kick on packet arrival, producing a smooth damped swing without jumping. */
+    fun kick(strength: Float) {
+        val impulse = strength.toDouble().coerceIn(0.0, 1.0) * KICK_IMPULSE * kickSign
+        kickSign = -kickSign
+        val omega = 2 * PI / period
+        kVel = (kVel + impulse * omega).coerceIn(-MAX_KICK * omega, MAX_KICK * omega)
+    }
+
+    /** Glides bearing/reach, steps per-node styling and integrates the damped harmonic kick over [dtSeconds]. */
+    fun step(o: Orb, dtSeconds: Double, glide: Double) {
+        ease(glide)
+        if (glide > 0.0) {
+            var delta = (bearing - shownBearing).mod(2 * PI)
+            if (delta > PI) delta -= 2 * PI
+            shownBearing += delta * glide
+            if (shownBearing > PI) shownBearing -= 2 * PI
+            if (shownBearing < -PI) shownBearing += 2 * PI
+            shownReach += (reach - shownReach) * glide
+        }
+        style.step(o, dtSeconds)
+        if (dtSeconds > 0.0 && (kPos != 0.0 || kVel != 0.0)) {
+            val omega = 2 * PI / period
+            val decay = exp(-dtSeconds / KICK_TAU_SECONDS)
+            val c = cos(omega * dtSeconds)
+            val s = sin(omega * dtSeconds)
+            val x0 = kPos
+            val v0 = kVel / omega
+            kPos = ((x0 * c + v0 * s) * decay).coerceIn(-MAX_KICK, MAX_KICK)
+            kVel = (-x0 * s + v0 * c) * omega * decay
+            if (abs(kPos) < KICK_EPSILON && abs(kVel) < KICK_EPSILON) {
+                kPos = 0.0
+                kVel = 0.0
+            }
+        }
     }
 
     /** The strand's swing from hanging straight down at [seconds] of the visual's clock, in radians. */
     fun swing(seconds: Double): Double =
         SWING * sin(2 * PI * seconds / period + phase) +
             BREEZE * sin(2 * PI * seconds / BREEZE_PERIOD - bearing)
+
+    /** The strand's live swing paced by the mood's [breezePhase], [gravity] and [wobble], plus any packet kick. */
+    fun swing(seconds: Double, breezePhase: Double, gravity: Double, wobble: Double): Double {
+        val swingAmp = SWING * (GRAVITY_SWING_BASE - GRAVITY_SWING_SPAN * gravity)
+        val wobbleFactor = WOBBLE_BREEZE_BASE + WOBBLE_BREEZE_SPAN * wobble / RotationTargets.NEUTRAL_WOBBLE_DEGREES
+        val breezeAmp = (BREEZE * wobbleFactor).coerceAtMost(MAX_BREEZE)
+        val total = swingAmp * sin(2 * PI * seconds / period + phase) +
+            breezeAmp * sin(breezePhase - shownBearing) + kPos
+        return total.coerceIn(-MAX_TOTAL_SWING, MAX_TOTAL_SWING)
+    }
 
     companion object {
         /** A strand swings up to this far either side of straight down, about 3 degrees... */
@@ -82,18 +150,37 @@ internal class Strand(node: Long) : DiscPoint() {
         private const val NEAREST_SPAN = 0.88
         private const val PHASE_SALT = 31
         private const val PERIOD_SALT = 32
+        private const val SIGN_SALT = 33
+
+        private const val KICK_IMPULSE = 0.012
+        private const val KICK_TAU_SECONDS = 4.5
+        private const val MAX_KICK = 0.014
+        private const val KICK_EPSILON = 1e-5
+        private const val GRAVITY_SWING_BASE = 1.15
+        private const val GRAVITY_SWING_SPAN = 0.30
+        private const val WOBBLE_BREEZE_BASE = 0.65
+        private const val WOBBLE_BREEZE_SPAN = 0.35
+        private const val MAX_BREEZE = 0.050
+        private const val MAX_TOTAL_SWING = 0.104
     }
 }
 
-/** One scene's strands: where each hangs, and the visual's own clock the sway and the arc's breath run on. */
+/** One scene's strands: where each hangs, the atmosphere and continuous clocks its sway and arc breath run on. */
 internal class StrandsInstance : VisualInstance {
-    /** Seconds of the visual's own clock, slowed under reduced motion. */
-    var seconds = 0.0
+    val atmosphere = VisualAtmosphere()
+
+    /** Seconds of the visual's own breath clock, slowed under reduced motion. */
+    val seconds: Double get() = atmosphere.breath.seconds
+
+    /** Continuous phase 0..2 pi of the compass breeze, paced and steered by the mood. */
+    var breezePhase = 0.0
         private set
 
-    override fun onTexture(texture: Texture) = Unit
+    override fun onTexture(texture: Texture) = atmosphere.onTexture(texture)
 
-    override fun onPacket(scene: SceneModel, node: Long, strength: Float) = Unit
+    override fun onPacket(scene: SceneModel, node: Long, strength: Float) {
+        (scene.orb(node)?.visualState(StrandsVisual) as? Strand)?.kick(strength)
+    }
 
     override fun onLayout(scene: SceneModel) {
         DiscLayout.place(scene, StrandsVisual) { Strand(it.node) }
@@ -102,7 +189,16 @@ internal class StrandsInstance : VisualInstance {
 
     /** Under reduced motion the strands sway at [turnScale] of their pace. */
     override fun step(scene: SceneModel, dtSeconds: Double) {
-        seconds += dtSeconds * scene.turnScale
+        atmosphere.step(scene, dtSeconds)
+        if (dtSeconds > 0.0) {
+            breezePhase = (
+                breezePhase +
+                    2 * PI * dtSeconds * scene.turnScale * atmosphere.direction /
+                    (Strand.BREEZE_PERIOD * atmosphere.drift.scale)
+                ).mod(2 * PI)
+        }
+        val glide = DiscLayout.glideFactor(dtSeconds)
+        for (o in scene.orbs) (o.visualState(StrandsVisual) as? Strand)?.step(o, dtSeconds, glide)
     }
 
     override fun flatView(): FlatView {

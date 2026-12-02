@@ -72,7 +72,9 @@ class Orb(val node: Long, var name: String?, position: GeoPoint?) {
     /** Keeps [state] as [visual]'s own for this node. */
     fun setVisualState(visual: SceneVisual, state: Any?) {
         when {
-            ownerA === visual || ownerA == null -> {
+            ownerA === visual -> stateA = state
+            ownerB === visual -> stateB = state
+            ownerA == null -> {
                 ownerA = visual
                 stateA = state
             }
@@ -212,7 +214,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
      * of the display the loop draws on, or 0 when unknown; the flat scene draws on the window's ([DisplayRefresh]).
      */
     fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT, refreshHz: Float = DisplayRefresh.hz) =
-        frameTiming.record(nowNanos, loop, orbs.size, refreshHz)
+        frameTiming.record(nowNanos, loop, orbs.size, refreshHz, switching = handover.leaving != null)
 
     private val roster = OrbRoster()
 
@@ -259,6 +261,10 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
      * slowly.
      */
     var linked: Boolean = true
+
+    /** 1.0 fully colored, easing toward an unlinked floor while [linked] is false. */
+    var saturation: Double = 1.0
+        private set
 
     /**
      * Whether to keep motion down, from [ReducedMotion]; the engine sets it. Ripples then fade in place
@@ -356,6 +362,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         if (next === chosen) return
         handover.end()?.let { gone -> roster.orbs.forEach { it.forget(gone) } }
         handover.start(visual, chosen, seconds)
+        frameTiming.budget.restart()
         chosen = next
         visual = next.create()
         texture?.let(visual::onTexture)
@@ -396,6 +403,8 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
         hazeShare.decay(dtSeconds)
+        val satTarget = if (linked) 1.0 else UNLINKED_SATURATION
+        saturation += (satTarget - saturation) * (1.0 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
         visual.step(this, dtSeconds)
         leaving?.let {
             it.step(this, dtSeconds)
@@ -479,6 +488,9 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
 
         /** The least [nightDim] returns, from 00:00 to 05:00. */
         const val NIGHT_DIM_MIN = 0.65
+
+        private const val UNLINKED_SATURATION = 0.2
+        private const val SATURATION_TAU_SECONDS = 3.0
 
         private const val NOON_MINUTE = 12 * 60
         private const val MIN_ASPECT = 0.25

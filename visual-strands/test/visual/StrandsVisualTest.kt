@@ -3,6 +3,9 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
+import org.meshtastic.aether.mood.ParamValues
+import org.meshtastic.aether.music.Texture
+import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
 import kotlin.math.abs
@@ -351,5 +354,58 @@ class StrandsVisualTest {
         const val GOLDEN_DEG = 137.50776
         const val NORTH = 100L
         const val NEAR = 200L
+    }
+
+    @Test
+    fun `strands glide on relayout take smooth damped packet kicks and reverse breeze via mood without jumps`() {
+        val lit = light.copy(
+            backgroundTop = 0xFF0F1017.toInt(),
+            backgroundBottom = 0xFF141824.toInt(),
+            haze = 0xFF556688.toInt(),
+        )
+        val s = scene(5)
+        val inst = s.visual as StrandsInstance
+        val strand = strand(s, 5)
+        val beforeReach = strand.shownReach
+
+        // Re-ranking shrinks/grows target reach smoothly instead of snapping.
+        s.onEvent(MeshEvent.NodeSeen(99L, null, at(500.0, 45.0), true, 0), 0)
+        s.update(0)
+        assertTrue(strand.reach != beforeReach)
+        assertEquals(beforeReach, strand.shownReach, 1e-9)
+        s.update(sr.toLong())
+        assertTrue(abs(strand.reach - strand.shownReach) < abs(strand.reach - beforeReach))
+
+        // Packet triggers velocity kick with zero instant position jump and stays bounded under 6 degrees.
+        val swingBeforeKick = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        s.onEvent(
+            MeshEvent.PacketHeard(5L, PacketKind.Routing, 5f, -75, 0, viaMqtt = true, atMillis = 0, payloadBytes = 150, channel = 2),
+            sr.toLong() + 10,
+        )
+        s.onEvent(MeshEvent.PacketHeard(1L, PacketKind.Encrypted, 5f, -80, 0, false, 0), sr.toLong() + 10)
+        s.update(sr.toLong() + 100)
+        val swingAfterKick = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        assertTrue(abs(swingAfterKick - swingBeforeKick) < 0.015)
+
+        val flatNow = DisplayList()
+        FlatScene().emit(s, lit, 1.1, 800f, 480f, 2f, flatNow)
+        assertTrue(flatNow.haze != 0)
+        var sawDashed = false
+        for (ri in 0 until flatNow.ringCount) {
+            if (flatNow.rings[ri * DisplayList.RING_STRIDE + 9] > 0f) sawDashed = true
+        }
+        assertTrue(sawDashed, "routing ripple draws a dashed ring")
+
+        // Reverse direction and speed up breeze, plus texture and pad breath.
+        s.onTexture(Texture(440.0, 0.85f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.8f)))
+        s.onParams(ParamValues(rotationDirection = -1, driftPeriodScale = 0.5, wobbleDegrees = 6.0, gravity = 0.9))
+        for (sec in 2L..45L) s.update(sec * sr)
+        assertTrue(inst.atmosphere.direction < -0.5)
+        val totalSwing = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        assertTrue(abs(totalSwing) < 6 * PI / 180, "bounded swing $totalSwing")
+
+        val flat = DisplayList()
+        FlatScene().emit(s, lit, 45.0, 800f, 480f, 2f, flat)
+        assertTrue(flat.top != lit.backgroundTop)
     }
 }

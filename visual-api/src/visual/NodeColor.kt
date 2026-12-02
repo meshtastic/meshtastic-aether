@@ -19,6 +19,11 @@ private const val SRGB_GAMMA = 2.4
 /** The flare WCAG adds to both luminances of a contrast ratio. */
 private const val CONTRAST_FLARE = 0.05
 
+private val SRGB_LINEAR = DoubleArray(CHANNEL_MAX + 1) { channel ->
+    val c = channel.toDouble() / CHANNEL_MAX
+    if (c <= SRGB_LINEAR_KNEE) c / SRGB_LINEAR_SLOPE else ((c + SRGB_OFFSET) / SRGB_SCALE).pow(SRGB_GAMMA)
+}
+
 data class Rgb(val r: Int, val g: Int, val b: Int) {
     /** WCAG relative luminance 0..1. */
     val relativeLuminance: Double
@@ -31,10 +36,7 @@ data class Rgb(val r: Int, val g: Int, val b: Int) {
     private fun mixUp(channel: Int, amount: Double) =
         (channel + amount * (CHANNEL_MAX - channel)).roundToInt().coerceIn(0, CHANNEL_MAX)
 
-    private fun linear(channel: Int): Double {
-        val c = channel.toDouble() / CHANNEL_MAX
-        return if (c <= SRGB_LINEAR_KNEE) c / SRGB_LINEAR_SLOPE else ((c + SRGB_OFFSET) / SRGB_SCALE).pow(SRGB_GAMMA)
-    }
+    private fun linear(channel: Int): Double = SRGB_LINEAR[channel.coerceIn(0, CHANNEL_MAX)]
 }
 
 /** Hue 0..360, saturation and lightness 0..1. */

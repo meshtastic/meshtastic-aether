@@ -56,10 +56,14 @@ class DisplayList {
         lineVertexCount = 0
         ringCount = 0
         groupCount = 0
+        top = BLACK
+        bottom = BLACK
+        sway = 0f
         haze = 0
         hazeX = 0f
         hazeY = 0f
         hazeRadius = 0f
+        keepBlack = false
     }
 
     fun sprite(at: Placed, radius: Float, argb: Int, alpha: Float, crisp: Boolean) =

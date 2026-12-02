@@ -42,7 +42,7 @@ internal class TemplateInstance : VisualInstance {
     override fun flatView(): FlatView {
         val emitter = TemplateEmitter(this)
         return FlatView { scene, light, _, width, height, dp, out ->
-            emitter.emit(scene, light, width / 2, height / 2, minOf(width, height) / 2 * FILL, dp, out)
+            emitter.emit(scene, light, width / 2, height / 2, minOf(width, height) / 2 * FILL, dp, false, out)
         }
     }
 
@@ -50,7 +50,7 @@ internal class TemplateInstance : VisualInstance {
     override fun spatialView(): SpatialView {
         val emitter = TemplateEmitter(this)
         return SpatialView { scene, light, _, out ->
-            emitter.emit(scene, light, 0f, 0f, SpatialLayout.SIZE_METERS.toFloat(), METERS_PER_DP, out)
+            emitter.emit(scene, light, 0f, 0f, SpatialLayout.SIZE_METERS.toFloat(), METERS_PER_DP, true, out)
         }
     }
 
@@ -78,32 +78,43 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
     private val b = Placed()
 
     @Suppress("LongParameterList")
-    fun emit(scene: SceneModel, light: SceneLight, cx: Float, cy: Float, unit: Float, dp: Float, out: DisplayList) {
+    fun emit(
+        scene: SceneModel,
+        light: SceneLight,
+        cx: Float,
+        cy: Float,
+        unit: Float,
+        dp: Float,
+        spatial: Boolean,
+        out: DisplayList,
+    ) {
         colors.use(light)
         out.clear()
-        out.top = light.backgroundTop
-        out.bottom = light.backgroundBottom
-        out.keepBlack = light.keepBlack
         val dim = light.dim(scene.minuteOfDay).toFloat()
+        val sat = scene.saturation
+        out.top = DisplayList.mix(DisplayList.BLACK, light.backgroundTop, dim)
+        out.bottom = DisplayList.mix(DisplayList.BLACK, light.backgroundBottom, dim)
+        out.keepBlack = light.keepBlack
+        val edgeColor = desaturate(light.edge, sat)
         for (e in scene.edges) {
             val drawn = scene.handover.draws(instance, e.a)
-            if (drawn && place(scene, e.a, cx, cy, unit, a) && place(scene, e.b, cx, cy, unit, b)) {
-                out.line(a, b, light.edge, (scene.edgeStrength(e) * EDGE_ALPHA).toFloat() * dim, dp)
+            if (drawn && place(scene, e.a, cx, cy, unit, spatial, a) && place(scene, e.b, cx, cy, unit, spatial, b)) {
+                out.line(a, b, edgeColor, (scene.edgeStrength(e) * EDGE_ALPHA).toFloat() * dim, dp)
             }
         }
         out.endGroup(ScenePasses.EDGES)
         for (o in scene.orbs) {
-            if (scene.handover.draws(instance, o.node) && place(scene, o.node, cx, cy, unit, a)) {
+            if (scene.handover.draws(instance, o.node) && place(scene, o.node, cx, cy, unit, spatial, a)) {
                 val g = scene.glow(o).toFloat()
-                out.sprite(a, unit * DOT_RADIUS * (1 + g), colors.node(o.node), g * dim, crisp = false)
+                out.sprite(a, unit * DOT_RADIUS * (1 + g), desaturate(colors.node(o.node), sat), g * dim, false)
             }
         }
-        out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS)
+        out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS, lowResSoft = true)
         for (r in scene.ripples) {
-            if (scene.handover.draws(instance, r.node) && place(scene, r.node, cx, cy, unit, a)) {
+            if (scene.handover.draws(instance, r.node) && place(scene, r.node, cx, cy, unit, spatial, a)) {
                 val t = scene.progress(r).toFloat()
                 val radius = unit * RING_REACH * scene.spread(r).toFloat()
-                out.ring(a, radius, dp, colors.node(r.node), (1 - t) * r.strength * dim, dashes = 0)
+                out.ring(a, radius, dp, desaturate(colors.node(r.node), sat), (1 - t) * r.strength * dim, dashes = 0)
             }
         }
         out.endGroup(ScenePasses.RIPPLES)
@@ -111,12 +122,26 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
 
     /** Places [node]'s dot into [out] (our own node at the centre); false while it has none. */
     @Suppress("LongParameterList")
-    private fun place(scene: SceneModel, node: Long, cx: Float, cy: Float, unit: Float, out: Placed): Boolean {
+    private fun place(
+        scene: SceneModel,
+        node: Long,
+        cx: Float,
+        cy: Float,
+        unit: Float,
+        spatial: Boolean,
+        out: Placed,
+    ): Boolean {
         val dot = if (node == scene.anchor?.node) null else scene.orb(node)?.visualState(TemplateVisual) as? Dot
         val known = dot != null || node == scene.anchor?.node
-        out.x = cx + (dot?.x ?: 0.0) * unit
-        out.y = cy + (dot?.y ?: 0.0) * unit
-        out.z = 0.0
+        if (spatial) {
+            out.x = (dot?.x ?: 0.0) * unit
+            out.y = if (dot == null) 0.0 else SpatialLayout.EYE_METERS
+            out.z = (dot?.y ?: 0.0) * unit
+        } else {
+            out.x = cx + (dot?.x ?: 0.0) * unit
+            out.y = cy + (dot?.y ?: 0.0) * unit
+            out.z = 0.0
+        }
         return known
     }
 

@@ -156,4 +156,14 @@ class ProjectionTest {
         assertEquals(-1.0, CloudMotion.depthT(-50.0), eps)
         assertTrue(abs(CloudMotion.depthT(0.0)) < eps)
     }
+
+    @Test
+    fun `sorting two thousand reversed depths orders them back to front as a permutation`() {
+        val n = 2000
+        val depth = DoubleArray(n) { it.toDouble() }
+        val order = IntArray(n) { it }
+        DepthSort.backToFront(depth, order, n)
+        for (i in 0 until n - 1) assertTrue(depth[order[i]] >= depth[order[i + 1]], "order[$i]=${order[i]}")
+        assertEquals((0 until n).toSet(), order.toSet())
+    }
 }

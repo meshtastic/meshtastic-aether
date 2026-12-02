@@ -67,6 +67,16 @@ internal class SceneRenderer {
     private val halos = HaloPainter(haloImage)
     private val haloFans = FanBatch()
     private val fanPaint = Paint().apply { color = Color.White }
+    private var cachedStrokeWidth = Float.NaN
+    private var cachedStroke = Stroke(0f)
+
+    private fun strokeFor(width: Float): Stroke {
+        if (width != cachedStrokeWidth) {
+            cachedStrokeWidth = width
+            cachedStroke = Stroke(width)
+        }
+        return cachedStroke
+    }
 
     /**
      * Draws the frame into [scope]. [haloLayers] are where the orb halos are drawn at a fraction of the resolution:
@@ -225,14 +235,14 @@ internal class SceneRenderer {
             if (r[i + SpatialFrame.RING_DASHES] > 0f) {
                 drawDashedRing(color, center, radius, width, r[i + SpatialFrame.RING_DASHES].toInt())
             } else {
-                drawCircle(color, radius = radius, center = center, style = Stroke(width = width))
+                drawCircle(color, radius = radius, center = center, style = strokeFor(width))
             }
         }
     }
 
     private fun DrawScope.drawDashedRing(color: Color, center: Offset, radius: Float, width: Float, dashes: Int) {
         val sweep = FULL_CIRCLE_DEG / dashes
-        val stroke = Stroke(width = width)
+        val stroke = strokeFor(width)
         val topLeft = Offset(center.x - radius, center.y - radius)
         val box = Size(radius * 2, radius * 2)
         for (d in 0 until dashes) {

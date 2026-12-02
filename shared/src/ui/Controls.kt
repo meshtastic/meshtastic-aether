@@ -193,6 +193,7 @@ internal class Controls(
         if (!choosesGenre) return Result(false, Effect.None)
         focusOnOpen = true
         overlayOpen = true
+        visualListOpen = false
         genreListOpen = true
         return Result(true, Effect.None)
     }
@@ -200,7 +201,9 @@ internal class Controls(
     /** V opens the HUD with the visual list over its button; unused when there is no choice to offer. */
     private fun chooseVisual(): Result {
         if (!choosesVisual) return Result(false, Effect.None)
+        focusOnOpen = true
         overlayOpen = true
+        genreListOpen = false
         visualListOpen = true
         return Result(true, Effect.None)
     }

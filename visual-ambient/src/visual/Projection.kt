@@ -114,21 +114,25 @@ object CloudMotion {
 
 /** Draw order for the cloud, far to near, without allocating. */
 object DepthSort {
+    private val GAPS = intArrayOf(701, 301, 132, 57, 23, 10, 4, 1)
+
     /**
      * Reorders the first [n] entries of [order] so [depth] at those indices is non-increasing (largest, farthest,
-     * first).
-     * Insertion sort: the order from the previous frame is nearly sorted, so a frame costs about n steps.
+     * first). Ciura Shell sort stays linear on nearly-sorted frames and avoids quadratic stalls on node turnover.
      */
     fun backToFront(depth: DoubleArray, order: IntArray, n: Int) {
-        for (i in 1 until n) {
-            val v = order[i]
-            val d = depth[v]
-            var j = i - 1
-            while (j >= 0 && depth[order[j]] < d) {
-                order[j + 1] = order[j]
-                j--
+        for (gap in GAPS) {
+            if (gap >= n) continue
+            for (i in gap until n) {
+                val v = order[i]
+                val d = depth[v]
+                var j = i - gap
+                while (j >= 0 && depth[order[j]] < d) {
+                    order[j + gap] = order[j]
+                    j -= gap
+                }
+                order[j + gap] = v
             }
-            order[j + 1] = v
         }
     }
 }

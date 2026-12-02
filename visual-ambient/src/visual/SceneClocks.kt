@@ -5,31 +5,6 @@ import kotlin.math.PI
 import kotlin.math.exp
 
 /**
- * A clock that advances by `dt / scale`: changing [scale] changes the rate and never moves the value, so no phase read
- * from it jumps.
- */
-internal class PhaseClock {
-    var scale = 1.0
-        set(value) {
-            field = clamp(value)
-        }
-    var seconds = 0.0
-        private set
-
-    fun advance(dtSeconds: Double) {
-        seconds += dtSeconds / scale
-    }
-
-    companion object {
-        const val MIN_SCALE = 0.25
-        const val MAX_SCALE = 4.0
-
-        /** [value] inside [MIN_SCALE]..[MAX_SCALE], or neutral 1.0 when it is not a finite number. */
-        fun clamp(value: Double): Double = if (value.isFinite()) value.coerceIn(MIN_SCALE, MAX_SCALE) else 1.0
-    }
-}
-
-/**
  * The scene's slow clocks: the cloud breath, the orb drift, the orb breath and the anchor ring. Each period scale eases
  * toward the mood's, so a new reading bends a motion's pace and never jumps its phase. The flat scene and every spatial
  * view read these same clocks.

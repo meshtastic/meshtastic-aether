@@ -30,9 +30,6 @@ internal const val ECHO_RIPPLE_ALPHA = 0.35f
 internal const val RIPPLE_REACH = 0.12f
 internal const val RIPPLE_REACH_PER_STRENGTH = 0.25f
 
-/** A dashed ring is this many dashes with a gap after each. */
-internal const val DASH_COUNT = 16
-
 private const val ANCHOR_RING_ALPHA = 0.25f
 private const val ANCHOR_RING_BREATH_ALPHA = 0.15f
 private const val ANCHOR_FILL_ALPHA = 0.10f

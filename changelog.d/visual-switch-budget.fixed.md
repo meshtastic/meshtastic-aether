@@ -1,0 +1,1 @@
+- Keep the node budget steady when switching visuals on busy MQTT brokers, speed up Constellation halos, Contour terrain updates, Strands frames, and node color lookup on TV hardware, and fix popout focus and MQTT subscribe cleanup.

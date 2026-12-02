@@ -173,6 +173,27 @@ class VisualFadeTest {
         }
     }
 
+    @Test
+    fun `updating state for a visual in the second slot keeps it out of the first slot`() {
+        val a = Dots("a")
+        val b = Dots("b")
+        val c = Dots("c")
+        val s = scene(a, 2)
+        val orb = s.orbs.first()
+        s.switchTo(b, seconds = 4.0)
+        // Finish the fade so a is forgotten from slot A while b stays in slot B.
+        s.update(s.lastFrame + 4L * sr)
+        assertNull(orb.visualState(a))
+        assertEquals(orb.node, orb.visualState(b))
+        // Updating b must keep it in slot B, so switching to c later drops b completely.
+        orb.setVisualState(b, 999L)
+        assertEquals(999L, orb.visualState(b))
+        s.switchTo(c, seconds = 4.0)
+        s.update(s.lastFrame + 4L * sr)
+        assertNull(orb.visualState(b), "updated state in the second slot is forgotten cleanly")
+        assertEquals(orb.node, orb.visualState(c))
+    }
+
     private companion object {
         val RED = 0xFFFF0000.toInt()
         val BLUE = 0xFF0000FF.toInt()

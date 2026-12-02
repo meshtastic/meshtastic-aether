@@ -3,11 +3,15 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
+import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.Rng
+import org.meshtastic.aether.music.Texture
+import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -273,6 +277,25 @@ class ContourVisualTest {
     }
 
     @Test
+    fun `two thousand nodes rebuild the terrain quickly and scale linearly`() {
+        fun msPerRebuild(count: Int): Double {
+            val s = scene(count)
+            val f = field(s)
+            repeat(5) { f.rebuild(s) }
+            return (1..3).minOf {
+                val start = TimeSource.Monotonic.markNow()
+                repeat(10) { f.rebuild(s) }
+                start.elapsedNow().inWholeMicroseconds / 10.0 / 1000
+            }
+        }
+        val full = msPerRebuild(2000)
+        if (full >= 15.0) {
+            val quarter = msPerRebuild(500)
+            assertTrue(full < quarter * 6, "$full ms for 2000 nodes, $quarter ms for 500")
+        }
+    }
+
+    @Test
     fun `two thousand nodes fill a frame without walking every pair`() {
         val s = scene(2000)
         for (view in listOf("flat", "spatial")) {
@@ -295,5 +318,51 @@ class ContourVisualTest {
 
     private companion object {
         const val GOLDEN = PI * (3 - 2.2360679775)
+    }
+
+    @Test
+    fun `marks glide on relayout follow texture mood creep node style and ripple traits without sprites`() {
+        val lit = light.copy(backgroundTop = 0xFF0F1017.toInt(), backgroundBottom = 0xFF141824.toInt())
+        val s = scene(10)
+        val mark = s.orb(1L)!!.visualState(ContourVisual) as Mark
+        val beforeX = mark.shownX
+        val beforeY = mark.shownY
+
+        // Moving node 5 near the centre re-ranks node 1 outward cleanly without snapping.
+        s.onEvent(MeshEvent.NodeSeen(99L, null, GeoPoint(45.0001, -93.0, 450), true, 0), 0)
+        s.update(0)
+        assertTrue(hypot(mark.x - beforeX, mark.y - beforeY) > 0.05)
+        assertEquals(beforeX, mark.shownX, 1e-9)
+        assertEquals(beforeY, mark.shownY, 1e-9)
+        s.update(sr.toLong())
+        assertTrue(hypot(mark.x - mark.shownX, mark.y - mark.shownY) < hypot(mark.x - beforeX, mark.y - beforeY))
+
+        // Speeding up driftPeriodScale paces contour creep smoothly above baseline.
+        s.onParams(ParamValues(driftPeriodScale = 0.5, gravity = 0.85, anchorPeriodScale = 0.5))
+        s.onTexture(Texture(392.0, 0.85f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.7f)))
+        s.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(45.002, -93.0, 400), true, 0, role = "ROUTER"), sr.toLong())
+        s.onEvent(
+            MeshEvent.PacketHeard(1L, PacketKind.Traceroute, 5f, -75, 0, viaMqtt = true, atMillis = 0, payloadBytes = 100, channel = 1),
+            sr.toLong() + 50,
+        )
+        s.update(sr.toLong() + 200)
+        assertTrue(mark.pulse > 0.0)
+        val flatNow = DisplayList()
+        FlatScene().emit(s, lit, 1.2, 640f, 360f, 2f, flatNow)
+        var sawDashed = false
+        for (ri in 0 until flatNow.ringCount) {
+            if (flatNow.rings[ri * DisplayList.RING_STRIDE + 9] > 0f) sawDashed = true
+        }
+        assertTrue(sawDashed, "traceroute ripple draws dashed ring")
+
+        val driftBefore = field(s).drift
+        for (sec in 2L..25L) s.update(sec * sr)
+        val deltaDrift = field(s).drift - driftBefore
+        assertTrue(deltaDrift > 24.0 / AltitudeField.SECONDS_PER_LEVEL * 1.2, "accelerated creep: $deltaDrift")
+
+        val flat = DisplayList()
+        FlatScene().emit(s, lit, 25.0, 640f, 360f, 2f, flat)
+        assertEquals(0, flat.spriteCount, "Contour never draws glow sprites even with texture active")
+        assertTrue(flat.top != lit.backgroundTop)
     }
 }

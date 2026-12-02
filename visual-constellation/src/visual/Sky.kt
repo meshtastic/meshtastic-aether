@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -22,6 +23,18 @@ internal interface Sky {
 
     /** Places our own node, the anchor, into [out]. */
     fun anchor(out: Placed)
+
+    /** Adds encrypted-traffic haze in this view's space when visible. */
+    @Suppress("LongParameterList")
+    fun haze(
+        scene: SceneModel,
+        light: SceneLight,
+        dim: Float,
+        sat: Double,
+        instance: VisualInstance,
+        atmosphere: VisualAtmosphere,
+        out: DisplayList,
+    )
 }
 
 /** The flat sky: the disc stretched to fill most of the frame, so a wide window shows a wide sky. */
@@ -57,6 +70,17 @@ internal class FlatSky : Sky {
 
     override fun anchor(out: Placed) = place(0.0, 0.0, out)
 
+    @Suppress("LongParameterList")
+    override fun haze(
+        scene: SceneModel,
+        light: SceneLight,
+        dim: Float,
+        sat: Double,
+        instance: VisualInstance,
+        atmosphere: VisualAtmosphere,
+        out: DisplayList,
+    ) = atmosphere.emitFlatHaze(scene, light, dim, sat, cx, cy, unit, out)
+
     private companion object {
         const val FILL = 0.9f
         const val MIN_CORE_DP = 1.2f
@@ -89,6 +113,17 @@ internal class DomeSky : Sky {
         out.z = 0.0
         out.scale = 1.0
     }
+
+    @Suppress("LongParameterList")
+    override fun haze(
+        scene: SceneModel,
+        light: SceneLight,
+        dim: Float,
+        sat: Double,
+        instance: VisualInstance,
+        atmosphere: VisualAtmosphere,
+        out: DisplayList,
+    ) = atmosphere.emitSpatialHaze(scene, light, dim, sat, instance, out)
 
     private companion object {
         const val RADIUS = 4.0

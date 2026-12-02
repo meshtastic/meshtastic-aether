@@ -30,6 +30,7 @@ import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.LimitedSender
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
+import org.meshtastic.aether.mesh.NodeAllowance
 import org.meshtastic.aether.mesh.SenderLimit
 import org.meshtastic.aether.mesh.monotonicMillis
 import org.meshtastic.aether.midi.MidiLiveOutput
@@ -300,6 +301,7 @@ class AmbientEngine(
     }
 
     private suspend fun runPlaying(afterStart: suspend () -> Unit): Nothing = coroutineScope {
+        NodeAllowance.nodes = NodeAllowance.FLOOR
         Log.i(TAG, "start sampleRate=$sampleRate lookaheadMs=${lookaheadFrames * MILLIS_PER_SECOND / sampleRate}")
         if (!pins.isEmpty) Log.i(TAG, "pins ${pins.format()}")
         val firstTick = CompletableDeferred<Unit>()
