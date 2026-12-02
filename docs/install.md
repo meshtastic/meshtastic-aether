@@ -12,10 +12,10 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 ## Linux updates through apt
 
-The Linux `.deb` updates with apt once its repository is added. Each release after 0.1.0 is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
+The Linux `.deb` updates with apt once its repository is added. Each release from 0.2.0 onward is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
 
 ```sh
-# a release ("aether"), from the first release after 0.1.0
+# a release ("aether")
 sudo curl -fsSLo /usr/share/keyrings/aether-archive-keyring.gpg https://github.com/meshtastic/meshtastic-aether/releases/latest/download/aether-archive-keyring.gpg
 echo "deb [arch=amd64 signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/latest/download/ ./" | sudo tee /etc/apt/sources.list.d/aether.list
 sudo apt update && sudo apt install aether

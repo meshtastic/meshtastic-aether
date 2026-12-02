@@ -186,7 +186,7 @@ The stock M3 `Shapes` scale. Round means touchable; square means place.
   moment while the backdrop blends, so the scene keeps its calm and its frame rate.
 - `LoadingIndicator` for scans: a slow wave is the piece's own gesture.
 - Honor reduced motion where the platform reports it (`ReducedMotion` in `visual-api`): the HUD only fades, ripples
-  fade in place, and the cloud turns at half speed, in the flat scene and every spatial view.
+  fade in place, the cloud and strands move at half speed, and contour lines hold still, in the flat scene and every spatial view.
 
 ## Iconography
 
@@ -206,7 +206,7 @@ Brightness in the HUD is `brightness_medium`, and `brightness_empty` while the s
 Genre in the HUD is `genres`, and the genre list marks the chosen genre with `check` in `primary`. The list pops up
 over its button like the sliders, one row per genre with its name in `titleMedium` and one line in `bodyMedium` on
 `onSurfaceVariant` saying how it sounds, never what moves it. Experimental genres sit under a plain "Experimental"
-heading, not a colored badge, and only snapshot and local builds list them. The button is there only while there is a
+heading, not a colored badge, and every build lists them. The button is there only while there is a
 choice, and a change of genre cross-fades over eight seconds, never a cut.
 
 Visual in the HUD is `palette`, beside Genre, and its list is built the same way. Match genre comes first, its line

@@ -30,7 +30,7 @@ It also watches its output. When the speakers, the stream or the MIDI clock take
 `--stream` serves the music as an endless 16-bit, 48 kHz WAV over HTTP, stereo or, with `--channels`, 5.1 or 7.1, on every network interface of the computer. Open the address in VLC (Media > Open Network Stream), `mpv`, `ffplay`, or a browser:
 
 ```sh
-java -jar aether-desktop.jar --headless --tcp meshtastic.local --stream 8000
+java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local --stream 8000
 mpv http://aether-pi.local:8000/
 ```
 
@@ -44,9 +44,9 @@ mpv http://aether-pi.local:8000/
 `--video` draws the scene with no screen and sends it, with the music, as H.264 video and AAC audio in MPEG-TS. It needs `ffmpeg` on the PATH (`sudo apt install ffmpeg`, `brew install ffmpeg`), and either `--stream` to serve it or `--video-to` to push it:
 
 ```sh
-java -jar aether-desktop.jar --headless --tcp meshtastic.local --stream --video 960x540@30
+java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local --stream --video 960x540@30
 mpv http://aether-pi.local:8000/video
-java -jar aether-desktop.jar --headless --mqtt --video 1280x720 --video-to rtsp://localhost:8554/aether
+java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --mqtt --video 1280x720 --video-to rtsp://localhost:8554/aether
 ```
 
 - The size is `WxH` with even sides, up to 3840x2160, with an optional `@FPS` from 1 to 60. `--video` alone is 960x540 at 30 frames a second.
@@ -68,7 +68,7 @@ Description=Aether
 After=network-online.target
 
 [Service]
-ExecStart=/usr/bin/java -jar %h/aether/aether-desktop.jar --headless --tcp meshtastic.local --midi VirMIDI
+ExecStart=/usr/bin/java -jar %h/aether/aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local --midi VirMIDI
 Restart=on-failure
 RestartSec=10
 

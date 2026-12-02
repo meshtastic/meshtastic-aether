@@ -1,6 +1,6 @@
 # Ambient
 
-*Slow harmony, long tails.* The default genre, and the one every build plays.
+*Slow harmony, long tails.* The default genre.
 
 <audio controls preload="none" src="media/ambient.mp3"><a href="media/ambient.mp3">Listen to the Ambient sample</a></audio>
 

@@ -1,1 +1,0 @@
-- Constellation, Contour, and Strands draw each node, your own node's ring, pulses, and heard rings in the node's own Meshtastic color, matching Ambient.
