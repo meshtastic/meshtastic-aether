@@ -31,7 +31,8 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
     private fun strands(scene: SceneModel, loom: Loom, lift: Double, dim: Float, out: DisplayList) {
         val width = loom.dp * STRAND_WIDTH_DP
         for (o in scene.orbs) {
-            val strand = drawn(scene, o.node) ?: continue
+            val strand = o.visualState(StrandsVisual) as? Strand
+            if (strand == null || !scene.handover.draws(instance, o.node)) continue
             loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
             val g = scene.glow(o).toFloat()
             out.line(top, bead, colors.node(o.node), (STRAND_REST + STRAND_GLOW * g) * dim, width)
@@ -41,7 +42,8 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
 
     private fun beads(scene: SceneModel, loom: Loom, lift: Double, dim: Float, out: DisplayList) {
         for (o in scene.orbs) {
-            val strand = drawn(scene, o.node) ?: continue
+            val strand = o.visualState(StrandsVisual) as? Strand
+            if (strand == null || !scene.handover.draws(instance, o.node)) continue
             loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
             val g = scene.glow(o).toFloat()
             val radius = maxOf(loom.minBead, loom.unit * (BEAD_RADIUS + BEAD_GROWTH * g))

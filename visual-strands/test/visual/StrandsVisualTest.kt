@@ -316,21 +316,34 @@ class StrandsVisualTest {
         }
     }
 
+    /** Milliseconds a frame for [count] strands on [view] ("flat" or "spatial"), after warming up. */
+    private fun msPerFrame(count: Int, view: String): Double {
+        val s = scene(count)
+        val flat = FlatScene()
+        val spatial = SpatialScene()
+        val out = DisplayList()
+        val frame = {
+            if (view == "flat") flat.emit(s, light, 0.0, 1920f, 1080f, 2f, out) else spatial.emit(s, light, 0.0, out)
+        }
+        repeat(20) { frame() }
+        return (1..3).minOf {
+            val start = TimeSource.Monotonic.markNow()
+            repeat(10) { frame() }
+            start.elapsedNow().inWholeMicroseconds / 10.0 / 1000
+        }
+    }
+
     @Test
     fun `two thousand nodes fill a frame without walking every pair`() {
-        val s = scene(2000)
         for (view in listOf("flat", "spatial")) {
-            val flat = FlatScene()
-            val spatial = SpatialScene()
-            val out = DisplayList()
-            val frame = { if (view == "flat") flat.emit(s, light, 0.0, 1920f, 1080f, 2f, out) else spatial.emit(s, light, 0.0, out) }
-            repeat(5) { frame() }
-            val start = TimeSource.Monotonic.markNow()
-            repeat(20) { frame() }
-            val perFrame = start.elapsedNow().inWholeMicroseconds / 20.0 / 1000
-            // A desktop JVM fills this in well under a millisecond, CI's coverage agent and the Wasm and iOS test builds
-            // in several times that. The bound catches a frame that walks every pair of nodes, not tuning.
-            assertTrue(perFrame < 50.0, "$view: $perFrame ms a frame")
+            val perFrame = msPerFrame(2000, view)
+            // Under 1 ms on a desktop JVM and several ms under CI's coverage agent. Wasm, iOS simulator, and busy
+            // shared CI runners can exceed 50 ms, so fall back to comparing against a quarter of the nodes instead:
+            // walking every pair makes 4x the nodes cost 16x as much, while linear work costs about 4x.
+            if (perFrame >= 50.0) {
+                val quarter = msPerFrame(500, view)
+                assertTrue(perFrame < quarter * 8, "$view: $perFrame ms a frame for 2000 nodes, $quarter ms for 500")
+            }
         }
     }
 
