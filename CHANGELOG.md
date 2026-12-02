@@ -4,6 +4,18 @@ All notable changes to Aether are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-02
+
+### Changed
+
+- Constellation, Contour, and Strands draw each node, your own node's ring, pulses, and heard rings in the node's own Meshtastic color, matching Ambient.
+- Constellation, Contour, and Strands now glide smoothly as nodes join or leave, follow the music's color, breathing, and tempo parameters, and respond directly to incoming packets.
+
+### Fixed
+
+- Black out the backdrop cleanly on Constellation, Contour, and Strands, desaturate every visual when disconnected, slow Constellation's twinkle under reduced motion, clear stale gradient sway when switching away from Ambient, and speed up Ambient depth sorting and disc distance layout.
+- Keep the node budget steady when switching visuals on busy MQTT brokers, speed up Constellation halos, Contour terrain updates, Strands frames, and node color lookup on TV hardware, and fix popout focus and MQTT subscribe cleanup.
+
 ## [0.2.0] - 2026-12-01
 
 Two new visuals, every genre out of Experimental, and steadier public installs. Aether now plays five genres, Ambient,

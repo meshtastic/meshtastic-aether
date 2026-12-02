@@ -1,1 +1,0 @@
-- Constellation, Contour, and Strands now glide smoothly as nodes join or leave, follow the music's color, breathing, and tempo parameters, and respond directly to incoming packets.
