@@ -1,12 +1,11 @@
 # Troubleshooting
 
-- Headless over ssh: add `--headless` on desktop (see [Headless](headless.md)) to play to MIDI, the speakers, or a network audio stream without a display, or use the render tool to produce a WAV file.
+- Headless over ssh: add `--headless` on desktop (see [Headless](headless.md)) to play to MIDI, the speakers, or a network audio or video stream without a display, or use the render tool to produce a WAV file.
 - Bluetooth permission: Android asks for Bluetooth scan and connect permission on the first scan, and without it the scan does not start and the log says so. macOS and Linux need Bluetooth enabled and permitted for the terminal or app.
 - Local network permission: Android 17 asks for Nearby devices before the first Network connection, since the system blocks sockets to the local network without it. Without it the connection doesn't open and the status line says what to allow; granting Bluetooth also grants it.
 - Silent on web: browsers block audio until a gesture, so tap the start screen.
 - No Bluetooth on web: the type is listed only where the browser has Web Bluetooth (Chrome and Edge, not Firefox or Safari; Chrome on Linux has it off by default), and the page must be served over HTTPS or from `localhost`.
 - No sound on desktop: check M (mute) and the volume in the HUD.
-- MQTT drops when another device joins: a phone and a TV on the same public broker have been seen disconnecting each other, and the cause is not known. The log names each connection's MQTT client id when it connects and the broker's reason when it drops, so include those lines when you report it.
 
 ## Logs
 

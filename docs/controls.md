@@ -2,7 +2,7 @@
 
 Click or tap the scene, or press H, to show the HUD. It is hidden while the piece plays and draws nothing until opened. The pointer hides after 3 s without movement, and for the first 8 s a faint line reads `Click or press H for controls` (`Tap for controls` without a keyboard, `Press Select for controls` on a TV).
 
-The HUD has a status card at the top left (the key and mode, the connection state and node count, the genre where there is a choice of genre, any error, and the shortcut line where a keyboard is the usual input) and a floating toolbar at the bottom center. The toolbar holds, in order:
+The HUD has a status card at the top left (the key and mode, the connection state and node count, the genre, any error, and the shortcut line where a keyboard is the usual input) and a floating toolbar at the bottom center. The toolbar holds, in order:
 
 - Volume: a button that shows a speaker, or a crossed speaker while muted, and takes focus when the HUD opens. It opens a vertical slider that grows up from it, in 5% steps on an audio taper, so each step sounds about as loud as the last. The speaker sits inset at the bottom of the track: tapping it mutes and unmutes, and moving the slider unmutes. Muting keeps the level and greys the track. A screen reader gets one slider with a Mute or Unmute action, and on a remote Select mutes and Up and Down adjust. The slider closes on a tap outside it, on Esc or Back, or after 4 s untouched.
 - Brightness: a button that shows a sun, or an empty sun while the scene is blacked out. It opens the same kind of slider, in 5% steps from a true-black field at the bottom, for an OLED screen in a dark room, to a bright one at the top, for a projector or a lit room. The sun inset at the bottom of the track blacks the scene out and back, and moving the slider brings it back. A screen reader gets a Black out or Restore action, and on a remote Select blacks out and Up and Down adjust.
@@ -20,9 +20,9 @@ Under 600 dp the toolbar splits into two rows, volume, brightness, genre and vis
 
 The HUD hides after 15 s without input, and it waits while a control is focused or pressed or a screen reader is on.
 
-Reduced motion follows the system setting: Remove animations on Android, Reduce Motion on iOS and macOS, the animations switch on GNOME, and `prefers-reduced-motion` in the browser. While it is on, the HUD only fades, ripples fade where they appear instead of spreading, and the cloud turns at half speed, in the spatial view too. Windows has no setting the app can read, so it keeps full motion.
+Reduced motion follows the system setting: Remove animations on Android, Reduce Motion on iOS and macOS, the animations switch on GNOME, and `prefers-reduced-motion` in the browser. While it is on, the HUD only fades, ripples fade where they appear instead of spreading, the cloud and strands move at half speed, and contour lines hold still, in the spatial view too. Windows has no setting the app can read, so it keeps full motion.
 
-The spatial view on a phone (AR) shows the same kind of bar at the bottom, shown and hidden by a tap like the HUD: volume, the genre picker where there is a choice, the visual picker, and headphones on the session's own controls, so they match the flat HUD, a brightness slider for the camera image (remembered, with the sun inset blacking the camera out), and Leave spatial view. The cloud follows the HUD's brightness and blackout while the view is open. A phone's web AR session has the same brightness slider and blackout over the camera, without the volume and headphones. On an Android XR headset the same bar hangs on its own panel a little below the viewer's gaze, and its brightness slider sets how much of the room shows through: 0 (the default) is the dark field the glows are drawn for.
+The spatial view on a phone (AR) shows the same kind of bar at the bottom, shown and hidden by a tap like the HUD: volume, the genre picker, the visual picker, and headphones on the session's own controls, so they match the flat HUD, a brightness slider for the camera image (remembered, with the sun inset blacking the camera out), and Leave spatial view. The cloud follows the HUD's brightness and blackout while the view is open. A phone's web AR session has the same brightness slider and blackout over the camera, without the volume and headphones. On an Android XR headset the same bar hangs on its own panel a little below the viewer's gaze, and its brightness slider sets how much of the room shows through: 0 (the default) is the dark field the glows are drawn for.
 
 Disconnect takes two presses within 3 s, from the toolbar button or the D key. The first press tints the button with the error container, shows `Press Disconnect again to confirm` above the toolbar and, for the key, opens the HUD. The second press ends the session and returns to the connect screen without reconnecting, and the next launch opens on the connect screen too, unless a connection is chosen again first or a launch flag names one. After 3 s the first press lapses.
 
@@ -55,7 +55,7 @@ A small status line at the top center names a connection that isn't settled: Con
 | F | fullscreen |
 | M | mute |
 | P | headphones |
-| G | genre list, where there is a choice |
+| G | genre list |
 | V | visual list |
 | Up, Down | volume |
 | D | disconnect (press twice within 3 s) |
