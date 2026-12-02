@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.NodeAllowance
@@ -52,7 +53,9 @@ class SceneFrameTimingTest {
     @Test
     fun `slow frames during a visual handover do not shrink the node budget`() {
         val savedAllowance = NodeAllowance.nodes
+        val savedSinks = Log.sinks
         NodeAllowance.nodes = NodeAllowance.FLOOR
+        Log.sinks = emptyList()
         try {
             for (n in 1L..400L) scene.onEvent(MeshEvent.NodeSeen(n, null, GeoPoint(n * 0.001, 0.0), true, 0), 0)
             scene.update(0)
@@ -90,6 +93,7 @@ class SceneFrameTimingTest {
             }
             assertTrue(NodeAllowance.nodes < grown, "slow frames after handover finishes shrink allowance")
         } finally {
+            Log.sinks = savedSinks
             NodeAllowance.nodes = savedAllowance
         }
     }
