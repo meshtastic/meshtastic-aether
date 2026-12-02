@@ -133,7 +133,7 @@ internal class AmbientEmitter(private val ambient: AmbientLook, private val inst
             val color = cool(desaturate(base, sat), RippleLook.coolMix(rp))
             val widthDp = RippleLook.rippleWidthDp(rp.kind, RippleLook.widthTrim(rp), p.toDouble())
             val width = widthDp.toFloat() * space.dp * s
-            val dashes = if (RippleLook.style(rp) == RingStyle.Dashed) DASH_COUNT else 0
+            val dashes = if (RippleLook.style(rp) == RingStyle.Dashed) RippleLook.DASH_COUNT else 0
             out.ring(a, reach * scene.spread(rp).toFloat(), width, color, fade, dashes)
         }
     }

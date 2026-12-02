@@ -3,7 +3,11 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
+import org.meshtastic.aether.mood.ParamValues
+import org.meshtastic.aether.music.Texture
+import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.theme.SceneLight
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -201,5 +205,55 @@ class ConstellationTest {
 
     private fun assertRingRgb(list: DisplayList, index: Int, expectedArgb: Int) {
         assertRingRgb(list, index, rgbOf(expectedArgb))
+    }
+
+    @Test
+    fun `stars glide on relayout flare on packets follow params texture haze and ripple traits`() {
+        val lit = light.copy(
+            backgroundTop = 0xFF0F1017.toInt(),
+            backgroundBottom = 0xFF141824.toInt(),
+            haze = 0xFF556688.toInt(),
+        )
+        val s = scene(
+            1L to GeoPoint(0.01, 0.0),
+            2L to GeoPoint(0.05, 0.0),
+        )
+        val star = star(s, 1)
+        val beforeY = star.shownY
+
+        // Adding a closer node shifts node 1's target, then steps glide shownY smoothly toward target y.
+        s.onEvent(MeshEvent.NodeSeen(3L, null, GeoPoint(0.001, 0.0), true, 0), 0)
+        s.update(0)
+        assertTrue(abs(star.y - beforeY) > 0.1)
+        assertEquals(beforeY, star.shownY, 1e-9)
+        s.update(sr.toLong())
+        assertTrue(abs(star.y - star.shownY) < abs(star.y - beforeY))
+
+        // Role, battery flicker, texture, mood params, packet flare, encrypted haze and routing MQTT ripple traits.
+        s.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(0.01, 0.0), true, 0, role = "ROUTER", hardware = "HELTEC_V3"), sr.toLong())
+        s.onEvent(MeshEvent.Health(1L, batteryPct = 8, voltage = 3.4f, uptimeSeconds = 864000L, atMillis = 0), sr.toLong())
+        s.onTexture(Texture(440.0, 0.8f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.7f)))
+        s.onParams(ParamValues(breathPeriodScale = 0.5, gravity = 0.9, anchorPeriodScale = 0.5))
+        s.onEvent(
+            MeshEvent.PacketHeard(1L, PacketKind.Routing, 5f, -70, 0, viaMqtt = true, atMillis = 0, payloadBytes = 120, channel = 2),
+            sr.toLong() + 100,
+        )
+        s.onEvent(MeshEvent.PacketHeard(2L, PacketKind.Encrypted, 5f, -80, 0, false, 0), sr.toLong() + 100)
+        s.update(2L * sr)
+        assertTrue(star.flare > 0.1)
+
+        val flat = DisplayList()
+        FlatScene().emit(s, lit, 2.0, 800f, 480f, 2f, flat)
+        assertTrue(flat.top != lit.backgroundTop, "texture hue and breath shift sky")
+        assertTrue(flat.haze != 0, "encrypted traffic draws sky haze")
+        var sawDashed = false
+        for (ri in 0 until flat.ringCount) {
+            if (flat.rings[ri * DisplayList.RING_STRIDE + 9] > 0f) sawDashed = true
+        }
+        assertTrue(sawDashed, "routing ripple draws a dashed ring")
+
+        val flareNow = star.flare
+        repeat(20) { s.update((3L + it) * sr) }
+        assertTrue(star.flare < flareNow * 0.1, "star flare decays smoothly over time")
     }
 }

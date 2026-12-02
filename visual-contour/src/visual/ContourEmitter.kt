@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
 import kotlin.math.floor
@@ -25,31 +26,41 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         out.clear()
         val dim = light.dim(scene.minuteOfDay).toFloat()
         sat = scene.saturation
-        out.top = DisplayList.mix(DisplayList.BLACK, light.backgroundTop, dim)
-        out.bottom = DisplayList.mix(DisplayList.BLACK, light.backgroundBottom, dim)
-        out.keepBlack = light.keepBlack
-        contours(scene, ground, dim, out)
+        val atmo = instance.atmosphere
+        atmo.emitBackdrop(light, dim, sat, out)
+        contours(scene, ground, atmo, dim, out)
         pulses(scene, ground, dim, out)
         marks(scene, ground, dim, out)
-        rings(scene, ground, dim, out)
-        anchor(scene, light, ground, dim, out)
+        rings(scene, light, ground, dim, out)
+        anchor(scene, light, ground, atmo, dim, out)
     }
 
-    private fun contours(scene: SceneModel, ground: Ground, dim: Float, out: DisplayList) {
+    private fun contours(
+        scene: SceneModel,
+        ground: Ground,
+        atmo: VisualAtmosphere,
+        dim: Float,
+        out: DisplayList,
+    ) {
         val field = instance.field
         val share = scene.handover.share(instance)
         if (field.reported && field.high - field.low >= AltitudeField.FLAT_METERS && share > 0f) {
             val whole = floor(field.drift)
             val creep = field.drift - whole
+            val hueShift = atmo.hueShift * TERRAIN_HUE_SHARE
+            val alphaBoost = ALPHA_GRAVITY_BASE + ALPHA_GRAVITY_SPAN * atmo.gravity + ALPHA_PAD_SPAN * atmo.padLevel
+            val alphaScale = alphaBoost.toFloat()
             for (k in 0 until LEVELS) {
                 val h = (k + creep) / LEVELS
                 val fade = sin(PI * h).toFloat()
                 val index = mod(k - whole.toLong(), INDEX_EVERY) == 0L
-                val alpha = (if (index) INDEX_ALPHA else LINE_ALPHA) * fade * dim * share
+                val alpha = ((if (index) INDEX_ALPHA else LINE_ALPHA) * fade * alphaScale * dim * share)
+                    .coerceIn(0f, 1f)
                 val width = ground.dp * if (index) INDEX_WIDTH_DP else LINE_WIDTH_DP
                 val altitude = field.low + h * (field.high - field.low)
                 if (alpha > 0f) {
-                    tracer.trace(field, ground, altitude, h, desaturate(terrain(h, index), sat), alpha, width, out)
+                    val color = desaturate(shiftColor(terrain(h, index), hueShift, 1.0, 1.0), sat)
+                    tracer.trace(field, ground, altitude, h, color, alpha, width, out)
                 }
             }
         }
@@ -75,26 +86,32 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         for (o in scene.orbs) {
             val mark = o.visualState(ContourVisual) as? Mark
             if (mark == null || !scene.handover.draws(instance, o.node)) continue
-            val g = scene.glow(o).toFloat()
-            val h = instance.field.height(instance.field.at(mark.x, mark.y))
+            val st = mark.style
+            st.refresh(o)
+            val pulse = mark.pulse.toFloat()
+            val g = (scene.glow(o).toFloat() + PULSE_GLOW_SHARE * pulse).coerceAtMost(1f)
+            val h = instance.field.height(instance.field.at(mark.shownX, mark.shownY))
             val tint = desaturate(colors.node(o.node), sat)
-            val alpha = ((MARK_REST + (1 - MARK_REST) * g) * dim).coerceAtMost(1f)
-            ground.place(mark.x, mark.y, h, a)
-            val stake = ground.stake(g)
+            val lift = (st.brightness * st.flicker).toFloat()
+            val alpha = ((MARK_REST + (1 - MARK_REST) * g) * st.coreAlpha.toFloat() * lift * dim).coerceIn(0f, 1f)
+            ground.place(mark.shownX, mark.shownY, h, a)
+            val stake = ground.stake(g) * st.coreSize.toFloat()
             if (stake > 0f) {
                 b.x = a.x
                 b.y = a.y + stake
                 b.z = a.z
                 out.line(a, b, tint, alpha, ground.dp * MARK_WIDTH_DP)
             } else {
-                out.ring(a, ground.dp * (MARK_DP + MARK_GROWTH_DP * g), ground.dp, tint, alpha, dashes = 0)
+                val radius = ground.dp * (MARK_DP + MARK_GROWTH_DP * g) * st.coreSize.toFloat()
+                val stroke = ground.dp * (1f + PULSE_WIDTH_BOOST * pulse)
+                out.ring(a, radius, stroke, tint, alpha, dashes = 0)
             }
         }
         out.endGroup(ScenePasses.CORES)
     }
 
     /** A thin ring out from a node for a packet heard, wider (unless motion is reduced) and fainter as it ages. */
-    private fun rings(scene: SceneModel, ground: Ground, dim: Float, out: DisplayList) {
+    private fun rings(scene: SceneModel, light: SceneLight, ground: Ground, dim: Float, out: DisplayList) {
         for (r in scene.ripples) {
             val t = scene.progress(r).toFloat()
             val spread = scene.spread(r).toFloat()
@@ -102,17 +119,34 @@ internal class ContourEmitter(private val instance: ContourInstance) {
             val drawn = alpha > 0f && scene.handover.draws(instance, r.node)
             if (drawn && place(scene, ground, r.node, 1f, at)) {
                 val radius = ground.unit * (RING_START + RING_GROWTH * spread)
-                out.ring(at, radius, ground.dp, desaturate(colors.node(r.node), sat), alpha, dashes = 0)
+                val hue = RippleLook.hueDegrees(r)
+                val base = if (r.kind == PacketKind.Other) light.text else colors.shifted(r.node, hue)
+                val color = cool(desaturate(base, sat), RippleLook.coolMix(r))
+                val rawWidth = RippleLook.rippleWidthDp(r.kind, RippleLook.widthTrim(r), t.toDouble())
+                val widthDp = (rawWidth * RING_WIDTH_SCALE).toFloat()
+                val dashes = if (RippleLook.style(r) == RingStyle.Dashed) RippleLook.DASH_COUNT else 0
+                out.ring(at, radius, ground.dp * widthDp, color, alpha, dashes)
             }
         }
         out.endGroup(ScenePasses.RIPPLES)
     }
 
-    private fun anchor(scene: SceneModel, light: SceneLight, ground: Ground, dim: Float, out: DisplayList) {
+    @Suppress("LongParameterList")
+    private fun anchor(
+        scene: SceneModel,
+        light: SceneLight,
+        ground: Ground,
+        atmo: VisualAtmosphere,
+        dim: Float,
+        out: DisplayList,
+    ) {
         if (scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) {
             ground.anchor(at)
+            val breath = atmo.anchorBreath.toFloat()
             val color = desaturate(colors.anchor(scene, light), sat)
-            out.ring(at, ground.unit * ANCHOR_RADIUS, ground.dp, color, ANCHOR_ALPHA * dim, dashes = 0)
+            val radius = ground.unit * ANCHOR_RADIUS * (ANCHOR_RING_REST + ANCHOR_RING_BREATH * breath)
+            val alpha = (ANCHOR_ALPHA_REST + ANCHOR_ALPHA_BREATH * breath) * dim
+            out.ring(at, radius, ground.dp, color, alpha, dashes = 0)
         }
         out.endGroup(ScenePasses.ANCHOR)
     }
@@ -139,7 +173,8 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         when {
             node == null || isAnchor(scene, node) -> ground.anchor(out)
             mark is Mark -> {
-                ground.place(mark.x, mark.y, instance.field.height(instance.field.at(mark.x, mark.y)), out)
+                val h = instance.field.height(instance.field.at(mark.shownX, mark.shownY))
+                ground.place(mark.shownX, mark.shownY, h, out)
                 out.y += ground.stake(0f) * top
             }
             else -> return false
@@ -157,6 +192,10 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         const val INDEX_ALPHA = 0.7f
         const val LINE_WIDTH_DP = 0.8f
         const val INDEX_WIDTH_DP = 1.4f
+        const val TERRAIN_HUE_SHARE = 0.25
+        const val ALPHA_GRAVITY_BASE = 0.85
+        const val ALPHA_GRAVITY_SPAN = 0.30
+        const val ALPHA_PAD_SPAN = 0.12
 
         const val PULSE_ALPHA = 0.9f
         const val PULSE_TAIL = 0.12
@@ -165,11 +204,17 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         const val MARK_DP = 2.5f
         const val MARK_GROWTH_DP = 3f
         const val MARK_WIDTH_DP = 1.2f
+        const val PULSE_GLOW_SHARE = 0.35f
+        const val PULSE_WIDTH_BOOST = 0.6f
         const val RING_START = 0.008f
         const val RING_GROWTH = 0.1f
         const val RING_ALPHA = 0.55f
+        const val RING_WIDTH_SCALE = 0.65
         const val ANCHOR_RADIUS = 0.018f
-        const val ANCHOR_ALPHA = 0.5f
+        const val ANCHOR_RING_REST = 0.9f
+        const val ANCHOR_RING_BREATH = 0.2f
+        const val ANCHOR_ALPHA_REST = 0.38f
+        const val ANCHOR_ALPHA_BREATH = 0.24f
     }
 }
 

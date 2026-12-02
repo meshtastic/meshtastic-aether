@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -26,6 +27,18 @@ internal interface Loom {
 
     /** Places our own node, the anchor, into [out]. */
     fun anchor(out: Placed)
+
+    /** Adds encrypted-traffic haze in this view's space when visible. */
+    @Suppress("LongParameterList")
+    fun haze(
+        scene: SceneModel,
+        light: SceneLight,
+        dim: Float,
+        sat: Double,
+        instance: VisualInstance,
+        atmosphere: VisualAtmosphere,
+        out: DisplayList,
+    )
 }
 
 /**
@@ -55,12 +68,12 @@ internal class FlatLoom : Loom {
     }
 
     override fun hang(strand: Strand, swing: Double, lift: Double, top: Placed, bead: Placed) {
-        val u = strand.bearing / PI
+        val u = strand.shownBearing / PI
         top.x = cx + u * span.toDouble()
         top.y = height * (TOP + SAG * u * u - BREATH * lift)
         top.z = 0.0
         top.scale = 1.0
-        val length = height * (SHORTEST + LONGER * strand.reach)
+        val length = height * (SHORTEST + LONGER * strand.shownReach)
         bead.x = top.x + length * sin(swing)
         bead.y = top.y + length * cos(swing)
         bead.z = 0.0
@@ -73,6 +86,17 @@ internal class FlatLoom : Loom {
         out.z = 0.0
         out.scale = 1.0
     }
+
+    @Suppress("LongParameterList")
+    override fun haze(
+        scene: SceneModel,
+        light: SceneLight,
+        dim: Float,
+        sat: Double,
+        instance: VisualInstance,
+        atmosphere: VisualAtmosphere,
+        out: DisplayList,
+    ) = atmosphere.emitFlatHaze(scene, light, dim, sat, cx, height / 2, unit, out)
 
     private companion object {
         /** The arc spans this share of the width. */
@@ -104,14 +128,14 @@ internal class RingLoom : Loom {
     override val minBead = 0f
 
     override fun hang(strand: Strand, swing: Double, lift: Double, top: Placed, bead: Placed) {
-        val east = sin(strand.bearing)
-        val north = cos(strand.bearing)
-        val d = SpatialLayout.distance(1 - strand.reach * NEAREST_SPAN)
+        val east = sin(strand.shownBearing)
+        val north = cos(strand.shownBearing)
+        val d = SpatialLayout.distance(1 - strand.shownReach * NEAREST_SPAN)
         top.x = east * d
         top.y = TOP_METERS + BREATH_METERS * lift
         top.z = -north * d
         top.scale = 1.0
-        val length = SHORTEST_METERS + LONGER_METERS * strand.reach
+        val length = SHORTEST_METERS + LONGER_METERS * strand.shownReach
         // Across the line of sight: east turned a quarter clockwise, seen from above.
         val across = length * sin(swing)
         bead.x = top.x + north * across
@@ -126,6 +150,17 @@ internal class RingLoom : Loom {
         out.z = 0.0
         out.scale = 1.0
     }
+
+    @Suppress("LongParameterList")
+    override fun haze(
+        scene: SceneModel,
+        light: SceneLight,
+        dim: Float,
+        sat: Double,
+        instance: VisualInstance,
+        atmosphere: VisualAtmosphere,
+        out: DisplayList,
+    ) = atmosphere.emitSpatialHaze(scene, light, dim, sat, instance, out)
 
     private companion object {
         /** Reach 1 is the disc's innermost place ([DiscLayout] keeps every node at least 0.12 from the centre). */

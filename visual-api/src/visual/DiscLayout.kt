@@ -4,17 +4,25 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.music.Rng
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
  * A node's place in the unit disc ([x] east, [y] south, the rim at 1), as [DiscLayout] lays it out. A visual keeps
- * its own subclass in the node's [Orb.visualState].
+ * its own subclass in the node's [Orb.visualState]. [shownX] and [shownY] glide smoothly toward [x] and [y] when
+ * nodes join or leave instead of snapping on a re-rank.
  */
 open class DiscPoint {
     var x = 0.0
     var y = 0.0
+
+    /** Drawn disc coordinates, eased smoothly toward [x], [y] over [DiscLayout.GLIDE_SECONDS]. */
+    var shownX = 0.0
+        private set
+    var shownY = 0.0
+        private set
 
     /** Kilometres east and north of the layout's origin, for a node that reported a position. */
     var east = 0.0
@@ -25,6 +33,22 @@ open class DiscPoint {
 
     /** Distance in kilometres from the origin when [placed], cached once per layout. */
     var km = 0.0
+
+    private var hasShown = false
+
+    internal fun initShown() {
+        if (hasShown) return
+        shownX = x
+        shownY = y
+        hasShown = true
+    }
+
+    /** Eases [shownX] and [shownY] toward the laid-out [x] and [y] by [glide] 0..1. */
+    fun ease(glide: Double) {
+        if (glide <= 0.0) return
+        shownX += (x - shownX) * glide
+        shownY += (y - shownY) * glide
+    }
 }
 
 /**
@@ -43,6 +67,13 @@ object DiscLayout {
     private const val RIM_SPREAD = 0.05
     private const val BEARING_SALT = 21
     private const val RIM_SALT = 22
+
+    /** Time constant of a point gliding to a new laid-out place when another node joins or leaves. */
+    const val GLIDE_SECONDS = 2.5
+
+    /** Exponential smoothing factor for gliding over [dtSeconds]. */
+    fun glideFactor(dtSeconds: Double): Double =
+        if (dtSeconds <= 0.0) 0.0 else 1.0 - exp(-dtSeconds / GLIDE_SECONDS)
 
     /** Places every node of [scene], making its [P] under [visual] with [make] the first time. */
     fun <P : DiscPoint> place(scene: SceneModel, visual: SceneVisual, make: (Orb) -> P) {
@@ -64,6 +95,7 @@ object DiscLayout {
                 val r = RIM + RIM_SPREAD * SceneModel.unit(Rng.mix(o.node + RIM_SALT))
                 point.x = r * sin(bearing)
                 point.y = -r * cos(bearing)
+                point.initShown()
             }
         }
         placed.sortBy { it.km }
@@ -73,6 +105,7 @@ object DiscLayout {
             val r = INNER + (PLACED_REACH - INNER) * sqrt(rank.toDouble() / last)
             point.x = if (d > 0) point.east / d * r else 0.0
             point.y = if (d > 0) -point.north / d * r else -r
+            point.initShown()
         }
     }
 

@@ -10,6 +10,9 @@ enum class RingStyle { Solid, Dashed }
  * Every one returns its neutral value when the attribute is absent.
  */
 object RippleLook {
+    /** A dashed ring is this many dashes with a gap after each. */
+    const val DASH_COUNT = 16
+
     private const val TEXT_WIDTH_DP = 2.5
     private const val OTHER_WIDTH_DP = 1.5
 
