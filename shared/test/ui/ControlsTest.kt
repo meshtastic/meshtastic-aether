@@ -47,10 +47,23 @@ class ControlsTest {
         val alone = Controls(visuals = listOf(TestVisual("ambient")))
         assertFalse(alone.apply(KeyAction.ChooseVisual, fullscreen = false, canFullscreen = false).consumed)
         assertFalse(alone.overlayOpen)
-        val two = Controls(visuals = listOf(TestVisual("ambient"), TestVisual("orbit")))
+        val two = Controls(
+            genres = listOf(TestGenre("ambient"), TestGenre("dub")),
+            visuals = listOf(TestVisual("ambient"), TestVisual("orbit")),
+        )
+        two.focusOnOpen = false
+        two.genreListOpen = true
         assertTrue(two.apply(KeyAction.ChooseVisual, fullscreen = false, canFullscreen = false).consumed)
         assertTrue(two.overlayOpen)
+        assertTrue(two.focusOnOpen)
         assertTrue(two.visualListOpen)
+        assertFalse(two.genreListOpen)
+
+        two.focusOnOpen = false
+        assertTrue(two.apply(KeyAction.ChooseGenre, fullscreen = false, canFullscreen = false).consumed)
+        assertTrue(two.focusOnOpen)
+        assertTrue(two.genreListOpen)
+        assertFalse(two.visualListOpen)
     }
 
     @Test

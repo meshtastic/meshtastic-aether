@@ -16,6 +16,26 @@ internal class AltitudeField(val size: Int = GRID) {
     /** The terrain the latest layout asks for, in metres, row by row from the north-west corner. */
     private val target = DoubleArray(size * size)
     private val weights = DoubleArray(size * size)
+    private val blurTarget = DoubleArray(size * size)
+    private val blurWeights = DoubleArray(size * size)
+    private val step = 2 * EXTENT / (size - 1)
+    private val reach = (KERNEL_REACH * SIGMA / step).toInt() + 1
+    private val kernel = DoubleArray(2 * reach + 1) { idx ->
+        val d = (idx - reach) * step
+        exp(-d * d / (2 * SIGMA * SIGMA))
+    }
+    private val insideDisc = BooleanArray(size * size) { idx ->
+        val i = idx % size
+        val j = idx / size
+        hypot(coordinate(i), coordinate(j)) <= 1.0
+    }
+    private val shoreFall = DoubleArray(size * size) { idx ->
+        val i = idx % size
+        val j = idx / size
+        val t = ((hypot(coordinate(i), coordinate(j)) - SHORE) / (1 - SHORE)).coerceIn(0.0, 1.0)
+        // Smoothstep, so the slope starts and ends flat and no line bunches where the fall begins.
+        t * t * (SMOOTH_A - SMOOTH_B * t)
+    }
 
     /** The terrain drawn now, easing toward [target]. */
     val current = DoubleArray(size * size)
@@ -60,6 +80,7 @@ internal class AltitudeField(val size: Int = GRID) {
         }
         scene.origin?.altitudeM?.let { sample(0.0, 0.0, it.toDouble()) }
         reported = n > 0
+        if (n > 0) blur()
         val mean = if (n == 0) 0.0 else sum / n
         for (k in target.indices) target[k] = (target[k] + BACKGROUND_WEIGHT * mean) / (weights[k] + BACKGROUND_WEIGHT)
         if (n > 0) shore(lowest)
@@ -71,7 +92,7 @@ internal class AltitudeField(val size: Int = GRID) {
     }
 
     private fun sample(x: Double, y: Double, altitude: Double) {
-        splat(x, y, altitude)
+        bin(x, y, altitude)
         sum += altitude
         n++
         lowest = minOf(lowest, altitude)
@@ -79,31 +100,65 @@ internal class AltitudeField(val size: Int = GRID) {
 
     /** Lowers [target] toward [lowest] across the disc's outer band, to [lowest] itself at the rim and past it. */
     private fun shore(lowest: Double) {
-        for (j in 0 until size) {
-            for (i in 0 until size) {
-                val t = ((hypot(coordinate(i), coordinate(j)) - SHORE) / (1 - SHORE)).coerceIn(0.0, 1.0)
-                // Smoothstep, so the slope starts and ends flat and no line bunches where the fall begins.
-                val fall = t * t * (SMOOTH_A - SMOOTH_B * t)
-                target[j * size + i] += (lowest - target[j * size + i]) * fall
-            }
+        for (k in target.indices) {
+            target[k] += (lowest - target[k]) * shoreFall[k]
         }
     }
 
-    /** Adds one node's [altitude] at disc point [x], [y] to the grid points within reach, weighted by nearness. */
-    private fun splat(x: Double, y: Double, altitude: Double) {
-        val step = 2 * EXTENT / (size - 1)
-        val reach = (KERNEL_REACH * SIGMA / step).toInt() + 1
-        val ci = ((x + EXTENT) / step).toInt()
-        val cj = ((y + EXTENT) / step).toInt()
-        for (j in (cj - reach).coerceAtLeast(0)..(cj + reach).coerceAtMost(size - 1)) {
-            val dy = coordinate(j) - y
-            for (i in (ci - reach).coerceAtLeast(0)..(ci + reach).coerceAtMost(size - 1)) {
-                val dx = coordinate(i) - x
-                val d2 = dx * dx + dy * dy
-                // Past the kernel's reach the weight is too small to move a line.
-                val w = if (d2 > KERNEL_REACH * KERNEL_REACH * SIGMA * SIGMA) 0.0 else exp(-d2 / (2 * SIGMA * SIGMA))
-                target[j * size + i] += w * altitude
-                weights[j * size + i] += w
+    /** Bins one node's [altitude] at disc point [x], [y] onto its four surrounding grid corners before blurring. */
+    private fun bin(x: Double, y: Double, altitude: Double) {
+        val gx = ((x + EXTENT) / step).coerceIn(0.0, size - 1.0)
+        val gy = ((y + EXTENT) / step).coerceIn(0.0, size - 1.0)
+        val i = floor(gx).toInt().coerceAtMost(size - 2)
+        val j = floor(gy).toInt().coerceAtMost(size - 2)
+        val fx = gx - i
+        val fy = gy - j
+        val w00 = (1 - fx) * (1 - fy)
+        val w10 = fx * (1 - fy)
+        val w01 = (1 - fx) * fy
+        val w11 = fx * fy
+        val r0 = j * size + i
+        val r1 = r0 + size
+        target[r0] += w00 * altitude
+        weights[r0] += w00
+        target[r0 + 1] += w10 * altitude
+        weights[r0 + 1] += w10
+        target[r1] += w01 * altitude
+        weights[r1] += w01
+        target[r1 + 1] += w11 * altitude
+        weights[r1 + 1] += w11
+    }
+
+    /** Smooths the binned grid with a two-pass separable Gaussian kernel matching the radial splat. */
+    private fun blur() {
+        for (j in 0 until size) {
+            val row = j * size
+            for (i in 0 until size) {
+                var sumT = 0.0
+                var sumW = 0.0
+                for (k in maxOf(-reach, -i)..minOf(reach, size - 1 - i)) {
+                    val w = kernel[k + reach]
+                    val idx = row + i + k
+                    sumT += target[idx] * w
+                    sumW += weights[idx] * w
+                }
+                blurTarget[row + i] = sumT
+                blurWeights[row + i] = sumW
+            }
+        }
+        for (j in 0 until size) {
+            val row = j * size
+            for (i in 0 until size) {
+                var sumT = 0.0
+                var sumW = 0.0
+                for (k in maxOf(-reach, -j)..minOf(reach, size - 1 - j)) {
+                    val w = kernel[k + reach]
+                    val idx = (j + k) * size + i
+                    sumT += blurTarget[idx] * w
+                    sumW += blurWeights[idx] * w
+                }
+                target[row + i] = sumT
+                weights[row + i] = sumW
             }
         }
     }
@@ -138,14 +193,11 @@ internal class AltitudeField(val size: Int = GRID) {
     private fun measure() {
         var lo = Double.MAX_VALUE
         var hi = -Double.MAX_VALUE
-        for (j in 0 until size) {
-            val y = coordinate(j)
-            for (i in 0 until size) {
-                if (hypot(coordinate(i), y) > 1) continue
-                val v = current[j * size + i]
-                if (v < lo) lo = v
-                if (v > hi) hi = v
-            }
+        for (k in current.indices) {
+            if (!insideDisc[k]) continue
+            val v = current[k]
+            if (v < lo) lo = v
+            if (v > hi) hi = v
         }
         low = lo
         high = hi

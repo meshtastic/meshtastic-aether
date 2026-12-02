@@ -31,9 +31,12 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
     /** The allowance as last published. */
     val nodes: Int get() = allowance
 
-    /** The next frame starts a new run, as after a pause, with no frame time back to another clock's. */
+    /** The next frame starts a new run, as after a pause or handover, with no frame time back to another clock's. */
     fun restart() {
         lastNanos = Long.MIN_VALUE
+        windowStart = Long.MIN_VALUE
+        count = 0
+        slowWindows = 0
     }
 
     /**
@@ -73,7 +76,7 @@ internal class NodeBudget(private val publish: (Int) -> Unit = { NodeAllowance.n
         val share = slow.toDouble() / count
         slowWindows = if (share >= SHRINK_SHARE) slowWindows + 1 else 0
         val next = when {
-            slowWindows >= SHRINK_AFTER -> (orbs * SHRINK_TO).toInt().also { slowWindows = 0 }
+            slowWindows >= SHRINK_AFTER -> (minOf(allowance, orbs) * SHRINK_TO).toInt().also { slowWindows = 0 }
             share >= SHRINK_SHARE -> allowance
             share <= GROW_SHARE && orbs >= allowance * NEAR_FULL -> (allowance * GROWTH).toInt()
             else -> allowance

@@ -13,6 +13,12 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
     private val colors = SceneColors()
     private val top = Placed()
     private val bead = Placed()
+    private var beadX = FloatArray(INITIAL_BEADS)
+    private var beadY = FloatArray(INITIAL_BEADS)
+    private var beadZ = FloatArray(INITIAL_BEADS)
+    private var beadGlow = FloatArray(INITIAL_BEADS)
+    private var beadColor = IntArray(INITIAL_BEADS)
+    private var beadCount = 0
 
     fun emit(scene: SceneModel, light: SceneLight, loom: Loom, out: DisplayList) {
         colors.use(light)
@@ -23,32 +29,49 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
         val dim = light.dim(scene.minuteOfDay).toFloat()
         val lift = sin(2 * PI * instance.seconds / ARC_BREATH_SECONDS)
         strands(scene, loom, lift, dim, out)
-        beads(scene, loom, lift, dim, out)
+        beads(loom, dim, out)
         anchor(scene, light, loom, dim, out)
         rings(scene, loom, lift, dim, out)
     }
 
     private fun strands(scene: SceneModel, loom: Loom, lift: Double, dim: Float, out: DisplayList) {
+        beadCount = 0
         val width = loom.dp * STRAND_WIDTH_DP
         for (o in scene.orbs) {
             val strand = o.visualState(StrandsVisual) as? Strand
             if (strand == null || !scene.handover.draws(instance, o.node)) continue
             loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
             val g = scene.glow(o).toFloat()
-            out.line(top, bead, colors.node(o.node), (STRAND_REST + STRAND_GLOW * g) * dim, width)
+            val color = colors.node(o.node)
+            out.line(top, bead, color, (STRAND_REST + STRAND_GLOW * g) * dim, width)
+            saveBead(bead.x.toFloat(), bead.y.toFloat(), bead.z.toFloat(), g, color)
         }
         out.endGroup(ScenePasses.EDGES)
     }
 
-    private fun beads(scene: SceneModel, loom: Loom, lift: Double, dim: Float, out: DisplayList) {
-        for (o in scene.orbs) {
-            val strand = o.visualState(StrandsVisual) as? Strand
-            if (strand == null || !scene.handover.draws(instance, o.node)) continue
-            loom.hang(strand, strand.swing(instance.seconds), lift, top, bead)
-            val g = scene.glow(o).toFloat()
+    private fun saveBead(x: Float, y: Float, z: Float, glow: Float, color: Int) {
+        if (beadCount == beadX.size) {
+            val next = beadX.size * 2
+            beadX = beadX.copyOf(next)
+            beadY = beadY.copyOf(next)
+            beadZ = beadZ.copyOf(next)
+            beadGlow = beadGlow.copyOf(next)
+            beadColor = beadColor.copyOf(next)
+        }
+        beadX[beadCount] = x
+        beadY[beadCount] = y
+        beadZ[beadCount] = z
+        beadGlow[beadCount] = glow
+        beadColor[beadCount] = color
+        beadCount++
+    }
+
+    private fun beads(loom: Loom, dim: Float, out: DisplayList) {
+        for (i in 0 until beadCount) {
+            val g = beadGlow[i]
             val radius = maxOf(loom.minBead, loom.unit * (BEAD_RADIUS + BEAD_GROWTH * g))
             val alpha = ((BEAD_REST + (1 - BEAD_REST) * g) * dim).coerceAtMost(1f)
-            out.sprite(bead, radius, colors.node(o.node), alpha, crisp = true)
+            out.sprite(beadX[i], beadY[i], beadZ[i], radius, beadColor[i], alpha, crisp = true)
         }
         out.endGroup(ScenePasses.CORES)
     }
@@ -83,6 +106,7 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
     }
 
     private companion object {
+        const val INITIAL_BEADS = 64
         const val ANCHORLESS = 0L
 
         /** The arc the strands hang from rises and falls once in this many seconds. */

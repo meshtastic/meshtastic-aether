@@ -273,6 +273,25 @@ class ContourVisualTest {
     }
 
     @Test
+    fun `two thousand nodes rebuild the terrain quickly and scale linearly`() {
+        fun msPerRebuild(count: Int): Double {
+            val s = scene(count)
+            val f = field(s)
+            repeat(5) { f.rebuild(s) }
+            return (1..3).minOf {
+                val start = TimeSource.Monotonic.markNow()
+                repeat(10) { f.rebuild(s) }
+                start.elapsedNow().inWholeMicroseconds / 10.0 / 1000
+            }
+        }
+        val full = msPerRebuild(2000)
+        if (full >= 15.0) {
+            val quarter = msPerRebuild(500)
+            assertTrue(full < quarter * 6, "$full ms for 2000 nodes, $quarter ms for 500")
+        }
+    }
+
+    @Test
     fun `two thousand nodes fill a frame without walking every pair`() {
         val s = scene(2000)
         for (view in listOf("flat", "spatial")) {

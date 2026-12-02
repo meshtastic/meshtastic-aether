@@ -65,7 +65,6 @@ class VisualsTest {
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
         assertSame(ContourVisual, Visuals.pinned("contour"))
         assertSame(StrandsVisual, Visuals.pinned("strands"))
-        assertSame(StrandsVisual, Visuals.pinned("strands"))
     }
 
     @Test

@@ -98,7 +98,7 @@ internal class TemplateEmitter(private val instance: TemplateInstance) {
                 out.sprite(a, unit * DOT_RADIUS * (1 + g), colors.node(o.node), g * dim, crisp = false)
             }
         }
-        out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS)
+        out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS, lowResSoft = true)
         for (r in scene.ripples) {
             if (scene.handover.draws(instance, r.node) && place(scene, r.node, cx, cy, unit, a)) {
                 val t = scene.progress(r).toFloat()

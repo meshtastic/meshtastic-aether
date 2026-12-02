@@ -12,15 +12,16 @@ class FrameTiming internal constructor(internal val budget: NodeBudget = NodeBud
 
     /**
      * Takes a frame [loop] drew at [nowNanos] with [orbs] on screen, on a display refreshing at [refreshHz] (0 when
-     * the loop cannot tell); a flat frame is dropped while a view draws.
+     * the loop cannot tell); a flat frame is dropped while a view draws. While [switching] a visual handover is
+     * running, so the frame counts toward [stats] without steering [budget].
      */
-    fun record(nowNanos: Long, loop: Any, orbs: Int, refreshHz: Float = 0f) {
+    fun record(nowNanos: Long, loop: Any, orbs: Int, refreshHz: Float = 0f, switching: Boolean = false) {
         if (loop !== timed) {
             if (loop === FLAT) return
             switchTo(loop)
         }
         stats.record(nowNanos)
-        budget.record(nowNanos, orbs, refreshHz)
+        if (switching) budget.restart() else budget.record(nowNanos, orbs, refreshHz)
     }
 
     /** Gives the timing back to the flat scene once [loop], a spatial view, stops drawing. */

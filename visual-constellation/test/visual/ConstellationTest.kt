@@ -147,6 +147,7 @@ class ConstellationTest {
                     assertRingRgb(flat, g.ringStart, selfColor)
                 }
                 ScenePasses.CORES -> {
+                    assertTrue(g.lowResSoft, "star halos draw on the low-res soft layer")
                     assertEquals(4, g.spriteEnd - g.spriteStart)
                     var brightCount = 0
                     var darkCount = 0

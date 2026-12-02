@@ -52,7 +52,7 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
             val star = o.visualState(ConstellationVisual) as? Star
             if (star != null && scene.handover.draws(instance, o.node)) star(scene, o, star, sky, dim, out)
         }
-        out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS)
+        out.endGroup(ScenePasses.CORES, softPass = ScenePasses.HALOS, lowResSoft = true)
     }
 
     /** One star: a soft halo that grows when its node is heard, and a crisp core that twinkles. */

@@ -55,6 +55,13 @@ class TemplateVisualTest {
         val brightColor = nodeRgb(brightNode, bgRgb)
         val darkColor = nodeRgb(darkNode, bgRgb)
         assertEquals(2, flat.spriteCount)
+        val group = Group()
+        var coresLowRes = false
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, group)
+            if (group.pass == ScenePasses.CORES) coresLowRes = group.lowResSoft
+        }
+        assertTrue(coresLowRes, "soft dots draw on the low-res soft layer")
         val spriteRgbs = (0 until flat.spriteCount).map { si ->
             val at = si * DisplayList.SPRITE_STRIDE
             Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())

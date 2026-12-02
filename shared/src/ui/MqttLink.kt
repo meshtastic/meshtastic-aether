@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.io.bytestring.encodeToByteString
 import org.meshtastic.aether.getPlatform
 import org.meshtastic.aether.log.Log
@@ -168,21 +170,27 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
     /** Connects and subscribes; a broker that refuses or cannot be reached throws the SDK's transport error. */
     override suspend fun connect() {
         subscribed.value = false
+        var connected = false
         Log.i(TAG, "connecting as $clientId")
         try {
             client.connect(endpoint)
+            connected = true
             client.subscribe(mqttSubscriptions(choice.rootTopic).associateWith { QoS.AT_MOST_ONCE })
             subscribed.value = true
         } catch (e: MqttException) {
+            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
             throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
         } catch (e: TimeoutCancellationException) {
             // The client's own deadline, such as a SUBACK that never comes: a failure to retry, not our cancellation.
+            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
             if (!currentCoroutineContext().isActive) throw e
             throw MeshtasticException.Transport("The broker did not answer in time", e)
         } catch (e: CancellationException) {
+            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
             throw e
         } catch (e: IllegalStateException) {
             // A refused redirect, or a drop between CONNACK and the subscribe ("Not connected"): both are retried.
+            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
             throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
         }
     }

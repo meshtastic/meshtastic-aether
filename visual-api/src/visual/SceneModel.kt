@@ -72,7 +72,9 @@ class Orb(val node: Long, var name: String?, position: GeoPoint?) {
     /** Keeps [state] as [visual]'s own for this node. */
     fun setVisualState(visual: SceneVisual, state: Any?) {
         when {
-            ownerA === visual || ownerA == null -> {
+            ownerA === visual -> stateA = state
+            ownerB === visual -> stateB = state
+            ownerA == null -> {
                 ownerA = visual
                 stateA = state
             }
@@ -212,7 +214,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
      * of the display the loop draws on, or 0 when unknown; the flat scene draws on the window's ([DisplayRefresh]).
      */
     fun recordFrame(nowNanos: Long, loop: Any = FrameTiming.FLAT, refreshHz: Float = DisplayRefresh.hz) =
-        frameTiming.record(nowNanos, loop, orbs.size, refreshHz)
+        frameTiming.record(nowNanos, loop, orbs.size, refreshHz, switching = handover.leaving != null)
 
     private val roster = OrbRoster()
 
@@ -356,6 +358,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         if (next === chosen) return
         handover.end()?.let { gone -> roster.orbs.forEach { it.forget(gone) } }
         handover.start(visual, chosen, seconds)
+        frameTiming.budget.restart()
         chosen = next
         visual = next.create()
         texture?.let(visual::onTexture)
