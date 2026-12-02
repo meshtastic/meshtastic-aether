@@ -6,10 +6,6 @@ import org.meshtastic.aether.visual.DisplayList.Companion.blue
 import org.meshtastic.aether.visual.DisplayList.Companion.green
 import org.meshtastic.aether.visual.DisplayList.Companion.red
 import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.round
 import kotlin.math.sin
 
 /** No orb, core or halo, is ever drawn more opaque than this: a flash keeps its hue instead of burning to white. */
@@ -31,43 +27,6 @@ private const val MINUTES_PER_DAY = 1440.0
 /** Degrees of background hue offset by the local time of day: 0 at 06:00 and 18:00, +12 at noon, -12 at midnight. */
 fun timeHueOffset(minuteOfDay: Int): Double =
     TIME_HUE_SWING_DEG * sin(2 * PI * (minuteOfDay - DAWN_MINUTE) / MINUTES_PER_DAY)
-
-/** ARGB [c] with its hue rotated by [hueDeg], saturation scaled by [saturation] and brightness by [value]. */
-fun shiftColor(c: Int, hueDeg: Double, saturation: Double, value: Double): Int {
-    val r = red(c).toDouble()
-    val g = green(c).toDouble()
-    val b = blue(c).toDouble()
-    val hi = max(r, max(g, b))
-    val lo = min(r, min(g, b))
-    val d = hi - lo
-    var h = when {
-        d < GREY_EPSILON -> 0.0
-        hi == r -> ((g - b) / d).mod(HUE_SECTORS)
-        hi == g -> (b - r) / d + GREEN_SECTOR
-        else -> (r - g) / d + BLUE_SECTOR
-    } * SECTOR_DEG
-    h = (h + hueDeg).mod(FULL_TURN_DEG)
-    val s = (if (hi < GREY_EPSILON) 0.0 else d / hi) * saturation
-    val v = hi * value
-    val hp = h / SECTOR_DEG
-    val chroma = v * s
-    val x = chroma * (1 - abs(hp.mod(2.0) - 1))
-    val m = v - chroma
-    val (r1, g1, b1) = when (hp.toInt()) {
-        RED_SECTOR -> Triple(chroma, x, 0.0)
-        YELLOW_SECTOR -> Triple(x, chroma, 0.0)
-        GREEN_SECTOR -> Triple(0.0, chroma, x)
-        CYAN_SECTOR -> Triple(0.0, x, chroma)
-        BLUE_SECTOR -> Triple(x, 0.0, chroma)
-        else -> Triple(chroma, 0.0, x)
-    }
-    return argb(
-        (r1 + m).toFloat().coerceIn(0f, 1f),
-        (g1 + m).toFloat().coerceIn(0f, 1f),
-        (b1 + m).toFloat().coerceIn(0f, 1f),
-        alpha(c),
-    )
-}
 
 // Rec. 709 luma weights.
 private const val LUMA_RED = 0.2126f
@@ -105,11 +64,3 @@ fun cool(c: Int, mix: Float): Int =
 
 /** ARGB [c] at opacity [alpha] 0..1. */
 fun withAlpha(c: Int, alpha: Float): Int = argb(red(c), green(c), blue(c), alpha)
-
-/** The 8-bit channels of ARGB [c]. */
-fun rgbOf(c: Int): Rgb =
-    Rgb(
-        round(red(c) * CHANNEL_MAX).toInt(),
-        round(green(c) * CHANNEL_MAX).toInt(),
-        round(blue(c) * CHANNEL_MAX).toInt(),
-    )

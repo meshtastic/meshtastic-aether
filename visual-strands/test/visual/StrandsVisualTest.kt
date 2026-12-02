@@ -241,20 +241,109 @@ class StrandsVisualTest {
     }
 
     @Test
-    fun `two thousand nodes fill a frame without walking every pair`() {
-        val s = scene(2000)
-        for (view in listOf("flat", "spatial")) {
-            val flat = FlatScene()
-            val spatial = SpatialScene()
-            val out = DisplayList()
-            val frame = { if (view == "flat") flat.emit(s, light, 0.0, 1920f, 1080f, 2f, out) else spatial.emit(s, light, 0.0, out) }
-            repeat(5) { frame() }
+    fun `each strand bead ring and the anchor wear their nodes own colors`() {
+        val bg = 0xFF0F1017.toInt()
+        val testLight = light.copy(backgroundTop = bg, anchor = 0xFF67EA94.toInt())
+        val anchorless = SceneModel(sr, StrandsVisual)
+        anchorless.onEvent(MeshEvent.NodeSeen(1L, null, at(1.0, 0.0), true, 0), 0)
+        anchorless.update(0)
+        val flat = DisplayList()
+        FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
+        val g = Group()
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            if (g.pass == ScenePasses.ANCHOR) {
+                val at = g.ringStart * DisplayList.RING_STRIDE
+                assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
+                assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
+                assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
+            }
+        }
+
+        val selfNode = 0x0A40C8F0L
+        val brightNode = 0x0AE06040L
+        val darkNode = 0x000010L
+        val s = SceneModel(sr, StrandsVisual)
+        s.onEvent(MeshEvent.Self(selfNode, null, origin, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(brightNode, null, at(1.0, 30.0), true, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(darkNode, null, at(5.0, 120.0), true, 0), 0)
+        s.update(0)
+        s.onEvent(MeshEvent.PacketHeard(brightNode, PacketKind.Text, 5f, -80, 0, false, 0), 0)
+        s.update(sr / 5L)
+        FlatScene().emit(s, testLight, 0.2, 640f, 360f, 2f, flat)
+
+        val bgRgb = rgbOf(bg)
+        val selfColor = nodeRgb(selfNode, bgRgb)
+        val brightColor = nodeRgb(brightNode, bgRgb)
+        val darkColor = nodeRgb(darkNode, bgRgb)
+
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            when (g.pass) {
+                ScenePasses.EDGES -> {
+                    assertEquals(2, g.segmentEnd - g.segmentStart)
+                    val strandRgbs = (g.segmentStart until g.segmentEnd).map { seg ->
+                        val at = 2 * seg * DisplayList.LINE_STRIDE
+                        Rgb((flat.lines[at + 3] * 255).toInt(), (flat.lines[at + 4] * 255).toInt(), (flat.lines[at + 5] * 255).toInt())
+                    }.toSet()
+                    assertEquals(setOf(brightColor, darkColor), strandRgbs)
+                }
+                ScenePasses.CORES -> {
+                    assertEquals(2, g.spriteEnd - g.spriteStart)
+                    val beadRgbs = (g.spriteStart until g.spriteEnd).map { si ->
+                        val at = si * DisplayList.SPRITE_STRIDE
+                        Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
+                    }.toSet()
+                    assertEquals(setOf(brightColor, darkColor), beadRgbs)
+                }
+                ScenePasses.ANCHOR -> {
+                    assertEquals(1, g.ringEnd - g.ringStart)
+                    val at = g.ringStart * DisplayList.RING_STRIDE
+                    assertEquals(selfColor.r / 255f, flat.rings[at + 5], 1e-5f)
+                    assertEquals(selfColor.g / 255f, flat.rings[at + 6], 1e-5f)
+                    assertEquals(selfColor.b / 255f, flat.rings[at + 7], 1e-5f)
+                }
+                ScenePasses.RIPPLES -> {
+                    assertTrue(g.ringEnd > g.ringStart)
+                    for (ri in g.ringStart until g.ringEnd) {
+                        val at = ri * DisplayList.RING_STRIDE
+                        assertEquals(brightColor.r / 255f, flat.rings[at + 5], 1e-5f)
+                        assertEquals(brightColor.g / 255f, flat.rings[at + 6], 1e-5f)
+                        assertEquals(brightColor.b / 255f, flat.rings[at + 7], 1e-5f)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Milliseconds a frame for [count] strands on [view] ("flat" or "spatial"), after warming up. */
+    private fun msPerFrame(count: Int, view: String): Double {
+        val s = scene(count)
+        val flat = FlatScene()
+        val spatial = SpatialScene()
+        val out = DisplayList()
+        val frame = {
+            if (view == "flat") flat.emit(s, light, 0.0, 1920f, 1080f, 2f, out) else spatial.emit(s, light, 0.0, out)
+        }
+        repeat(20) { frame() }
+        return (1..3).minOf {
             val start = TimeSource.Monotonic.markNow()
-            repeat(20) { frame() }
-            val perFrame = start.elapsedNow().inWholeMicroseconds / 20.0 / 1000
-            // A desktop JVM fills this in well under a millisecond, CI's coverage agent and the Wasm and iOS test builds
-            // in several times that. The bound catches a frame that walks every pair of nodes, not tuning.
-            assertTrue(perFrame < 50.0, "$view: $perFrame ms a frame")
+            repeat(10) { frame() }
+            start.elapsedNow().inWholeMicroseconds / 10.0 / 1000
+        }
+    }
+
+    @Test
+    fun `two thousand nodes fill a frame without walking every pair`() {
+        for (view in listOf("flat", "spatial")) {
+            val perFrame = msPerFrame(2000, view)
+            // Under 1 ms on a desktop JVM and several ms under CI's coverage agent. Wasm, iOS simulator, and busy
+            // shared CI runners can exceed 50 ms, so fall back to comparing against a quarter of the nodes instead:
+            // walking every pair makes 4x the nodes cost 16x as much, while linear work costs about 4x.
+            if (perFrame >= 50.0) {
+                val quarter = msPerFrame(500, view)
+                assertTrue(perFrame < quarter * 8, "$view: $perFrame ms a frame for 2000 nodes, $quarter ms for 500")
+            }
         }
     }
 

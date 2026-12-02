@@ -59,7 +59,7 @@ class ColorParityTest {
     private companion object {
         const val CASES = 20_000
 
-        // The hexcone, as visual-ambient's ColorSpace.kt has it.
+        // The hexcone, as visual-api's ColorSpace.kt has it.
         const val HUE_SECTORS = 6.0
         const val SECTOR_DEG = 60.0
         const val FULL_TURN_DEG = 360.0

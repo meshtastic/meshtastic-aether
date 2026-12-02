@@ -10,7 +10,7 @@ private const val HUE_KEY_OFFSET = 32
 private const val MAX_CACHE = 4096
 
 /** Node colors against the light's background, cached so a frame does not allocate; a new light starts over. */
-internal class SceneColors {
+class SceneColors {
     private var light: SceneLight? = null
     private var background = NEUTRAL_950
     private val colors = LinkedHashMap<Long, Int>()
@@ -26,6 +26,10 @@ internal class SceneColors {
 
     fun node(node: Long): Int =
         colors[node] ?: nodeRgb(node, background).toColor().also { putBounded(colors, node, it) }
+
+    /** Our own node's color when known, else the light's anchor color. */
+    fun anchor(scene: SceneModel, light: SceneLight): Int =
+        scene.anchor?.let { node(it.node) } ?: light.anchor
 
     /** [node]'s color with its hue turned by [deg] whole degrees (-32..31). */
     fun shifted(node: Long, deg: Int): Int = if (deg == 0) {

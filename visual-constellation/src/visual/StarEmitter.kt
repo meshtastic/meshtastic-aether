@@ -9,11 +9,13 @@ import kotlin.math.sin
  * a switch hands each node over at its own moment, and allocates nothing on a steady frame.
  */
 internal class StarEmitter(private val instance: ConstellationInstance) {
+    private val colors = SceneColors()
     private val a = Placed()
     private val b = Placed()
     private val at = Placed()
 
     fun emit(scene: SceneModel, light: SceneLight, sky: Sky, out: DisplayList) {
+        colors.use(light)
         out.clear()
         out.top = light.backgroundTop
         out.bottom = light.backgroundBottom
@@ -40,7 +42,7 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     private fun anchor(scene: SceneModel, light: SceneLight, sky: Sky, dim: Float, out: DisplayList) {
         if (scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) {
             sky.anchor(at)
-            out.ring(at, sky.unit * ANCHOR_RADIUS, sky.dp, light.anchor, ANCHOR_ALPHA * dim, dashes = 0)
+            out.ring(at, sky.unit * ANCHOR_RADIUS, sky.dp, colors.anchor(scene, light), ANCHOR_ALPHA * dim, dashes = 0)
         }
         out.endGroup(ScenePasses.ANCHOR)
     }
@@ -57,12 +59,13 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     @Suppress("LongParameterList")
     private fun star(scene: SceneModel, o: Orb, star: Star, sky: Sky, dim: Float, out: DisplayList) {
         sky.place(star.x, star.y, at)
+        val color = colors.node(o.node)
         val g = scene.glow(o).toFloat()
         val twinkle = TWINKLE_REST + TWINKLE_DEPTH * sin(instance.seconds * star.rate + star.phase).toFloat()
         val halo = sky.unit * (HALO_REST + HALO_GROWTH * g)
-        out.sprite(at, halo, star.tint, HALO_ALPHA * g * g * dim, crisp = false)
+        out.sprite(at, halo, color, HALO_ALPHA * g * g * dim, crisp = false)
         val core = maxOf(sky.minCore, sky.unit * CORE_RADIUS * (1 + g))
-        out.sprite(at, core, star.tint, ((CORE_REST + (1 - CORE_REST) * g) * twinkle * dim).coerceAtMost(1f), true)
+        out.sprite(at, core, color, ((CORE_REST + (1 - CORE_REST) * g) * twinkle * dim).coerceAtMost(1f), true)
     }
 
     private fun pulses(scene: SceneModel, sky: Sky, dim: Float, out: DisplayList) {
@@ -79,9 +82,9 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     private fun pulse(scene: SceneModel, p: Pulse, sky: Sky, dim: Float, out: DisplayList) {
         val t = scene.progress(p)
         at.lerp(a, b, t)
-        val tint = (scene.orb(p.colorNode)?.visualState(ConstellationVisual) as? Star)?.tint ?: DEFAULT_TINT
         val fade = (1 - t).toFloat()
-        out.sprite(at, sky.unit * PULSE_RADIUS, tint, PULSE_ALPHA * p.strength * fade * dim, crisp = true)
+        val alpha = PULSE_ALPHA * p.strength * fade * dim
+        out.sprite(at, sky.unit * PULSE_RADIUS, colors.node(p.colorNode), alpha, crisp = true)
     }
 
     private fun rings(scene: SceneModel, sky: Sky, dim: Float, out: DisplayList) {
@@ -104,7 +107,7 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
         if (alpha <= 0f) return
         sky.place(star.x, star.y, at)
         val radius = sky.unit * (RING_START + RING_GROWTH * scene.spread(r).toFloat())
-        out.ring(at, radius, sky.dp, star.tint, alpha, dashes = 0)
+        out.ring(at, radius, sky.dp, colors.node(r.node), alpha, dashes = 0)
     }
 
     /** Places [node]'s star (null or our own node is the anchor) into [out]; false when it has no star yet. */
@@ -136,6 +139,5 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
         const val RING_START = 0.008f
         const val RING_GROWTH = 0.1f
         const val RING_ALPHA = 0.55f
-        const val DEFAULT_TINT = 0xFFFFFFFF.toInt()
     }
 }

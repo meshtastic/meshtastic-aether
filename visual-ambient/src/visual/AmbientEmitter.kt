@@ -77,7 +77,7 @@ internal class AmbientEmitter(private val ambient: AmbientLook, private val inst
     private fun anchor(scene: SceneModel, light: SceneLight, space: ViewSpace, out: DisplayList) {
         if (!draws(scene, null)) return
         val ring = ambient.anchorBreath.toFloat()
-        val color = desaturate(scene.anchor?.let { colors.node(it.node) } ?: light.anchor, sat)
+        val color = desaturate(colors.anchor(scene, light), sat)
         space.anchor(
             scene,
             out,

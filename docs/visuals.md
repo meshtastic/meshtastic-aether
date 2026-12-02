@@ -34,6 +34,7 @@ always matches `visual-api`.
 - **`DisplayList`**: what a view fills. A backdrop gradient with an optional haze, then sprites (soft or crisp), lines
   and rings, closed into groups with `endGroup`. A flat view works in pixels, a spatial view in metres around a viewer
   standing on the anchor (`SpatialLayout`: x east, y up, north at -z).
+- **`SceneColors`**: derives and caches each node's Meshtastic RGB color lifted for contrast against `SceneLight`.
 
 ## The rules
 
@@ -47,6 +48,8 @@ always matches `visual-api`.
 - **Take every color from the brightness level.** The backdrop comes from `SceneLight`, and every alpha is scaled by
   `light.dim(scene.minuteOfDay)`, so the brightness slider, its blackout and the night dimming work the same way they
   do for Ambient.
+- **Respect node colors.** Draw each node, your own node's anchor, pulses, and ripples through `SceneColors` so every
+  visual shares the same contrast-safe Meshtastic node colors with zero per-frame allocations.
 - **Fill both views.** A flat view and a spatial view of the same scene; phone AR, Android XR and web XR all draw the
   spatial one. If you need a primitive the list lacks, add it to `visual-api` so every host learns it at once.
 - **Honor reduced motion.** Size a ripple's ring by `scene.spread(r)`, not its progress, so it fades in place while

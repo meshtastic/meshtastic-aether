@@ -12,6 +12,7 @@ import kotlin.math.sin
  * its share, and allocates nothing on a steady frame.
  */
 internal class ContourEmitter(private val instance: ContourInstance) {
+    private val colors = SceneColors()
     private val a = Placed()
     private val b = Placed()
     private val at = Placed()
@@ -19,6 +20,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
     private val tracer = ContourTracer()
 
     fun emit(scene: SceneModel, light: SceneLight, ground: Ground, out: DisplayList) {
+        colors.use(light)
         out.clear()
         out.top = light.backgroundTop
         out.bottom = light.backgroundBottom
@@ -58,7 +60,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
                 val t = scene.progress(p)
                 at.lerp(a, b, t)
                 b.lerp(a, b, (t - PULSE_TAIL).coerceAtLeast(0.0))
-                out.line(b, at, tintOf(scene, p.colorNode), alpha, ground.dp * PULSE_WIDTH_DP)
+                out.line(b, at, colors.node(p.colorNode), alpha, ground.dp * PULSE_WIDTH_DP)
             }
         }
         out.endGroup(ScenePasses.PULSES)
@@ -71,7 +73,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
             if (mark == null || !scene.handover.draws(instance, o.node)) continue
             val g = scene.glow(o).toFloat()
             val h = instance.field.height(instance.field.at(mark.x, mark.y))
-            val tint = terrain(h, index = true)
+            val tint = colors.node(o.node)
             val alpha = ((MARK_REST + (1 - MARK_REST) * g) * dim).coerceAtMost(1f)
             ground.place(mark.x, mark.y, h, a)
             val stake = ground.stake(g)
@@ -96,7 +98,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
             val drawn = alpha > 0f && scene.handover.draws(instance, r.node)
             if (drawn && place(scene, ground, r.node, 1f, at)) {
                 val radius = ground.unit * (RING_START + RING_GROWTH * spread)
-                out.ring(at, radius, ground.dp, tintOf(scene, r.node), alpha, dashes = 0)
+                out.ring(at, radius, ground.dp, colors.node(r.node), alpha, dashes = 0)
             }
         }
         out.endGroup(ScenePasses.RIPPLES)
@@ -105,7 +107,8 @@ internal class ContourEmitter(private val instance: ContourInstance) {
     private fun anchor(scene: SceneModel, light: SceneLight, ground: Ground, dim: Float, out: DisplayList) {
         if (scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) {
             ground.anchor(at)
-            out.ring(at, ground.unit * ANCHOR_RADIUS, ground.dp, light.anchor, ANCHOR_ALPHA * dim, dashes = 0)
+            val color = colors.anchor(scene, light)
+            out.ring(at, ground.unit * ANCHOR_RADIUS, ground.dp, color, ANCHOR_ALPHA * dim, dashes = 0)
         }
         out.endGroup(ScenePasses.ANCHOR)
     }
@@ -140,14 +143,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         return true
     }
 
-    /** The color of the terrain under [node]'s mark, or the middle of the range when it has none. */
-    private fun tintOf(scene: SceneModel, node: Long): Int {
-        val mark = scene.orb(node)?.visualState(ContourVisual) as? Mark ?: return terrain(HALF, index = true)
-        return terrain(instance.field.height(instance.field.at(mark.x, mark.y)), index = true)
-    }
-
     private companion object {
-        const val HALF = 0.5
         const val ANCHORLESS = 0L
 
         /** Lines across the range at once, and every fourth one an index line, brighter and wider. */
