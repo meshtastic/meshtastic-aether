@@ -28,7 +28,7 @@ internal class ConstellationInstance : VisualInstance {
     override fun onLayout(scene: SceneModel) = StarLayout.place(scene, ConstellationVisual)
 
     override fun step(scene: SceneModel, dtSeconds: Double) {
-        seconds += dtSeconds
+        seconds += dtSeconds * scene.turnScale
     }
 
     override fun flatView(): FlatView {

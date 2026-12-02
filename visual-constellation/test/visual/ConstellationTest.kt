@@ -65,12 +65,29 @@ class ConstellationTest {
 
     @Test
     fun `the sky follows the brightness level and draws nothing at zero gain`() {
+        val lit = light.copy(backgroundTop = 0xFF0F1017.toInt(), backgroundBottom = 0xFF141824.toInt())
         val s = scene(1L to GeoPoint(0.01, 0.0))
         val out = DisplayList()
-        FlatScene().emit(s, light, 0.0, 100f, 100f, 1f, out)
-        assertEquals(light.backgroundTop, out.top)
-        FlatScene().emit(s, light.copy(gain = 0.0), 0.0, 100f, 100f, 1f, out)
+        FlatScene().emit(s, lit, 0.0, 100f, 100f, 1f, out)
+        assertEquals(lit.backgroundTop, out.top)
+        assertEquals(lit.backgroundBottom, out.bottom)
+        FlatScene().emit(s, lit.copy(gain = 0.0), 0.0, 100f, 100f, 1f, out)
+        assertEquals(DisplayList.BLACK, out.top)
+        assertEquals(DisplayList.BLACK, out.bottom)
         for (i in 0 until out.spriteCount) assertEquals(0f, out.sprites[i * DisplayList.SPRITE_STRIDE + SPRITE_ALPHA])
+        for (i in 0 until out.ringCount) assertEquals(0f, out.rings[i * DisplayList.RING_STRIDE + 8])
+    }
+
+    @Test
+    fun `under reduced motion star twinkle runs at half pace`() {
+        val calm = scene(1L to GeoPoint(0.01, 0.0)).apply { reducedMotion = true }
+        val usual = scene(1L to GeoPoint(0.01, 0.0))
+        calm.update(10L * sr)
+        usual.update(10L * sr)
+        val calmSeconds = (calm.visual as ConstellationInstance).seconds
+        val usualSeconds = (usual.visual as ConstellationInstance).seconds
+        assertEquals(ReducedMotion.TURN_SCALE * 10.0, calmSeconds, 1e-9)
+        assertEquals(10.0, usualSeconds, 1e-9)
     }
 
     /** Milliseconds a frame for [count] stars on a 1920 x 1080 view, after a few frames to warm up. */

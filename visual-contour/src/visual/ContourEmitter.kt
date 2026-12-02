@@ -18,14 +18,16 @@ internal class ContourEmitter(private val instance: ContourInstance) {
     private val at = Placed()
 
     private val tracer = ContourTracer()
+    private var sat = 1.0
 
     fun emit(scene: SceneModel, light: SceneLight, ground: Ground, out: DisplayList) {
         colors.use(light)
         out.clear()
-        out.top = light.backgroundTop
-        out.bottom = light.backgroundBottom
-        out.keepBlack = light.keepBlack
         val dim = light.dim(scene.minuteOfDay).toFloat()
+        sat = scene.saturation
+        out.top = DisplayList.mix(DisplayList.BLACK, light.backgroundTop, dim)
+        out.bottom = DisplayList.mix(DisplayList.BLACK, light.backgroundBottom, dim)
+        out.keepBlack = light.keepBlack
         contours(scene, ground, dim, out)
         pulses(scene, ground, dim, out)
         marks(scene, ground, dim, out)
@@ -46,7 +48,9 @@ internal class ContourEmitter(private val instance: ContourInstance) {
                 val alpha = (if (index) INDEX_ALPHA else LINE_ALPHA) * fade * dim * share
                 val width = ground.dp * if (index) INDEX_WIDTH_DP else LINE_WIDTH_DP
                 val altitude = field.low + h * (field.high - field.low)
-                if (alpha > 0f) tracer.trace(field, ground, altitude, h, terrain(h, index), alpha, width, out)
+                if (alpha > 0f) {
+                    tracer.trace(field, ground, altitude, h, desaturate(terrain(h, index), sat), alpha, width, out)
+                }
             }
         }
         out.endGroup(ScenePasses.EDGES)
@@ -60,7 +64,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
                 val t = scene.progress(p)
                 at.lerp(a, b, t)
                 b.lerp(a, b, (t - PULSE_TAIL).coerceAtLeast(0.0))
-                out.line(b, at, colors.node(p.colorNode), alpha, ground.dp * PULSE_WIDTH_DP)
+                out.line(b, at, desaturate(colors.node(p.colorNode), sat), alpha, ground.dp * PULSE_WIDTH_DP)
             }
         }
         out.endGroup(ScenePasses.PULSES)
@@ -73,7 +77,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
             if (mark == null || !scene.handover.draws(instance, o.node)) continue
             val g = scene.glow(o).toFloat()
             val h = instance.field.height(instance.field.at(mark.x, mark.y))
-            val tint = colors.node(o.node)
+            val tint = desaturate(colors.node(o.node), sat)
             val alpha = ((MARK_REST + (1 - MARK_REST) * g) * dim).coerceAtMost(1f)
             ground.place(mark.x, mark.y, h, a)
             val stake = ground.stake(g)
@@ -98,7 +102,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
             val drawn = alpha > 0f && scene.handover.draws(instance, r.node)
             if (drawn && place(scene, ground, r.node, 1f, at)) {
                 val radius = ground.unit * (RING_START + RING_GROWTH * spread)
-                out.ring(at, radius, ground.dp, colors.node(r.node), alpha, dashes = 0)
+                out.ring(at, radius, ground.dp, desaturate(colors.node(r.node), sat), alpha, dashes = 0)
             }
         }
         out.endGroup(ScenePasses.RIPPLES)
@@ -107,7 +111,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
     private fun anchor(scene: SceneModel, light: SceneLight, ground: Ground, dim: Float, out: DisplayList) {
         if (scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) {
             ground.anchor(at)
-            val color = colors.anchor(scene, light)
+            val color = desaturate(colors.anchor(scene, light), sat)
             out.ring(at, ground.unit * ANCHOR_RADIUS, ground.dp, color, ANCHOR_ALPHA * dim, dashes = 0)
         }
         out.endGroup(ScenePasses.ANCHOR)

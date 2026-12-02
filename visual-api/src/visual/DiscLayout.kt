@@ -23,7 +23,8 @@ open class DiscPoint {
     /** Whether the node reported a position, so it stands at its bearing rather than on the rim. */
     var placed = false
 
-    val km: Double get() = hypot(east, north)
+    /** Distance in kilometres from the origin when [placed], cached once per layout. */
+    var km = 0.0
 }
 
 /**
@@ -55,8 +56,10 @@ object DiscLayout {
             if (origin != null && p != null) {
                 point.east = eastKm(origin, p)
                 point.north = northKm(origin, p)
+                point.km = hypot(point.east, point.north)
                 placed += point
             } else {
+                point.km = 0.0
                 val bearing = SceneModel.unit(Rng.mix(o.node + BEARING_SALT)) * 2 * PI
                 val r = RIM + RIM_SPREAD * SceneModel.unit(Rng.mix(o.node + RIM_SALT))
                 point.x = r * sin(bearing)

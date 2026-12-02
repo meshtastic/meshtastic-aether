@@ -28,21 +28,6 @@ private const val MINUTES_PER_DAY = 1440.0
 fun timeHueOffset(minuteOfDay: Int): Double =
     TIME_HUE_SWING_DEG * sin(2 * PI * (minuteOfDay - DAWN_MINUTE) / MINUTES_PER_DAY)
 
-// Rec. 709 luma weights.
-private const val LUMA_RED = 0.2126f
-private const val LUMA_GREEN = 0.7152f
-private const val LUMA_BLUE = 0.0722f
-
-/** ARGB [c] pulled toward its own grey by [saturation] (1 unchanged, 0 grey). */
-fun desaturate(c: Int, saturation: Double): Int {
-    val r = red(c)
-    val g = green(c)
-    val b = blue(c)
-    val grey = LUMA_RED * r + LUMA_GREEN * g + LUMA_BLUE * b
-    val k = saturation.toFloat().coerceIn(0f, 1f)
-    return argb(grey + (r - grey) * k, grey + (g - grey) * k, grey + (b - grey) * k, alpha(c))
-}
-
 /** The cool blue a far or MQTT-heard orb is pulled toward. */
 private val COOL_TINT = argb(0.55f, 0.70f, 1.0f)
 

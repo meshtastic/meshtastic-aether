@@ -262,6 +262,10 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
      */
     var linked: Boolean = true
 
+    /** 1.0 fully colored, easing toward an unlinked floor while [linked] is false. */
+    var saturation: Double = 1.0
+        private set
+
     /**
      * Whether to keep motion down, from [ReducedMotion]; the engine sets it. Ripples then fade in place
      * ([spread]) and the cloud turns at half speed ([turnScale]).
@@ -399,6 +403,8 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         val dtSeconds = ((playbackFrame - lastFrame).coerceAtLeast(0L)).toDouble() / sampleRate
         lastFrame = playbackFrame
         hazeShare.decay(dtSeconds)
+        val satTarget = if (linked) 1.0 else UNLINKED_SATURATION
+        saturation += (satTarget - saturation) * (1.0 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
         visual.step(this, dtSeconds)
         leaving?.let {
             it.step(this, dtSeconds)
@@ -482,6 +488,9 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
 
         /** The least [nightDim] returns, from 00:00 to 05:00. */
         const val NIGHT_DIM_MIN = 0.65
+
+        private const val UNLINKED_SATURATION = 0.2
+        private const val SATURATION_TAU_SECONDS = 3.0
 
         private const val NOON_MINUTE = 12 * 60
         private const val MIN_ASPECT = 0.25

@@ -1,0 +1,1 @@
+- Black out the backdrop cleanly on Constellation, Contour, and Strands, desaturate every visual when disconnected, slow Constellation's twinkle under reduced motion, clear stale gradient sway when switching away from Ambient, and speed up Ambient depth sorting and disc distance layout.

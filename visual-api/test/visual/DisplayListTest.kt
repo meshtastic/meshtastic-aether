@@ -116,4 +116,19 @@ class DisplayListTest {
         assertEquals(25f, both.hazeY)
         assertEquals(35f, both.hazeRadius)
     }
+
+    @Test
+    fun `clear resets backdrop colors sway and keepBlack`() {
+        val list = DisplayList().apply {
+            top = 0xFF112233.toInt()
+            bottom = 0xFF445566.toInt()
+            sway = 0.12f
+            keepBlack = true
+        }
+        list.clear()
+        assertEquals(DisplayList.BLACK, list.top)
+        assertEquals(DisplayList.BLACK, list.bottom)
+        assertEquals(0f, list.sway)
+        assertTrue(!list.keepBlack)
+    }
 }

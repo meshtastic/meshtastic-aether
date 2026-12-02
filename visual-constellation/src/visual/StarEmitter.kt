@@ -13,14 +13,16 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     private val a = Placed()
     private val b = Placed()
     private val at = Placed()
+    private var sat = 1.0
 
     fun emit(scene: SceneModel, light: SceneLight, sky: Sky, out: DisplayList) {
         colors.use(light)
         out.clear()
-        out.top = light.backgroundTop
-        out.bottom = light.backgroundBottom
-        out.keepBlack = light.keepBlack
         val dim = light.dim(scene.minuteOfDay).toFloat()
+        sat = scene.saturation
+        out.top = DisplayList.mix(DisplayList.BLACK, light.backgroundTop, dim)
+        out.bottom = DisplayList.mix(DisplayList.BLACK, light.backgroundBottom, dim)
+        out.keepBlack = light.keepBlack
         edges(scene, light, sky, dim, out)
         anchor(scene, light, sky, dim, out)
         stars(scene, sky, dim, out)
@@ -29,11 +31,12 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     }
 
     private fun edges(scene: SceneModel, light: SceneLight, sky: Sky, dim: Float, out: DisplayList) {
+        val edgeColor = desaturate(light.edge, sat)
         for (e in scene.edges) {
             val alpha = (scene.edgeStrength(e) * e.weight).toFloat() * EDGE_ALPHA * dim
             val drawn = alpha > 0f && scene.handover.draws(instance, e.a)
             if (drawn && place(scene, sky, e.a, a) && place(scene, sky, e.b, b)) {
-                out.line(a, b, light.edge, alpha, sky.dp * EDGE_WIDTH_DP)
+                out.line(a, b, edgeColor, alpha, sky.dp * EDGE_WIDTH_DP)
             }
         }
         out.endGroup(ScenePasses.EDGES)
@@ -42,7 +45,8 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     private fun anchor(scene: SceneModel, light: SceneLight, sky: Sky, dim: Float, out: DisplayList) {
         if (scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) {
             sky.anchor(at)
-            out.ring(at, sky.unit * ANCHOR_RADIUS, sky.dp, colors.anchor(scene, light), ANCHOR_ALPHA * dim, dashes = 0)
+            val color = desaturate(colors.anchor(scene, light), sat)
+            out.ring(at, sky.unit * ANCHOR_RADIUS, sky.dp, color, ANCHOR_ALPHA * dim, dashes = 0)
         }
         out.endGroup(ScenePasses.ANCHOR)
     }
@@ -59,7 +63,7 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
     @Suppress("LongParameterList")
     private fun star(scene: SceneModel, o: Orb, star: Star, sky: Sky, dim: Float, out: DisplayList) {
         sky.place(star.x, star.y, at)
-        val color = colors.node(o.node)
+        val color = desaturate(colors.node(o.node), sat)
         val g = scene.glow(o).toFloat()
         val twinkle = TWINKLE_REST + TWINKLE_DEPTH * sin(instance.seconds * star.rate + star.phase).toFloat()
         val halo = sky.unit * (HALO_REST + HALO_GROWTH * g)
@@ -84,7 +88,7 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
         at.lerp(a, b, t)
         val fade = (1 - t).toFloat()
         val alpha = PULSE_ALPHA * p.strength * fade * dim
-        out.sprite(at, sky.unit * PULSE_RADIUS, colors.node(p.colorNode), alpha, crisp = true)
+        out.sprite(at, sky.unit * PULSE_RADIUS, desaturate(colors.node(p.colorNode), sat), alpha, crisp = true)
     }
 
     private fun rings(scene: SceneModel, sky: Sky, dim: Float, out: DisplayList) {
@@ -107,7 +111,7 @@ internal class StarEmitter(private val instance: ConstellationInstance) {
         if (alpha <= 0f) return
         sky.place(star.x, star.y, at)
         val radius = sky.unit * (RING_START + RING_GROWTH * scene.spread(r).toFloat())
-        out.ring(at, radius, sky.dp, colors.node(r.node), alpha, dashes = 0)
+        out.ring(at, radius, sky.dp, desaturate(colors.node(r.node), sat), alpha, dashes = 0)
     }
 
     /** Places [node]'s star (null or our own node is the anchor) into [out]; false when it has no star yet. */

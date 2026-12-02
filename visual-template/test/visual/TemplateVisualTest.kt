@@ -87,4 +87,31 @@ class TemplateVisualTest {
         // times that. The bound catches a frame that walks every pair of nodes, not a few percent of tuning.
         assertTrue(perFrame < 50.0, "$perFrame ms a frame")
     }
+
+    @Test
+    fun `spatial dots edges and rings stay on or above the floor and within viewer reach`() {
+        val s = SceneModel(1000, TemplateVisual)
+        s.onEvent(MeshEvent.Self(1L, null, GeoPoint(45.0, -93.0), 0), 0)
+        for (n in 2L..25L) s.onEvent(MeshEvent.NodeSeen(n, null, GeoPoint(45.0 + n * 0.001, -93.0), true, 0), 0)
+        s.onEvent(MeshEvent.Neighbors(2L, listOf(1L, 3L), 0), 0)
+        s.onEvent(MeshEvent.PacketHeard(2L, PacketKind.Text, 5f, -80, 0, false, 0), 0)
+        s.update(200)
+        val out = DisplayList()
+        SpatialScene().emit(s, light, 0.2, out)
+        assertEquals(24, out.spriteCount)
+        assertTrue(out.lineVertexCount > 0)
+        assertTrue(out.ringCount > 0)
+        for (i in 0 until out.spriteCount) {
+            val at = i * DisplayList.SPRITE_STRIDE
+            assertTrue(SpatialLayout.inReach(out.sprites[at], out.sprites[at + 1], out.sprites[at + 2]))
+        }
+        for (i in 0 until out.lineVertexCount) {
+            val at = i * DisplayList.LINE_STRIDE
+            assertTrue(SpatialLayout.inReach(out.lines[at], out.lines[at + 1], out.lines[at + 2]))
+        }
+        for (i in 0 until out.ringCount) {
+            val at = i * DisplayList.RING_STRIDE
+            assertTrue(SpatialLayout.inReach(out.rings[at], out.rings[at + 1], out.rings[at + 2]))
+        }
+    }
 }
