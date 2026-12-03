@@ -259,7 +259,7 @@ private fun VersionSection(updates: TrackedUpdates?) {
     if (updates == null) {
         val uriHandler = LocalUriHandler.current
         SegmentedListItem(
-            onClick = { runCatching { uriHandler.openUri("$SOURCE_URL/releases") } },
+            onClick = { val _ = runCatching { uriHandler.openUri("$SOURCE_URL/releases") } },
             shapes = ListItemDefaults.segmentedShapes(0, 1),
             supportingContent = { Text("Aether ${BuildInfo.VERSION}") },
             content = { Text("Version") },
@@ -323,7 +323,7 @@ private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         links.forEachIndexed { index, (title, detail) ->
             SegmentedListItem(
-                onClick = { runCatching { uriHandler.openUri(detail.second) } },
+                onClick = { val _ = runCatching { uriHandler.openUri(detail.second) } },
                 shapes = ListItemDefaults.segmentedShapes(index, links.size),
                 supportingContent = { Text(detail.first) },
                 content = { Text(title) },

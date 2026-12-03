@@ -26,7 +26,9 @@ class DesktopUpdateTest {
     private fun serve(path: String, status: Int, body: ByteArray, declaredLength: Long = body.size.toLong()) {
         server.createContext(path) { exchange ->
             exchange.sendResponseHeaders(status, if (body.isEmpty()) -1 else declaredLength)
-            if (body.isNotEmpty()) runCatching { exchange.responseBody.use { it.write(body) } }
+            if (body.isNotEmpty()) {
+                val _ = runCatching { exchange.responseBody.use { it.write(body) } }
+            }
             exchange.close()
         }
     }

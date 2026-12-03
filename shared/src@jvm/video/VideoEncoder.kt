@@ -258,7 +258,7 @@ class VideoEncoder(
         if (closed) return
         closed = true
         // Closing stdin can block while the pipe is full, so it gets its own thread and a deadline before the kill.
-        Thread({ runCatching { pictures.close() } }, "aether-video-close").apply {
+        Thread({ val _ = runCatching { pictures.close() } }, "aether-video-close").apply {
             isDaemon = true
             start()
             join(TimeUnit.SECONDS.toMillis(STOP_WAIT_SECONDS))

@@ -52,7 +52,7 @@ class MqttLinkTest {
 
     /** The client id in the first CONNECT [link] sends to [broker], which never answers. */
     private suspend fun CoroutineScope.clientIdSent(link: MqttLink): String {
-        val attempt = launch(Dispatchers.IO) { runCatching { link.connect() } }
+        val attempt = launch(Dispatchers.IO) { val _ = runCatching { link.connect() } }
         return broker.accept().use { socket ->
             val input = DataInputStream(socket.getInputStream())
             input.readUnsignedByte() // CONNECT
