@@ -290,6 +290,8 @@ internal class Controls(
         if (!armedByBack) disconnect.clear()
         if (disconnectPress(now).effect == Effect.Disconnect) return true
         disconnect.byBack = true
+        // A focused HUD button's tooltip would cover the hint, and focus would keep the HUD from hiding on its own.
+        focusOnOpen = false
         return false
     }
 

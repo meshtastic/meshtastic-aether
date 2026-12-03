@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -367,7 +368,12 @@ private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
             LinkItem(title, detail.first, detail.second, ListItemDefaults.segmentedShapes(index, links.size))
         }
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // On a TV the D-pad skips the links, so the notices are a stop of their own: reaching them scrolls the links past.
+    val stop = if (LocalTelevision.current) Modifier.focusable() else Modifier
+    Column(
+        Modifier.fillMaxWidth().then(stop).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         for (notice in listOf(COPYRIGHT_NOTICE, LICENSE_NOTICE)) {
             Text(
                 notice,

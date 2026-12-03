@@ -163,6 +163,7 @@ class ControlsTest {
         assertTrue(c.disconnect.armed)
         assertTrue(c.disconnect.byBack)
         assertTrue(c.overlayOpen)
+        assertFalse(c.focusOnOpen)
         assertTrue(c.systemBack(confirmLeave = true, now = 12_999))
     }
 
