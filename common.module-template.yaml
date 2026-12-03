@@ -8,4 +8,4 @@ settings:
     # A deprecation or a redundant call fails the build where it lands, not months later in a pile.
     allWarningsAsErrors: true
   compose:
-    version: 1.12.2
+    version: 1.13.0
