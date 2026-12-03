@@ -5,6 +5,7 @@ modules:
   - engine
   - genre-ambient
   - genre-dub
+  - genre-holiday
   - genre-house
   - genre-lofi
   - genre-trance
@@ -14,11 +15,12 @@ modules:
   - shared
   - tools
   - visual-ambient
-  - visual-constellation
-  - visual-template
-  - visual-strands
-  - visual-contour
   - visual-api
+  - visual-constellation
+  - visual-contour
+  - visual-holiday
+  - visual-strands
+  - visual-template
   - webApp
 
 plugins:

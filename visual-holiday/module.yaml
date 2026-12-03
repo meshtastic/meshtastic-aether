@@ -1,0 +1,18 @@
+# Holiday: glowing ornaments on a winter tree under a star topper and falling snow, filled into the display list in
+# visual-api with lines, sprites and rings. In the spatial view a three-dimensional tree stands ahead of the viewer
+# surrounded by falling snow. No Compose, so any host draws it.
+product:
+  type: kmp/lib
+  platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]
+
+apply:
+  - //common.module-template.yaml
+  - //detekt.module-template.yaml
+
+dependencies:
+  - //visual-api: exported
+
+settings:
+  android:
+    minSdk: 26 # meshtastic-sdk's floor
+    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it

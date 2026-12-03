@@ -2,6 +2,7 @@ package org.meshtastic.aether
 
 import org.meshtastic.aether.ambient.AmbientGenre
 import org.meshtastic.aether.dub.DubGenre
+import org.meshtastic.aether.holiday.HolidayGenre
 import org.meshtastic.aether.house.HouseGenre
 import org.meshtastic.aether.lofi.LofiGenre
 import org.meshtastic.aether.music.MusicGenre
@@ -14,7 +15,7 @@ import org.meshtastic.aether.trance.TranceGenre
 object Genres {
     val default: MusicGenre = AmbientGenre
 
-    val all: List<MusicGenre> = listOf(AmbientGenre, DubGenre, TranceGenre, HouseGenre, LofiGenre)
+    val all: List<MusicGenre> = listOf(AmbientGenre, DubGenre, TranceGenre, HouseGenre, LofiGenre, HolidayGenre)
 
     /**
      * The genre a session starts on: [launch] (the `--genre` flag) when given, else the [saved] id when it is still a

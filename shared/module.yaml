@@ -21,8 +21,10 @@ dependencies:
   - //genre-trance: exported
   - //genre-house: exported
   - //genre-lofi: exported
+  - //genre-holiday: exported
   - //visual-api: exported
   - //visual-ambient: exported
+  - //visual-holiday: exported
   - //visual-strands: exported
   - //visual-contour: exported
   - //visual-constellation: exported
