@@ -81,6 +81,38 @@ class FanDrawTest {
         assertTrue(pixels[50, 50].alpha == 0f)
     }
 
+    @Test
+    fun `batched lines discs and rings render at their positions and clear leftovers`() {
+        val batch = MeshBatch()
+        val green = Color(0.2f, 0.9f, 0.4f).toArgb()
+        val red = Color(0.9f, 0.2f, 0.2f).toArgb()
+        val blue = Color(0.2f, 0.4f, 0.9f).toArgb()
+        val paint = Paint().apply { color = Color.White }
+
+        batch.begin()
+        batch.addLine(10f, 20f, 40f, 20f, 3f, green)
+        batch.addDisc(70f, 25f, 8f, red)
+        batch.addRing(50f, 70f, 15f, 3f, blue)
+        batch.finish()
+
+        val full = render { drawMesh(batch, paint) }.toPixelMap()
+        assertTrue(full[25, 20].alpha > 0.9f && full[25, 20].green > 0.8f, "line centre ${full[25, 20]}")
+        assertTrue(full[25, 14].alpha == 0f, "outside line stays clear")
+        assertTrue(full[70, 25].alpha > 0.9f && full[70, 25].red > 0.8f, "disc centre ${full[70, 25]}")
+        assertTrue(full[70, 40].alpha == 0f, "outside disc stays clear")
+        assertTrue(full[65, 70].alpha > 0.9f && full[65, 70].blue > 0.8f, "ring rim ${full[65, 70]}")
+        assertTrue(full[50, 70].alpha == 0f, "ring interior stays clear")
+
+        // Next frame with only the disc: previous line and ring must not linger.
+        batch.begin()
+        batch.addDisc(70f, 25f, 8f, red)
+        batch.finish()
+        val shrunk = render { drawMesh(batch, paint) }.toPixelMap()
+        assertTrue(shrunk[70, 25].alpha > 0.9f)
+        assertTrue(shrunk[25, 20].alpha == 0f, "leftover line must not draw")
+        assertTrue(shrunk[65, 70].alpha == 0f, "leftover ring must not draw")
+    }
+
     private companion object {
         const val SIDE = 100
     }

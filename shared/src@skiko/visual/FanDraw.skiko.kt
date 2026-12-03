@@ -63,3 +63,24 @@ internal actual fun DrawScope.drawFans(batch: FanBatch, paint: Paint) {
         }
     }
 }
+
+internal actual fun DrawScope.drawMesh(batch: MeshBatch, paint: Paint) {
+    if (batch.isEmpty()) return
+    drawIntoCanvas { canvas ->
+        val native = canvas.skiaCanvas
+        val skia = paint.skiaPaint
+        for (i in 0 until batch.chunkCount) {
+            val c = batch.chunk(i)
+            if (c.indexCount == 0) continue
+            native.drawVertices(
+                VertexMode.TRIANGLES,
+                c.positions,
+                c.colors,
+                null,
+                c.indices,
+                BlendMode.MODULATE,
+                skia,
+            )
+        }
+    }
+}
