@@ -15,4 +15,4 @@ dependencies:
 settings:
   android:
     minSdk: 26 # meshtastic-sdk's floor
-    compileSdk: 37 # pinned with androidApp's, so a Toolchain update cannot move it
+    compileSdk: 37 # pinned so a Toolchain update cannot move it; androidApp may sit a minor level above
