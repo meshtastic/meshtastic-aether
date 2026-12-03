@@ -1,1 +1,1 @@
-- Linux downloads include an AppImage, a single file that runs without installing.
+- Linux downloads include an AppImage, a single file that runs without installing and updates with AppImageUpdate.

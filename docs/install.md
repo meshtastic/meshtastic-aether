@@ -30,7 +30,7 @@ The app's own update check only points a deb install at the release page, since 
 
 ## Linux AppImage
 
-The `.AppImage` is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage`, then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise); without FUSE, run it with `--appimage-extract-and-run`. It does not update itself: the update check points it at the release page.
+The `.AppImage` is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage`, then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise); without FUSE, run it with `--appimage-extract-and-run`. [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate), or an AppImage manager such as Gear Lever, updates it from its own channel's release (a snapshot from the `snapshot` prerelease), downloading only what changed; the app's own update check points it at the release page.
 
 ## Android TV and Google TV
 

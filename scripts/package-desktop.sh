@@ -8,7 +8,8 @@
 # carries (linux-x64, macos-arm64, windows-x64). The installer is out-dir/aether-<label>-desktop-<platform-id>.<ext>.
 # It bundles a jlinked JetBrains Runtime, found in the Kotlin Toolchain's cache (run `./kotlin package` first, so the
 # Toolchain has downloaded it) or at $AETHER_JDK, which must be a JBR SDK with jlink and jpackage.
-# The AppImage downloads appimagetool and its runtime, pinned by SHA-256, and needs no FUSE to build.
+# The AppImage downloads appimagetool and its runtime, pinned by SHA-256, and needs no FUSE to build. A release or
+# snapshot one carries AppImageUpdate information for its channel's GitHub release, with an .AppImage.zsync beside it.
 # On macOS the dmg carries the Bluetooth and local-network usage strings and is signed ad hoc.
 # jpackage needs a numeric version: the leading X.Y.Z of <label>, with the major raised by one on macOS, which rejects 0.
 # With AETHER_BUILD_CHANNEL=snapshot (set by CI) the installer is its own app, "Aether Snapshot": its own deb package,
@@ -18,7 +19,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-[ $# -eq 4 ] || { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[ $# -eq 4 ] || { sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 label=$1 id=$2 jar=$3 out=$4
 [[ $label =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)([0-9A-Za-z.+-]*)$ ]] || { echo "not a label: '$label'" >&2; exit 2; }
 major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
@@ -127,9 +128,26 @@ Icon=$deb_name
 Categories=AudioVideo;Audio;Network;
 Terminal=false
 EOF
+  # A release or snapshot AppImage names its channel's GitHub release, so AppImageUpdate fetches only the changed blocks
+  # of the newer one through the .zsync beside it. The .zsync names the AppImage by its file name, which is why this
+  # packs under the uploaded name, from inside the output directory where appimagetool writes the .zsync.
+  local update=() release
+  case ${AETHER_BUILD_CHANNEL:-} in
+    release) release=latest ;;
+    snapshot) release=snapshot ;;
+    *) release= ;;
+  esac
+  if [ -n "$release" ]; then
+    local repo=${GITHUB_REPOSITORY:-meshtastic/meshtastic-aether}
+    update=(-u "gh-releases-zsync|${repo%%/*}|${repo#*/}|$release|aether-*-desktop-$id.AppImage.zsync")
+  fi
   # APPIMAGE_EXTRACT_AND_RUN runs appimagetool, itself an AppImage, without FUSE.
-  ARCH=$arch APPIMAGE_EXTRACT_AND_RUN=1 "$tools/appimagetool" --no-appstream --runtime-file "$tools/runtime" \
-    "$appdir" "$work/dist/$deb_name.AppImage" >&2
+  (cd "$work/dist" && ARCH=$arch APPIMAGE_EXTRACT_AND_RUN=1 "$tools/appimagetool" --no-appstream \
+    --runtime-file "$tools/runtime" "${update[@]}" "$appdir" "aether-$label-desktop-$id.AppImage" >&2)
+  if [ -n "$release" ] && [ ! -f "$work/dist/aether-$label-desktop-$id.AppImage.zsync" ]; then
+    echo "appimagetool wrote no .zsync" >&2
+    return 1
+  fi
 }
 
 case $type in
@@ -169,3 +187,7 @@ keep() {
 }
 keep "$ext"
 if [ "$type" = deb ]; then keep AppImage; fi
+if [ -f "$work/dist/aether-$label-desktop-$id.AppImage.zsync" ]; then
+  cp "$work/dist/aether-$label-desktop-$id.AppImage.zsync" "$out/"
+  echo "packaged $out/aether-$label-desktop-$id.AppImage.zsync"
+fi
