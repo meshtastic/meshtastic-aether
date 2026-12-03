@@ -102,6 +102,17 @@ private const val SNARE_RELEASE = 0.09f
 private const val SNARE_STRIKE_DECAY = 0.025f
 private const val SNARE_GAIN = 0.3f
 
+// A snare held this long is a brush sweep: it swells over most of the note and fades, darker than a tap.
+private const val SWEEP_MIN_SEC = 0.25f
+private const val SWEEP_RISE = 0.6f
+private const val SWEEP_HZ = 1300.0
+
+// A dark closed hat is the hi-hat foot's short chick, not a ride skip.
+private const val FOOT_BRIGHT_MAX = 0.2f
+private const val FOOT_DECAY = 0.045f
+private const val FOOT_HZ = 900.0
+private const val FOOT_Q = 0.9f
+
 // Feathered acoustic jazz bass drum.
 private const val KICK_BASE_HZ = 52.0
 private const val KICK_SWEEP_HZ = 42.0
@@ -297,7 +308,7 @@ internal class HolidayVoice(
 
         val durSec = (note.durationFrames / sampleRate.toDouble()).toFloat().coerceAtLeast(MIN_DURATION_SEC)
         when {
-            isDrumVoice(kind) -> configureDrums()
+            isDrumVoice(kind) -> configureDrums(durSec)
             isPianoVoice(kind) -> {
                 env.trigger(PIANO_ATTACK, max(durSec, PIANO_DECAY_BASE), PIANO_SUSTAIN, PIANO_RELEASE)
                 strikeEnv.trigger(PIANO_ATTACK, PIANO_STRIKE_DECAY, 0f, PIANO_STRIKE_RELEASE)
@@ -336,13 +347,23 @@ internal class HolidayVoice(
         }
     }
 
-    private fun configureDrums() {
+    private fun configureDrums(durSec: Float) {
         when (kind) {
+            Voice.HiHatClosed if noteBrightness <= FOOT_BRIGHT_MAX -> {
+                env.trigger(RIDE_ATTACK, FOOT_DECAY, 0f, RIDE_RELEASE)
+                filter1.setFq((FOOT_HZ / sampleRate).toFloat(), FOOT_Q)
+                filter2.setFq((FOOT_HZ * 2 / sampleRate).toFloat(), FOOT_Q)
+            }
             Voice.HiHatClosed, Voice.HiHatOpen -> {
                 val decay = if (kind == Voice.HiHatOpen) RIDE_OPEN_DECAY else RIDE_CLOSED_DECAY
                 env.trigger(RIDE_ATTACK, decay, 0f, RIDE_RELEASE)
                 filter1.setFq((RIDE_WASH_HZ / sampleRate).toFloat(), RIDE_WASH_Q)
                 filter2.setFq((RIDE_PING_HZ / sampleRate).toFloat(), RIDE_PING_Q)
+            }
+            Voice.Snare if durSec >= SWEEP_MIN_SEC -> {
+                env.trigger(durSec * SWEEP_RISE, durSec * (1f - SWEEP_RISE), 0f, SNARE_RELEASE)
+                strikeEnv.trigger(RIDE_ATTACK, RIDE_ATTACK, 0f, RIDE_ATTACK)
+                filter1.setFq((SWEEP_HZ / sampleRate).toFloat(), SNARE_BRUSH_Q)
             }
             Voice.Snare, Voice.Clap -> {
                 env.trigger(SNARE_ATTACK, SNARE_DECAY, 0f, SNARE_RELEASE)

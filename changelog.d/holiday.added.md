@@ -1,1 +1,1 @@
-- Added the Holiday genre (swung winter jazz piano, walking upright bass and brushed drums) and the matching Holiday visual, a tree with glowing node ornaments, a star topper and gentle snowfall.
+- Added the Holiday genre, a winter jazz trio of piano, upright bass and brushes that plays whole tunes with heads, solos and trading fours, and the matching Holiday visual.

@@ -1,17 +1,14 @@
 package org.meshtastic.aether.holiday
 
 import org.meshtastic.aether.mood.MoodSnapshot
-import org.meshtastic.aether.music.Chord
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.DayState
 import org.meshtastic.aether.music.Mode
 import org.meshtastic.aether.music.NoteEvent
-import org.meshtastic.aether.music.Ornaments
-import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Theory
 import org.meshtastic.aether.music.Voice
-import kotlin.math.pow
+import kotlin.math.roundToInt
 
 internal const val STEPS_PER_BEAT = 3
 internal const val BEATS_PER_BAR = 4
@@ -21,47 +18,14 @@ internal const val MAX_BPM = 104.0
 internal const val NEUTRAL_BPM = 94.0
 
 private const val SECONDS_PER_MINUTE = 60.0
-private const val BARS_PER_CHORD = 2
-private const val PHRASE_BARS = 4
-private const val BASS_HALF_OCTAVE = 0.5
-private const val APPROACH_CHANCE = 0.75
-private const val PICKUP_CHANCE = 0.35
-private const val REST_BAR_CHANCE = 0.18
-private const val DYAD_CHANCE = 0.45
-private const val HALF_STEP_SEMITONES = 1
-private const val WHOLE_STEP_SEMITONES = 2
-private const val FIFTH_ROLE = 2
-private const val THIRD_ROLE = 1
-private const val SEVENTH_ROLE = 3
-
-private const val RIDE_BEAT_VEL = 0.22f
-private const val RIDE_SKIP_VEL = 0.15f
-private const val RIDE_PAN = 0.22f
-private const val RIDE_SEND = 0.26f
-private const val RIDE_BRIGHT = 0.5f
-private const val SNARE_BEAT_VEL = 0.2f
-private const val SNARE_GHOST_VEL = 0.11f
-private const val SNARE_PAN = -0.16f
-private const val SNARE_SEND = 0.3f
-private const val SNARE_BRIGHT = 0.48f
-private const val KICK_BEAT_VEL = 0.26f
-private const val KICK_PICKUP_VEL = 0.15f
-private const val KICK_SEND = 0.14f
-private const val KICK_BRIGHT = 0.3f
-private const val SLEIGH_VEL = 0.18f
-private const val SLEIGH_PAN = 0.28f
-private const val SLEIGH_SEND = 0.42f
-private const val SLEIGH_HZ = 3600.0
-private const val RIDE_HZ = 5200.0
-private const val SNARE_HZ = 1850.0
-private const val KICK_HZ = 52.0
+private const val BALLAD_TOP_BPM = 92.0
+private const val SWING_BOTTOM_BPM = 92.0
 
 private const val BASS_VEL = 0.5f
-private const val BASS_PICKUP_VEL = 0.24f
+private const val BASS_GHOST_VEL = 0.22f
 private const val BASS_PAN = -0.08f
 private const val BASS_SEND = 0.18f
 private const val BASS_BRIGHT = 0.45f
-private const val BASS_GATE_STEPS = 2.6
 
 private const val COMP_VEL_STRONG = 0.3f
 private const val COMP_VEL_SOFT = 0.22f
@@ -69,8 +33,6 @@ private const val COMP_ROLL_SECONDS = 0.018
 private const val COMP_SEND = 0.36f
 private const val COMP_BRIGHT_BASE = 0.38f
 private const val COMP_BRIGHT_DAY = 0.22f
-private const val COMP_GATE_LONG = 4.5
-private const val COMP_GATE_SHORT = 2.6
 
 private const val MELODY_VEL_ACCENT = 0.4f
 private const val MELODY_VEL_SOFT = 0.3f
@@ -79,7 +41,19 @@ private const val MELODY_PAN = 0.18f
 private const val MELODY_SEND = 0.42f
 private const val MELODY_BRIGHT_BASE = 0.48f
 private const val MELODY_BRIGHT_DAY = 0.24f
-private const val MELODY_GATE_STEPS = 3.2
+private const val MELODY_LEGATO = 1.2
+
+private const val RIDE_PAN = 0.22f
+private const val RIDE_SEND = 0.26f
+private const val SNARE_PAN = -0.16f
+private const val SNARE_SEND = 0.3f
+private const val KICK_SEND = 0.14f
+private const val SLEIGH_PAN = 0.28f
+private const val SLEIGH_SEND = 0.42f
+private const val SLEIGH_HZ = 3600.0
+private const val RIDE_HZ = 5200.0
+private const val SNARE_HZ = 1850.0
+private const val KICK_HZ = 52.0
 
 private const val TEX_BRIGHT_BASE = 0.36
 private const val TEX_BRIGHT_DAY = 0.24
@@ -99,219 +73,165 @@ internal data class JazzStep(
     val day: DayState,
 )
 
-private fun emitJazzDrums(s: JazzStep, notes: MutableList<NoteEvent>) {
-    val gate = (s.stepFrames * 2.0).toLong().coerceAtLeast(1L)
-    val isBeat = s.step % STEPS_PER_BEAT == 0
-    val isSkip = s.step == SKIP_BEAT2 || s.step == SKIP_BEAT4
-    if (isBeat) {
-        notes += NoteEvent(s.at, Voice.HiHatOpen, RIDE_HZ, RIDE_BEAT_VEL, RIDE_PAN, RIDE_SEND, gate, RIDE_BRIGHT)
-    } else if (isSkip) {
-        notes += NoteEvent(s.at, Voice.HiHatClosed, RIDE_HZ, RIDE_SKIP_VEL, RIDE_PAN, RIDE_SEND, gate, RIDE_BRIGHT)
-    }
-    if (s.step == BEAT2_STEP || s.step == BEAT4_STEP) {
-        notes += NoteEvent(s.at, Voice.Snare, SNARE_HZ, SNARE_BEAT_VEL, SNARE_PAN, SNARE_SEND, gate, SNARE_BRIGHT)
-    } else if (isSkip && s.bar % 2 == 1) {
-        notes += NoteEvent(s.at, Voice.Snare, SNARE_HZ, SNARE_GHOST_VEL, SNARE_PAN, SNARE_SEND, gate, SNARE_BRIGHT)
-    }
-    if (s.step == 0) {
-        notes += NoteEvent(s.at, Voice.Kick, KICK_HZ, KICK_BEAT_VEL, 0f, KICK_SEND, gate, KICK_BRIGHT)
-        if (s.bar % PHRASE_BARS == 0) {
-            notes += NoteEvent(s.at, Voice.Shimmer, SLEIGH_HZ, SLEIGH_VEL, SLEIGH_PAN, SLEIGH_SEND, gate, RIDE_BRIGHT)
-        }
-    } else if (s.step == SKIP_BEAT4 && s.bar % 2 == 1) {
-        notes += NoteEvent(s.at, Voice.Kick, KICK_HZ, KICK_PICKUP_VEL, 0f, KICK_SEND, gate, KICK_BRIGHT)
-    }
-}
-
-private const val BEAT2_STEP = 3
-private const val SKIP_BEAT2 = 5
-private const val BEAT4_STEP = 9
-private const val SKIP_BEAT4 = 11
-
 /**
- * Generates one swung triplet step of the holiday jazz trio, after Vince Guaraldi: brushed ride and snare, feathered
- * jazz kick, walking upright bass, syncopated jazz piano comping and singing right-hand melody phrases.
+ * The holiday jazz trio, after Vince Guaraldi: a long form of tunes ([HolidayForm]) played by a pianist's two hands
+ * ([HolidayMelody], [HolidayComp]), an upright bass ([HolidayBass]) and a drummer on brushes ([HolidayDrums]), each
+ * on its own random stream. Every bar is planned on its downbeat and played out step by step on the swung triplet grid.
  */
-internal class HolidayScore(
-    private val sampleRate: Int,
-    private val harmony: HolidayHarmony,
-    private val rng: Rng,
-) {
-    var keySemitones = 0.0
+internal class HolidayScore(private val sampleRate: Int, seed: Long, pinned: Boolean) {
+    private val form = HolidayForm(seed, pinned)
+    private val melody = HolidayMelody(seed)
+    private val comp = HolidayComp(seed)
+    private val bass = HolidayBass(seed)
+    private val drums = HolidayDrums(seed)
+    private val plan = BarPlan()
+    private val melNotes = ArrayList<MelNote>()
+    private val compHits = ArrayList<CompHit>()
+    private val bassNotes = ArrayList<BassNote>()
+    private val drumHits = ArrayList<DrumHit>()
+    private var quoteRole = -1
+    private var quoteCell: IntArray? = null
+
+    var keyPc = 0
         private set
     var keyHz = 0.0
         private set
     var mode: Mode = Mode.Ionian
         private set
-    var chord: Chord = harmony.current
+
+    /** The chord sounding at the step last played. */
+    var chord: JazzChord = JazzChord(0, Quality.SixNine)
         private set
 
-    private var activeMotif: IntArray = MELODY_MOTIFS[0]
-    private var activeRhythm: IntArray = MELODY_RHYTHMS[0]
-    private var restingBar = false
-    private var chordBars = 0
-    private var nextRootSemi = 0
+    /** Section and strain, for the status line: "head · A2". */
+    val section: String
+        get() = if (plan.part == plan.kind.label) plan.kind.label else "${plan.kind.label} · ${plan.part}"
+
+    val bars: BarPlan get() = plan
 
     fun targetBpm(day: DayState, snapshot: MoodSnapshot): Double {
         val dayPart = day.density.coerceIn(0.0, 1.0)
         val actPart = snapshot.activity.coerceIn(0.0, 1.0)
         val mix = (dayPart * BPM_DAY_WEIGHT + actPart * BPM_ACTIVITY_WEIGHT).coerceIn(0.0, 1.0)
-        return MIN_BPM + (MAX_BPM - MIN_BPM) * mix
+        return if (form.feel == Feel.Ballad) {
+            MIN_BPM + (BALLAD_TOP_BPM - MIN_BPM) * mix
+        } else {
+            SWING_BOTTOM_BPM + (MAX_BPM - SWING_BOTTOM_BPM) * mix
+        }
     }
 
     fun stepFramesFor(bpm: Double): Double = sampleRate * SECONDS_PER_MINUTE / (bpm * STEPS_PER_BEAT)
 
-    /** Advances chord and phrase state on the downbeat of [bar] and emits a refreshed studio texture. */
-    fun beginBar(
-        at: Long,
-        bar: Int,
-        day: DayState,
-        snapshot: MoodSnapshot,
-        controls: MutableList<ControlEvent>,
-    ) {
+    /** Plans the bar starting at [at]: form, both hands, bass and drums, plus the studio texture. */
+    fun beginBar(at: Long, day: DayState, snapshot: MoodSnapshot, controls: MutableList<ControlEvent>) {
+        keyPc = day.rootSemitones.roundToInt().mod(Theory.SEMITONES_PER_OCTAVE)
+        keyHz = Pitch.hz(keyPc)
         val params = snapshot.params
-        val keyChanged = day.rootSemitones != keySemitones || keyHz <= 0.0
-        val newMode = harmony.jazzMode(day.mode, params.modeLean, params.scalePentatonicBias)
-        if (keyChanged || chordBars == 0 || chordBars >= BARS_PER_CHORD) {
-            keySemitones = day.rootSemitones
-            keyHz = day.rootHz
-            mode = newMode
-            chord = harmony.next(mode)
-            nextRootSemi = harmony.nextRootSemitone(mode)
-            chordBars = 0
-            restingBar = bar > 0 && rng.nextDouble() < REST_BAR_CHANCE
-            activeMotif = MELODY_MOTIFS[rng.nextInt(MELODY_MOTIFS.size)]
-            activeRhythm = MELODY_RHYTHMS[rng.nextInt(MELODY_RHYTHMS.size)]
+        mode = HolidayModes.jazzMode(day.mode, params.modeLean, params.scalePentatonicBias)
+        val activity = snapshot.activity.coerceIn(0.0, 1.0)
+        form.advance(HolidayModes.isMinor(mode), activity, snapshot.tension, plan)
+        if (plan.tuneStart) melody.newTune()
+        melody.bar(plan, keyPc, activity, melNotes)
+        val cell = quoteCell
+        if (cell != null && !plan.drumBreak && melody.insertCell(plan, keyPc, quoteRole, cell, melNotes)) {
+            quoteCell = null
         }
-        chordBars++
-        controls += ControlEvent.SetTexture(at, buildTexture(day, snapshot))
+        comp.bar(plan, keyPc, melodyRests = melNotes.size <= 2, compHits)
+        bass.bar(plan, keyPc, bassNotes)
+        drums.bar(plan, activity, drumHits)
+        controls += ControlEvent.SetTexture(at, buildTexture(keyHz, day, snapshot))
     }
 
-    /** Emits drums, walking bass, left-hand comping and right-hand melody for triplet [s]. */
+    /** Asks the pianist to quote a mesh node's [cell] from chord tone [role] in the next bar with room for it. */
+    fun requestQuote(role: Int, cell: IntArray) {
+        quoteRole = role
+        quoteCell = cell
+    }
+
+    /** True when the right hand is silent from [step] for [span] steps of this bar. */
+    fun melodyRests(step: Int, span: Int): Boolean =
+        melNotes.none { it.step < step + span && it.step + it.steps > step }
+
+    /** A node's pitch: chord tone [role] of the chord now sounding, in register [band] (0 or 1 octaves above C4). */
+    fun nodePitch(role: Int, band: Int): Int {
+        val low = (1 + band) * Theory.SEMITONES_PER_OCTAVE
+        return Pitch.fold(chord.pc(keyPc, role), low, low + Theory.SEMITONES_PER_OCTAVE - 1)
+    }
+
+    /** Emits drums, bass, comping and melody due at triplet [s]. */
     fun emitStep(s: JazzStep, notes: MutableList<NoteEvent>) {
-        emitJazzDrums(s, notes)
-        emitBass(s, notes)
-        emitComping(s, notes)
-        if (!restingBar) emitMelody(s, notes)
+        chord = plan.chordAtStep(s.step)
+        for (h in drumHits) if (h.step == s.step) notes += drum(s, h)
+        for (b in bassNotes) {
+            if (b.step != s.step) continue
+            val vel = if (b.ghost) BASS_GHOST_VEL else BASS_VEL
+            val gate = frames(s, b.steps)
+            notes += NoteEvent(s.at, Voice.Sub, Pitch.hz(b.pitch), vel, BASS_PAN, BASS_SEND, gate, BASS_BRIGHT)
+        }
+        for (h in compHits) if (h.step == s.step) emitComp(s, h, notes)
+        for (m in melNotes) if (m.step == s.step) emitMelody(s, m, notes)
     }
 
-    private fun emitBass(s: JazzStep, notes: MutableList<NoteEvent>) {
-        val gate = (s.stepFrames * BASS_GATE_STEPS).toLong().coerceAtLeast(1L)
-        if (s.step % STEPS_PER_BEAT != 0) {
-            if (s.step == SKIP_BEAT4 && rng.nextDouble() < PICKUP_CHANCE) {
-                notes += NoteEvent(
-                    s.at, Voice.Sub, approachHz(s.bar), BASS_PICKUP_VEL, BASS_PAN, BASS_SEND, gate / 2, BASS_BRIGHT,
-                )
-            }
-            return
-        }
-        val hz = when (s.step) {
-            0 -> bassRoleHz(0)
-            BEAT2_STEP -> bassRoleHz(if (s.bar % 2 == 0) THIRD_ROLE else FIFTH_ROLE)
-            BEAT3 -> bassRoleHz(if (s.bar % 2 == 0) FIFTH_ROLE else SEVENTH_ROLE)
-            else -> approachHz(s.bar)
-        }
-        notes += NoteEvent(s.at, Voice.Sub, hz, BASS_VEL, BASS_PAN, BASS_SEND, gate, BASS_BRIGHT)
-    }
-
-    private fun bassRoleHz(role: Int): Double =
-        keyHz * chord.ratio(chord.roleSemitone(role)) * BASS_HALF_OCTAVE
-
-    private fun approachHz(bar: Int): Double {
-        val lastBarOfChord = chordBars >= BARS_PER_CHORD
-        val targetSemi = if (lastBarOfChord) nextRootSemi else chord.rootSemitone
-        val offset = if (rng.nextDouble() < APPROACH_CHANCE) {
-            if (bar % 2 == 0) -HALF_STEP_SEMITONES else WHOLE_STEP_SEMITONES
-        } else {
-            -WHOLE_STEP_SEMITONES
-        }
-        return keyHz * 2.0.pow((targetSemi + offset) / Theory.SEMITONES_PER_OCTAVE.toDouble()) * BASS_HALF_OCTAVE
-    }
-
-    private fun emitComping(s: JazzStep, notes: MutableList<NoteEvent>) {
-        val secondBar = s.bar % 2 == 1
-        val hit = if (secondBar) s.step == BEAT2_STEP || s.step == SKIP3 else s.step == 0 || s.step == SKIP_BEAT2
-        if (!hit) return
-        val strong = s.step == 0 || s.step == BEAT2_STEP
-        val vel = if (strong) COMP_VEL_STRONG else COMP_VEL_SOFT
-        val gate = (s.stepFrames * (if (strong) COMP_GATE_LONG else COMP_GATE_SHORT)).toLong().coerceAtLeast(1L)
+    private fun emitComp(s: JazzStep, h: CompHit, notes: MutableList<NoteEvent>) {
+        val vel = if (h.strong) COMP_VEL_STRONG else COMP_VEL_SOFT
         val bright = (COMP_BRIGHT_BASE + COMP_BRIGHT_DAY * s.day.brightness.toFloat()).coerceIn(0f, 1f)
-        val rollFrames = (COMP_ROLL_SECONDS * sampleRate).toLong()
-        val tones = harmony.pianoVoicingSemitones()
-        for (i in tones.indices) {
-            val hz = keyHz * chord.ratio(tones[i])
+        val roll = if (h.strong) (COMP_ROLL_SECONDS * sampleRate).toLong() else 0L
+        for (i in h.pitches.indices) {
             notes += NoteEvent(
-                atFrame = s.at + i * rollFrames,
+                atFrame = s.at + i * roll,
                 voice = Voice.Pad,
-                pitchHz = hz,
+                pitchHz = Pitch.hz(h.pitches[i]),
                 velocity = vel,
                 pan = COMP_PANS[i % COMP_PANS.size],
                 reverbSend = COMP_SEND,
-                durationFrames = gate,
+                durationFrames = frames(s, h.steps),
                 brightness = bright,
             )
         }
     }
 
-    private fun emitMelody(s: JazzStep, notes: MutableList<NoteEvent>) {
-        val slot = activeRhythm.indexOf(s.step)
-        if (slot < 0) return
-        val role = activeMotif[slot % activeMotif.size]
-        val hz = Ornaments.pitchHz(role, 1, chord, keyHz)
-        val accent = slot == 0 || s.step == 0 || s.step == BEAT3
-        val vel = if (accent) MELODY_VEL_ACCENT else MELODY_VEL_SOFT
-        val gate = (s.stepFrames * MELODY_GATE_STEPS).toLong().coerceAtLeast(1L)
+    private fun emitMelody(s: JazzStep, m: MelNote, notes: MutableList<NoteEvent>) {
+        val vel = if (m.accent) MELODY_VEL_ACCENT else MELODY_VEL_SOFT
         val bright = (MELODY_BRIGHT_BASE + MELODY_BRIGHT_DAY * s.day.brightness.toFloat()).coerceIn(0f, 1f)
-        notes += NoteEvent(s.at, Voice.Mallet, hz, vel, MELODY_PAN, MELODY_SEND, gate, bright)
-
-        // Vince Guaraldi signature: warm right-hand parallel third/sixth piano dyad on singing accents.
-        if (accent && rng.nextDouble() < DYAD_CHANCE) {
-            val lowerRole = (role + FIFTH_ROLE) % Chord.ROLES
-            val oct = if (lowerRole > role) BASS_HALF_OCTAVE else 1.0
-            val lowerHz = Ornaments.pitchHz(lowerRole, 1, chord, keyHz) * oct
-            val dyadVel = vel * MELODY_DYAD_SCALE
-            notes += NoteEvent(s.at, Voice.Mallet, lowerHz, dyadVel, MELODY_PAN, MELODY_SEND, gate, bright)
+        val gate = frames(s, m.steps * MELODY_LEGATO)
+        notes += NoteEvent(s.at, Voice.Mallet, Pitch.hz(m.pitch), vel, MELODY_PAN, MELODY_SEND, gate, bright)
+        if (m.dyad != MelNote.NO_DYAD) {
+            val dv = vel * MELODY_DYAD_SCALE
+            notes += NoteEvent(s.at, Voice.Mallet, Pitch.hz(m.dyad), dv, MELODY_PAN, MELODY_SEND, gate, bright)
         }
     }
 
-    private fun buildTexture(day: DayState, snapshot: MoodSnapshot): Texture {
-        val night = (1.0 - day.brightness).coerceIn(0.0, 1.0)
-        val tension = snapshot.tension.coerceIn(0.0, 1.0)
-        return Texture(
-            rootHz = keyHz,
-            brightness = (TEX_BRIGHT_BASE + TEX_BRIGHT_DAY * day.brightness).toFloat().coerceIn(0f, 1f),
-            reverbSize = (TEX_SIZE_BASE + TEX_SIZE_NIGHT * night).toFloat().coerceIn(0f, 1f),
-            reverbWet = (TEX_WET_BASE + TEX_WET_TENSION * tension).toFloat().coerceIn(0f, 1f),
-            detune = TEX_DETUNE_BASE,
-            shimmer = 0f,
-            noise = (TEX_NOISE_BASE + TEX_NOISE_NIGHT * night.toFloat()).coerceIn(0f, 1f),
-            layerLevels = emptyMap(),
-        )
-    }
-
     private companion object {
-        const val BEAT3 = 6
-        const val SKIP3 = 8
         const val BPM_DAY_WEIGHT = 0.65
         const val BPM_ACTIVITY_WEIGHT = 0.35
 
         val COMP_PANS = floatArrayOf(-0.32f, -0.14f, 0.02f, 0.14f)
-
-        // Singing jazz piano motif contours expressed as chord roles (0=root, 1=3rd, 2=5th, 3=7th, 4=9th).
-        val MELODY_MOTIFS = listOf(
-            intArrayOf(4, 3, 2, 1), // descending 9-7-5-3 ("Skating" cascade)
-            intArrayOf(3, 4, 3, 2), // floating maj7-9 sigh ("Christmas Time Is Here")
-            intArrayOf(2, 0, 1, 2, 4), // warm rising carol jazz motif
-            intArrayOf(1, 2, 4, 3, 2), // lyrical arch resolving to fifth
-            intArrayOf(0, 2, 3, 1), // gentle major-7th bounce
-        )
-
-        // Swung triplet step positions (0..11) for lyrical jazz phrasing with breathing space.
-        val MELODY_RHYTHMS = listOf(
-            intArrayOf(0, 5, 6, 11),
-            intArrayOf(2, 3, 6, 8),
-            intArrayOf(0, 3, 5, 8, 9),
-            intArrayOf(3, 6, 8, 11),
-        )
     }
+}
+
+private fun drum(s: JazzStep, h: DrumHit): NoteEvent {
+    val (hz, pan, send) = when (h.voice) {
+        Voice.Snare -> Triple(SNARE_HZ, SNARE_PAN, SNARE_SEND)
+        Voice.Kick -> Triple(KICK_HZ, 0f, KICK_SEND)
+        Voice.Shimmer -> Triple(SLEIGH_HZ, SLEIGH_PAN, SLEIGH_SEND)
+        else -> Triple(RIDE_HZ, RIDE_PAN, RIDE_SEND)
+    }
+    return NoteEvent(s.at, h.voice, hz, h.velocity, pan, send, frames(s, h.steps), h.bright)
+}
+
+private fun frames(s: JazzStep, steps: Double): Long = (s.stepFrames * steps).toLong().coerceAtLeast(1L)
+
+private fun buildTexture(keyHz: Double, day: DayState, snapshot: MoodSnapshot): Texture {
+    val night = (1.0 - day.brightness).coerceIn(0.0, 1.0)
+    val tension = snapshot.tension.coerceIn(0.0, 1.0)
+    return Texture(
+        rootHz = keyHz,
+        brightness = (TEX_BRIGHT_BASE + TEX_BRIGHT_DAY * day.brightness).toFloat().coerceIn(0f, 1f),
+        reverbSize = (TEX_SIZE_BASE + TEX_SIZE_NIGHT * night).toFloat().coerceIn(0f, 1f),
+        reverbWet = (TEX_WET_BASE + TEX_WET_TENSION * tension).toFloat().coerceIn(0f, 1f),
+        detune = TEX_DETUNE_BASE,
+        shimmer = 0f,
+        noise = (TEX_NOISE_BASE + TEX_NOISE_NIGHT * night.toFloat()).coerceIn(0f, 1f),
+        layerLevels = emptyMap(),
+    )
 }
