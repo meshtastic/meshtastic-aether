@@ -115,7 +115,7 @@ internal class SceneRaster(
     override fun close() {
         pool?.shutdownNow()
         haloLayers.forEach { graphics.releaseGraphicsLayer(it) }
-        graphics.dispose()
+        graphics.close()
         bands.forEach {
             it.canvas.close()
             it.bitmap.close()

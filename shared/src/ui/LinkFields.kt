@@ -9,20 +9,27 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
 private val PortFieldWidth = 120.dp
@@ -207,28 +214,55 @@ private class Field(
 /** One single-line field of the MQTT pane, with its [error] below it. */
 @Composable
 private fun TextEntry(field: Field, value: String, onValue: (String) -> Unit, error: String?, modifier: Modifier) {
-    val secret = field.kind == FieldKind.Secret
-    OutlinedTextField(
-        value,
-        onValue,
-        modifier.errorSemantics(error),
-        label = { Text(field.label) },
-        placeholder = field.placeholder?.let { { Text(it) } },
-        singleLine = true,
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-        visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
-        keyboardOptions = KeyboardOptions(
-            keyboardType = when (field.kind) {
-                FieldKind.Text -> KeyboardType.Text
-                FieldKind.Address -> KeyboardType.Uri
-                FieldKind.Secret -> KeyboardType.Password
-            },
-            imeAction = if (field.submit != null) ImeAction.Go else ImeAction.Next,
-            autoCorrectEnabled = false,
-        ),
-        keyboardActions = KeyboardActions(onGo = { field.submit?.invoke() }),
+    val label: @Composable TextFieldLabelScope.() -> Unit = { Text(field.label) }
+    val placeholder: (@Composable () -> Unit)? = field.placeholder?.let { { Text(it) } }
+    val supporting: (@Composable () -> Unit)? = error?.let { { Text(it) } }
+    val keyboard = KeyboardOptions(
+        keyboardType = when (field.kind) {
+            FieldKind.Text -> KeyboardType.Text
+            FieldKind.Address -> KeyboardType.Uri
+            FieldKind.Secret -> KeyboardType.Password
+        },
+        imeAction = if (field.submit != null) ImeAction.Go else ImeAction.Next,
+        autoCorrectEnabled = false,
     )
+    if (field.kind == FieldKind.Secret) {
+        val state = rememberTextFieldState(value)
+        val latest by rememberUpdatedState(value to onValue)
+        // The caller owns the value: edits flow out through onValue, and a value changed from outside flows in.
+        LaunchedEffect(value) {
+            if (state.text.toString() != value) state.setTextAndPlaceCursorAtEnd(value)
+        }
+        LaunchedEffect(state) {
+            snapshotFlow { state.text.toString() }.collect { text -> if (text != latest.first) latest.second(text) }
+        }
+        OutlinedSecureTextField(
+            state,
+            modifier.errorSemantics(error),
+            label = label,
+            placeholder = placeholder,
+            supportingText = supporting,
+            isError = error != null,
+            textObfuscationMode = TextObfuscationMode.Hidden,
+            keyboardOptions = keyboard,
+            onKeyboardAction = { performDefaultAction ->
+                field.submit?.invoke() ?: performDefaultAction()
+            },
+        )
+    } else {
+        OutlinedTextField(
+            value,
+            onValue,
+            modifier.errorSemantics(error),
+            label = { Text(field.label) },
+            placeholder = placeholder,
+            singleLine = true,
+            isError = error != null,
+            supportingText = supporting,
+            keyboardOptions = keyboard,
+            keyboardActions = KeyboardActions(onGo = { field.submit?.invoke() }),
+        )
+    }
 }
 
 /** Names a field's own error to a screen reader; Material only marks a field in error with a generic message. */
