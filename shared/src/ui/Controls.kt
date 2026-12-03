@@ -240,32 +240,23 @@ internal class Controls(
         overlayOpen = !overlayOpen
     }
 
-    /**
-     * The Back key while the scene is up: closes the HUD and says so, or returns false when there is nothing to close
-     * and the system's own Back (leave the session) applies. A focused HUD control would otherwise spend the first
-     * Back on its focus.
-     */
-    fun back(): Boolean {
-        if (!overlayOpen) return false
-        overlayOpen = false
-        return true
-    }
-
     private var backHeld = false
 
     /**
      * The Back key as the scene sees it before the system does, true when used here: a press while the HUD is open
-     * [back]s on its release. A press that would confirm a Back-armed disconnect, and the release of a press the system
-     * took, go on to [systemBack]; on a TV that release arrives after the system's Back has already opened the HUD.
+     * closes it on its release, where a focused HUD control would otherwise spend the first Back on its focus. A press
+     * that would confirm a Back-armed disconnect, and the release of a press the system took, go on to [systemBack]; on
+     * a TV that release arrives after the system's Back has already opened the HUD.
      */
     fun backKey(down: Boolean): Boolean {
         if (down) {
             backHeld = overlayOpen && !(disconnect.armed && disconnect.byBack)
             return backHeld
         }
-        val held = backHeld
+        val close = backHeld && overlayOpen
         backHeld = false
-        return held && back()
+        if (close) overlayOpen = false
+        return close
     }
 
     /**
@@ -280,19 +271,19 @@ internal class Controls(
                 overlayOpen = false
                 false
             }
-            confirmLeave -> backPress(armedByBack, now)
-            else -> true
+            !confirmLeave -> true
+            else -> {
+                // A press of the Disconnect button is not half of a Back's confirmation.
+                if (!armedByBack) disconnect.clear()
+                val leave = disconnectPress(now).effect == Effect.Disconnect
+                if (!leave) {
+                    disconnect.byBack = true
+                    // A focused HUD button's tooltip would cover the hint, and focus would keep the HUD from hiding.
+                    focusOnOpen = false
+                }
+                leave
+            }
         }
-    }
-
-    /** A Back that confirms an armed Back or arms afresh: a press of the Disconnect button is not half of it. */
-    private fun backPress(armedByBack: Boolean, now: Long): Boolean {
-        if (!armedByBack) disconnect.clear()
-        if (disconnectPress(now).effect == Effect.Disconnect) return true
-        disconnect.byBack = true
-        // A focused HUD button's tooltip would cover the hint, and focus would keep the HUD from hiding on its own.
-        focusOnOpen = false
-        return false
     }
 
     private fun step(delta: Float): Result {

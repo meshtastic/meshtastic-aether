@@ -90,12 +90,15 @@ class ControlsTest {
 
     // Regression: on a TV the first Back was spent on a HUD button's focus and the HUD stayed open until a second press.
     @Test
-    fun `back closes an open overlay in one press and leaves a closed one to the system`() {
+    fun `back closes an open overlay on its release and leaves a closed one to the system`() {
         val c = Controls()
         c.overlayOpen = true
-        assertTrue(c.back())
+        assertTrue(c.backKey(down = true))
+        assertTrue(c.overlayOpen)
+        assertTrue(c.backKey(down = false))
         assertFalse(c.overlayOpen)
-        assertFalse(c.back())
+        assertFalse(c.backKey(down = true))
+        assertFalse(c.backKey(down = false))
     }
 
     // Regression: Esc must close the overlay before it leaves fullscreen, or one press does two things.
@@ -215,16 +218,6 @@ class ControlsTest {
         c.systemBack(confirmLeave = true, now = 0)
         assertFalse(c.backKey(down = true))
         assertTrue(c.systemBack(confirmLeave = true, now = 1_000))
-    }
-
-    @Test
-    fun `with the hud open the scene takes the back and closes it on release`() {
-        val c = Controls()
-        c.overlayOpen = true
-        assertTrue(c.backKey(down = true))
-        assertTrue(c.overlayOpen)
-        assertTrue(c.backKey(down = false))
-        assertFalse(c.overlayOpen)
     }
 
     @Test
