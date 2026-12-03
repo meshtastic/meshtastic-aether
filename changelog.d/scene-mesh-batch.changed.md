@@ -1,0 +1,1 @@
+- Batched lines, crisp dots, and solid rings in the flat scene renderer so busy MQTT sessions stay smooth and show more nodes on TVs and modest devices.

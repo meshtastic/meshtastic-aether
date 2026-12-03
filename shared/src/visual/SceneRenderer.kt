@@ -17,7 +17,6 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.layer.CompositingStrategy
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.music.Rng
@@ -66,6 +65,7 @@ internal class SceneRenderer {
     private val haloImage = haloSprite()
     private val halos = HaloPainter(haloImage)
     private val haloFans = FanBatch()
+    private val mesh = MeshBatch()
     private val fanPaint = Paint().apply { color = Color.White }
     private var cachedStrokeWidth = Float.NaN
     private var cachedStroke = Stroke(0f)
@@ -138,10 +138,11 @@ internal class SceneRenderer {
         val gr = group.also { list.group(g, it) }
         val on = ScenePasses.on(gr.pass)
         if (on) drawLines(gr.segmentStart, gr.segmentEnd)
-        val recorded = ScenePasses.on(gr.softPass) && gr.lowResSoft
+        val soft = ScenePasses.on(gr.softPass) && hasSoftSprites(list.sprites, gr.spriteStart, gr.spriteEnd)
+        val recorded = soft && gr.lowResSoft
         if (recorded) {
             drawSoftLowRes(gr.spriteStart, gr.spriteEnd, haloLayer)
-        } else if (ScenePasses.on(gr.softPass)) {
+        } else if (soft) {
             drawSoft(gr.spriteStart, gr.spriteEnd)
         }
         if (on) {
@@ -152,7 +153,26 @@ internal class SceneRenderer {
     }
 
     private fun DrawScope.drawLines(from: Int, to: Int) {
+        if (from >= to) return
         val l = list.lines
+        if (canDrawFans) {
+            mesh.begin()
+            for (seg in from until to) {
+                val i = seg * 2 * LINE
+                val j = i + LINE
+                mesh.addLine(
+                    l[i],
+                    l[i + 1],
+                    l[j],
+                    l[j + 1],
+                    list.lineWidths[seg],
+                    packedArgb(l, i + SpatialFrame.LINE_RED, l[i + SpatialFrame.LINE_ALPHA]),
+                )
+            }
+            mesh.finish()
+            drawMesh(mesh, fanPaint)
+            return
+        }
         for (seg in from until to) {
             val i = seg * 2 * LINE
             val j = i + LINE
@@ -199,7 +219,7 @@ internal class SceneRenderer {
                 val alpha = (s[i + SpatialFrame.SPRITE_ALPHA] * haloDetail(r)).coerceIn(0f, 1f)
                 when {
                     alpha <= 0f || r <= 0f || offLayer(x, y, r, small) -> Unit
-                    canDrawFans -> haloFans.add(x, y, r, rgba(s, i + SpatialFrame.SPRITE_RED, alpha).toArgb())
+                    canDrawFans -> haloFans.add(x, y, r, packedArgb(s, i + SpatialFrame.SPRITE_RED, alpha))
                     else -> halos.draw(this, Offset(x, y), r, rgba(s, i + SpatialFrame.SPRITE_RED, 1f), alpha)
                 }
             }
@@ -212,7 +232,24 @@ internal class SceneRenderer {
     }
 
     private fun DrawScope.drawCrisp(from: Int, to: Int) {
+        if (from >= to) return
         val s = list.sprites
+        if (canDrawFans) {
+            mesh.begin()
+            for (k in from until to) {
+                val i = k * SPRITE
+                if (s[i + SpatialFrame.SPRITE_CRISP] == 0f) continue
+                mesh.addDisc(
+                    s[i],
+                    s[i + 1],
+                    s[i + SpatialFrame.SPRITE_RADIUS],
+                    packedArgb(s, i + SpatialFrame.SPRITE_RED, s[i + SpatialFrame.SPRITE_ALPHA]),
+                )
+            }
+            mesh.finish()
+            drawMesh(mesh, fanPaint)
+            return
+        }
         for (k in from until to) {
             val i = k * SPRITE
             if (s[i + SpatialFrame.SPRITE_CRISP] == 0f) continue
@@ -225,7 +262,41 @@ internal class SceneRenderer {
     }
 
     private fun DrawScope.drawRings(from: Int, to: Int) {
+        if (from >= to) return
         val r = list.rings
+        if (canDrawFans) {
+            // Solid rings batch into one mesh per run; a dashed ring flushes the run first, so list order holds.
+            fun flushRings() {
+                mesh.finish()
+                drawMesh(mesh, fanPaint)
+                mesh.begin()
+            }
+            mesh.begin()
+            for (k in from until to) {
+                val i = k * RING
+                val dashes = r[i + SpatialFrame.RING_DASHES]
+                if (dashes <= 0f) {
+                    mesh.addRing(
+                        r[i],
+                        r[i + 1],
+                        r[i + SpatialFrame.RING_RADIUS],
+                        r[i + SpatialFrame.RING_WIDTH],
+                        packedArgb(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA]),
+                    )
+                    continue
+                }
+                flushRings()
+                drawDashedRing(
+                    rgba(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA]),
+                    Offset(r[i], r[i + 1]),
+                    r[i + SpatialFrame.RING_RADIUS],
+                    r[i + SpatialFrame.RING_WIDTH],
+                    dashes.toInt(),
+                )
+            }
+            flushRings()
+            return
+        }
         for (k in from until to) {
             val i = k * RING
             val color = rgba(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA])
@@ -259,9 +330,21 @@ internal class SceneRenderer {
     }
 }
 
+/** Whether [sprites] holds at least one soft sprite in [from] until [to]. */
+private fun hasSoftSprites(sprites: FloatArray, from: Int, to: Int): Boolean {
+    for (k in from until to) {
+        if (sprites[k * SPRITE + SpatialFrame.SPRITE_CRISP] == 0f) return true
+    }
+    return false
+}
+
 /** The color whose red, green and blue start at [at] in [a], at [alpha]. */
 private fun rgba(a: FloatArray, at: Int, alpha: Float): Color =
     Color(a[at], a[at + 1], a[at + 2], alpha.coerceIn(0f, 1f))
+
+/** Packed ARGB for the color whose red, green and blue start at [at] in [a], at [alpha]. */
+private fun packedArgb(a: FloatArray, at: Int, alpha: Float): Int =
+    DisplayList.argb(a[at], a[at + 1], a[at + 2], alpha)
 
 /** The dither tile's pixels as ARGB: half white and half black at a faint alpha, so the gradient does not band. */
 internal fun ditherPixels(): IntArray {
