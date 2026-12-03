@@ -124,12 +124,15 @@ internal class HolidayScore(private val sampleRate: Int, seed: Long, pinned: Boo
 
     /** Plans the bar starting at [at]: form, both hands, bass and drums, plus the studio texture. */
     fun beginBar(at: Long, day: DayState, snapshot: MoodSnapshot, controls: MutableList<ControlEvent>) {
-        keyPc = day.rootSemitones.roundToInt().mod(Theory.SEMITONES_PER_OCTAVE)
-        keyHz = Pitch.hz(keyPc)
         val params = snapshot.params
         mode = HolidayModes.jazzMode(day.mode, params.modeLean, params.scalePentatonicBias)
         val activity = snapshot.activity.coerceIn(0.0, 1.0)
-        form.advance(HolidayModes.isMinor(mode), activity, snapshot.tension, plan)
+        form.advance(mode, activity, snapshot.tension, plan)
+        // A new day's key waits for a phrase to start rather than landing mid-strain.
+        if (plan.phraseStart || keyHz <= 0.0) {
+            keyPc = day.rootSemitones.roundToInt().mod(Theory.SEMITONES_PER_OCTAVE)
+            keyHz = Pitch.hz(keyPc)
+        }
         if (plan.tuneStart) melody.newTune()
         melody.bar(plan, keyPc, activity, melNotes)
         val cell = quoteCell

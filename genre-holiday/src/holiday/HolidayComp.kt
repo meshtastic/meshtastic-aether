@@ -8,18 +8,21 @@ import kotlin.math.abs
 internal class CompHit(val step: Int, val pitches: IntArray, val steps: Double, val strong: Boolean)
 
 /**
- * The pianist's left hand. Rootless voicings (A: 3-5-7-9, B: 7-9-3-5, or a 3-7 shell when the chords move every two
- * beats) picked for the smallest move from the last, in the warm register under middle C. Each bar draws a comping
+ * The pianist's left hand. Rootless voicings (A: 3-5-7-9, B: 7-9-3-5, or a lighter 3-7 shell on a short stab)
+ * picked for the smallest move from the last, in the warm register under middle C. Each bar draws a comping
  * cell that differs from the last bar's; a hit on the last triplet of the bar anticipates the next bar's chord, and
  * a bar the melody rests in gets a busier cell.
  */
 internal class HolidayComp(seed: Long) {
     private val rng = Rng.stream(seed, COMP_STREAM)
     private var lastCell = -1
+    private var anticipated = false
     private var prev = intArrayOf(DEFAULT_LOW, DEFAULT_LOW + 3, DEFAULT_LOW + 7, DEFAULT_LOW + 10)
 
     fun bar(plan: BarPlan, keyPc: Int, melodyRests: Boolean, out: MutableList<CompHit>) {
         out.clear()
+        val pushed = anticipated
+        anticipated = false
         if (plan.drumBreak) return
         when {
             plan.kind == SectionKind.Fermata -> {
@@ -29,6 +32,9 @@ internal class HolidayComp(seed: Long) {
             plan.kind == SectionKind.Intro || plan.feel == Feel.Ballad -> balladBar(plan, keyPc, out)
             else -> swingBar(plan, keyPc, melodyRests, out)
         }
+        // A chord pushed on the last triplet is not struck again on the downbeat it anticipated.
+        if (pushed) out.removeAll { it.step == 0 }
+        anticipated = out.any { it.step == LAST_STEP }
     }
 
     private fun balladBar(plan: BarPlan, keyPc: Int, out: MutableList<CompHit>) {
@@ -45,8 +51,8 @@ internal class HolidayComp(seed: Long) {
         } while (cell == lastCell && CELLS.size > 1)
         lastCell = cell
         for (step in CELLS[cell]) {
-            val anticipates = step == LAST_STEP
-            val chord = if (anticipates) plan.nextDownbeat else plan.chordAtStep(step)
+            val anticipates = step == LAST_STEP || (step == HALF_BAR - 1 && plan.chord(2) != plan.chord(1))
+            val chord = if (anticipates) plan.chordAcross(step + 1) else plan.chordAtStep(step)
             val strong = step % STEPS_PER_BEAT == 0 || anticipates
             val length = if (strong) LONG else SHORT
             out += hit(step, chord, keyPc, length, strong)
@@ -54,7 +60,8 @@ internal class HolidayComp(seed: Long) {
     }
 
     private fun hit(step: Int, chord: JazzChord, keyPc: Int, steps: Double, strong: Boolean): CompHit {
-        val v = voicing(chord, keyPc, prev, shell = steps <= SHORT && rng.nextDouble() < SHELL_CHANCE)
+        val shell = rng.nextDouble() < SHELL_CHANCE && steps <= SHORT
+        val v = voicing(chord, keyPc, prev, shell)
         prev = v
         return CompHit(step, v, steps, strong)
     }
@@ -123,8 +130,7 @@ internal class HolidayComp(seed: Long) {
             out[0] = p
             for (i in 1 until shape.size) {
                 val pc = chord.pc(keyPc, shape[i])
-                var q = Pitch.fold(pc, p + 1, p + OCTAVE)
-                if (q == p) q += OCTAVE
+                val q = Pitch.fold(pc, p + 1, p + OCTAVE)
                 out[i] = q
                 p = q
             }

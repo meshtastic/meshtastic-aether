@@ -103,7 +103,7 @@ private const val SNARE_STRIKE_DECAY = 0.025f
 private const val SNARE_GAIN = 0.3f
 
 // A snare held this long is a brush sweep: it swells over most of the note and fades, darker than a tap.
-private const val SWEEP_MIN_SEC = 0.25f
+private const val SWEEP_MIN_SEC = 0.5f
 private const val SWEEP_RISE = 0.6f
 private const val SWEEP_HZ = 1300.0
 

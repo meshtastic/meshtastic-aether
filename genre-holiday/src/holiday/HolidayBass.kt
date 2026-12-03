@@ -2,7 +2,6 @@ package org.meshtastic.aether.holiday
 
 import org.meshtastic.aether.music.Rng
 import kotlin.math.abs
-import kotlin.math.sign
 
 /** One bass note: [pitch] in semitones above C3 at [step], held [steps] steps; [ghost] is a soft triplet skip. */
 internal class BassNote(val step: Int, val pitch: Int, val steps: Double, val ghost: Boolean)
@@ -10,8 +9,8 @@ internal class BassNote(val step: Int, val pitch: Int, val steps: Double, val gh
 /**
  * The upright bass. It walks in swing (the root on each new chord, chord and scale tones stepping toward the next
  * root, and a chromatic approach from a half step away on the beat before the change, from the side the line is
- * already moving), plays in two over ballads and the heads' first strains, and holds a pedal under intros and
- * fermatas, with the odd ghosted triplet skip.
+ * already moving), plays in two over ballads and the heads' first strains, and holds a pedal (the dominant under
+ * intros, the tonic under fermatas), with the odd ghosted triplet skip.
  */
 internal class HolidayBass(seed: Long) {
     private val rng = Rng.stream(seed, BASS_STREAM)
@@ -38,7 +37,9 @@ internal class HolidayBass(seed: Long) {
 
     private fun pedal(plan: BarPlan, keyPc: Int, out: MutableList<BassNote>) {
         if (plan.kind == SectionKind.Fermata && plan.barInPhrase > 0) return
-        last = toward(keyPc, last)
+        // Intros sit on the dominant, fermatas on the tonic.
+        val pedalPc = if (plan.kind == SectionKind.Intro) (keyPc + FIFTH_SEMITONES).mod(OCTAVE) else keyPc
+        last = toward(pedalPc, last)
         val hold = if (plan.kind == SectionKind.Fermata) FERMATA_STEPS else BAR_STEPS
         out += BassNote(0, last, hold, ghost = false)
     }
@@ -59,35 +60,52 @@ internal class HolidayBass(seed: Long) {
         out += BassNote(HALF_BAR, p, TWO_STEPS, ghost = false)
     }
 
+    /**
+     * Walks each chord's span of beats as a line: its first beat on the root (now and then the third), its last on an
+     * approach into the next chord's root, and the beats between stepping through the chord-scale from one to the
+     * other.
+     */
     private fun walk(plan: BarPlan, keyPc: Int, out: MutableList<BassNote>) {
-        for (beat in 0 until BEATS_PER_BAR) {
+        var beat = 0
+        while (beat < BEATS_PER_BAR) {
             val chord = plan.chord(beat)
-            val next = if (beat + 1 < BEATS_PER_BAR) plan.chord(beat + 1) else plan.nextDownbeat
-            val newChord = beat == 0 || plan.chord(beat - 1) != chord
-            val p = when {
-                newChord && (beat > 0 || rng.nextDouble() < ROOT_ON_ONE) -> toward(chord.rootPc(keyPc), last)
-                newChord -> toward(chord.pc(keyPc, Quality.THIRD), last)
-                next != chord -> approach(next.rootPc(keyPc), last, chord, keyPc, rng.nextDouble() < CHROMATIC)
-                else -> passing(chord, next.rootPc(keyPc), keyPc)
+            var end = beat + 1
+            while (end < BEATS_PER_BAR && plan.chord(end) == chord) end++
+            val nextRootPc = (if (end < BEATS_PER_BAR) plan.chord(end) else plan.nextDownbeat).rootPc(keyPc)
+            val line = spanLine(chord, keyPc, end - beat, nextRootPc, firstBeat = beat == 0)
+            for (k in line.indices) {
+                val step = (beat + k) * STEPS_PER_BEAT
+                if (beat + k > 0 && rng.nextDouble() < SKIP_CHANCE) out += BassNote(step - 1, last, 1.0, ghost = true)
+                last = line[k]
+                out += BassNote(step, line[k], WALK_STEPS, ghost = false)
             }
-            val step = beat * STEPS_PER_BEAT
-            if (beat > 0 && rng.nextDouble() < SKIP_CHANCE) out += BassNote(step - 1, last, 1.0, ghost = true)
-            last = p
-            out += BassNote(step, p, WALK_STEPS, ghost = false)
+            beat = end
         }
     }
 
-    /** A step through [chord]'s scale (or a leap to a chord tone when far) from the last note toward [targetPc]. */
-    private fun passing(chord: JazzChord, targetPc: Int, keyPc: Int): Int {
-        val target = toward(targetPc, last)
-        val dir = (target - last).sign.takeIf { it != 0 } ?: if (last > MID) -1 else 1
-        val p = if (abs(target - last) > FAR) {
-            val role = if (rng.nextDouble() < HALF) Quality.THIRD else Quality.FIFTH
-            Pitch.nearest(chord.pc(keyPc, role), last + dir * LEAP)
-        } else {
-            chord.step(keyPc, last, dir)
+    private fun spanLine(chord: JazzChord, keyPc: Int, span: Int, nextRootPc: Int, firstBeat: Boolean): IntArray {
+        val line = IntArray(span)
+        val firstRole = if (!firstBeat || rng.nextDouble() < ROOT_ON_ONE) Quality.ROOT else Quality.THIRD
+        line[0] = toward(chord.pc(keyPc, firstRole), last)
+        if (span >= 2) {
+            line[span - 1] = approach(nextRootPc, line[0], chord, keyPc, rng.nextDouble() < CHROMATIC)
+            for (k in 1 until span - 1) {
+                val ideal = line[0] + (line[span - 1] - line[0]) * k / (span - 1)
+                line[k] = passing(chord, keyPc, ideal, avoid = line[k - 1], also = line[0])
+            }
         }
-        return Pitch.fold(p, LOW, HIGH)
+        return line
+    }
+
+    /** The chord-scale tone nearest [ideal] that is neither [avoid] nor [also], so the line keeps moving. */
+    private fun passing(chord: JazzChord, keyPc: Int, ideal: Int, avoid: Int, also: Int): Int {
+        for (d in 0..FAR) {
+            for (p in intArrayOf(ideal + d, ideal - d)) {
+                val free = p != avoid && p != also
+                if (free && p in LOW..HIGH && chord.inScale(keyPc, p)) return p
+            }
+        }
+        return Pitch.fold(ideal, LOW, HIGH)
     }
 
     /**
@@ -97,7 +115,7 @@ internal class HolidayBass(seed: Long) {
     private fun approach(targetPc: Int, from: Int, chord: JazzChord, keyPc: Int, chromatic: Boolean): Int {
         val target = toward(targetPc, from)
         val p = if (chromatic || target == from) {
-            if (from <= target) target - 1 else target + 1
+            if (from <= target && target - 1 >= LOW) target - 1 else target + 1
         } else {
             val fifth = Pitch.nearest((targetPc + FIFTH_SEMITONES).mod(OCTAVE), from)
             if (abs(fifth - target) <= FIFTH_SEMITONES && chord.inScale(keyPc, fifth)) fifth else target - 1
@@ -111,10 +129,8 @@ internal class HolidayBass(seed: Long) {
         private const val BASS_STREAM = 34
         private const val LOW = -20
         private const val HIGH = -1
-        private const val MID = -10
         private const val START = -12
         private const val FAR = 5
-        private const val LEAP = 3
         private const val FIFTH_SEMITONES = 7
         private const val OCTAVE = 12
         private const val HALF = 0.5

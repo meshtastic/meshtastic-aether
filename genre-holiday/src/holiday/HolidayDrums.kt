@@ -40,7 +40,7 @@ internal class HolidayDrums(seed: Long) {
 
     private fun fermata(plan: BarPlan, out: MutableList<DrumHit>) {
         if (plan.barInPhrase == 0) {
-            out += DrumHit(0, Voice.HiHatOpen, RIDE_SWELL_VEL, FERMATA_STEPS, RIDE_BRIGHT)
+            out += DrumHit(0, Voice.HiHatOpen, RIDE_RING_VEL, FERMATA_STEPS, RIDE_BRIGHT)
             out += DrumHit(0, Voice.Kick, KICK_VEL, 2.0, KICK_BRIGHT)
         }
     }
@@ -75,8 +75,7 @@ internal class HolidayDrums(seed: Long) {
         for (beat in 0 until BEATS_PER_BAR) {
             out += DrumHit(beat * STEPS_PER_BEAT, Voice.Kick, rng.jitter(FEATHER_VEL), 2.0, KICK_BRIGHT)
         }
-        val fillChance = if (plan.phraseBars >= BarPlan.PHRASE_BARS) FILL_CHANCE else 1.0
-        val fill = plan.lastBar && rng.nextDouble() < fillChance
+        val fill = plan.lastBar && rng.nextDouble() < FILL_CHANCE
         val melodySection = plan.kind == SectionKind.Head || plan.kind == SectionKind.HeadOut ||
             plan.kind == SectionKind.Tag
         if (melodySection) sweeps(fill, out)
@@ -160,7 +159,7 @@ internal class HolidayDrums(seed: Long) {
         const val RIDE_VEL = 0.2f
         const val RIDE_ACCENT_VEL = 0.24f
         const val SKIP_VEL = 0.14f
-        const val RIDE_SWELL_VEL = 0.16f
+        const val RIDE_RING_VEL = 0.16f
         const val RIDE_BRIGHT = 0.5f
         const val SKIP_KEEP = 0.85
         const val EXTRA_SKIP = 0.18

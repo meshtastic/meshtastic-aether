@@ -47,7 +47,9 @@ internal class HolidayMelody(seed: Long) {
             SectionKind.Head, SectionKind.HeadOut -> headBar(plan, keyPc, out)
             SectionKind.Solo -> solo.bar(plan, keyPc, activity, themeA, out)
             SectionKind.Trades -> if (!plan.drumBreak) solo.bar(plan, keyPc, (activity + 1.0) / 2, themeA, out)
-            SectionKind.Tag -> if (plan.barInPhrase % 2 == 0) cadenceBar(plan, keyPc, out, plan.lastBar, out)
+            SectionKind.Tag -> if (plan.barInPhrase % 2 == 0) {
+                cadenceBar(plan, keyPc, out, final = plan.barInPhrase == plan.phraseBars - 2, pickupsInto = out)
+            }
             SectionKind.Intro, SectionKind.Fermata -> Unit
         }
     }
@@ -65,10 +67,9 @@ internal class HolidayMelody(seed: Long) {
             when (unit) {
                 0 -> realize(theme, plan, keyPc, 0, invert = false, displace = 0, out)
                 1 -> realize(theme, plan, keyPc, shift, invert = false, displace = 0, out)
-                2 -> realize(theme, plan, keyPc, 0, invert = bridge, displace = if (bridge) 0 else 1, out)
+                2 -> realize(theme, plan, keyPc, 0, invert = bridge, displace = if (bridge) 0 else STEPS_PER_BEAT, out)
                 else -> {
-                    val final = plan.part == "A3" && plan.kind == SectionKind.HeadOut
-                    cadenceBar(plan, keyPc, out, final, pickupsInto = pendingBar)
+                    cadenceBar(plan, keyPc, out, final = false, pickupsInto = pendingBar)
                     return
                 }
             }
@@ -103,34 +104,61 @@ internal class HolidayMelody(seed: Long) {
         out.clear()
         val first = plan.chord(0)
         val home = first.guideTone(keyPc, theme.startRole, lastHeadEnd)
+        val onsets = theme.onsets.map { it + displace }.filter { it < TWO_BARS }
+        val strong = BooleanArray(onsets.size) { onsets[it] % HALF_BAR == 0 || theme.lengths[it] >= LONG_NOTE }
+        val pitches = IntArray(onsets.size)
         var p = first.step(keyPc, home, shift)
-        val pitches = IntArray(theme.onsets.size)
-        for (i in theme.onsets.indices) {
-            val onset = (theme.onsets[i] + displace).coerceAtMost(TWO_BARS - 1)
-            val chord = chordAt(plan, onset)
+        for (i in onsets.indices) {
+            val chord = plan.chordAcross(onsets[i])
             if (i > 0) p = chord.step(keyPc, p, if (invert) -theme.moves[i] else theme.moves[i])
-            if (onset % HALF_BAR == 0 || theme.lengths[i] >= LONG_NOTE) p = chord.nearestGuide(keyPc, p)
-            p = reflect(p, HEAD_LOW, HEAD_HIGH)
+            if (strong[i]) p = chord.nearestGuide(keyPc, p)
             pitches[i] = p
         }
-        for (i in 0 until pitches.size - 1) {
-            val nextOnset = theme.onsets[i + 1] + displace
-            if (theme.lengths[i] <= 1 && nextOnset % STEPS_PER_BEAT == 0 && rng.nextDouble() < APPROACH_CHANCE) {
-                pitches[i] = pitches[i + 1] - 1
-            }
-        }
+        fitRange(pitches)
         for (i in pitches.indices) {
-            val onset = (theme.onsets[i] + displace).coerceAtMost(TWO_BARS - 1)
-            val accent = onset % STEPS_PER_BEAT == 0
-            val chord = chordAt(plan, onset)
+            pitches[i] = plan.chordAcross(onsets[i]).walkInto(keyPc, pitches[i], HEAD_LOW..HEAD_HIGH, strong[i])
+        }
+        out += decorate(theme, plan, keyPc, onsets, pitches)
+        lastHeadEnd = pitches.last()
+    }
+
+    /** Half-step approaches into beats and the odd dyad under accented long notes. */
+    private fun decorate(theme: Theme, plan: BarPlan, keyPc: Int, onsets: List<Int>, pitches: IntArray): List<MelNote> {
+        for (i in 0 until pitches.size - 1) {
+            val approach = theme.lengths[i] <= 1 && onsets[i] % HALF_BAR != 0 && onsets[i + 1] % STEPS_PER_BEAT == 0
+            val near = kotlin.math.abs(pitches[i + 1] - 1 - pitches[i]) <= APPROACH_REACH
+            if (approach && near && rng.nextDouble() < APPROACH_CHANCE) pitches[i] = pitches[i + 1] - 1
+        }
+        return pitches.indices.map { i ->
+            val accent = onsets[i] % STEPS_PER_BEAT == 0
+            val chord = plan.chordAcross(onsets[i])
             val dyad = if (accent && theme.lengths[i] >= DYAD_MIN_STEPS && rng.nextDouble() < DYAD_CHANCE) {
                 dyadBelow(chord, keyPc, pitches[i], rng.nextDouble() < HALF)
             } else {
                 MelNote.NO_DYAD
             }
-            out += MelNote(onset, pitches[i], theme.lengths[i], accent, dyad)
+            MelNote(onsets[i], pitches[i], theme.lengths[i], accent, dyad)
         }
-        lastHeadEnd = pitches.last()
+    }
+
+    /**
+     * Moves the whole phrase by octaves to sit best in the head's range, so its contour survives intact; a note still
+     * outside is then walked back in by scale steps.
+     */
+    private fun fitRange(pitches: IntArray) {
+        var bestShift = 0
+        var bestCost = Int.MAX_VALUE
+        for (k in -MAX_OCTAVE_SHIFT..MAX_OCTAVE_SHIFT) {
+            val shift = k * OCTAVE
+            val outside = pitches.count { it + shift !in HEAD_LOW..HEAD_HIGH }
+            val drift = kotlin.math.abs(pitches.average().toInt() + shift - lastHeadEnd)
+            val cost = outside * OUTSIDE_COST + drift
+            if (cost < bestCost) {
+                bestCost = cost
+                bestShift = shift
+            }
+        }
+        for (i in pitches.indices) pitches[i] += bestShift
     }
 
     /** A cadence: an enclosure or a scale run into a long guide tone (the root when [final]) on the downbeat. */
@@ -144,12 +172,18 @@ internal class HolidayMelody(seed: Long) {
     ) {
         val chord = plan.chord(0)
         val role = if (final) Quality.ROOT else CADENCE_ROLES[rng.nextInt(CADENCE_ROLES.size)]
-        val target = reflect(chord.guideTone(keyPc, role, lastHeadEnd), HEAD_LOW, HEAD_HIGH)
+        val target = Pitch.fold(chord.guideTone(keyPc, role, lastHeadEnd), HEAD_LOW, HEAD_HIGH)
         val dyad = dyadBelow(chord, keyPc, target, sixth = true)
-        out += MelNote(0, target, CADENCE_HOLD, accent = true, dyad = dyad)
-        val next = plan.chord(BEATS_PER_BAR - 1)
-        if (rng.nextDouble() < HALF) {
-            pickupsInto += MelNote(PICKUP_A, reflect(next.step(keyPc, target, 1), HEAD_LOW, HEAD_HIGH), 1, false)
+        // Held until the chord under it changes, so it never sustains through the next harmony; the last note of a
+        // tune rings over the final chord.
+        val sameBeats = (1 until BEATS_PER_BAR).firstOrNull { plan.chord(it) != chord } ?: BEATS_PER_BAR
+        val hold = if (final) FINAL_HOLD else minOf(CADENCE_HOLD, sameBeats * STEPS_PER_BEAT)
+        out += MelNote(0, target, hold, accent = true, dyad = dyad)
+        if (!final && rng.nextDouble() < HALF) {
+            val next = plan.chordAcross(STEPS_PER_BAR + PICKUP_A)
+            val above = next.step(keyPc, target, 1)
+            val from = if (above <= HEAD_HIGH) above else next.step(keyPc, target, THIRD_DOWN)
+            pickupsInto += MelNote(PICKUP_A, from, 1, accent = false)
             pickupsInto += MelNote(PICKUP_B, target - 1, 1, accent = false)
         }
         lastHeadEnd = target
@@ -158,12 +192,12 @@ internal class HolidayMelody(seed: Long) {
     /** Puts a mesh node's three-note [cell] (scale steps from its chord tone [role]) into the longest rest of [out]. */
     fun insertCell(plan: BarPlan, keyPc: Int, role: Int, cell: IntArray, out: MutableList<MelNote>): Boolean {
         val start = longestRest(out, cell.size * 2) ?: return false
-        var p = reflect(plan.chordAtStep(start).guideTone(keyPc, role, solo.pitch), SOLO_LOW, SOLO_HIGH)
+        var p = Pitch.fold(plan.chordAtStep(start).guideTone(keyPc, role, solo.pitch), SOLO_LOW, SOLO_HIGH)
         for (i in cell.indices) {
             val step = start + i * 2
             if (step >= STEPS_PER_BAR) break
             val chord = plan.chordAtStep(step)
-            if (i > 0) p = reflect(chord.step(keyPc, p, cell[i]), SOLO_LOW, SOLO_HIGH)
+            if (i > 0) p = Pitch.fold(chord.step(keyPc, p, cell[i]), SOLO_LOW, SOLO_HIGH)
             out += MelNote(step, p, 2, accent = i == 0)
         }
         out.sortBy { it.step }
@@ -202,11 +236,6 @@ internal class HolidayMelody(seed: Long) {
         return Theme(onsets, lengths, moves, THEME_ROLES[rng.nextInt(THEME_ROLES.size)])
     }
 
-    private fun chordAt(plan: BarPlan, onset: Int): JazzChord =
-        if (onset < STEPS_PER_BAR) plan.chordAtStep(onset) else plan.nextDownbeat
-
-    private fun reflect(p: Int, low: Int, high: Int): Int = Pitch.fold(p, low, high)
-
     companion object {
         private const val MELODY_STREAM = 32
         private const val TWO_BARS = 2 * STEPS_PER_BAR
@@ -220,10 +249,16 @@ internal class HolidayMelody(seed: Long) {
         private const val SEQUENCE_STEP = 2
         private const val SEQUENCE_UP = 1
         private const val APPROACH_CHANCE = 0.5
+        private const val APPROACH_REACH = 3
+        private const val MAX_OCTAVE_SHIFT = 2
+        private const val THIRD_DOWN = -2
         private const val DYAD_CHANCE = 0.5
         private const val DYAD_MIN_STEPS = 3
         private const val HALF = 0.5
         private const val CADENCE_HOLD = 9
+        private const val FINAL_HOLD = 21
+        private const val OCTAVE = 12
+        private const val OUTSIDE_COST = 100
         private const val THIRD_STEPS = 2
         private const val SIXTH_STEPS = 5
         private const val PICKUP_A = 10
@@ -233,7 +268,7 @@ internal class HolidayMelody(seed: Long) {
         private val THEME_ROLES = intArrayOf(Quality.THIRD, Quality.FIFTH, Quality.NINTH, Quality.SEVENTH)
 
         /** Scale-step moves a theme draws from, weighted toward steps with the odd leap. */
-        private val MOVES = intArrayOf(-1, -1, -1, 1, 1, 1, -2, 2, 2, 3, -3, -4)
+        private val MOVES = intArrayOf(-1, -1, -1, 1, 1, 1, -2, -2, 2, 2, 3, -3)
 
         /** Two-bar theme rhythms as onset, length pairs on the 24-step triplet grid. */
         private val RHYTHMS = listOf(
@@ -265,4 +300,16 @@ internal class HolidayMelody(seed: Long) {
         /** Minor and major thirds and sixths. */
         val DYAD_INTERVALS = setOf(3, 4, 8, 9)
     }
+}
+
+/**
+ * [p] walked into [range] by scale steps rather than folded an octave, so the line never jumps; a [strong] note that
+ * had to move lands on a guide tone.
+ */
+private fun JazzChord.walkInto(keyPc: Int, p: Int, range: IntRange, strong: Boolean): Int {
+    var q = p
+    while (q > range.last) q = step(keyPc, q, -1)
+    while (q < range.first) q = step(keyPc, q, 1)
+    val guide = if (strong && p !in range) nearestGuide(keyPc, q) else q
+    return if (guide in range) guide else nearestGuide(keyPc, q - (guide - q))
 }

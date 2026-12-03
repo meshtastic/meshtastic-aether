@@ -44,8 +44,8 @@ private data class NodeInfo(var role: String? = null, var hardware: String? = nu
  * Pure, deterministic holiday jazz trio composer, after Vince Guaraldi: tune after tune on a swung triplet grid for
  * piano, upright bass and brushes, with mesh nodes answering on vibraphone, celesta and guitar. Each node owns a
  * three-note cell it plays in the pianist's rests, and a text message gets its sender's cell quoted by the piano.
- * [pinFormFull] holds the band in the head with the whole trio playing. Packet thinning draws from its own random
- * stream, so traffic never changes what the band plays.
+ * [pinFormFull] holds the band in the head with the whole trio playing. Packet thinning and each part of the band
+ * draw from their own random streams.
  */
 class HolidayComposer(
     seed: Long,

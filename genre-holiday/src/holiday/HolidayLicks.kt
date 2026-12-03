@@ -96,10 +96,12 @@ internal class HolidayLicks(
         while (it.hasNext()) {
             val lick = it.next().value
             if (SWING_SLOTS[(lick.slot + loop * SLOT_ROTATE) % SWING_SLOTS.size] != loopStep) continue
+            // A cell that would run past the bar line would meet the next bar's chord and melody unchecked.
+            val fits = stepIndex + LICK_SPAN <= STEPS_PER_BAR
             lick.energy *= decay
             when {
                 lick.energy < LICK_FLOOR -> it.remove()
-                thisBar < MAX_LICKS_PER_BAR && score.melodyRests(stepIndex, LICK_SPAN) -> {
+                fits && thisBar < MAX_LICKS_PER_BAR && score.melodyRests(stepIndex, LICK_SPAN) -> {
                     thisBar++
                     play(lick, at, stepFrames, gate, notes)
                 }
