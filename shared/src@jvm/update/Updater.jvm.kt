@@ -37,7 +37,7 @@ internal fun desktopAssetKey(osName: String, osArch: String): String? {
  * The executable jar this process runs from, when it can be replaced in place: the class path is that one `.jar` (the
  * Spring Boot launcher's outer jar; nested classes report `jar:nested:` sources) in a directory this user may write.
  * Null for `./kotlin run`, whose class path is many entries, a read-only install, or an app installed from a deb, dmg
- * or msi ([installed]), whose jar belongs to the package; those get the download page.
+ * or msi or run as an AppImage ([installed]), whose jar belongs to the package; those get the download page.
  */
 internal fun replaceableJar(
     classPath: String,

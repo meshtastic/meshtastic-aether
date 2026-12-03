@@ -8,7 +8,7 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 ## Download
 
-[Releases](https://github.com/meshtastic/meshtastic-aether/releases) carry the Android APK and AAB, the desktop installers (a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS, an `.msi` for Windows x64, each with its own runtime; the macOS app is ad hoc signed, not notarized: try to open it, then allow it under System Settings > Privacy & Security > Open Anyway) and, for Linux and macOS, the desktop jar (run it with Java 25: `java -jar aether-X.Y.Z-desktop-linux-x64.jar`; build any other desktop from source) and a zipped web build to serve from any static host. The `snapshot` prerelease carries the same files built from the latest `main` that passed CI, and its web build is served at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org).
+[Releases](https://github.com/meshtastic/meshtastic-aether/releases) carry the Android APK and AAB, the desktop installers (a `.deb` and an `.AppImage` for Linux x64, a `.dmg` for Apple silicon macOS, an `.msi` for Windows x64, each with its own runtime; the macOS app is ad hoc signed, not notarized: try to open it, then allow it under System Settings > Privacy & Security > Open Anyway) and, for Linux and macOS, the desktop jar (run it with Java 25: `java -jar aether-X.Y.Z-desktop-linux-x64.jar`; build any other desktop from source) and a zipped web build to serve from any static host. The `snapshot` prerelease carries the same files built from the latest `main` that passed CI, and its web build is served at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org).
 
 ## Linux updates through apt
 
@@ -27,6 +27,10 @@ sudo apt update && sudo apt install aether-snapshot
 ```
 
 The app's own update check only points a deb install at the release page, since apt owns the installed files.
+
+## Linux AppImage
+
+The `.AppImage` is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage`, then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise); without FUSE, run it with `--appimage-extract-and-run`. It does not update itself: the update check points it at the release page.
 
 ## Android TV and Google TV
 
