@@ -21,5 +21,7 @@ settings:
     namespace: org.meshtastic.aether
     minSdk: 26 # meshtastic-sdk's floor
     # Pinned so a Toolchain update cannot move them: a new targetSdk changes runtime behavior. Bump them on purpose.
-    compileSdk: 37
+    compileSdk: # 37.1: Compose 1.13's AARs require it
+      apiLevel: 37
+      minorApiLevel: 1
     targetSdk: 37
