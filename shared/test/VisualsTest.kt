@@ -1,5 +1,11 @@
 package org.meshtastic.aether
 
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
@@ -11,17 +17,12 @@ import org.meshtastic.aether.visual.ContourVisual
 import org.meshtastic.aether.visual.DisplayList
 import org.meshtastic.aether.visual.FlatScene
 import org.meshtastic.aether.visual.Group
+import org.meshtastic.aether.visual.HolidayVisual
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.aether.visual.ScenePasses
 import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialScene
 import org.meshtastic.aether.visual.StrandsVisual
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
 
 class VisualsTest {
     @Test
@@ -64,10 +65,11 @@ class VisualsTest {
 
     @Test
     fun `the picker offers every finished visual and keeps each as a pin`() {
-        assertEquals(listOf("ambient", "constellation", "contour", "strands"), Visuals.listed.map { it.id })
+        assertEquals(listOf("ambient", "constellation", "contour", "strands", "holiday"), Visuals.listed.map { it.id })
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
         assertSame(ContourVisual, Visuals.pinned("contour"))
         assertSame(StrandsVisual, Visuals.pinned("strands"))
+        assertSame(HolidayVisual, Visuals.pinned("holiday"))
     }
 
     @Test

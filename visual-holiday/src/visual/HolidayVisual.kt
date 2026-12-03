@@ -1,0 +1,197 @@
+package org.meshtastic.aether.visual
+
+import org.meshtastic.aether.music.Rng
+import org.meshtastic.aether.music.Texture
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.exp
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/**
+ * The mesh as a glowing holiday tree: each node is a colorful ornament hung on layered evergreen boughs according to
+ * its bearing and distance, crowned by our own node as a breathing eight-pointed star topper while gentle snow drifts
+ * across the winter sky.
+ */
+object HolidayVisual : SceneVisual {
+    override val id = "holiday"
+    override val name = "Holiday"
+    override val description = "Glowing ornaments on a winter tree under a star topper and falling snow."
+
+    override fun create(): VisualInstance = HolidayInstance()
+}
+
+/**
+ * One node's ornament on the tree: its disc place ([DiscPoint]), smoothed height [shownTier] (0 crown .. 1 base) and
+ * [shownBearing] (-PI..PI), per-node styling, slow twinkle phase and transient packet flare.
+ */
+internal class Ornament(node: Long) : DiscPoint() {
+    /** 0.08 near the star topper .. 0.94 near the lowest boughs. */
+    var tier = DEFAULT_TIER
+        private set
+
+    /** Radians clockwise from north, -PI..PI. */
+    var bearing = 0.0
+        private set
+
+    var shownTier = DEFAULT_TIER
+        private set
+    var shownBearing = 0.0
+        private set
+
+    /** Deterministic horizontal spread (-1..1) so ornaments at similar bearings sit cleanly apart on the flat tree. */
+    val jitter: Double = 2.0 * SceneModel.unit(Rng.mix(node + JITTER_SALT)) - 1.0
+
+    /** Slow sinusoidal twinkle phase and period in seconds. */
+    val twinklePhase: Double = SceneModel.unit(Rng.mix(node + TWINKLE_PHASE_SALT)) * TWO_PI
+    val twinklePeriod: Double = MIN_TWINKLE_SEC +
+        (MAX_TWINKLE_SEC - MIN_TWINKLE_SEC) * SceneModel.unit(Rng.mix(node + TWINKLE_PERIOD_SALT))
+
+    val style = NodeStyle()
+
+    /** Transient brightness boost 0..1 when a packet is heard from this node. */
+    var flare = 0.0
+        private set
+
+    private var settled = false
+
+    /**
+     * Where a node with no position hangs, 0 crown .. 1 base, fixed by its node number: the square root of a uniform
+     * draw, so these ornaments spread evenly over the tree's area (it widens with height) instead of all landing on
+     * the rim the layout gives them, which would be one band along the lowest boughs.
+     */
+    private val unplacedTier: Double = kotlin.math.sqrt(SceneModel.unit(Rng.mix(node + UNPLACED_SALT)))
+
+    fun settle() {
+        bearing = atan2(x, -y)
+        val norm = if (placed) {
+            ((hypot(x, y) - DISC_INNER) / DISC_SPAN).coerceIn(0.0, 1.0)
+        } else {
+            unplacedTier
+        }
+        tier = MIN_TIER + (MAX_TIER - MIN_TIER) * norm
+        if (!settled) {
+            shownTier = tier
+            shownBearing = bearing
+            settled = true
+        }
+    }
+
+    fun spark(strength: Float) {
+        val boost = strength.toDouble().coerceIn(0.0, 1.0)
+        flare = maxOf(flare, boost)
+    }
+
+    fun step(orb: Orb, dtSeconds: Double, glide: Double) {
+        ease(glide)
+        if (glide > 0.0) {
+            shownTier += (tier - shownTier) * glide
+            val diff = atan2(sin(bearing - shownBearing), cos(bearing - shownBearing))
+            shownBearing = atan2(sin(shownBearing + diff * glide), cos(shownBearing + diff * glide))
+        }
+        if (dtSeconds > 0.0 && flare > 0.0) {
+            flare *= exp(-dtSeconds / FLARE_DECAY_SECONDS)
+            if (flare < FLARE_FLOOR) flare = 0.0
+        }
+        style.step(orb, dtSeconds)
+    }
+
+    /** Gentle twinkle factor around 1.0 at [seconds]. */
+    fun twinkle(seconds: Double): Float {
+        val wave = sin(TWO_PI * seconds / twinklePeriod + twinklePhase)
+        return (TWINKLE_BASE + TWINKLE_DEPTH * wave).toFloat()
+    }
+
+    private companion object {
+        const val TWO_PI = 2.0 * PI
+        const val DISC_INNER = 0.12
+
+        // DiscLayout places nodes with a position from 0.12 to 0.88 of the radius, nearest first.
+        const val DISC_SPAN = 0.76
+        const val MIN_TIER = 0.08
+        const val MAX_TIER = 0.94
+        const val DEFAULT_TIER = 0.5
+        const val JITTER_SALT = 41
+        const val UNPLACED_SALT = 44
+        const val TWINKLE_PHASE_SALT = 42
+        const val TWINKLE_PERIOD_SALT = 43
+        const val MIN_TWINKLE_SEC = 4.5
+        const val MAX_TWINKLE_SEC = 10.5
+        const val FLARE_DECAY_SECONDS = 2.2
+        const val FLARE_FLOOR = 1e-4
+        const val TWINKLE_BASE = 0.88
+        const val TWINKLE_DEPTH = 0.12
+    }
+}
+
+/** One scene's winter tree: atmosphere, snowfall clock, slow 3D turn and per-node ornament state. */
+internal class HolidayInstance : VisualInstance {
+    val atmosphere = VisualAtmosphere()
+
+    /** Continuous twinkle and breath clock in seconds. */
+    val seconds: Double get() = atmosphere.breath.seconds
+
+    /** Snowfall clock in seconds, slowed when reduced motion is on. */
+    var snowSeconds = 0.0
+        private set
+
+    /** Gentle 3D rotation angle in radians for the spatial tree. */
+    var spinAngle = 0.0
+        private set
+
+    override val turningDirection: Int?
+        get() = when {
+            abs(atmosphere.direction) < DIR_DEADBAND -> null
+            atmosphere.direction > 0.0 -> 1
+            else -> -1
+        }
+
+    override fun onTexture(texture: Texture) = atmosphere.onTexture(texture)
+
+    override fun onPacket(scene: SceneModel, node: Long, strength: Float) {
+        (scene.orb(node)?.visualState(HolidayVisual) as? Ornament)?.spark(strength)
+    }
+
+    override fun onLayout(scene: SceneModel) {
+        DiscLayout.place(scene, HolidayVisual) { Ornament(it.node) }
+        for (o in scene.orbs) {
+            (o.visualState(HolidayVisual) as? Ornament)?.settle()
+        }
+    }
+
+    override fun step(scene: SceneModel, dtSeconds: Double) {
+        atmosphere.step(scene, dtSeconds)
+        if (dtSeconds > 0.0) {
+            val scaledDt = dtSeconds * scene.turnScale
+            snowSeconds += scaledDt
+            spinAngle = (spinAngle + scaledDt * SPIN_RAD_PER_SEC * atmosphere.direction).mod(TWO_PI)
+        }
+        val glide = DiscLayout.glideFactor(dtSeconds)
+        for (o in scene.orbs) {
+            (o.visualState(HolidayVisual) as? Ornament)?.step(o, dtSeconds, glide)
+        }
+    }
+
+    override fun flatView(): FlatView {
+        val space = FlatTree()
+        val emitter = HolidayEmitter(this)
+        return FlatView { scene, light, _, width, height, dp, out ->
+            space.begin(width, height, dp)
+            emitter.emit(scene, light, space, out)
+        }
+    }
+
+    override fun spatialView(): SpatialView {
+        val space = SpatialTree()
+        val emitter = HolidayEmitter(this)
+        return SpatialView { scene, light, _, out -> emitter.emit(scene, light, space, out) }
+    }
+
+    private companion object {
+        const val TWO_PI = 2.0 * PI
+        const val SPIN_RAD_PER_SEC = 0.045
+        const val DIR_DEADBAND = 0.1
+    }
+}
