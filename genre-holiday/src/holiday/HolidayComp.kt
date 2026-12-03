@@ -24,16 +24,18 @@ internal class HolidayComp(seed: Long) {
         val pushed = anticipated
         anticipated = false
         if (plan.drumBreak) return
+        val ballad = plan.kind == SectionKind.Intro || plan.feel == Feel.Ballad
         when {
             plan.kind == SectionKind.Fermata -> {
                 if (plan.barInPhrase == 0) out += hit(0, plan.chord(0), keyPc, FERMATA_STEPS, strong = true)
                 return
             }
-            plan.kind == SectionKind.Intro || plan.feel == Feel.Ballad -> balladBar(plan, keyPc, out)
+            ballad -> balladBar(plan, keyPc, out)
             else -> swingBar(plan, keyPc, melodyRests, out)
         }
-        // A chord pushed on the last triplet is not struck again on the downbeat it anticipated.
-        if (pushed) out.removeAll { it.step == 0 }
+        // A chord pushed on the last triplet is not struck again on the downbeat it anticipated; a ballad's push is a
+        // short stab, so its downbeat hold stays.
+        if (pushed && !ballad) out.removeAll { it.step == 0 }
         anticipated = out.any { it.step == LAST_STEP }
     }
 

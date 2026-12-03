@@ -86,7 +86,9 @@ internal class HolidayBass(seed: Long) {
     private fun spanLine(chord: JazzChord, keyPc: Int, span: Int, nextRootPc: Int, firstBeat: Boolean): IntArray {
         val line = IntArray(span)
         val firstRole = if (!firstBeat || rng.nextDouble() < ROOT_ON_ONE) Quality.ROOT else Quality.THIRD
-        line[0] = toward(chord.pc(keyPc, firstRole), last)
+        val drawn = toward(chord.pc(keyPc, firstRole), last)
+        // Near the floor a third can only be reached by an octave leap; the root is always near the approach note.
+        line[0] = if (abs(drawn - last) <= FIFTH_SEMITONES) drawn else toward(chord.pc(keyPc, Quality.ROOT), last)
         if (span >= 2) {
             line[span - 1] = approach(nextRootPc, line[0], chord, keyPc, rng.nextDouble() < CHROMATIC)
             for (k in 1 until span - 1) {
@@ -114,11 +116,12 @@ internal class HolidayBass(seed: Long) {
      */
     private fun approach(targetPc: Int, from: Int, chord: JazzChord, keyPc: Int, chromatic: Boolean): Int {
         val target = toward(targetPc, from)
+        val below = if (target - 1 >= LOW) target - 1 else target + 1
         val p = if (chromatic || target == from) {
-            if (from <= target && target - 1 >= LOW) target - 1 else target + 1
+            if (from <= target) below else target + 1
         } else {
             val fifth = Pitch.nearest((targetPc + FIFTH_SEMITONES).mod(OCTAVE), from)
-            if (abs(fifth - target) <= FIFTH_SEMITONES && chord.inScale(keyPc, fifth)) fifth else target - 1
+            if (abs(fifth - target) <= FIFTH_SEMITONES && chord.inScale(keyPc, fifth)) fifth else below
         }
         return Pitch.fold(p, LOW, HIGH)
     }

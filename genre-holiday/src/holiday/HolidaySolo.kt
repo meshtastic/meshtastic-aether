@@ -61,10 +61,14 @@ internal class HolidaySolo(private val rng: Rng) {
         val chord = plan.chordAtStep(base)
         val landing = target
         target = NONE
-        if (cell == REST) return
+        // A rest never swallows the guide tone a lead just set up.
+        if (cell == REST && landing == NONE) return
         val first = if (landing != NONE) landing else move(chord, keyPc, snap = true)
         pitch = first
-        when (cell) {
+        // An enclosure would start on its upper neighbor; after a lead the landing note comes first.
+        val play = if (landing != NONE && cell == ENCLOSURE) APPROACH else cell
+        when (play) {
+            REST,
             QUARTER -> out += MelNote(base, first, STEPS_PER_BEAT, accent = true)
             EIGHTHS -> {
                 out += MelNote(base, first, 2, accent = true)
@@ -75,7 +79,7 @@ internal class HolidaySolo(private val rng: Rng) {
                 out += MelNote(base + 1, move(chord, keyPc, snap = false), 1, accent = false)
                 out += MelNote(base + 2, move(chord, keyPc, snap = false), 1, accent = false)
             }
-            APPROACH, ENCLOSURE -> lead(cell, plan, keyPc, base, out)
+            APPROACH, ENCLOSURE -> lead(play, plan, keyPc, base, out)
         }
     }
 
@@ -93,7 +97,7 @@ internal class HolidaySolo(private val rng: Rng) {
         val from = if (cell == ENCLOSURE || first < goal) goal - 1 else goal + 1
         out += MelNote(base + 2, from, 1, accent = false)
         pitch = from
-        if (base + STEPS_PER_BEAT < STEPS_PER_BAR) target = goal
+        target = goal
         if (chord != nextChord) dir = if (goal >= first) 1 else -1
     }
 

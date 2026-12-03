@@ -207,7 +207,13 @@ internal class HolidayForm(seed: Long, private val pinned: Boolean) {
     private fun realize(spec: PhraseSpec, tune: TunePlan, tension: Double): Array<JazzChord> {
         val asWritten = spec.kind == SectionKind.Intro || spec.kind == SectionKind.Tag ||
             spec.kind == SectionKind.Fermata
-        val changes = if (asWritten) spec.template else reharmonize(spec.template, tune, tension)
+        // The strain after this one, so a turnaround knows where it resolves; a tune's last strain leads to a tonic.
+        val after = tune.phrases.getOrNull(tune.phrases.indexOf(spec) + 1)?.template?.first()?.chord?.root ?: 0
+        val changes = if (asWritten) {
+            spec.template
+        } else {
+            reharmonize(spec.template, after, tune.minor, tune.mode, tension)
+        }
         val beats = ArrayList<JazzChord>(spec.bars * BEATS_PER_BAR)
         for (c in changes) {
             val chord = colorTonic(c.chord, tune.mode)
@@ -216,20 +222,30 @@ internal class HolidayForm(seed: Long, private val pinned: Boolean) {
         return beats.toTypedArray()
     }
 
-    private fun reharmonize(template: List<Change>, tune: TunePlan, tension: Double): List<Change> {
+    /**
+     * [template] as played this pass: dominants that resolve down a fifth may take a tritone sub or an altered color,
+     * and one held a bar may split into its ii. [after] is the root the strain resolves to.
+     */
+    internal fun reharmonize(
+        template: List<Change>,
+        after: Int,
+        minor: Boolean,
+        mode: Mode,
+        tension: Double,
+    ): List<Change> {
         val out = ArrayList<Change>(template.size + SPLIT_ROOM)
-        val plain = tune.mode == Mode.MajorPentatonic || tune.mode == Mode.MinorPentatonic
+        val plain = mode == Mode.MajorPentatonic || mode == Mode.MinorPentatonic
         val t = tension.coerceIn(0.0, 1.0) * if (plain) HALF else 1.0
         for ((i, c) in template.withIndex()) {
             val q = c.chord.quality
-            val nextRoot = template.getOrNull(i + 1)?.chord?.root ?: 0
+            val nextRoot = template.getOrNull(i + 1)?.chord?.root ?: after
             val resolves = (c.chord.root - nextRoot).mod(OCTAVE) == FIFTH_SEMITONES
             val prev = out.lastOrNull()?.chord
             val iiRoot = (c.chord.root + FIFTH_SEMITONES).mod(OCTAVE)
             when {
                 q.dominant -> {
                     val colored = colorDominant(c.chord, t, resolves)
-                    dominant(c, colored, splitOk = prev?.root != iiRoot, tune, out)
+                    dominant(c, colored, splitOk = prev?.root != iiRoot, minor, out)
                 }
                 (q == Quality.Maj7 || q == Quality.SixNine) && rng.nextDouble() < TONIC_COLOR_CHANCE ->
                     out += Change(JazzChord(c.chord.root, TONIC_COLORS[rng.nextInt(TONIC_COLORS.size)]), c.beats)
@@ -240,7 +256,7 @@ internal class HolidayForm(seed: Long, private val pinned: Boolean) {
     }
 
     /** A dominant held a bar may split into its ii (half-diminished when dark) unless a ii already leads into it. */
-    private fun dominant(c: Change, colored: JazzChord, splitOk: Boolean, tune: TunePlan, out: MutableList<Change>) {
+    private fun dominant(c: Change, colored: JazzChord, splitOk: Boolean, minor: Boolean, out: MutableList<Change>) {
         val whole = c.beats >= BEATS_PER_BAR && colored.root == c.chord.root
         val split = splitOk && whole && rng.nextDouble() < SPLIT_CHANCE
         if (!split) {
@@ -248,7 +264,7 @@ internal class HolidayForm(seed: Long, private val pinned: Boolean) {
             return
         }
         val iiRoot = (c.chord.root + FIFTH_SEMITONES).mod(OCTAVE)
-        val dark = tune.minor || colored.quality == Quality.Dom7b9 || colored.quality == Quality.Altered
+        val dark = minor || colored.quality == Quality.Dom7b9 || colored.quality == Quality.Altered
         out += Change(JazzChord(iiRoot, if (dark) Quality.HalfDim else Quality.Min7), c.beats / 2)
         out += Change(colored, c.beats / 2)
     }

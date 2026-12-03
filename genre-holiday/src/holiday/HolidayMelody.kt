@@ -172,14 +172,21 @@ internal class HolidayMelody(seed: Long) {
     ) {
         val chord = plan.chord(0)
         val role = if (final) Quality.ROOT else CADENCE_ROLES[rng.nextInt(CADENCE_ROLES.size)]
-        val target = Pitch.fold(chord.guideTone(keyPc, role, lastHeadEnd), HEAD_LOW, HEAD_HIGH)
+        val guide = chord.guideTone(keyPc, role, lastHeadEnd)
+        // The tune's last note must stay the root, so only it moves by octave.
+        val target = if (final) {
+            Pitch.fold(guide, HEAD_LOW, HEAD_HIGH)
+        } else {
+            chord.walkInto(keyPc, guide, HEAD_LOW..HEAD_HIGH, strong = true)
+        }
         val dyad = dyadBelow(chord, keyPc, target, sixth = true)
         // Held until the chord under it changes, so it never sustains through the next harmony; the last note of a
         // tune rings over the final chord.
         val sameBeats = (1 until BEATS_PER_BAR).firstOrNull { plan.chord(it) != chord } ?: BEATS_PER_BAR
         val hold = if (final) FINAL_HOLD else minOf(CADENCE_HOLD, sameBeats * STEPS_PER_BEAT)
         out += MelNote(0, target, hold, accent = true, dyad = dyad)
-        if (!final && rng.nextDouble() < HALF) {
+        // A tag's odd bars rest, so its cadences lead nowhere.
+        if (!final && plan.kind != SectionKind.Tag && rng.nextDouble() < HALF) {
             val next = plan.chordAcross(STEPS_PER_BAR + PICKUP_A)
             val above = next.step(keyPc, target, 1)
             val from = if (above <= HEAD_HIGH) above else next.step(keyPc, target, THIRD_DOWN)
