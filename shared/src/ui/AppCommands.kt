@@ -56,8 +56,8 @@ class AppCommands {
 internal fun HostCommands(commands: AppCommands?, muted: Boolean, perform: State<(KeyAction) -> Boolean>) {
     DisposableEffect(commands) {
         commands?.register(
-            disconnect = { perform.value(KeyAction.Disconnect) },
-            toggleMute = { perform.value(KeyAction.ToggleMute) },
+            disconnect = { val _ = perform.value(KeyAction.Disconnect) },
+            toggleMute = { val _ = perform.value(KeyAction.ToggleMute) },
         )
         onDispose { commands?.unregister() }
     }

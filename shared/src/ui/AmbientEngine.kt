@@ -50,6 +50,7 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.abs
 import kotlin.math.exp
@@ -242,7 +243,7 @@ class AmbientEngine(
         if (!builtInSynth || (g == 0f && target == 0f)) {
             out.fill(0f, 0, channels * frames)
             deck.skip(frames)
-            rendered.addAndFetch(frames.toLong())
+            rendered += frames.toLong()
             return@BlockRenderer
         }
         deck.render(out, frames)
@@ -252,7 +253,7 @@ class AmbientEngine(
             for (c in channels * i until channels * (i + 1)) out[c] *= g
         }
         smoothedGain = g
-        rendered.addAndFetch(frames.toLong())
+        rendered += frames.toLong()
     }
 
     /**

@@ -6,6 +6,7 @@ import org.meshtastic.aether.music.MusicSynth
 import org.meshtastic.aether.music.NoteEvent
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.plusAssign
 
 /**
  * The event timing every built-in synth shares: [schedule] queues notes and textures by sample frame, and [render]
@@ -45,7 +46,7 @@ abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
 
     /** Counts a note no voice could take. */
     protected fun dropNote() {
-        dropped.addAndFetch(1)
+        dropped += 1
     }
 
     final override fun schedule(output: ComposerOutput) {
@@ -61,7 +62,7 @@ abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
     }
 
     final override fun render(out: FloatArray, frames: Int) {
-        dropped.addAndFetch(notes.drain())
+        dropped += notes.drain()
         controls.drain()
         tempos.drain()
         var done = 0
@@ -80,7 +81,7 @@ abstract class QueuedSynth(sampleRate: Int) : MusicSynth {
     }
 
     final override fun skip(frames: Long) {
-        dropped.addAndFetch(notes.drain())
+        dropped += notes.drain()
         controls.drain()
         tempos.drain()
         nowFrame += frames

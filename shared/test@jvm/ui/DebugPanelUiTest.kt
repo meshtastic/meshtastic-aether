@@ -37,7 +37,7 @@ class DebugPanelUiTest {
             val node = onAllNodes(hasText(text)).fetchSemanticsNodes().firstOrNull()
             assertNotNull(node, text)
             val results = ArrayList<TextLayoutResult>()
-            node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
+            val _ = node.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(results)
             val size = results.single().layoutInput.style.fontSize
             assertTrue(size.value >= 16f, "$text is ${size.value} sp")
         }

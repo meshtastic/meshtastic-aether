@@ -47,6 +47,8 @@ import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.minusAssign
+import kotlin.concurrent.atomics.plusAssign
 
 private const val BLOCK_FRAMES = 1024
 private const val BUFFERS_IN_FLIGHT = 12
@@ -152,15 +154,15 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
                                 val plane = planes[c]!!
                                 for (i in 0 until BLOCK_FRAMES) plane[i] = interleaved[i * channelCount + c]
                             }
-                            outstanding.addAndFetch(1)
+                            outstanding += 1
                             player.scheduleBuffer(
                                 buffer,
                                 completionCallbackType = AVAudioPlayerNodeCompletionDataPlayedBack,
                                 completionHandler = { _ ->
                                     if (running && generation.load() == gen && !interrupted) {
-                                        playedFrames.addAndFetch(BLOCK_FRAMES.toLong())
+                                        playedFrames += BLOCK_FRAMES.toLong()
                                     }
-                                    outstanding.addAndFetch(-1)
+                                    outstanding -= 1
                                 },
                             )
                         }
@@ -202,7 +204,7 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
         when (type) {
             AVAudioSessionInterruptionTypeBegan -> {
                 interrupted = true
-                generation.addAndFetch(1)
+                generation += 1
                 condition.lock()
                 try {
                     if (running && player.playing) player.pause()
@@ -251,7 +253,7 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
         condition.lock()
         try {
             running = false
-            generation.addAndFetch(1)
+            generation += 1
             val center = NSNotificationCenter.defaultCenter
             observers.forEach { center.removeObserver(it) }
             observers.clear()

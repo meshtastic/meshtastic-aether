@@ -49,7 +49,7 @@ private suspend fun requestPermission(context: Context, manager: UsbManager, dev
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
                 if (intent.action != ACTION_USB_PERMISSION) return
-                runCatching { context.unregisterReceiver(this) }
+                val _ = runCatching { context.unregisterReceiver(this) }
                 if (cont.isActive) cont.resume(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
             }
         }
@@ -60,7 +60,7 @@ private suspend fun requestPermission(context: Context, manager: UsbManager, dev
             @Suppress("UnspecifiedRegisterReceiverFlag")
             context.registerReceiver(receiver, filter)
         }
-        cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+        cont.invokeOnCancellation { val _ = runCatching { context.unregisterReceiver(receiver) } }
         // The system fills in the grant extras, so the intent must be mutable; naming the package makes it explicit.
         val intent = Intent(ACTION_USB_PERMISSION).setPackage(context.packageName)
         val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
