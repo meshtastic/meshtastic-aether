@@ -153,7 +153,7 @@ internal class HolidayScore(private val sampleRate: Int, seed: Long, pinned: Boo
 
     /** True when the right hand is silent from [step] for [span] steps of this bar. */
     fun melodyRests(step: Int, span: Int): Boolean =
-        melNotes.none { it.step < step + span && it.step + it.steps > step }
+        step >= melody.heldInto && melNotes.none { it.step < step + span && it.step + it.steps > step }
 
     /** A node's pitch: chord tone [role] of the chord now sounding, in register [band] (0 or 1 octaves above C4). */
     fun nodePitch(role: Int, band: Int): Int {

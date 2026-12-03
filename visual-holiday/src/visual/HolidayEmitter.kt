@@ -188,12 +188,10 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
     private fun emitOrnaments(space: TreeSpace, dim: Float, out: DisplayList) {
         val r0 = space.unit * BULB_RADIUS
         val shrink = ornamentScale(orbCount, space.area, r0)
-        val threshold = halos.threshold(orbGlow, orbCount)
-        var haloCount = 0
+        halos.begin(orbGlow, orbCount)
         for (i in orbCount - 1 downTo 0) {
             val g = orbGlow[i]
-            if (g < threshold || haloCount >= HaloGate.BUDGET) continue
-            haloCount++
+            if (!halos.admits(g)) continue
             val core = coreRadius(space, i, shrink)
             val radius = minOf(core * HALO_MAX_MULT, core * (HALO_MIN_MULT + HALO_GLOW_MULT * g))
             val alpha = ((HALO_REST + HALO_GLOW * g) * orbLift[i] * orbFade[i] * dim).coerceIn(0f, 1f)

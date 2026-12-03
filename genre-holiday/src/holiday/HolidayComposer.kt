@@ -180,7 +180,8 @@ class HolidayComposer(
         val day = Day.at(moment)
         val p = params()
         val m = HolidayModes.jazzMode(day.mode, p.modeLean, p.scalePentatonicBias)
-        val key = keyNameFor(day.rootSemitones)
+        // The score holds a new day's key until a phrase starts, so the headline names the key being played.
+        val key = if (score.keyHz > 0.0) keyNameFor(score.keyPc.toDouble()) else keyNameFor(day.rootSemitones)
         val bpmInt = bpm.roundToInt()
         return MusicStatus(
             key = key,
@@ -200,8 +201,9 @@ class HolidayComposer(
             val node = welcomes.removeFirst()
             val gate = (stepFrames * WELCOME_GATE_STEPS).toLong().coerceAtLeast(1L)
             val hz = Pitch.hz(score.nodePitch(Ornaments.role(node), 1))
+            val voice = HolidayPalette.voiceFor(info[node]?.role, info[node]?.hardware, node)
             notes += NoteEvent(
-                at, Voice.Vibes, hz, WELCOME_VEL, nodes.panOf(node), WELCOME_SEND, gate, WELCOME_BRIGHT,
+                at, voice, hz, WELCOME_VEL, nodes.panOf(node), WELCOME_SEND, gate, WELCOME_BRIGHT,
                 node = node, azimuth = nodes.azimuthOf(node),
             )
         }

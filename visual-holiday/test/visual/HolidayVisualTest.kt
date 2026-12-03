@@ -251,6 +251,24 @@ class HolidayVisualTest {
         assertEquals(0, moved, "$moved of 89 ornaments moved when one node joined")
     }
 
+    // Regression: ties at the cut let more than 300 pass and collection order could skip the brightest ornament.
+    @Test
+    fun `halos go to exactly the three hundred brightest even with ties at the cut`() {
+        val glow = FloatArray(301) { 0.99f }
+        glow[200] = 1f
+        val gate = HaloGate()
+        gate.begin(glow, glow.size)
+        val granted = BooleanArray(glow.size)
+        for (i in glow.indices.reversed()) granted[i] = gate.admits(glow[i])
+        assertEquals(HaloGate.BUDGET, granted.count { it })
+        assertTrue(granted[200], "the brightest ornament lost its halo")
+        val spread = FloatArray(1000) { (it * 7 % 1000) / 1000f }
+        gate.begin(spread, spread.size)
+        val top = spread.indices.filter { gate.admits(spread[it]) }
+        assertEquals(HaloGate.BUDGET, top.size)
+        assertTrue(top.all { spread[it] >= 0.7f }, "a halo went below the 300th brightest")
+    }
+
     // Regression: the spatial tree had no check that ornaments hang inside its boughs.
     @Test
     fun `spatial ornaments hang inside the bough envelope at every turn`() {

@@ -17,6 +17,7 @@ internal class HolidayComp(seed: Long) {
     private val rng = Rng.stream(seed, COMP_STREAM)
     private var lastCell = -1
     private var anticipated = false
+    private var anticipatedKey = -1
     private var prev = intArrayOf(DEFAULT_LOW, DEFAULT_LOW + 3, DEFAULT_LOW + 7, DEFAULT_LOW + 10)
 
     fun bar(plan: BarPlan, keyPc: Int, melodyRests: Boolean, out: MutableList<CompHit>) {
@@ -33,10 +34,11 @@ internal class HolidayComp(seed: Long) {
             ballad -> balladBar(plan, keyPc, out)
             else -> swingBar(plan, keyPc, melodyRests, out)
         }
-        // A chord pushed on the last triplet is not struck again on the downbeat it anticipated; a ballad's push is a
-        // short stab, so its downbeat hold stays.
-        if (pushed && !ballad) out.removeAll { it.step == 0 }
-        anticipated = out.any { it.step == LAST_STEP }
+        // A chord held from the last triplet is not struck again on the downbeat it anticipated. A short stab, a ballad
+        // bar or a new key keeps the downbeat.
+        if (pushed && !ballad && keyPc == anticipatedKey) out.removeAll { it.step == 0 }
+        anticipated = out.any { it.step == LAST_STEP && it.steps > SHORT }
+        anticipatedKey = keyPc
     }
 
     private fun balladBar(plan: BarPlan, keyPc: Int, out: MutableList<CompHit>) {

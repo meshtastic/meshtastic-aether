@@ -14,28 +14,67 @@ internal fun ornamentScale(count: Int, area: Float, r0: Float): Float {
 
 private const val COVERAGE = 0.18f
 
-/** Picks which ornaments get a soft halo: only about [BUDGET] with the highest glow, the rest draw as crisp points. */
+/**
+ * Picks which ornaments get a soft halo: exactly the [BUDGET] with the highest glow (ties at the cut share what is
+ * left), the rest draw as crisp points. The scratch grows with the ornament count and is otherwise reused.
+ */
 internal class HaloGate {
-    private val bins = IntArray(BINS)
+    private var scratch = FloatArray(INITIAL)
+    private var cut = NONE
+    private var tieQuota = 0
 
-    /** The glow at or above which an ornament of [glow] 0..1 (of [count]) gets a halo; 0 when all may. */
-    fun threshold(glow: FloatArray, count: Int): Float {
-        if (count <= BUDGET) return 0f
-        bins.fill(0)
-        for (i in 0 until count) {
-            bins[(glow[i].coerceIn(0f, 1f) * (BINS - 1)).toInt()]++
+    /** Ranks [count] ornaments by [glow] for this frame; every one is admitted while there are at most [BUDGET]. */
+    fun begin(glow: FloatArray, count: Int) {
+        tieQuota = 0
+        if (count <= BUDGET) {
+            cut = NONE
+            return
         }
+        if (scratch.size < count) scratch = FloatArray(count)
+        glow.copyInto(scratch, 0, 0, count)
+        cut = select(count, count - BUDGET)
         var above = 0
-        var bin = BINS - 1
-        while (bin > 0 && above + bins[bin] < BUDGET) {
-            above += bins[bin]
-            bin--
+        for (i in 0 until count) if (glow[i] > cut) above++
+        tieQuota = BUDGET - above
+    }
+
+    /** Whether an ornament of [glow] gets a halo; call once per ornament after [begin]. */
+    fun admits(glow: Float): Boolean = when {
+        glow > cut -> true
+        glow == cut && tieQuota > 0 -> {
+            tieQuota--
+            true
         }
-        return bin.toFloat() / (BINS - 1)
+        else -> false
+    }
+
+    /** The value at sorted index [k] of the first [count] scratch entries, by quickselect. */
+    private fun select(count: Int, k: Int): Float {
+        var lo = 0
+        var hi = count - 1
+        while (lo < hi) {
+            val pivot = scratch[(lo + hi) ushr 1]
+            var i = lo
+            var j = hi
+            while (i <= j) {
+                while (scratch[i] < pivot) i++
+                while (scratch[j] > pivot) j--
+                if (i <= j) {
+                    val t = scratch[i]
+                    scratch[i] = scratch[j]
+                    scratch[j] = t
+                    i++
+                    j--
+                }
+            }
+            if (k <= j) hi = j else if (k >= i) lo = i else return scratch[k]
+        }
+        return scratch[k]
     }
 
     companion object {
         const val BUDGET = 300
-        private const val BINS = 32
+        private const val INITIAL = 512
+        private const val NONE = -1f
     }
 }

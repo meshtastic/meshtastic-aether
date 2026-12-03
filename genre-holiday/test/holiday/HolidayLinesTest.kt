@@ -112,10 +112,9 @@ class HolidayLinesTest {
                 val notes = out.sortedBy { it.step }
                 pending?.let { from ->
                     val first = notes.firstOrNull()
-                    if (first != null) {
-                        assertEquals(0, first.step, "seed $seed bar $bar: approach across the bar line went nowhere")
-                        assertEquals(1, abs(first.pitch - from), "seed $seed bar $bar: approach from $from")
-                    }
+                    assertTrue(first != null, "seed $seed bar $bar: approach across the bar line met an empty bar")
+                    assertEquals(0, first.step, "seed $seed bar $bar: approach across the bar line went nowhere")
+                    assertEquals(1, abs(first.pitch - from), "seed $seed bar $bar: approach from $from")
                 }
                 pending = null
                 for ((k, n) in notes.withIndex()) {

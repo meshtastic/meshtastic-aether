@@ -57,11 +57,13 @@ class HolidaySynthTest {
 
         val phones = HolidaySynth(sr, ChannelLayout.Stereo)
         phones.headphones = true
-        phones.schedule(composer.advance(sr.toLong(), sr.toLong(), LocalMoment(3, 720, 1000L)))
+        val fresh = HolidayComposer(seed = 3L, sampleRate = sr, pinFormFull = true)
+        phones.schedule(fresh.advance(0L, sr.toLong(), LocalMoment(3, 720, 0L)))
         val outStereo = FloatArray(sr / 2 * 2)
         phones.render(outStereo, sr / 2)
         assertEquals(0, phones.nonFiniteHits)
         assertTrue(outStereo.all { it.isFinite() })
+        assertTrue(outStereo.any { abs(it) > 0.001f }, "the headphone render was silent")
     }
 
     @Test

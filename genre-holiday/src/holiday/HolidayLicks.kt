@@ -17,7 +17,6 @@ private const val LICK_VEL_SCALE = 0.34f
 private const val LICK_GATE_STEPS = 2.6
 private const val LICK_SEND = 0.44f
 private const val LICK_BRIGHT = 0.48f
-private const val LICK_SPAN = 4
 private const val SLOT_SHIFT = 1
 private const val SLOT_ROTATE = 3
 private const val CELL_NOTES = 3
@@ -26,6 +25,9 @@ private const val CELL_BITS = 8
 private const val CELL_MASK = 0xFFL
 private const val CELL_SALT = 47L
 private const val CELL_TAIL_VEL = 0.8f
+
+// Steps from a cell's first onset to the end of its last note, so a lick only starts where it fits whole.
+private val LICK_SPAN = (CELL_NOTES - 1) * CELL_SPACING + kotlin.math.ceil(LICK_GATE_STEPS).toInt()
 
 // Swung triplet slots across the two-bar (24-step) loop where node answers sit naturally.
 private val SWING_SLOTS = intArrayOf(2, 5, 8, 11, 14, 17, 20, 23)
@@ -41,7 +43,7 @@ internal fun cellOf(node: Long): IntArray {
     }
 }
 
-private class NodeLick(val node: Long, val voice: Voice, val slot: Int, val cell: IntArray, var energy: Float)
+private class NodeLick(val node: Long, var voice: Voice, val slot: Int, val cell: IntArray, var energy: Float)
 
 /**
  * The nodes the trio is answering: each heard node plays its own three-note cell once a two-bar loop on a swung slot
@@ -68,6 +70,7 @@ internal class HolidayLicks(
         val existing = licks[node]
         if (existing != null) {
             existing.energy = 1f
+            existing.voice = voice
             return
         }
         if (licks.size >= MAX_TRIO_NODES) {

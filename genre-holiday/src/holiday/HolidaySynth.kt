@@ -180,10 +180,10 @@ class HolidaySynth(
         private const val NOISE_SEED = 0x12251965
         private const val OUTPUT_MODE_SECONDS = 0.3f
         private const val MIX_SNAP = 1.0e-4f
-        private const val INPUT_GAIN = 0.28f
+        private const val INPUT_GAIN = 0.62f
         private const val WET_GAIN = 0.65f
-        private const val MASTER_GAIN = 0.88f
-        private const val CONSOLE_WARMTH = 0.14f
+        private const val MASTER_GAIN = 1.58f
+        private const val CONSOLE_WARMTH = 0.4f
         private const val MIN_RT60 = 1.6
         private const val MAX_RT60 = 3.2
         private const val NOISE_LEVEL = 0.015f

@@ -32,6 +32,10 @@ internal class HolidayMelody(seed: Long) {
     private val pendingBar = ArrayList<MelNote>()
     private var lastHeadEnd = HEAD_START
 
+    /** Steps into this bar that a note from the last bar still sounds. */
+    var heldInto = 0
+        private set
+
     val theme: Theme get() = themeA
 
     fun newTune() {
@@ -42,6 +46,7 @@ internal class HolidayMelody(seed: Long) {
 
     /** The notes for the bar [plan] describes, chosen by its section. [keyPc] is the key root's pitch class. */
     fun bar(plan: BarPlan, keyPc: Int, activity: Double, out: MutableList<MelNote>) {
+        heldInto = out.maxOfOrNull { it.step + it.steps - STEPS_PER_BAR }?.coerceAtLeast(0) ?: 0
         out.clear()
         when (plan.kind) {
             SectionKind.Head, SectionKind.HeadOut -> headBar(plan, keyPc, out)
@@ -213,7 +218,7 @@ internal class HolidayMelody(seed: Long) {
 
     /** First step of a gap of at least [span] silent steps in [notes], or null. */
     fun longestRest(notes: List<MelNote>, span: Int): Int? {
-        var busyUntil = 0
+        var busyUntil = heldInto
         var best: Int? = null
         var bestLen = 0
         for (n in notes.sortedBy { it.step }) {

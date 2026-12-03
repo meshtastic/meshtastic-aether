@@ -10,7 +10,7 @@ This project uses the [Kotlin Toolchain](https://kotlin-toolchain.org/) (a dedic
 - `allWarningsAsErrors: true` is enforced across all modules (`common.module-template.yaml`). Use `kotlin.concurrent.atomics` (`AtomicInt`, `AtomicLong`, `ExperimentalAtomicApi`) in multiplatform and iOS code instead of legacy `kotlin.concurrent.Atomic*`, `kotlin.time.Clock` instead of `kotlinx-datetime`, and `NavigationBackHandler` (`navigationevent-compose`) instead of deprecated `BackHandler`.
 - Time is the audio sample counter (`Long` frames); phases and clocks are `Double` or `Long`, never `Float`.
 - The render loop allocates nothing and injects a tiny noise floor into feedback paths against denormals.
-- Reverb is the Clouds topology (modulated Dattorro, 10-30 s tails), never Freeverb.
+- Reverb is the Clouds topology (modulated Dattorro), never Freeverb. Each genre sets its own tail range: Ambient's long washes run tens of seconds, and the beat genres use rooms of a few seconds.
 - No Locrian; weekday picks the key, time of day picks mode brightness, density, register and decay.
 - A node's role picks the instrument family and its hardware model picks the voice within it (about 15 instruments); packet kind only changes articulation. Encrypted traffic is a pitchless Breath. `hopsTaken == null` means unknown distance, not direct.
 - Mesh-driven parameters follow `docs/mesh-driven-parameters.md`: neutral values equal the constants they replaced, rotation is integrated state with comfort caps, and the clock skeleton (weekday key, time-of-day mode, hour chime, night dim, Form arc) stays.

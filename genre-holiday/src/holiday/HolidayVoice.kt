@@ -387,13 +387,20 @@ internal class HolidayVoice(
         }
     }
 
+    private var restarted = false
+
     /** Renders [n] mono samples into [out]. Allocates nothing. */
     fun render(n: Int, out: FloatArray, texBrightness: Float) {
-        val bright = clamp(texBrightness * TEX_BRIGHT_SHARE + noteBrightness * NOTE_BRIGHT_SHARE, 0f, 1f)
-        val normFreq = pitchHz / sampleRate
-        prepareFilters(bright)
+        var normFreq = pitchHz / sampleRate
+        prepareFilters(clamp(texBrightness * TEX_BRIGHT_SHARE + noteBrightness * NOTE_BRIGHT_SHARE, 0f, 1f))
         for (i in 0 until n) {
             out[i] = renderOne(normFreq)
+            // A fade that ends mid-block starts the next note, which renders with its own pitch and filters.
+            if (restarted) {
+                restarted = false
+                normFreq = pitchHz / sampleRate
+                prepareFilters(clamp(texBrightness * TEX_BRIGHT_SHARE + noteBrightness * NOTE_BRIGHT_SHARE, 0f, 1f))
+            }
         }
     }
 
@@ -404,7 +411,12 @@ internal class HolidayVoice(
             if (fadeFramesLeft == 0) {
                 val next = pendingNote
                 pendingNote = null
-                if (next != null) start(next) else active = false
+                if (next != null) {
+                    start(next)
+                    restarted = true
+                } else {
+                    active = false
+                }
             }
             s
         }
