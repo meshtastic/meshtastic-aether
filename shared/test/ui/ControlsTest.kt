@@ -196,6 +196,36 @@ class ControlsTest {
         assertTrue(c.systemBack(confirmLeave = true, now = 1_500))
     }
 
+    // Regression: on a TV the system's Back opened the HUD on its hint before the release reached the scene, and the
+    // release closed it again.
+    @Test
+    fun `the release of a back the system took leaves the hud it opened`() {
+        val c = Controls()
+        assertFalse(c.backKey(down = true))
+        assertFalse(c.systemBack(confirmLeave = true, now = 0))
+        assertFalse(c.backKey(down = false))
+        assertTrue(c.overlayOpen)
+    }
+
+    // Regression: the scene held back the second Back while the HUD was open, so it closed the HUD and never confirmed.
+    @Test
+    fun `a back that would confirm goes past the scene to the system`() {
+        val c = Controls()
+        c.systemBack(confirmLeave = true, now = 0)
+        assertFalse(c.backKey(down = true))
+        assertTrue(c.systemBack(confirmLeave = true, now = 1_000))
+    }
+
+    @Test
+    fun `with the hud open the scene takes the back and closes it on release`() {
+        val c = Controls()
+        c.overlayOpen = true
+        assertTrue(c.backKey(down = true))
+        assertTrue(c.overlayOpen)
+        assertTrue(c.backKey(down = false))
+        assertFalse(c.overlayOpen)
+    }
+
     @Test
     fun `without the confirmation back closes the hud then leaves at once`() {
         val c = Controls()

@@ -41,6 +41,15 @@ class RemoteEditUiTest {
         field.assert(editable(false))
     }
 
+    // A screen reader activates a field with a click, never Select, so a field waiting for Select could never be typed in.
+    @Test
+    fun `under a screen reader a television field takes typing at once`() = runComposeUiTest {
+        fieldBesideAnother(television = true, screenReader = true)
+        val field = onNodeWithTag(FIELD)
+        field.requestFocus()
+        field.assert(editable(true))
+    }
+
     @Test
     fun `elsewhere a focused field takes typing at once`() = runComposeUiTest {
         fieldBesideAnother(television = false)
@@ -49,9 +58,9 @@ class RemoteEditUiTest {
         field.assert(editable(true))
     }
 
-    private fun ComposeUiTest.fieldBesideAnother(television: Boolean) {
+    private fun ComposeUiTest.fieldBesideAnother(television: Boolean, screenReader: Boolean = false) {
         setContent {
-            CompositionLocalProvider(LocalTelevision provides television) {
+            CompositionLocalProvider(LocalTelevision provides television, LocalScreenReader provides screenReader) {
                 Column {
                     val edit = rememberRemoteEdit()
                     var text by remember { mutableStateOf("") }

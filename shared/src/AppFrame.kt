@@ -22,6 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import org.meshtastic.aether.theme.LocalSceneLight
 import org.meshtastic.aether.ui.FocusVisibilityBox
+import org.meshtastic.aether.ui.LocalScreenReader
 import org.meshtastic.aether.ui.LocalTelevision
 import org.meshtastic.aether.visual.AmbientScene
 
@@ -82,7 +83,8 @@ internal fun PaneAutoClose(
 
 /**
  * The window's field with the [running] session's scene under [screens], counting input over them so Settings closes
- * after [PANE_IDLE_MILLIS] untouched (never while a screen reader is on). [television] is what [LocalTelevision] says.
+ * after [PANE_IDLE_MILLIS] untouched (never while a screen reader is on). [television] is what [LocalTelevision] says,
+ * and [screenReaderActive] what [LocalScreenReader] does.
  */
 @Composable
 internal fun AppFrame(
@@ -95,7 +97,7 @@ internal fun AppFrame(
     val activity = remember { PaneActivity() }
     PaneAutoClose(backStack.any(Screen::isSettings), activity, screenReaderActive, close = backStack::closeSettings)
     val field = Color(LocalSceneLight.current.backgroundBottom)
-    CompositionLocalProvider(LocalTelevision provides television) {
+    CompositionLocalProvider(LocalTelevision provides television, LocalScreenReader provides screenReaderActive) {
         FocusVisibilityBox(Modifier.fillMaxSize().background(field).paneActivity(activity)) {
             SceneUnder(running, backStack)
             screens()

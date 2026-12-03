@@ -251,6 +251,23 @@ internal class Controls(
         return true
     }
 
+    private var backHeld = false
+
+    /**
+     * The Back key as the scene sees it before the system does, true when used here: a press while the HUD is open
+     * [back]s on its release. A press that would confirm a Back-armed disconnect, and the release of a press the system
+     * took, go on to [systemBack]; on a TV that release arrives after the system's Back has already opened the HUD.
+     */
+    fun backKey(down: Boolean): Boolean {
+        if (down) {
+            backHeld = overlayOpen && !(disconnect.armed && disconnect.byBack)
+            return backHeld
+        }
+        val held = backHeld
+        backHeld = false
+        return held && back()
+    }
+
     /**
      * The system Back on the scene, true when it should leave the session. Where [confirmLeave] (a TV, where one stray
      * press would end the music) a Back with the HUD closed arms the Disconnect confirmation and opens the HUD on its

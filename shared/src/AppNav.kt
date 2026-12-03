@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation3.runtime.EntryProviderScope
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
+import org.meshtastic.aether.ui.LocalTelevision
 import org.meshtastic.aether.ui.PaneChrome
 import org.meshtastic.aether.ui.PaneInput
 import org.meshtastic.aether.ui.SettingsContent
@@ -86,10 +87,14 @@ internal fun AppNavDisplay(
     NavDisplay(
         backStack = backStack,
         onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        // Back from a topic beside its list returns to the list; the default pops the list with it, leaving Settings.
+        // On a TV, Back from a topic beside its list returns to the list; the default pops both, leaving Settings.
         sceneStrategies = listOf(
             rememberListDetailSceneStrategy(
-                backNavigationBehavior = BackNavigationBehavior.PopLatest,
+                backNavigationBehavior = if (LocalTelevision.current) {
+                    BackNavigationBehavior.PopLatest
+                } else {
+                    BackNavigationBehavior.PopUntilScaffoldValueChange
+                },
                 directive = directive,
             ),
         ),
