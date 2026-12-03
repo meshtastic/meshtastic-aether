@@ -1,0 +1,2 @@
+- A device that can't reach its display's full frame rate, such as a TV at 30 fps, now hears more than 200 of a broker's nodes: the node count grows while frames keep the device's own pace.
+- An MQTT connection no longer goes quiet for two minutes after it fills with nodes heard once; those give their place to new nodes after 20 seconds of silence.

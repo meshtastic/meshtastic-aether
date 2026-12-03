@@ -2,12 +2,16 @@ package org.meshtastic.aether.mesh
 
 /**
  * Holds a broker's firehose to what the scene can draw: at most [capacity] nodes, the first heard, read again for each
- * new node, and at most [packetsPerSecond] heard packets a second, with bursts up to [burst]. A node is let go, with a
- * `NodeGone`, once it has been silent [idleMillis] and a new node needs its place; until then a new node's events are
+ * new node, and at most [packetsPerSecond] heard packets a second, with bursts up to [burst]. When the window is full a
+ * new node takes the place of a member that has gone quiet: one heard only once, silent [onceIdleMillis], or one heard
+ * again, silent [idleMillis]; the member leaves with a `NodeGone`. Until a place frees, a new node's events are
  * dropped, and the latest `NodeSeen` for it is kept so its name and position arrive with it when it is let in. A
  * capacity that shrinks lets no active member go. Members leave at most [leavesPerSecond] a second, whether to make
  * room for a new node or because the allowance shrank, so a backlog of new talkers or a smaller allowance thins the
  * scene through turnover instead of emptying most of it at once.
+ *
+ * A broker's first instant fills the window with nodes heard once that may not send again for many minutes, so the
+ * shorter wait for those keeps a fresh connection from going quiet while the window turns over.
  *
  * Not thread-safe: one collector feeds it.
  */
@@ -17,9 +21,9 @@ internal class NodeWindow(
     private val packetsPerSecond: Double = PACKETS_PER_SECOND,
     private val burst: Double = BURST,
     private val leavesPerSecond: Double = LEAVES_PER_SECOND,
+    private val onceIdleMillis: Long = minOf(ONCE_IDLE_MILLIS, idleMillis),
 ) {
-    /** Members by node number, valued by when each was last heard. */
-    private val members = LinkedHashMap<Long, Long>()
+    private val members = Members()
 
     /** The latest NodeSeen of nodes waiting outside, at most [WAITING]; the oldest is forgotten. */
     private val waiting = LinkedHashMap<Long, MeshEvent.NodeSeen>()
@@ -43,17 +47,17 @@ internal class NodeWindow(
         is MeshEvent.PacketHeard -> admitHeard(e, nowMillis, elapsedMillis)
         is MeshEvent.NodeSeen -> seen(e)
         // Telemetry rides on a packet, which admits its sender first; a sender whose packet was dropped stays out.
-        is MeshEvent.Environment -> if (e.node in members) listOf(e) else emptyList()
-        is MeshEvent.Health -> if (e.node in members) listOf(e) else emptyList()
+        is MeshEvent.Environment -> if (members.contains(e.node)) listOf(e) else emptyList()
+        is MeshEvent.Health -> if (members.contains(e.node)) listOf(e) else emptyList()
         is MeshEvent.Neighbors -> neighbors(e)
-        is MeshEvent.Route -> if (e.nodes.all { it in members }) listOf(e) else emptyList()
+        is MeshEvent.Route -> if (e.nodes.all(members::contains)) listOf(e) else emptyList()
         is MeshEvent.Hearing -> if (e.from in members && e.by in members) listOf(e) else emptyList()
         else -> listOf(e)
     }
 
     private fun admitHeard(e: MeshEvent.PacketHeard, nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
         // A member heard is not idle, even when the rate limit drops the packet.
-        if (e.from in members) {
+        if (members.contains(e.from)) {
             members.touch(e.from, elapsedMillis)
         } else {
             // Keep active waiting nodes fresh in LRU order so their stored metadata is not evicted.
@@ -91,7 +95,7 @@ internal class NodeWindow(
      * that only reports itself makes no sound, and a region's map reports alone would fill the window with silent orbs.
      */
     private fun seen(e: MeshEvent.NodeSeen): List<MeshEvent> {
-        if (e.node in members) {
+        if (members.contains(e.node)) {
             announced[e.node] = e
             return listOf(e)
         }
@@ -106,9 +110,9 @@ internal class NodeWindow(
     }
 
     private fun neighbors(e: MeshEvent.Neighbors): List<MeshEvent> {
-        val kept = e.neighbors.filter { it in members }
-        if (e.node !in members || kept.isEmpty()) return emptyList()
-        return listOf(e.copy(neighbors = kept, snrDb = e.snrDb.filterKeys { it in members }))
+        val kept = e.neighbors.filter(members::contains)
+        if (!members.contains(e.node) || kept.isEmpty()) return emptyList()
+        return listOf(e.copy(neighbors = kept, snrDb = e.snrDb.filterKeys(members::contains)))
     }
 
     /**
@@ -116,7 +120,7 @@ internal class NodeWindow(
      * no member is idle.
      */
     private fun gate(node: Long, e: MeshEvent, nowMillis: Long, elapsedMillis: Long): List<MeshEvent> {
-        val known = node in members
+        val known = members.contains(node)
         val cap = capacity()
         val room = members.size < cap
         // An eviction spends a leave, so none happens once this second's leaves are spent.
@@ -135,7 +139,8 @@ internal class NodeWindow(
             announced.remove(idle)?.let(::wait)
             out += MeshEvent.NodeGone(idle, nowMillis)
         }
-        members.touch(node, elapsedMillis)
+        // A known member was marked heard on the way in.
+        if (!known) members.touch(node, elapsedMillis)
         announcement?.let {
             announced[node] = it
             out += it.copy(firstThisSession = true, atMillis = nowMillis)
@@ -144,20 +149,25 @@ internal class NodeWindow(
         return out
     }
 
-    /** The member silent longest, when it has been silent at least [idleMillis]. */
-    private fun idlest(elapsedMillis: Long): Long? =
-        members.entries.firstOrNull()?.takeIf { elapsedMillis - it.value >= idleMillis }?.key
+    private fun idlest(elapsedMillis: Long): Long? = members.idlest(elapsedMillis, onceIdleMillis, idleMillis)
 
     /** Whether [node] is a member or could become one now. */
     private fun hasRoom(node: Long, elapsedMillis: Long): Boolean {
-        if (node in members) return true
+        if (members.contains(node)) return true
         val cap = capacity()
         return members.size < cap || (members.size == cap && idlest(elapsedMillis) != null && leaves.has(elapsedMillis))
     }
 
     internal companion object {
-        /** How long a member may stay silent before a new node may take its place. */
+        /** How long a member heard more than once may stay silent before a new node may take its place. */
         const val IDLE_MILLIS = 2 * 60_000L
+
+        /**
+         * How long a member heard only once may stay silent before a new node may take its place: most of a region's
+         * nodes send once every several minutes, so a window full of them would otherwise hear nothing new for
+         * [IDLE_MILLIS] after a connection.
+         */
+        const val ONCE_IDLE_MILLIS = 20_000L
 
         /**
          * A region's rate, well past a local mesh's: past the composer's thinning rate it
@@ -178,9 +188,38 @@ internal class NodeWindow(
     }
 }
 
-private fun LinkedHashMap<Long, Long>.touch(node: Long, elapsedMillis: Long) {
-    remove(node)
-    put(node, elapsedMillis)
+/**
+ * A window's members, split by whether each was heard again since it came in, each list oldest first by when last
+ * heard: a member heard only once moves to the regulars the next time it is heard.
+ */
+private class Members {
+    private val once = LinkedHashMap<Long, Long>()
+    private val regulars = LinkedHashMap<Long, Long>()
+
+    val size: Int get() = once.size + regulars.size
+
+    operator fun contains(node: Long): Boolean = node in regulars || node in once
+
+    fun remove(node: Long) {
+        if (once.remove(node) == null) regulars.remove(node)
+    }
+
+    /** Marks [node] heard at [elapsedMillis]: a member heard again is a regular, a new one starts once-heard. */
+    fun touch(node: Long, elapsedMillis: Long) {
+        if (once.remove(node) != null || regulars.remove(node) != null) {
+            regulars[node] = elapsedMillis
+        } else {
+            once[node] = elapsedMillis
+        }
+    }
+
+    /**
+     * The member to let go for a new node: the once-heard member silent longest, when silent [onceIdleMillis], else
+     * the regular silent longest, when silent [idleMillis]; null while every member is active.
+     */
+    fun idlest(elapsedMillis: Long, onceIdleMillis: Long, idleMillis: Long): Long? =
+        once.entries.firstOrNull()?.takeIf { elapsedMillis - it.value >= onceIdleMillis }?.key
+            ?: regulars.entries.firstOrNull()?.takeIf { elapsedMillis - it.value >= idleMillis }?.key
 }
 
 /** [rate] tokens a second up to [capacity], refilled from a monotonic clock in milliseconds; starts full. */

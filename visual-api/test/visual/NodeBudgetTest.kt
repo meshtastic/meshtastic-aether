@@ -69,11 +69,29 @@ class NodeBudgetTest {
         assertTrue(lowest >= grown, "dropped from $grown to $lowest")
     }
 
-    // A TV that runs every frame on alternate vsyncs is slow, not a 30 Hz screen.
+    // Regression: a TV that draws every frame on alternate vsyncs at any orb count sat at the 200 floor for good, and
+    // an MQTT session on msh/US showed 200 of a region's thousands of nodes.
     @Test
-    fun `a device that never makes 60 fps stays at the floor`() {
+    fun `a device that never makes 60 fps grows while it keeps its own pace`() {
         run(30, orbs = { budget.nodes }, slowEvery = 1, slowNanos = 33_333_333L)
-        assertEquals(NodeAllowance.FLOOR, budget.nodes)
+        assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
+    }
+
+    @Test
+    fun `a 30 fps device whose frames slow as orbs grow shrinks back`() {
+        run(20, orbs = { budget.nodes }, slowEvery = 1, slowNanos = 33_333_333L)
+        val grown = budget.nodes
+        run(6, orbs = { grown }, slowEvery = 1, slowNanos = 60_000_000L)
+        assertEquals((grown * 0.9).toInt(), budget.nodes)
+    }
+
+    // Regression guard: an empty scene before the broker's first packets draws at the display's full rate, and taking
+    // that as the pace would hold a TV that loads to 30 fps at the floor again.
+    @Test
+    fun `an empty scene's quick frames do not set the pace`() {
+        run(4, orbs = { 0 })
+        run(30, orbs = { budget.nodes }, slowEvery = 1, slowNanos = 33_333_333L)
+        assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
     }
 
     @Test
@@ -115,11 +133,11 @@ class NodeBudgetTest {
         assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
     }
 
-    // The case a guessed period missed: every frame on alternate vsyncs looks like a smooth 60 Hz screen.
+    // A 120 Hz phone that only ever draws 60 fps still holds that pace as orbs grow.
     @Test
-    fun `a 120 Hz display drawn at 60 fps does not grow it`() {
+    fun `a 120 Hz display drawn at a steady 60 fps grows it`() {
         runAt(30, FRAME, 120f)
-        assertEquals(NodeAllowance.FLOOR, budget.nodes)
+        assertTrue(budget.nodes > 1000, "grew to ${budget.nodes}")
     }
 
     @Test

@@ -23,13 +23,50 @@ class NodeWindowTest {
 
     // Regression: with a 15 minute idle time a full window heard nothing new for a quarter hour.
     @Test
-    fun `a full window gives a new talker the place of a member silent for two minutes`() {
+    fun `a full window gives a new talker the place of a member heard again then silent for two minutes`() {
         val w = NodeWindow(capacity = { 1 }, packetsPerSecond = 1000.0, burst = 1000.0)
         w.admit(heard(1), 0)
-        assertTrue(w.admit(heard(2), 60_000).isEmpty(), "a minute of silence is not idle")
+        w.admit(heard(1), 0)
+        assertTrue(w.admit(heard(2), 60_000).isEmpty(), "a minute of silence is not idle for a node heard again")
         val out = w.admit(heard(2), NodeWindow.IDLE_MILLIS)
         assertIs<MeshEvent.NodeGone>(out.first())
         assertEquals(1L, (out.first() as MeshEvent.NodeGone).node)
+    }
+
+    // Regression: on msh/US the first instant after subscribing filled all 200 places with nodes heard once, and the
+    // TV heard one packet in the next two minutes while it waited for them to count as idle.
+    @Test
+    fun `a member heard only once gives its place after a short silence`() {
+        val w = NodeWindow(capacity = { 1 }, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1), 0)
+        assertTrue(w.admit(heard(2), NodeWindow.ONCE_IDLE_MILLIS - 1).isEmpty(), "not yet idle")
+        val out = w.admit(heard(2), NodeWindow.ONCE_IDLE_MILLIS)
+        assertEquals(MeshEvent.NodeGone(1, NodeWindow.ONCE_IDLE_MILLIS), out.first())
+        assertIs<MeshEvent.PacketHeard>(out.last())
+    }
+
+    @Test
+    fun `a once heard member goes before a regular that has been silent longer`() {
+        val w = NodeWindow(capacity = { 2 }, packetsPerSecond = 1000.0, burst = 1000.0)
+        w.admit(heard(1), 0)
+        w.admit(heard(1), 0)
+        w.admit(heard(2), 10_000)
+        val gone = w.admit(heard(3), 40_000).filterIsInstance<MeshEvent.NodeGone>().single()
+        assertEquals(2L, gone.node, "the regular keeps its place until it has been silent two minutes")
+    }
+
+    @Test
+    fun `a full window of once heard nodes keeps hearing new talkers after a connection`() {
+        val w = NodeWindow(capacity = { 200 }, packetsPerSecond = 1000.0, burst = 1000.0)
+        for (n in 1L..200L) w.admit(heard(n), 0)
+        var newHeard = 0
+        var t = 1_000L
+        var next = 1_000L
+        while (t <= 60_000L) {
+            if (w.admit(heard(next++), t).any { it is MeshEvent.PacketHeard }) newHeard++
+            t += 500L
+        }
+        assertTrue(newHeard >= 50, "only $newHeard new talkers got in during the first minute")
     }
 
     // The renderer's measured allowance moves the capacity while the window runs.
