@@ -150,7 +150,10 @@ jobs:
       - name: Move the prerelease
         run: |
           shopt -s nullglob
-          files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv)
+          files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/*)
+          if [ -s update-notes.tsv ]; then
+            files+=(update-notes.tsv)
+          fi
           apt=(apt/*)
           title="Snapshot $LABEL (build $CODE)"
           if gh release view snapshot >/dev/null 2>&1; then
