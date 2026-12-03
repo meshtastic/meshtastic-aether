@@ -18,7 +18,7 @@ import kotlin.math.sin
 object HolidayVisual : SceneVisual {
     override val id = "holiday"
     override val name = "Holiday"
-    override val description = "Glowing ornaments on a winter tree under a star topper and falling snow."
+    override val description = "Glowing ornaments on an evergreen, with snow that settles on its boughs."
 
     override fun create(): VisualInstance = HolidayInstance()
 }
@@ -28,7 +28,7 @@ object HolidayVisual : SceneVisual {
  * [shownBearing] (-PI..PI), per-node styling, slow twinkle phase and transient packet flare.
  */
 internal class Ornament(node: Long) : DiscPoint() {
-    /** 0.08 near the star topper .. 0.94 near the lowest boughs. */
+    /** 0 near the leader tip .. 1 at the lowest boughs; whorl k holds a share proportional to k + 1. */
     var tier = DEFAULT_TIER
         private set
 
@@ -41,8 +41,11 @@ internal class Ornament(node: Long) : DiscPoint() {
     var shownBearing = 0.0
         private set
 
-    /** Deterministic horizontal spread (-1..1) so ornaments at similar bearings sit cleanly apart on the flat tree. */
-    val jitter: Double = 2.0 * SceneModel.unit(Rng.mix(node + JITTER_SALT)) - 1.0
+    /** Share of its bough's length the ornament hangs at: 1 at the tip, inward for a crowded or unplaced node. */
+    var along = 1f
+        private set
+
+    private val slotHash = SceneModel.unit(Rng.mix(node + JITTER_SALT))
 
     /** Slow sinusoidal twinkle phase and period in seconds. */
     val twinklePhase: Double = SceneModel.unit(Rng.mix(node + TWINKLE_PHASE_SALT)) * TWO_PI
@@ -57,21 +60,26 @@ internal class Ornament(node: Long) : DiscPoint() {
 
     private var settled = false
 
-    /**
-     * Where a node with no position hangs, 0 crown .. 1 base, fixed by its node number: the square root of a uniform
-     * draw, so these ornaments spread evenly over the tree's area (it widens with height) instead of all landing on
-     * the rim the layout gives them, which would be one band along the lowest boughs.
-     */
-    private val unplacedTier: Double = kotlin.math.sqrt(SceneModel.unit(Rng.mix(node + UNPLACED_SALT)))
+    /** Fixed by its node number: the draw that ranks a node with no position, uniform so these spread over the tree. */
+    private val unplacedRank: Double = SceneModel.unit(Rng.mix(node + UNPLACED_SALT))
 
-    fun settle() {
+    /** Takes the node's tier from its layout rank and its place on a bough from how crowded the tree is. */
+    fun settle(count: Int) {
         bearing = atan2(x, -y)
-        val norm = if (placed) {
-            ((hypot(x, y) - DISC_INNER) / DISC_SPAN).coerceIn(0.0, 1.0)
+        val rank = if (placed) {
+            val norm = ((hypot(x, y) - DISC_INNER) / DISC_SPAN).coerceIn(0.0, 1.0)
+            norm * norm
         } else {
-            unplacedTier
+            unplacedRank
         }
-        tier = MIN_TIER + (MAX_TIER - MIN_TIER) * norm
+        tier = BoughTable.tierOfRank(rank)
+        val spare = (count / BoughTable.COUNT).coerceIn(0, MAX_INWARD)
+        val slot = if (placed) {
+            (slotHash * (spare + 1)).toInt().coerceAtMost(spare)
+        } else {
+            1 + (slotHash * MAX_INWARD).toInt()
+        }
+        along = 1f - INWARD_STEP * slot.coerceAtMost(MAX_INWARD)
         if (!settled) {
             shownTier = tier
             shownBearing = bearing
@@ -110,8 +118,8 @@ internal class Ornament(node: Long) : DiscPoint() {
 
         // DiscLayout places nodes with a position from 0.12 to 0.88 of the radius, nearest first.
         const val DISC_SPAN = 0.76
-        const val MIN_TIER = 0.08
-        const val MAX_TIER = 0.94
+        const val MAX_INWARD = 5
+        const val INWARD_STEP = 0.15f
         const val DEFAULT_TIER = 0.5
         const val JITTER_SALT = 41
         const val UNPLACED_SALT = 44
@@ -137,6 +145,13 @@ internal class HolidayInstance : VisualInstance {
     var snowSeconds = 0.0
         private set
 
+    /** Snow settled on the boughs and the ground. */
+    val snow = TreeSnow()
+
+    /** Unwrapped sway clock in seconds, so the flat tree's shimmer never jumps; stops with the turn scale. */
+    var swayClock = 0.0
+        private set
+
     /** Gentle 3D rotation angle in radians for the spatial tree. */
     var spinAngle = 0.0
         private set
@@ -151,13 +166,17 @@ internal class HolidayInstance : VisualInstance {
     override fun onTexture(texture: Texture) = atmosphere.onTexture(texture)
 
     override fun onPacket(scene: SceneModel, node: Long, strength: Float) {
-        (scene.orb(node)?.visualState(HolidayVisual) as? Ornament)?.spark(strength)
+        val ornament = scene.orb(node)?.visualState(HolidayVisual) as? Ornament ?: return
+        ornament.spark(strength)
+        val k = BoughTable.whorlOf(ornament.shownTier)
+        snow.shed(BoughTable.nearest(k, ornament.shownBearing), ornament.along)
     }
 
     override fun onLayout(scene: SceneModel) {
         DiscLayout.place(scene, HolidayVisual) { Ornament(it.node) }
+        val count = scene.orbs.size
         for (o in scene.orbs) {
-            (o.visualState(HolidayVisual) as? Ornament)?.settle()
+            (o.visualState(HolidayVisual) as? Ornament)?.settle(count)
         }
     }
 
@@ -166,6 +185,8 @@ internal class HolidayInstance : VisualInstance {
         if (dtSeconds > 0.0) {
             val scaledDt = dtSeconds * scene.turnScale
             snowSeconds += scaledDt
+            swayClock += scaledDt
+            snow.step(scaledDt)
             spinAngle = (spinAngle + scaledDt * SPIN_RAD_PER_SEC * atmosphere.direction).mod(TWO_PI)
         }
         val glide = DiscLayout.glideFactor(dtSeconds)

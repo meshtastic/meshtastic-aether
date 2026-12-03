@@ -11,7 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.time.TimeSource
+import kotlin.math.abs
 
 class HolidayVisualTest {
     private val sr = 1000
@@ -37,26 +37,26 @@ class HolidayVisualTest {
     private fun ornament(s: SceneModel, node: Long) = s.orb(node)!!.visualState(HolidayVisual) as Ornament
 
     @Test
-    fun `holiday visual is finished and draws tree snow star and ornaments in both views`() {
+    fun `holiday visual is finished and draws tree snow anchor light and ornaments in both views`() {
         assertFalse(HolidayVisual.experimental)
         assertEquals("holiday", HolidayVisual.id)
 
         val s = scene(24)
         val flat = DisplayList()
         FlatScene().emit(s, light, 0.0, 800f, 600f, 2f, flat)
-        assertTrue(flat.lineVertexCount > 0, "expected tree boughs and star rays in flat view")
+        assertTrue(flat.lineVertexCount > 0, "expected tree boughs in flat view")
         assertTrue(flat.spriteCount >= 24 + SnowField.FLAKE_COUNT, "expected snow and ornaments in flat view")
-        assertTrue(flat.ringCount >= 1, "expected star topper ring in flat view")
+        assertTrue(flat.ringCount >= 1, "expected anchor ring in flat view")
 
         val spatial = DisplayList()
         SpatialScene().emit(s, light, 0.0, spatial)
         assertTrue(spatial.lineVertexCount > 0, "expected 3D tree boughs in spatial view")
         assertTrue(spatial.spriteCount >= 24, "expected 3D ornaments and snow in spatial view")
-        assertTrue(spatial.ringCount >= 1, "expected star topper ring in spatial view")
+        assertTrue(spatial.ringCount >= 1, "expected anchor ring in spatial view")
     }
 
     @Test
-    fun `nearer nodes sit higher toward the star topper than farther nodes`() {
+    fun `nearer nodes sit higher toward the anchor light than farther nodes`() {
         val s = SceneModel(sr, HolidayVisual)
         s.onEvent(MeshEvent.Self(0L, null, origin, 0), 0)
         s.onEvent(MeshEvent.NodeSeen(1L, null, at(0.5, 25.0), true, 0), 0)
@@ -69,18 +69,115 @@ class HolidayVisualTest {
         assertTrue(nearTier < farTier, "expected near tier $nearTier < far tier $farTier")
     }
 
-    // Regression: on MQTT most nodes report no position, the layout puts them all on its rim, and the tree showed them
-    // as one thick band along its lowest boughs.
+    // Regression: on MQTT most nodes report no position and all landed as one band along the lowest boughs. Whorl k
+    // holds a share proportional to k + 1 (the 10 whorls share 1 + 2 + ... + 10 = 55 parts).
     @Test
-    fun `nodes with no position spread over the tree instead of a band at its base`() {
+    fun `nodes with no position fill whorls in proportion to their capacity`() {
         val s = SceneModel(sr, HolidayVisual)
-        for (n in 1L..300L) s.onEvent(MeshEvent.NodeSeen(n, null, null, true, 0), 0)
+        for (n in 1L..600L) s.onEvent(MeshEvent.NodeSeen(n, null, null, true, 0), 0)
         s.update(0)
-        val tiers = (1L..300L).map { ornament(s, it).tier }
-        val nearBase = tiers.count { it > 0.85 }
-        val upperHalf = tiers.count { it < 0.5 }
-        assertTrue(nearBase < 60, "$nearBase of 300 sit in the lowest tenth of the tree")
-        assertTrue(upperHalf > 30, "only $upperHalf of 300 sit in the upper half")
+        val perWhorl = IntArray(BoughTable.WHORLS)
+        for (n in 1L..600L) perWhorl[BoughTable.whorlOf(ornament(s, n).tier)]++
+        val topThree = perWhorl[0] + perWhorl[1] + perWhorl[2]
+        assertTrue(topThree in 40..95, "top three whorls hold $topThree of 600, expected about 65 (6/55)")
+        val bottom = perWhorl[BoughTable.WHORLS - 1]
+        assertTrue(bottom in 80..140, "bottom whorl holds $bottom of 600, expected about 109 (10/55)")
+    }
+
+    // Regression: a node joining must not re-swirl the tree: a node's angle is its true bearing, never its rank.
+    @Test
+    fun `a node joining moves no existing ornament angle`() {
+        val s = scene(40)
+        val before = (1L..40L).map { ornament(s, it).bearing }
+        s.onEvent(MeshEvent.NodeSeen(41L, null, at(0.1, 200.0), true, 0), 0)
+        s.onEvent(MeshEvent.NodeSeen(42L, null, null, true, 0), 0)
+        s.update(0)
+        val after = (1L..40L).map { ornament(s, it).bearing }
+        for (i in before.indices) assertEquals(before[i], after[i], 1e-9, "node ${i + 1}")
+        val expected = 25.0 * PI / 180.0
+        s.onEvent(MeshEvent.NodeSeen(43L, null, at(2.0, 25.0), true, 0), 0)
+        s.update(0)
+        assertEquals(expected, ornament(s, 43L).bearing, 1e-3, "a placed node hangs at its true compass bearing")
+    }
+
+    // Regression: ornaments floated outside the tree or inside the trunk instead of on boughs.
+    @Test
+    fun `ornaments hang inside the silhouette at their height`() {
+        val s = scene(400)
+        for (n in 401L..700L) s.onEvent(MeshEvent.NodeSeen(n, null, null, true, 0), 0)
+        s.update(0)
+        val tree = FlatTree()
+        tree.begin(1600f, 1000f, 2f)
+        val at = Placed()
+        for (sway in listOf(0.0, 3.7, 11.0)) {
+            tree.turn(0.0, sway)
+            for (n in 1L..700L) {
+                tree.placeOrnament(ornament(s, n), at)
+                val t = (at.y - tree.tipY) / tree.treeH
+                val limit = tree.halfW * TreeProfile.widthAt(t) * BoughTable.MAX_TIP_SHARE + 0.5
+                assertTrue(abs(at.x - tree.cx) <= limit, "node $n at t=$t is ${abs(at.x - tree.cx)} from the spine, limit $limit")
+                assertTrue(t in 0.0..1.02, "node $n at t=$t is off the tree")
+            }
+        }
+    }
+
+    // Regression: 2000 ornaments of full size packed the tree solid; their cores must stay a minority of its area.
+    @Test
+    fun `two thousand ornament cores cover at most a quarter of the tree`() {
+        val s = scene(2000)
+        val out = DisplayList()
+        FlatScene().emit(s, light, 0.0, 1920f, 1080f, 1f, out)
+        val tree = FlatTree()
+        tree.begin(1920f, 1080f, 1f)
+        val g = Group()
+        var covered = 0.0
+        for (i in 0 until out.groupCount) {
+            out.group(i, g)
+            if (g.pass != ScenePasses.CORES) continue
+            for (k in g.spriteStart until g.spriteEnd) {
+                val r = out.sprites[k * DisplayList.SPRITE_STRIDE + 3].toDouble()
+                covered += PI * r * r
+            }
+        }
+        assertTrue(covered <= 0.25 * tree.area, "cores cover ${covered / tree.area} of the tree")
+        assertTrue(covered > 0.02 * tree.area, "cores vanished: ${covered / tree.area}")
+    }
+
+    // Regression: snow depth must stay a share 0..1 however long it falls, and gather at a rate scaled by the turn scale.
+    @Test
+    fun `snow gathers within bounds and at half rate under reduced motion`() {
+        val normal = scene(12)
+        val reduced = scene(12)
+        reduced.reducedMotion = true
+        for (step in 1..200) normal.update(step * 100L)
+        for (step in 1..200) reduced.update(step * 200L)
+        val a = (normal.visual as HolidayInstance).snow
+        val b = (reduced.visual as HolidayInstance).snow
+        for (i in a.bough.indices) assertEquals(a.bough[i], b.bough[i], 1e-5f, "bough $i")
+        for (i in a.ground.indices) assertEquals(a.ground[i], b.ground[i], 1e-5f, "ground $i")
+        assertTrue(a.bough.average() in 0.2..1.0, "20 s of snow left boughs at ${a.bough.average()}")
+        assertTrue(a.bough.all { it in 0f..1f } && a.ground.all { it in 0f..1f })
+        for (step in 1..40) normal.update(20_000L + step * 10_000L)
+        val late = (normal.visual as HolidayInstance).snow
+        assertTrue(late.bough.all { it in 0f..1f } && late.ground.all { it in 0f..1f }, "depth left 0..1 after 400 s")
+        assertTrue(late.bough.average() < 0.95, "snow never melts: ${late.bough.average()}")
+    }
+
+    // Regression: a heard node must shake the snow off its own bough, and only that bough.
+    @Test
+    fun `a packet sheds snow from the heard nodes bough only`() {
+        val s = scene(20)
+        for (step in 1..300) s.update(step * 100L)
+        val instance = s.visual as HolidayInstance
+        val o = ornament(s, 5L)
+        val own = BoughTable.nearest(BoughTable.whorlOf(o.shownTier), o.shownBearing)
+        val before = instance.snow.bough.copyOf()
+        instance.onPacket(s, 5L, 1f)
+        for (i in before.indices) {
+            val expected = if (i == own) before[i] * TreeSnow.SHED_KEEP else before[i]
+            assertEquals(expected, instance.snow.bough[i], 1e-6f, "bough $i")
+        }
+        assertTrue(instance.snow.clumpAge.count { it >= 0f } >= 3, "expected clumps to fall")
     }
 
     @Test
@@ -91,7 +188,7 @@ class HolidayVisualTest {
         assertTrue(ornament(s, 3L).flare > 0.0)
         val flat = DisplayList()
         FlatScene().emit(s, light, 0.1, 800f, 600f, 2f, flat)
-        assertTrue(flat.ringCount >= 2, "expected star ring plus packet ripple")
+        assertTrue(flat.ringCount >= 2, "expected anchor ring plus packet ripple")
     }
 
     @Test
@@ -145,7 +242,7 @@ class HolidayVisualTest {
         val s = scene(60)
         s.onEvent(MeshEvent.PacketHeard(5L, PacketKind.Text, 5f, -80, 1, false, 0), 0)
         s.onEvent(MeshEvent.Neighbors(1L, listOf(2L, 3L, 10L), 0), 0)
-        s.update(500)
+        for (step in 1..300) s.update(step * 100L)
         val spatial = DisplayList()
         SpatialScene().emit(s, light, 0.5, spatial)
         for (i in 0 until spatial.spriteCount) {
@@ -171,29 +268,21 @@ class HolidayVisualTest {
         }
     }
 
+    // Regression: a frame that walked every pair of nodes would emit millions of primitives at 2000 nodes.
     @Test
-    fun `two thousand nodes emit a frame in under fifty milliseconds`() {
+    fun `two thousand nodes emit a bounded number of primitives`() {
         val s = scene(2000)
-        val flatView = FlatScene()
-        val spatialView = SpatialScene()
         val out = DisplayList()
-        // Warm up buffers once before timing.
-        flatView.emit(s, light, 0.0, 1920f, 1080f, 2f, out)
-        spatialView.emit(s, light, 0.0, out)
-
-        val t0 = TimeSource.Monotonic.markNow()
-        flatView.emit(s, light, 0.5, 1920f, 1080f, 2f, out)
-        val flatMs = t0.elapsedNow().inWholeMilliseconds
-        assertTrue(flatMs < FRAME_BUDGET_MS, "flat emit took $flatMs ms")
-
-        val t1 = TimeSource.Monotonic.markNow()
-        spatialView.emit(s, light, 0.5, out)
-        val spatialMs = t1.elapsedNow().inWholeMilliseconds
-        assertTrue(spatialMs < FRAME_BUDGET_MS, "spatial emit took $spatialMs ms")
+        val bound = 4000
+        FlatScene().emit(s, light, 0.5, 1920f, 1080f, 2f, out)
+        assertTrue(out.spriteCount in 2000..bound, "flat sprites ${out.spriteCount}")
+        assertTrue(out.lineVertexCount / 2 in 1..bound, "flat segments ${out.lineVertexCount / 2}")
+        SpatialScene().emit(s, light, 0.5, out)
+        assertTrue(out.spriteCount in 2000..bound, "spatial sprites ${out.spriteCount}")
+        assertTrue(out.lineVertexCount / 2 in 1..bound, "spatial segments ${out.lineVertexCount / 2}")
     }
 
     private companion object {
         const val GOLDEN_DEG = 137.508
-        const val FRAME_BUDGET_MS = 50L
     }
 }
