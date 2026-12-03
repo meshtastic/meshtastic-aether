@@ -1,8 +1,10 @@
 package org.meshtastic.aether.visual
 
+import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -20,6 +22,7 @@ internal class SpatialTree : TreeSpace() {
     override val reach = MAX_RADIUS_M.toFloat()
     override val layered = false
     override val needleSpread = NEEDLE_SPREAD
+    override val lineGain = LINE_GAIN
     override val groundT = ((TIP_Y_M - GROUND_Y_M) / TREE_H_M).toFloat()
 
     override fun turn(spin: Double, sway: Double) {
@@ -74,23 +77,24 @@ internal class SpatialTree : TreeSpace() {
 
     override fun emitGround(snow: TreeSnow, look: TreeLook, out: DisplayList) {
         val color = desaturate(TreeProfile.SNOW_COLOR, look.sat)
-        for (ring in 0 until GROUND_RINGS) {
-            val r = GROUND_R_M + ring * GROUND_R_STEP_M
-            for (i in 0 until TreeSnow.GROUND_BINS) {
-                val d = snow.ground[i]
-                val a = i * (TWO_PI / TreeSnow.GROUND_BINS)
-                val x = (r * sin(a)).toFloat()
-                val y = (GROUND_Y_M + d * GROUND_HEIGHT_M).toFloat()
-                val z = (CENTER_Z_M - r * cos(a)).toFloat()
-                val alpha = (d * look.gate * GROUND_ALPHA).coerceIn(0f, 1f)
-                out.sprite(x, y, z, GROUND_SPRITE_M, color, alpha, crisp = false)
-            }
+        for (n in 0 until LUMPS) {
+            val h = Rng.mix(LUMP_SALT + n)
+            val bin = n % TreeSnow.GROUND_BINS
+            val d = snow.ground[bin]
+            val a = (bin + SceneModel.unit(h)) * (TWO_PI / TreeSnow.GROUND_BINS)
+            val r = LUMP_MIN_R_M + (LUMP_MAX_R_M - LUMP_MIN_R_M) * SceneModel.unit(Rng.mix(h + 1L)).pow(LUMP_SPREAD)
+            val size = LUMP_MIN_M + LUMP_SPAN_M * SceneModel.unit(Rng.mix(h + 2L)).toFloat()
+            val x = (r * sin(a)).toFloat()
+            val z = (CENTER_Z_M - r * cos(a)).toFloat()
+            val y = (GROUND_Y_M + d * size * LUMP_HEIGHT).toFloat()
+            out.sprite(x, y, z, size * d, color, (d * look.gate * LUMP_ALPHA).coerceIn(0f, 1f), crisp = true)
         }
     }
 
-    private companion object {
+    companion object {
         const val TWO_PI = 2.0 * PI
         const val NEEDLE_SPREAD = 0.3
+        const val LINE_GAIN = 0.55f
         const val CENTER_Z_M = -2.5
         const val TIP_Y_M = 2.6
         const val TREE_H_M = 2.3
@@ -99,12 +103,15 @@ internal class SpatialTree : TreeSpace() {
         const val TRUNK_TOP_M = 0.45f
         const val TRUNK_WIDTH = 0.2f
         const val TRUNK_ALPHA = 0.7f
-        const val GROUND_RINGS = 3
-        const val GROUND_R_M = 0.35
-        const val GROUND_R_STEP_M = 0.4
-        const val GROUND_HEIGHT_M = 0.08
-        const val GROUND_SPRITE_M = 0.17f
-        const val GROUND_ALPHA = 0.08f
+        const val LUMPS = 160
+        const val LUMP_SALT = 7600L
+        const val LUMP_MIN_R_M = 0.2
+        const val LUMP_MAX_R_M = 1.5
+        const val LUMP_SPREAD = 0.7
+        const val LUMP_MIN_M = 0.012f
+        const val LUMP_SPAN_M = 0.03f
+        const val LUMP_HEIGHT = 0.5f
+        const val LUMP_ALPHA = 0.7f
         const val SNOW_TOP_M = 3.2
         const val SNOW_SPAN_M = 3.0
         const val SNOW_MIN_R_M = 1.0

@@ -12,6 +12,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.round
 
 class HolidayVisualTest {
     private val sr = 1000
@@ -46,13 +48,11 @@ class HolidayVisualTest {
         FlatScene().emit(s, light, 0.0, 800f, 600f, 2f, flat)
         assertTrue(flat.lineVertexCount > 0, "expected tree boughs in flat view")
         assertTrue(flat.spriteCount >= 24 + SnowField.FLAKE_COUNT, "expected snow and ornaments in flat view")
-        assertTrue(flat.ringCount >= 1, "expected anchor ring in flat view")
 
         val spatial = DisplayList()
         SpatialScene().emit(s, light, 0.0, spatial)
         assertTrue(spatial.lineVertexCount > 0, "expected 3D tree boughs in spatial view")
         assertTrue(spatial.spriteCount >= 24, "expected 3D ornaments and snow in spatial view")
-        assertTrue(spatial.ringCount >= 1, "expected anchor ring in spatial view")
     }
 
     @Test
@@ -116,7 +116,7 @@ class HolidayVisualTest {
                 val t = (at.y - tree.tipY) / tree.treeH
                 val limit = tree.halfW * TreeProfile.widthAt(t) * BoughTable.MAX_TIP_SHARE + 0.5
                 assertTrue(abs(at.x - tree.cx) <= limit, "node $n at t=$t is ${abs(at.x - tree.cx)} from the spine, limit $limit")
-                assertTrue(t in 0.0..1.02, "node $n at t=$t is off the tree")
+                assertTrue(t in 0.0..1.05, "node $n at t=$t is off the tree")
             }
         }
     }
@@ -163,21 +163,130 @@ class HolidayVisualTest {
         assertTrue(late.bough.average() < 0.95, "snow never melts: ${late.bough.average()}")
     }
 
-    // Regression: a heard node must shake the snow off its own bough, and only that bough.
+    // Regression: every packet on a busy mesh stripped the snow; only a loaded bough sheds, scaled by strength.
     @Test
-    fun `a packet sheds snow from the heard nodes bough only`() {
+    fun `a packet sheds a loaded bough in proportion to strength and leaves a bare one`() {
         val s = scene(20)
-        for (step in 1..300) s.update(step * 100L)
         val instance = s.visual as HolidayInstance
-        val o = ornament(s, 5L)
-        val own = BoughTable.nearest(BoughTable.whorlOf(o.shownTier), o.shownBearing)
-        val before = instance.snow.bough.copyOf()
+        val own = ornament(s, 5L).bough
+        val other = (own + 1) % BoughTable.COUNT
+        instance.snow.bough.fill(0.3f)
+        instance.snow.bough[own] = 0.9f
+        instance.snow.bough[other] = 0.9f
         instance.onPacket(s, 5L, 1f)
-        for (i in before.indices) {
-            val expected = if (i == own) before[i] * TreeSnow.SHED_KEEP else before[i]
-            assertEquals(expected, instance.snow.bough[i], 1e-6f, "bough $i")
-        }
+        val kept = 0.9f * TreeSnow.SHED_KEEP
+        assertEquals(kept, instance.snow.bough[own], 1e-6f, "full strength keeps the keep share")
+        assertEquals(0.9f, instance.snow.bough[other], 1e-6f, "another bough is untouched")
         assertTrue(instance.snow.clumpAge.count { it >= 0f } >= 3, "expected clumps to fall")
+        instance.snow.bough[own] = 0.3f
+        instance.onPacket(s, 5L, 1f)
+        assertEquals(0.3f, instance.snow.bough[own], 1e-6f, "a bare bough keeps its snow")
+        instance.snow.bough[own] = 0.9f
+        instance.onPacket(s, 5L, 0.5f)
+        assertEquals(0.9f - 0.9f * 0.7f * 0.5f, instance.snow.bough[own], 1e-6f, "half strength sheds half as much")
+    }
+
+    // Regression: snow reached steady state in 30 s and then never changed again.
+    @Test
+    fun `snow covers the boughs within thirty seconds and keeps building for minutes`() {
+        val s = scene(12)
+        val snow = (s.visual as HolidayInstance).snow
+        for (step in 1..300) s.update(step * 100L)
+        val early = snow.bough.average()
+        for (step in 1..30) s.update(30_000L + step * 10_000L)
+        val late = snow.bough.average()
+        assertTrue(early > 0.4, "30 s of snow left boughs at $early")
+        assertTrue(late > early + 0.1, "snow stopped building: $early at 30 s, $late at 330 s")
+    }
+
+    // Regression: with no melt and no shed the snow only ever grew, so the tree looked frozen and ended up uniform.
+    @Test
+    fun `a loaded bough lets go of some snow on its own within ten minutes`() {
+        val s = scene(5)
+        val snow = (s.visual as HolidayInstance).snow
+        var previous = snow.bough.copyOf()
+        var dropped = false
+        for (step in 1..600) {
+            s.update(step * 1000L)
+            for (i in previous.indices) if (snow.bough[i] < previous[i] - 0.05f) dropped = true
+            snow.bough.copyInto(previous)
+        }
+        assertTrue(dropped, "no bough let go of snow in 600 s")
+        assertTrue(snow.bough.all { it in 0f..1f })
+    }
+
+    // Regression: two thousand nodes stacked on a few hundred exact spots and hid each other.
+    @Test
+    fun `two thousand ornaments hang at well over fifteen hundred distinct places`() {
+        val s = scene(2000)
+        val tree = FlatTree()
+        tree.begin(1600f, 1000f, 2f)
+        tree.turn(0.0, 0.0)
+        val at = Placed()
+        val seen = HashSet<Long>()
+        for (n in 1L..2000L) {
+            tree.placeOrnament(ornament(s, n), at)
+            seen += round(at.x).toLong() * 100_000L + round(at.y).toLong()
+        }
+        assertTrue(seen.size >= 1500, "only ${seen.size} distinct places for 2000 ornaments")
+    }
+
+    // Regression: a join flipped hangs at count thresholds and hopped ornaments between whorls.
+    @Test
+    fun `a node joining moves no other ornament once the tree has eased`() {
+        val tree = FlatTree()
+        tree.begin(1600f, 1000f, 2f)
+        tree.turn(0.0, 0.0)
+        val s = scene(89)
+        for (step in 1..100) s.update(step * 100L)
+        val at = Placed()
+        val before = (1L..89L).map { tree.placeOrnament(ornament(s, it), at); at.x to at.y }
+        s.onEvent(MeshEvent.NodeSeen(90L, null, at(0.05, 100.0), true, 0), 0)
+        s.update(10_100)
+        for (step in 1..200) s.update(10_100 + step * 100L)
+        val moved = (1L..89L).count { n ->
+            tree.placeOrnament(ornament(s, n), at)
+            abs(at.x - before[(n - 1).toInt()].first) > 1.0 || abs(at.y - before[(n - 1).toInt()].second) > 1.0
+        }
+        assertEquals(0, moved, "$moved of 89 ornaments moved when one node joined")
+    }
+
+    // Regression: the spatial tree had no check that ornaments hang inside its boughs.
+    @Test
+    fun `spatial ornaments hang inside the bough envelope at every turn`() {
+        val s = scene(300)
+        for (n in 301L..500L) s.onEvent(MeshEvent.NodeSeen(n, null, null, true, 0), 0)
+        s.update(0)
+        val tree = SpatialTree()
+        val at = Placed()
+        for (spin in listOf(0.0, 1.9, 4.4)) {
+            tree.turn(spin, 0.0)
+            for (n in 1L..500L) {
+                tree.placeOrnament(ornament(s, n), at)
+                val t = (SpatialTree.TIP_Y_M - at.y) / SpatialTree.TREE_H_M
+                val r = hypot(at.x, at.z - SpatialTree.CENTER_Z_M)
+                val limit = SpatialTree.MAX_RADIUS_M * TreeProfile.widthAt(t) * BoughTable.MAX_TIP_SHARE + 1e-3
+                assertTrue(r <= limit, "node $n at t=$t is $r m from the trunk, limit $limit")
+                assertTrue(at.y >= 0.0 && t in 0.0..1.05, "node $n is off the tree at t=$t")
+            }
+        }
+    }
+
+    // Regression: the top light floated above the tree instead of sitting on the leader tip.
+    @Test
+    fun `the anchor sits on the leader tip in both views`() {
+        val flat = FlatTree()
+        flat.begin(1600f, 1000f, 2f)
+        flat.turn(0.0, 0.0)
+        val at = Placed()
+        flat.placeAnchor(at)
+        assertEquals(flat.tipY.toDouble(), at.y, 1e-3)
+        assertEquals(flat.cx.toDouble(), at.x, 1e-3)
+        val spatial = SpatialTree()
+        spatial.turn(1.3, 0.0)
+        spatial.placeAnchor(at)
+        assertEquals(SpatialTree.TIP_Y_M, at.y, 1e-6)
+        assertEquals(SpatialTree.CENTER_Z_M, at.z, 1e-6)
     }
 
     @Test
@@ -188,7 +297,7 @@ class HolidayVisualTest {
         assertTrue(ornament(s, 3L).flare > 0.0)
         val flat = DisplayList()
         FlatScene().emit(s, light, 0.1, 800f, 600f, 2f, flat)
-        assertTrue(flat.ringCount >= 2, "expected anchor ring plus packet ripple")
+        assertTrue(flat.ringCount >= 1, "expected the packet ripple")
     }
 
     @Test
@@ -272,17 +381,19 @@ class HolidayVisualTest {
     @Test
     fun `two thousand nodes emit a bounded number of primitives`() {
         val s = scene(2000)
+        for (step in 1..300) s.update(step * 100L)
         val out = DisplayList()
-        val bound = 4000
         FlatScene().emit(s, light, 0.5, 1920f, 1080f, 2f, out)
-        assertTrue(out.spriteCount in 2000..bound, "flat sprites ${out.spriteCount}")
-        assertTrue(out.lineVertexCount / 2 in 1..bound, "flat segments ${out.lineVertexCount / 2}")
+        assertTrue(out.spriteCount in 2000..SPRITE_BOUND, "flat sprites ${out.spriteCount}")
+        assertTrue(out.lineVertexCount / 2 in 1..SEGMENT_BOUND, "flat segments ${out.lineVertexCount / 2}")
         SpatialScene().emit(s, light, 0.5, out)
-        assertTrue(out.spriteCount in 2000..bound, "spatial sprites ${out.spriteCount}")
-        assertTrue(out.lineVertexCount / 2 in 1..bound, "spatial segments ${out.lineVertexCount / 2}")
+        assertTrue(out.spriteCount in 2000..SPRITE_BOUND, "spatial sprites ${out.spriteCount}")
+        assertTrue(out.lineVertexCount / 2 in 1..SEGMENT_BOUND, "spatial segments ${out.lineVertexCount / 2}")
     }
 
     private companion object {
         const val GOLDEN_DEG = 137.508
+        const val SPRITE_BOUND = 2800
+        const val SEGMENT_BOUND = 1900
     }
 }

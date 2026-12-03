@@ -11,9 +11,9 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 /**
- * The mesh as a glowing holiday tree: each node is a colorful ornament hung on layered evergreen boughs according to
- * its bearing and distance, crowned by our own node as a breathing eight-pointed star topper while gentle snow drifts
- * across the winter sky.
+ * The mesh as a glowing holiday tree: each node is a colorful ornament hung on the boughs of an evergreen according to
+ * its bearing and distance, topped by our own node as a breathing light on the leader while snow falls across the
+ * winter sky and settles on the boughs and the ground.
  */
 object HolidayVisual : SceneVisual {
     override val id = "holiday"
@@ -24,8 +24,10 @@ object HolidayVisual : SceneVisual {
 }
 
 /**
- * One node's ornament on the tree: its disc place ([DiscPoint]), smoothed height [shownTier] (0 crown .. 1 base) and
- * [shownBearing] (-PI..PI), per-node styling, slow twinkle phase and transient packet flare.
+ * One node's ornament on the tree: its disc place ([DiscPoint]), its target [tier] (0 crown .. 1 base) and [bearing]
+ * (-PI..PI), the bough it hangs from, and the place it is drawn at ([rad], [angle], [height] in tree units), which
+ * eases toward the target place so a node that changes bough glides there. Also per-node styling, a slow twinkle phase
+ * and a transient packet flare.
  */
 internal class Ornament(node: Long) : DiscPoint() {
     /** 0 near the leader tip .. 1 at the lowest boughs; whorl k holds a share proportional to k + 1. */
@@ -36,16 +38,32 @@ internal class Ornament(node: Long) : DiscPoint() {
     var bearing = 0.0
         private set
 
-    var shownTier = DEFAULT_TIER
-        private set
-    var shownBearing = 0.0
+    /** The whorl the ornament hangs from; it holds until the tier is a [WHORL_HYSTERESIS] share of a whorl past it. */
+    var whorl = 0
         private set
 
-    /** Share of its bough's length the ornament hangs at: 1 at the tip, inward for a crowded or unplaced node. */
+    /** Index in [BoughTable] of the bough the ornament hangs from. */
+    var bough = 0
+        private set
+
+    /** Share of its bough's length the ornament hangs at, from its node number: 1 at the tip. */
     var along = 1f
         private set
 
-    private val slotHash = SceneModel.unit(Rng.mix(node + JITTER_SALT))
+    /** Drawn place: radius as a share of the widest reach, bearing in radians and height in tree units. */
+    var rad = 1f
+        private set
+    var angle = 0.0
+        private set
+    var height = 0f
+        private set
+
+    private var targetRad = 1f
+    private var targetAngle = 0.0
+    private var targetHeight = 0f
+    private val alongHash = SceneModel.unit(Rng.mix(node + JITTER_SALT)).toFloat()
+    private val hangHash = SceneModel.unit(Rng.mix(node + HANG_SALT)).toFloat()
+    private val sideHash = SceneModel.unit(Rng.mix(node + SIDE_SALT))
 
     /** Slow sinusoidal twinkle phase and period in seconds. */
     val twinklePhase: Double = SceneModel.unit(Rng.mix(node + TWINKLE_PHASE_SALT)) * TWO_PI
@@ -63,8 +81,8 @@ internal class Ornament(node: Long) : DiscPoint() {
     /** Fixed by its node number: the draw that ranks a node with no position, uniform so these spread over the tree. */
     private val unplacedRank: Double = SceneModel.unit(Rng.mix(node + UNPLACED_SALT))
 
-    /** Takes the node's tier from its layout rank and its place on a bough from how crowded the tree is. */
-    fun settle(count: Int) {
+    /** Takes the node's tier from its layout rank, then the bough and hang it targets from that and its node number. */
+    fun settle() {
         bearing = atan2(x, -y)
         val rank = if (placed) {
             val norm = ((hypot(x, y) - DISC_INNER) / DISC_SPAN).coerceIn(0.0, 1.0)
@@ -73,16 +91,24 @@ internal class Ornament(node: Long) : DiscPoint() {
             unplacedRank
         }
         tier = BoughTable.tierOfRank(rank)
-        val spare = (count / BoughTable.COUNT).coerceIn(0, MAX_INWARD)
-        val slot = if (placed) {
-            (slotHash * (spare + 1)).toInt().coerceAtMost(spare)
-        } else {
-            1 + (slotHash * MAX_INWARD).toInt()
+        val whorls = tier * BoughTable.WHORLS
+        val first = !settled
+        if (first || whorls < whorl - WHORL_HYSTERESIS || whorls > whorl + 1 + WHORL_HYSTERESIS) {
+            whorl = BoughTable.whorlOf(tier)
         }
-        along = 1f - INWARD_STEP * slot.coerceAtMost(MAX_INWARD)
-        if (!settled) {
-            shownTier = tier
-            shownBearing = bearing
+        bough = BoughTable.nearest(whorl, bearing)
+        along = if (placed) {
+            1f - PLACED_INWARD * alongHash * alongHash
+        } else {
+            UNPLACED_MIN + (1f - UNPLACED_MIN) * alongHash
+        }
+        targetRad = BoughTable.tipR[bough] * along
+        targetAngle = BoughTable.angle(whorl, bough % BoughTable.PER_WHORL) + (2.0 * sideHash - 1.0) * SIDE_SPREAD
+        targetHeight = BoughTable.heightAt(bough, along) + HANG + HANG_SPAN * hangHash
+        if (first) {
+            rad = targetRad
+            angle = targetAngle
+            height = targetHeight
             settled = true
         }
     }
@@ -95,9 +121,9 @@ internal class Ornament(node: Long) : DiscPoint() {
     fun step(orb: Orb, dtSeconds: Double, glide: Double) {
         ease(glide)
         if (glide > 0.0) {
-            shownTier += (tier - shownTier) * glide
-            val diff = atan2(sin(bearing - shownBearing), cos(bearing - shownBearing))
-            shownBearing = atan2(sin(shownBearing + diff * glide), cos(shownBearing + diff * glide))
+            rad += (targetRad - rad) * glide.toFloat()
+            height += (targetHeight - height) * glide.toFloat()
+            angle += atan2(sin(targetAngle - angle), cos(targetAngle - angle)) * glide
         }
         if (dtSeconds > 0.0 && flare > 0.0) {
             flare *= exp(-dtSeconds / FLARE_DECAY_SECONDS)
@@ -118,8 +144,14 @@ internal class Ornament(node: Long) : DiscPoint() {
 
         // DiscLayout places nodes with a position from 0.12 to 0.88 of the radius, nearest first.
         const val DISC_SPAN = 0.76
-        const val MAX_INWARD = 5
-        const val INWARD_STEP = 0.15f
+        const val WHORL_HYSTERESIS = 0.3
+        const val PLACED_INWARD = 0.5f
+        const val UNPLACED_MIN = 0.3f
+        const val SIDE_SPREAD = 0.3
+        const val HANG = 0.012f
+        const val HANG_SPAN = 0.03f
+        const val HANG_SALT = 45
+        const val SIDE_SALT = 46
         const val DEFAULT_TIER = 0.5
         const val JITTER_SALT = 41
         const val UNPLACED_SALT = 44
@@ -168,15 +200,13 @@ internal class HolidayInstance : VisualInstance {
     override fun onPacket(scene: SceneModel, node: Long, strength: Float) {
         val ornament = scene.orb(node)?.visualState(HolidayVisual) as? Ornament ?: return
         ornament.spark(strength)
-        val k = BoughTable.whorlOf(ornament.shownTier)
-        snow.shed(BoughTable.nearest(k, ornament.shownBearing), ornament.along)
+        snow.shed(ornament.bough, ornament.along, strength)
     }
 
     override fun onLayout(scene: SceneModel) {
         DiscLayout.place(scene, HolidayVisual) { Ornament(it.node) }
-        val count = scene.orbs.size
         for (o in scene.orbs) {
-            (o.visualState(HolidayVisual) as? Ornament)?.settle(count)
+            (o.visualState(HolidayVisual) as? Ornament)?.settle()
         }
     }
 

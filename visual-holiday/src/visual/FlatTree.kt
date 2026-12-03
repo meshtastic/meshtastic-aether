@@ -39,6 +39,7 @@ internal class FlatTree : TreeSpace() {
     override val reach get() = halfW
     override val layered = true
     override val needleSpread = 0.0
+    override val lineGain = 1f
     override val groundT = (FOOT_SHARE - TIP_SHARE) / (BASE_SHARE - TIP_SHARE)
 
     fun begin(width: Float, height: Float, dp: Float) {
@@ -156,7 +157,7 @@ internal class FlatTree : TreeSpace() {
         const val GROUND_FILL_ALPHA = 0.25f
         const val GROUND_SOFT_ALPHA = 0.1f
         const val GROUND_SPRITE = 1.2f
-        const val GROUND_EDGE_ALPHA = 0.5f
-        const val GROUND_EDGE_DP = 1.6f
+        const val GROUND_EDGE_ALPHA = 0.3f
+        const val GROUND_EDGE_DP = 1f
     }
 }

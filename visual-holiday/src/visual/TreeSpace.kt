@@ -92,8 +92,11 @@ internal abstract class TreeSpace {
     /** Smallest ornament core radius so nodes stay legible. */
     abstract val minBulb: Float
 
-    /** Sideways turn of a needle off its bough in radians: none on a flat tree, where it would fold back on itself. */
+    /** Sideways turn of every other needle off its bough in radians: none on a flat tree, where it would fold back. */
     protected abstract val needleSpread: Double
+
+    /** Scales bough and needle alpha: a spatial tree adds its lines onto the field, so it needs less of each. */
+    protected abstract val lineGain: Float
 
     /** Silhouette area ornaments hang over, in this space's squared units. */
     abstract val area: Float
@@ -138,14 +141,10 @@ internal abstract class TreeSpace {
     /** Emits drifting snowflakes into the background pass. */
     abstract fun emitSnow(look: TreeLook, out: DisplayList)
 
-    /** Hangs [ornament] on its whorl's nearest bough into [out]; `scale` is below 1 for a bough facing away. */
+    /** Hangs [ornament] on its bough into [out]; `scale` is below 1 for one facing away. */
     fun placeOrnament(ornament: Ornament, out: Placed) {
-        val k = BoughTable.whorlOf(ornament.shownTier)
-        val idx = BoughTable.nearest(k, ornament.shownBearing)
-        val a = BoughTable.angle(k, idx - k * BoughTable.PER_WHORL)
-        val f = ornament.along
-        project(BoughTable.tipR[idx] * f, a, BoughTable.heightAt(idx, f) + HANG, out)
-        out.scale = if (layered && facing(a) < 0.0) BACK_SCALE else 1.0
+        project(ornament.rad, ornament.angle, ornament.height, out)
+        out.scale = if (layered && facing(ornament.angle) < 0.0) BACK_SCALE else 1.0
     }
 
     /** Places the anchor, our own node, on the leader tip. */
@@ -202,7 +201,7 @@ internal abstract class TreeSpace {
         val fade = if (back) BACK_ALPHA else 1f
         val shaded = DisplayList.mix(TreeProfile.PINE_DARK, TreeProfile.PINE_LIGHT, BoughTable.shade[idx])
         val color = desaturate(shaded, look.sat)
-        val alpha = (BOUGH_ALPHA * fade * look.gate).coerceIn(0f, 1f)
+        val alpha = (BOUGH_ALPHA * lineGain * fade * look.gate).coerceIn(0f, 1f)
         val size = BOUGH_SIZE_MIN + (1f - BOUGH_SIZE_MIN) * BoughTable.tipT[k]
         for (s in 0 until BOUGH_POINTS) {
             val f = s.toFloat() / SEGMENTS
@@ -215,14 +214,15 @@ internal abstract class TreeSpace {
         project(rTip * TIP_REACH, a, BoughTable.heightAt(idx, 1f) - TIP_LIFT, pa)
         out.line(bp[SEGMENTS], pa, color, alpha, dp * TAPER_TIP * size)
         val needleAlpha = alpha * NEEDLE_ALPHA
-        for (n in 0 until NEEDLE_SPOTS) {
-            val f = (n + 1f) / (NEEDLE_SPOTS + 1f) * NEEDLE_SPAN + (1f - NEEDLE_SPAN)
+        val spots = if (back) BACK_NEEDLE_SPOTS else NEEDLE_SPOTS
+        for (n in 0 until spots) {
+            val f = (n + 1f) / (spots + 1f) * NEEDLE_SPAN + (1f - NEEDLE_SPAN)
             val t0 = BoughTable.heightAt(idx, f)
             project(rTip * f, a, t0, pa)
             val dr = NEEDLE_RADIUS * size * (1f - NEEDLE_TAPER * f)
             val dt = NEEDLE_DROP * size
             for (side in 0 until 2) {
-                val spread = if (side == 0) needleSpread else -needleSpread
+                val spread = if (side == 0) 0.0 else if (n % 2 == 0) needleSpread else -needleSpread
                 val long = if (side == 0) 1f else NEEDLE_SHORT
                 project(rTip * f + dr * long, a + spread, t0 + dt * (NEEDLE_SHORT + 1f - long), pb)
                 out.line(pa, pb, color, needleAlpha, dp * NEEDLE_STROKE_DP)
@@ -243,7 +243,7 @@ internal abstract class TreeSpace {
         out: DisplayList,
     ) {
         val color = desaturate(TreeProfile.SNOW_COLOR, look.sat)
-        val alpha = (SNOW_BOUGH_ALPHA * depth * fade * look.gate).coerceIn(0f, 1f)
+        val alpha = (SNOW_BOUGH_ALPHA * lineGain * depth * fade * look.gate).coerceIn(0f, 1f)
         val size = BOUGH_SIZE_MIN + (1f - BOUGH_SIZE_MIN) * BoughTable.tipT[idx / BoughTable.PER_WHORL]
         for (s in 0..SEGMENTS) {
             val f = s.toFloat() / SEGMENTS
@@ -252,7 +252,6 @@ internal abstract class TreeSpace {
         for (s in 0 until SEGMENTS) {
             val width = dp * (SNOW_WIDTH_MIN + SNOW_WIDTH_GAIN * depth) * size * (1f - SNOW_TAPER * s / SEGMENTS)
             out.line(bp[s], bp[s + 1], color, alpha, width)
-            if (s > 0) out.sprite(bp[s], width * SNOW_FLUFF, color, alpha * SNOW_FLUFF_ALPHA, crisp = false)
         }
         val tip = dp * (SNOW_TIP_MIN + SNOW_TIP_GAIN * depth) * size
         out.sprite(bp[SEGMENTS], tip, color, alpha * SNOW_TIP_ALPHA, crisp = false)
@@ -275,27 +274,27 @@ internal abstract class TreeSpace {
     }
 
     companion object {
-        /** Height of the anchor above the leader's base, in tree height units (negative is above the tip). */
-        const val ANCHOR_T = -0.02f
+        /** Height of the anchor in tree height units: on the leader tip. */
+        const val ANCHOR_T = 0f
         const val BACK_SCALE = 0.8
         const val BACK_ALPHA = 0.6f
         const val BODY_ALPHA = 0.4f
         const val BOUGH_ALPHA = 0.55f
         private const val HALF = 0.5f
-        private const val HANG = 0.012f
         private const val BOUGH_POINTS = 4
         private const val SEGMENTS = BOUGH_POINTS - 1
         private const val BODY_SPRITES = 14
         private const val BODY_RADIUS = 0.7f
-        private const val LEADER_BASE_T = 0.07f
-        private const val LEADER_ALPHA = 0.5f
-        private const val LEADER_STROKE_DP = 1.6f
+        private const val LEADER_BASE_T = 0.1f
+        private const val LEADER_ALPHA = 0.75f
+        private const val LEADER_STROKE_DP = 3f
         private const val BOUGH_SIZE_MIN = 0.55f
         private const val TAPER_BASE = 4.2f
         private const val TAPER_TIP = 1.5f
         private const val TIP_REACH = 1.04f
         private const val TIP_LIFT = 0.014f
-        private const val NEEDLE_SPOTS = 10
+        private const val NEEDLE_SPOTS = 6
+        private const val BACK_NEEDLE_SPOTS = 3
         private const val NEEDLE_SPAN = 0.85f
         private const val NEEDLE_ALPHA = 0.85f
         private const val NEEDLE_RADIUS = 0.11f
@@ -305,12 +304,10 @@ internal abstract class TreeSpace {
         private const val NEEDLE_STROKE_DP = 1.2f
         private const val SNOW_MIN = 0.03f
         private const val SNOW_LIFT = 0.016f
-        private const val SNOW_BOUGH_ALPHA = 0.95f
+        private const val SNOW_BOUGH_ALPHA = 0.8f
         private const val SNOW_WIDTH_MIN = 1.5f
-        private const val SNOW_WIDTH_GAIN = 7f
+        private const val SNOW_WIDTH_GAIN = 3.5f
         private const val SNOW_TAPER = 0.4f
-        private const val SNOW_FLUFF = 1.1f
-        private const val SNOW_FLUFF_ALPHA = 0.7f
         private const val SNOW_TIP_MIN = 2f
         private const val SNOW_TIP_GAIN = 4f
         private const val SNOW_TIP_ALPHA = 0.6f

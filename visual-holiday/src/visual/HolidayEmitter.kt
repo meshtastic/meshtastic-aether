@@ -55,7 +55,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         // 2. The evergreen with its settled snow, and neighbor tinsel links.
         space.emitTree(look, instance.snow, out)
         emitLinks(scene, space, dim, out)
-        out.endGroup(ScenePasses.EDGES)
+        out.endGroup(ScenePasses.EDGES, lowResSoft = true)
 
         // 3. Our own node, the anchor, as the top light.
         emitAnchor(scene, light, space, dim, out)
@@ -102,11 +102,10 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         val breath = look.breath
         space.placeAnchor(anchorPlace)
         val color = desaturate(colors.anchor(scene, light), sat)
-        val ringAlpha = ((ANCHOR_RING_REST + ANCHOR_RING_BREATH * breath) * dim).coerceIn(0f, 1f)
         val haloAlpha = ((ANCHOR_HALO_REST + ANCHOR_HALO_BREATH * breath) * dim).coerceIn(0f, 1f)
         val coreAlpha = ((ANCHOR_CORE_REST + ANCHOR_CORE_BREATH * breath) * dim).coerceIn(0f, 1f)
-        val ringRadius = space.unit * ANCHOR_RING_RADIUS * (RING_BREATH_REST + RING_BREATH_SPAN * breath)
-        out.ring(anchorPlace, ringRadius, space.dp * ANCHOR_RING_STROKE_DP, color, ringAlpha, dashes = 0)
+        space.project(0f, 0.0, ANCHOR_TAPER_T, placeB)
+        out.line(anchorPlace, placeB, color, coreAlpha, space.dp * ANCHOR_BEAM_DP)
         out.sprite(anchorPlace, space.unit * ANCHOR_HALO_RADIUS, color, haloAlpha, crisp = false)
         val core = maxOf(space.minBulb * 2f, space.unit * ANCHOR_CORE_RADIUS)
         out.sprite(anchorPlace, core, color, coreAlpha, crisp = true)
@@ -191,7 +190,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         val shrink = ornamentScale(orbCount, space.area, r0)
         val threshold = halos.threshold(orbGlow, orbCount)
         var haloCount = 0
-        for (i in 0 until orbCount) {
+        for (i in orbCount - 1 downTo 0) {
             val g = orbGlow[i]
             if (g < threshold || haloCount >= HaloGate.BUDGET) continue
             haloCount++
@@ -261,18 +260,14 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         const val ANCHORLESS = 0L
         const val LINK_STROKE_DP = 0.75f
         const val LINK_ALPHA = 0.22f
-        const val ANCHOR_RING_REST = 0.36f
-        const val ANCHOR_RING_BREATH = 0.26f
         const val ANCHOR_HALO_REST = 0.5f
         const val ANCHOR_HALO_BREATH = 0.2f
         const val ANCHOR_CORE_REST = 0.85f
         const val ANCHOR_CORE_BREATH = 0.15f
-        const val ANCHOR_RING_RADIUS = 0.026f
-        const val ANCHOR_RING_STROKE_DP = 1.1f
+        const val ANCHOR_TAPER_T = 0.05f
+        const val ANCHOR_BEAM_DP = 2f
         const val ANCHOR_HALO_RADIUS = 0.065f
         const val ANCHOR_CORE_RADIUS = 0.009f
-        const val RING_BREATH_REST = 0.9f
-        const val RING_BREATH_SPAN = 0.2f
         const val BACK_ALPHA = 0.55f
         const val BACK_SCALE = 0.8f
         const val HALO_MAX_MULT = 2.2f
