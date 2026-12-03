@@ -265,24 +265,27 @@ internal class SceneRenderer {
         if (from >= to) return
         val r = list.rings
         if (canDrawFans) {
+            // Solid rings batch into one mesh per run; a dashed ring flushes the run first, so list order holds.
+            fun flushRings() {
+                mesh.finish()
+                drawMesh(mesh, fanPaint)
+                mesh.begin()
+            }
             mesh.begin()
             for (k in from until to) {
                 val i = k * RING
-                if (r[i + SpatialFrame.RING_DASHES] > 0f) continue
-                mesh.addRing(
-                    r[i],
-                    r[i + 1],
-                    r[i + SpatialFrame.RING_RADIUS],
-                    r[i + SpatialFrame.RING_WIDTH],
-                    packedArgb(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA]),
-                )
-            }
-            mesh.finish()
-            drawMesh(mesh, fanPaint)
-            for (k in from until to) {
-                val i = k * RING
                 val dashes = r[i + SpatialFrame.RING_DASHES]
-                if (dashes <= 0f) continue
+                if (dashes <= 0f) {
+                    mesh.addRing(
+                        r[i],
+                        r[i + 1],
+                        r[i + SpatialFrame.RING_RADIUS],
+                        r[i + SpatialFrame.RING_WIDTH],
+                        packedArgb(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA]),
+                    )
+                    continue
+                }
+                flushRings()
                 drawDashedRing(
                     rgba(r, i + SpatialFrame.RING_RED, r[i + SpatialFrame.RING_ALPHA]),
                     Offset(r[i], r[i + 1]),
@@ -291,6 +294,7 @@ internal class SceneRenderer {
                     dashes.toInt(),
                 )
             }
+            flushRings()
             return
         }
         for (k in from until to) {
