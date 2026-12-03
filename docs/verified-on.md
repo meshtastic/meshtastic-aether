@@ -45,6 +45,7 @@ What has run on real hardware. "Not run" means nobody has tried it on a device, 
 | Kiosk mode and the audio output watchdog | - | Covered by tests; not run on a device or left running as an install |
 | Reduced motion from the system setting | - | Covered by tests; not run with the setting on a device |
 | Debug Panel pins and `--tune` | - | Covered by tests and offline renders; not judged by ear on a device |
+| Linux AppImage | - | Built locally from a 0.2.1 jar on Ubuntu 26.04 (x86_64): it starts the window and the demo session under Xvfb (software rendering, no GL), runs `--headless --demo --stream`, and the snapshot one carries its own name. `zsync` rebuilt one snapshot AppImage from an older one over local HTTP, matching its SHA-1. Not run on a desktop with a GPU, on another distribution or from CI, and AppImageUpdate not run against a GitHub release |
 | apt repository | - | The snapshot repository's signature and package list check out with apt (`aether-snapshot` 0.1.0+179); not installed or upgraded on a desktop. 0.1.0 shipped before it; 0.2.0 is the first release with the signed apt repository |
 
 The live runs were watched through the log and frame statistics; nobody sat through them to judge the sound or the visuals. The real mesh sent no pressure or wind reports (6 nodes with temperature, 20 with battery), so those paths are proven only by tests and the demo. Android did not resolve a node's `.local` name in testing, so on Android connect by IP address.

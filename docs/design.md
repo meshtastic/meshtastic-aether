@@ -226,7 +226,7 @@ Built:
 - Mesh, composer, synth and audio sink, with the visual and UI reading the engine, on jvm, android, iOS (source and simulator build) and wasmJs.
 - SDK, simulated, replay and demo sources; a connect screen with TCP, Bluetooth, USB serial, WebSocket, MQTT and a saved link with auto-connect.
 - Clouds-topology reverb, polyBLEP, FM, modal, Karplus-Strong and pitch-shifter voices in pure Kotlin.
-- An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, dmg, msi), a signed apt repository beside the deb on each release and snapshot, and a web build deployed from every release and snapshot.
+- An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, AppImage, dmg, msi), a signed apt repository beside the deb on each release and snapshot, and a web build deployed from every release and snapshot.
 - A file log on desktop, a HUD with key controls, and the `tools` render, analyze, video and MIDI export commands.
 - MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window, over the running scene, which is drawn once beneath the whole stack; the panes' background takes the Appearance opacity and their text stays opaque.
 - Genres and visuals as modules: Ambient, Dub, Trance, Melodic House and Lo-Fi in every build, and Ambient, Constellation, Contour and Strands as visuals in every build, picked from a list that starts on Match genre, with each node handed over within about four seconds.

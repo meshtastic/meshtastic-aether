@@ -1,7 +1,8 @@
 name: Build artifacts
 
 # The release and snapshot builds share these jobs: the Android APK and AAB (signed when the keystore secrets exist),
-# the desktop installers (a deb on Linux, a dmg on macOS, an msi on Windows) with the executable jar the desktop updater
+# the desktop installers (a deb and an AppImage on Linux, a dmg on macOS, an msi on Windows) with the executable jar the
+# desktop updater
 # swaps in on Linux and macOS, and the zipped web build, each uploaded as a workflow artifact. The build writes the
 # label, build code and update channel into BuildInfo from the AETHER_BUILD_* variables (plugins/build-info); the
 # Android job also stamps its manifest version and its channel's application id and label (scripts/stamp-build.sh), and
