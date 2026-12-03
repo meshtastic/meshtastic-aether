@@ -9,6 +9,7 @@ import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.adaptive.layout.PaneScaffoldDirective
 import androidx.compose.material3.adaptive.layout.calculatePaneScaffoldDirective
+import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
 import androidx.compose.material3.adaptive.navigation3.ListDetailSceneStrategy
 import androidx.compose.material3.adaptive.navigation3.rememberListDetailSceneStrategy
 import androidx.compose.runtime.Composable
@@ -85,7 +86,13 @@ internal fun AppNavDisplay(
     NavDisplay(
         backStack = backStack,
         onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        sceneStrategies = listOf(rememberListDetailSceneStrategy(directive = directive)),
+        // Back from a topic beside its list returns to the list; the default pops the list with it, leaving Settings.
+        sceneStrategies = listOf(
+            rememberListDetailSceneStrategy(
+                backNavigationBehavior = BackNavigationBehavior.PopLatest,
+                directive = directive,
+            ),
+        ),
         entryProvider = entryProvider(builder = entries),
     )
 }

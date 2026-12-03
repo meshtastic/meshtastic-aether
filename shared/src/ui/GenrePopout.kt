@@ -58,6 +58,9 @@ private val LIST_WIDTH = 300.dp
 private val ROW_MIN_HEIGHT = 56.dp
 private val CHECK_SIZE = 24.dp
 
+/** A list closes after this long untouched: longer than a slider's, to read every description from across a room. */
+internal const val PICKER_IDLE_MILLIS = 10_000L
+
 /** The genres in the order the list shows them: the finished ones, then the experimental ones under their heading. */
 internal fun genreListOrder(genres: List<MusicGenre>): Pair<List<MusicGenre>, List<MusicGenre>> =
     genres.partition { !it.experimental }
@@ -88,14 +91,14 @@ internal fun GenreButton(controls: Controls, tooltips: Boolean, modifier: Modifi
 
 /**
  * A list over its HUD button, shared by the genre and visual lists: closes on an outside tap, Esc or Back, or after
- * [POPOUT_IDLE_MILLIS] untouched, and [content] closes it on a pick. Focus starts on the row chosen, so a remote's Up
+ * [PICKER_IDLE_MILLIS] untouched, and [content] closes it on a pick. Focus starts on the row chosen, so a remote's Up
  * and Down move through the list and Select picks.
  */
 @Composable
 internal fun PickerPopout(onClose: () -> Unit, content: @Composable () -> Unit) {
     var touchedAt by remember { mutableLongStateOf(nowMillis()) }
     LaunchedEffect(touchedAt) {
-        delay(POPOUT_IDLE_MILLIS)
+        delay(PICKER_IDLE_MILLIS)
         onClose()
     }
     val gap = with(LocalDensity.current) { POPOUT_GAP.roundToPx() }
@@ -147,6 +150,8 @@ internal fun PickerButton(
     list: @Composable (close: () -> Unit) -> Unit,
 ) {
     var closedAt by remember { mutableLongStateOf(0L) }
+    val button = remember { FocusRequester() }
+    val returnFocus = rememberFocusReturn(button)
     DisposableEffect(open) {
         if (open) controls.popouts++
         onDispose { if (open) controls.popouts-- }
@@ -156,16 +161,18 @@ internal fun PickerButton(
         HudTooltip(label, tooltips && !open) {
             IconButton(
                 onClick = { if (nowMillis() - closedAt > REOPEN_GUARD_MILLIS) setOpen(!open) },
-                modifier = modifier.size(MinTouch).semantics {
+                modifier = modifier.focusRequester(button).size(MinTouch).semantics {
                     contentDescription = label
                     stateDescription = state
                 },
             ) { HudIcon(icon) }
         }
         if (open) {
-            val close = {
+            val close: () -> Unit = {
                 setOpen(false)
                 closedAt = nowMillis()
+                // Focus comes back to this button rather than falling to the scene, where Select hides the HUD.
+                returnFocus()
             }
             PickerPopout(close) { list(close) }
         }

@@ -157,8 +157,8 @@ fun App(launch: LaunchOptions = LaunchOptions(), host: HostWindow = HostWindow()
     AppRoot(settings, platform, launch, host)
 }
 
-/** How [platform] drives Settings: tooltips where there is a keyboard. */
-private fun paneInput(platform: Platform) = PaneInput(tooltips = platform.hasKeyboard)
+/** How [platform] drives Settings: tooltips where a keyboard or a remote moves focus onto icons. */
+private fun paneInput(platform: Platform) = PaneInput(tooltips = platform.hasKeyboard || platform.isTelevision)
 
 /** The safe drawing area a settings pane keeps inside. */
 private val SafeArea: Modifier @Composable get() = Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
@@ -204,7 +204,7 @@ internal fun AppRoot(
         val input = paneInput(platform)
         val safeArea = SafeArea
 
-        AppFrame(sessions.running, backStack, host.screenReaderActive) {
+        AppFrame(sessions.running, backStack, host.screenReaderActive, platform.isTelevision) {
             AppNavDisplay(backStack, directive) {
                 entry<Screen.TapToStart> {
                     TapToStart {

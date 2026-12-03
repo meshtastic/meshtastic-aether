@@ -24,11 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -45,6 +48,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +65,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /** The stops between the ends of a popout slider: 5% steps. */
@@ -71,6 +76,23 @@ internal const val POPOUT_IDLE_MILLIS = 4_000L
 
 /** A press on the button within this long of an outside tap closing the popout only closes it. */
 internal const val REOPEN_GUARD_MILLIS = 300L
+
+/**
+ * Puts focus back on [button] once the popout over it closes. It asks only after the window has window focus again and
+ * a frame has passed: regaining window focus from the popout's window moves focus to the window's first control.
+ */
+@Composable
+internal fun rememberFocusReturn(button: FocusRequester): () -> Unit {
+    var asked by remember { mutableIntStateOf(0) }
+    val window = LocalWindowInfo.current
+    LaunchedEffect(asked) {
+        if (asked == 0) return@LaunchedEffect
+        snapshotFlow { window.isWindowFocused }.first { it }
+        withFrameNanos {}
+        button.requestFocus()
+    }
+    return { asked++ }
+}
 
 /** The M3 Expressive medium slider's track. */
 private val TRACK_WIDTH = 40.dp
@@ -115,6 +137,8 @@ internal class PopoutSlider(
 internal fun PopoutButton(slider: PopoutSlider, controls: Controls, tooltips: Boolean, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     var closedAt by remember { mutableLongStateOf(0L) }
+    val button = remember { FocusRequester() }
+    val returnFocus = rememberFocusReturn(button)
     // The value this effect ran with: reading the state in onDispose would see the next value instead.
     val counted = open
     DisposableEffect(counted) {
@@ -125,7 +149,7 @@ internal fun PopoutButton(slider: PopoutSlider, controls: Controls, tooltips: Bo
         HudTooltip(slider.label, tooltips && !open) {
             IconButton(
                 onClick = { if (nowMillis() - closedAt > REOPEN_GUARD_MILLIS) open = !open },
-                modifier = modifier.size(MinTouch).semantics {
+                modifier = modifier.focusRequester(button).size(MinTouch).semantics {
                     contentDescription = slider.label
                     stateDescription = slider.stateText
                 },
@@ -135,6 +159,8 @@ internal fun PopoutButton(slider: PopoutSlider, controls: Controls, tooltips: Bo
             SliderPopout(slider) {
                 open = false
                 closedAt = nowMillis()
+                // Focus comes back to this button rather than falling to the scene, where Select hides the HUD.
+                returnFocus()
             }
         }
     }
@@ -162,7 +188,10 @@ private fun SliderPopout(slider: PopoutSlider, onClose: () -> Unit) {
         AnimatedVisibility(visibleState = shown, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec())) {
             Surface(
                 Modifier
-                    .onPreviewKeyEvent { closesPopout(it, onClose) }
+                    .onPreviewKeyEvent {
+                        touchedAt = nowMillis()
+                        closesPopout(it, onClose)
+                    }
                     .pointerInput(Unit) {
                         awaitPointerEventScope {
                             while (true) {

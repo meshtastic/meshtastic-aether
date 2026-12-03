@@ -24,12 +24,18 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
@@ -163,6 +169,14 @@ internal fun SettingsList(
 ) {
     SettingsScaffold("Settings", chrome, modifier) {
         val topics = content.topics
+        val rows = remember(topics) { topics.associateWith { FocusRequester() } }
+        var lastShown by remember { mutableStateOf<SettingsTopic?>(null) }
+        val television = LocalTelevision.current
+        // A remote starts on a topic rather than the bar's Back, and returns to the topic it left.
+        LaunchedEffect(selected) {
+            if (selected != null) lastShown = selected
+            if (television) rows[selected ?: lastShown ?: topics.firstOrNull()]?.requestFocus()
+        }
         Column(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -172,7 +186,7 @@ internal fun SettingsList(
                 SegmentedListItem(
                     onClick = { onTopic(topic) },
                     shapes = ListItemDefaults.segmentedShapes(index, topics.size),
-                    modifier = Modifier.semantics {
+                    modifier = Modifier.focusRequester(rows.getValue(topic)).semantics {
                         role = Role.Button
                         this.selected = shown
                     },

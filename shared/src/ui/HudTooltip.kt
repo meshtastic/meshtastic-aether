@@ -32,7 +32,8 @@ internal fun HudTooltip(label: String, enabled: Boolean, content: @Composable ()
         content()
         return
     }
-    val state = rememberTooltipState()
+    // A remote's focus rests on an icon while the viewer reads, so on a TV the label stays until focus moves on.
+    val state = rememberTooltipState(isPersistent = LocalTelevision.current)
     val scope = rememberCoroutineScope()
     val visibility = LocalFocusVisibility.current
     val showing = remember(state, scope) { TooltipShowing(state, scope) }

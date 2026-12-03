@@ -1,0 +1,77 @@
+package org.meshtastic.aether.ui
+
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
+import androidx.compose.ui.test.v2.runComposeUiTest
+import androidx.compose.ui.unit.dp
+import kotlin.test.Test
+
+@OptIn(ExperimentalTestApi::class)
+class RemoteEditUiTest {
+    // A field that takes typing on focus opens the TV keypad as the D-pad passes over it, and the keypad keeps the D-pad.
+    @Test
+    fun `on a television a field takes typing only after Select and until focus leaves`() = runComposeUiTest {
+        fieldBesideAnother(television = true)
+        val field = onNodeWithTag(FIELD)
+        field.requestFocus()
+        field.assert(editable(false))
+        field.performKeyInput { pressKey(Key.DirectionCenter) }
+        field.assert(editable(true))
+        onNodeWithTag(OTHER).requestFocus()
+        field.assert(editable(false))
+    }
+
+    @Test
+    fun `elsewhere a focused field takes typing at once`() = runComposeUiTest {
+        fieldBesideAnother(television = false)
+        val field = onNodeWithTag(FIELD)
+        field.requestFocus()
+        field.assert(editable(true))
+    }
+
+    private fun ComposeUiTest.fieldBesideAnother(television: Boolean) {
+        setContent {
+            CompositionLocalProvider(LocalTelevision provides television) {
+                Column {
+                    val edit = rememberRemoteEdit()
+                    var text by remember { mutableStateOf("") }
+                    OutlinedTextField(
+                        text,
+                        { text = it },
+                        Modifier.testTag(FIELD).then(edit.modifier),
+                        readOnly = edit.readOnly,
+                    )
+                    Box(Modifier.size(10.dp).testTag(OTHER).focusable())
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    private fun editable(value: Boolean) = SemanticsMatcher.expectValue(SemanticsProperties.IsEditable, value)
+
+    private companion object {
+        const val FIELD = "field"
+        const val OTHER = "other"
+    }
+}
