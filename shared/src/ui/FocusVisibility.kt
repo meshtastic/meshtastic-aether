@@ -44,7 +44,7 @@ private fun Modifier.tracksFocusVisibility(visibility: FocusVisibility): Modifie
         }
     }
 
-/** A box that keeps a [FocusVisibility] for the [HudTooltip]s inside it; a television's focus is always the remote's. */
+/** A box that keeps a [FocusVisibility] for the [HudTooltip]s inside it; a TV's focus is always the remote's. */
 @Composable
 internal fun FocusVisibilityBox(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val television = LocalTelevision.current

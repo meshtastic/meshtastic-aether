@@ -155,6 +155,57 @@ class ControlsTest {
         assertTrue(confirm.press(1_500))
     }
 
+    // Regression: on a TV one stray Back with the HUD closed ended the music; the second Back within 3 s leaves.
+    @Test
+    fun `on a television the first back only arms with the back hint and a second within three seconds leaves`() {
+        val c = Controls()
+        assertFalse(c.systemBack(confirmLeave = true, now = 10_000))
+        assertTrue(c.disconnect.armed)
+        assertTrue(c.disconnect.byBack)
+        assertTrue(c.overlayOpen)
+        assertTrue(c.systemBack(confirmLeave = true, now = 12_999))
+    }
+
+    @Test
+    fun `on a television a second back at three seconds or later only arms again`() {
+        val c = Controls()
+        c.systemBack(confirmLeave = true, now = 0)
+        assertFalse(c.systemBack(confirmLeave = true, now = 3_000))
+        assertTrue(c.disconnect.byBack)
+        assertTrue(c.systemBack(confirmLeave = true, now = 4_000))
+    }
+
+    @Test
+    fun `on a television back closes an open hud before it arms`() {
+        val c = Controls()
+        c.overlayOpen = true
+        assertFalse(c.systemBack(confirmLeave = true, now = 0))
+        assertFalse(c.overlayOpen)
+        assertFalse(c.disconnect.armed)
+    }
+
+    // Regression: a Disconnect armed by its button let the Back that dismissed the HUD and the next one end the session.
+    @Test
+    fun `a disconnect armed by its button is not confirmed by back`() {
+        val c = Controls()
+        c.apply(KeyAction.Disconnect, false, false, now = 0)
+        assertFalse(c.systemBack(confirmLeave = true, now = 500))
+        assertFalse(c.overlayOpen)
+        assertFalse(c.systemBack(confirmLeave = true, now = 1_000))
+        assertTrue(c.disconnect.byBack)
+        assertTrue(c.systemBack(confirmLeave = true, now = 1_500))
+    }
+
+    @Test
+    fun `without the confirmation back closes the hud then leaves at once`() {
+        val c = Controls()
+        c.overlayOpen = true
+        assertFalse(c.systemBack(confirmLeave = false, now = 0))
+        assertFalse(c.overlayOpen)
+        assertTrue(c.systemBack(confirmLeave = false, now = 1))
+        assertFalse(c.disconnect.armed)
+    }
+
     // Regression: a clock step backwards must not read as a confirmation.
     @Test
     fun `a press earlier than the armed one does not confirm`() {

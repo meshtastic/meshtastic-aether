@@ -64,16 +64,20 @@ internal class DisconnectConfirm {
     /** True from the first press until it is confirmed or expires; drives the hint. */
     val armed: Boolean get() = armedAt != NOT_ARMED
 
+    /** Whether the system Back made the latest arming press, so the hint names Back and a second Back confirms. */
+    var byBack by mutableStateOf(false)
+
     /**
      * A press at [nowMillis]: true when it confirms an armed press, false when it only arms (or re-arms after expiry).
      */
     fun press(nowMillis: Long): Boolean {
         val first = armedAt
         if (first != NOT_ARMED && nowMillis - first in 0 until DISCONNECT_CONFIRM_MILLIS) {
-            armedAt = NOT_ARMED
+            clear()
             return true
         }
         armedAt = nowMillis
+        byBack = false
         return false
     }
 
@@ -245,6 +249,31 @@ internal class Controls(
         if (!overlayOpen) return false
         overlayOpen = false
         return true
+    }
+
+    /**
+     * The system Back on the scene, true when it should leave the session. Where [confirmLeave] (a TV, where one stray
+     * press would end the music) a Back with the HUD closed arms the Disconnect confirmation and opens the HUD on its
+     * hint, and a second Back within [DISCONNECT_CONFIRM_MILLIS] leaves; elsewhere it closes the HUD, then leaves.
+     */
+    fun systemBack(confirmLeave: Boolean, now: Long = nowMillis()): Boolean {
+        val armedByBack = confirmLeave && disconnect.armed && disconnect.byBack
+        return when {
+            !armedByBack && overlayOpen -> {
+                overlayOpen = false
+                false
+            }
+            confirmLeave -> backPress(armedByBack, now)
+            else -> true
+        }
+    }
+
+    /** A Back that confirms an armed Back or arms afresh: a press of the Disconnect button is not half of it. */
+    private fun backPress(armedByBack: Boolean, now: Long): Boolean {
+        if (!armedByBack) disconnect.clear()
+        if (disconnectPress(now).effect == Effect.Disconnect) return true
+        disconnect.byBack = true
+        return false
     }
 
     private fun step(delta: Float): Result {

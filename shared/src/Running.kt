@@ -102,7 +102,7 @@ internal fun Running(
         performAction(action, controls, host, sessions, disconnect)
     }
     HostCommands(host.commands, controls.muted, perform)
-    SessionBack(platform.hasSystemBack, controls, onStop)
+    SessionBack(platform.hasSystemBack, platform.isTelevision, controls, onStop)
     MasterVolume(sessions, controls)
     val focus = remember { FocusRequester() }
     // The HUD takes focus when a key opens it; when it closes the scene takes it back, so the next key (Select on a
@@ -215,17 +215,18 @@ private fun applyAction(action: KeyAction, controls: Controls, host: HostWindow,
 }
 
 /**
- * Back closes the HUD, then returns to the connect screen; in a kiosk ([onStop] null) it only closes the HUD and
- * never leaves the scene. Only where the system has a Back control: on desktop the handler can be driven by Escape,
- * which already means close the HUD or leave full screen.
+ * Back closes the HUD, then returns to the connect screen, on a [television] only after a second Back confirms
+ * ([Controls.systemBack]); in a kiosk ([onStop] null) it only closes the HUD and never leaves the scene. Only where the
+ * system has a Back control: on desktop the handler can be driven by Escape, which already means close the HUD or
+ * leave full screen.
  */
 @Composable
-private fun SessionBack(enabled: Boolean, controls: Controls, onStop: (() -> Unit)?) {
+private fun SessionBack(enabled: Boolean, television: Boolean, controls: Controls, onStop: (() -> Unit)?) {
     val backState = rememberNavigationEventState(NavigationEventInfo.None)
     NavigationBackHandler(
         backState,
         isBackEnabled = enabled,
-        onBackCompleted = { if (controls.overlayOpen) controls.overlayOpen = false else onStop?.invoke() },
+        onBackCompleted = { if (controls.systemBack(confirmLeave = television && onStop != null)) onStop?.invoke() },
     )
 }
 
