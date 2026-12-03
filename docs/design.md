@@ -185,7 +185,7 @@ A standalone repository with these modules:
 
 - `engine`: a KMP library without Compose for all targets: sources, mood, the music contracts and shared theory, the synth primitives, the audio and MIDI sinks and the log.
 - `genre-ambient`, `genre-dub`, `genre-trance`, `genre-house`, `genre-lofi`, `genre-holiday`: one composer and synth pair each, on `engine`. Every build lists all six.
-- `visual-api`: the contract a visual draws through, on `engine`, with no Compose. `visual-ambient` is the default visual; `visual-constellation` is the second visual, fixed stars on a night sky; `visual-contour` is the third, contour lines of the mesh's terrain; `visual-strands` is the fourth, a swaying strand for each node hung around the compass; `visual-holiday` is the fifth, a tree whose ornaments are the nodes; `visual-template` is the starting point that `scripts/new-visual.sh` copies, never registered.
+- `visual-api`: the contract a visual draws through, on `engine`, with no Compose. `visual-ambient` is the default visual; `visual-constellation` is the second visual, fixed stars on a night sky; `visual-contour` is the third, contour lines of the mesh's terrain; `visual-strands` is the fourth, a swaying strand for each node hung around the compass; `visual-holiday` is the fifth, a snowy spruce whose ornaments are the nodes; `visual-template` is the starting point that `scripts/new-visual.sh` copies, never registered.
 - `shared`: a KMP library with Compose for all targets that exports `engine`, the genres and the visuals and registers them: the scene hosts, UI, the app shell, the link pickers and updates.
 - `desktopApp`, `androidApp`, `iosApp`, `webApp`: thin entry points.
 - `tools`: offline render and analyze commands.
