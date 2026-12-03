@@ -4,7 +4,7 @@
 
 settings:
   kotlin:
-    version: 2.4.21
+    version: 2.5.0
     # A deprecation or a redundant call fails the build where it lands, not months later in a pile.
     allWarningsAsErrors: true
   compose:
