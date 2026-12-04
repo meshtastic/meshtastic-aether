@@ -5,6 +5,7 @@ modules:
   - engine
   - genre-ambient
   - genre-dub
+  - genre-fireplace
   - genre-holiday
   - genre-house
   - genre-lofi
@@ -18,6 +19,7 @@ modules:
   - visual-api
   - visual-constellation
   - visual-contour
+  - visual-fireplace
   - visual-holiday
   - visual-strands
   - visual-template

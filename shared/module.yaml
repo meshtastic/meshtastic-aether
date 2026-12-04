@@ -22,9 +22,11 @@ dependencies:
   - //genre-house: exported
   - //genre-lofi: exported
   - //genre-holiday: exported
+  - //genre-fireplace: exported
   - //visual-api: exported
   - //visual-ambient: exported
   - //visual-holiday: exported
+  - //visual-fireplace: exported
   - //visual-strands: exported
   - //visual-contour: exported
   - //visual-constellation: exported
