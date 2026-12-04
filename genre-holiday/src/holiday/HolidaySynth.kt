@@ -76,13 +76,23 @@ class HolidaySynth(
         if (pick < 0 || !voices[pick].begin(note)) dropNote()
     }
 
+    // Node notes give way before the band, and the piano and kit before the bass and comp under them.
+    private fun victimTier(v: HolidayVoice): Int {
+        val part = when {
+            v.fromNode -> NODE_TIER
+            v.isBed -> BED_TIER
+            else -> LEAD_TIER
+        }
+        return part + (if (v.isReleasing) 0 else 1)
+    }
+
     private fun pickVictim(): Int {
         var best = -1
         var bestTier = Int.MAX_VALUE
         for (i in voices.indices) {
             val v = voices[i]
             if (v.isFading || v.isAttacking) continue
-            val tier = (if (v.isBed) 2 else 0) + (if (v.isReleasing) 0 else 1)
+            val tier = victimTier(v)
             val sameTierBetter = tier == bestTier && (
                 if (v.isReleasing) v.age > voices[best].age else v.loudness < voices[best].loudness
                 )
@@ -183,6 +193,9 @@ class HolidaySynth(
         private const val INPUT_GAIN = 0.62f
         private const val WET_GAIN = 0.65f
         private const val MASTER_GAIN = 1.58f
+        private const val NODE_TIER = 0
+        private const val LEAD_TIER = 2
+        private const val BED_TIER = 4
         private const val CONSOLE_WARMTH = 0.4f
         private const val MIN_RT60 = 1.6
         private const val MAX_RT60 = 3.2

@@ -67,6 +67,58 @@ class HolidaySynthTest {
     }
 
     @Test
+    fun `a flood of node notes takes node voices and leaves the piano sounding`() {
+        val pianoHz = 196.0
+        // One node note more than the voices left beside the piano forces a steal; the voices left need none.
+        val flooded = pianoLevelAfterNodes(pianoHz, HolidaySynth.VOICE_COUNT)
+        val roomy = pianoLevelAfterNodes(pianoHz, HolidaySynth.VOICE_COUNT - 1)
+        assertTrue(flooded > roomy * 0.7, "the piano was cut by a node note: $flooded against $roomy")
+    }
+
+    /**
+     * The level at [pianoHz] after a piano note's ringing tail meets [nodeNotes] short node bells, each younger than the
+     * piano and still ringing too, as a busy broker's packets land over the band.
+     */
+    private fun pianoLevelAfterNodes(pianoHz: Double, nodeNotes: Int): Double {
+        val synth = HolidaySynth(sr, ChannelLayout.Stereo)
+        val notes = ArrayList<NoteEvent>()
+        notes += NoteEvent(0L, Voice.Mallet, pianoHz, 0.7f, 0f, 0.1f, sr / 20L, 0.5f)
+        val spacing = sr / 200L
+        for (i in 0 until nodeNotes) {
+            notes += NoteEvent(
+                atFrame = sr / 16L + i * spacing,
+                voice = Voice.Bell,
+                pitchHz = 2_000.0 + i * 40.0,
+                velocity = 0.3f,
+                pan = 0.3f,
+                reverbSend = 0.1f,
+                durationFrames = sr / 200L,
+                brightness = 0.5f,
+                node = 100L + i,
+            )
+        }
+        synth.schedule(ComposerOutput(notes, emptyList()))
+        val lastNode = sr / 16 + nodeNotes * spacing.toInt()
+        val total = lastNode + sr / 10
+        val buf = FloatArray(total * 2)
+        synth.render(buf, total)
+        return goertzel(buf, lastNode, total, pianoHz)
+    }
+
+    /** Magnitude of the left channel at [hz] over frames [from] until [to]. */
+    private fun goertzel(buf: FloatArray, from: Int, to: Int, hz: Double): Double {
+        val coeff = 2 * kotlin.math.cos(2 * kotlin.math.PI * hz / sr)
+        var s1 = 0.0
+        var s2 = 0.0
+        for (i in from until to) {
+            val s = buf[2 * i] + coeff * s1 - s2
+            s2 = s1
+            s1 = s
+        }
+        return kotlin.math.sqrt(s1 * s1 + s2 * s2 - coeff * s1 * s2) / (to - from)
+    }
+
+    @Test
     fun `skip advances time and discards past notes instead of playing them late`() {
         val synth = HolidaySynth(sr, ChannelLayout.Stereo)
         val pastNote = NoteEvent(0L, Voice.Mallet, 440.0, 0.7f, 0f, 0.4f, sr / 4L, 0.6f)
