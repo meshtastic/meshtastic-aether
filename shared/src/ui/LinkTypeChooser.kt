@@ -21,8 +21,6 @@ import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -66,7 +64,7 @@ private fun labeledContentWidth(labels: List<String>): Dp {
 /**
  * A connected single-select group of toggle buttons. Each shows its icon and label when every segment has room, and
  * only its icon otherwise, named by the label for a screen reader; the pane's heading names the selected one, so there
- * is no tooltip. The selected one reports `selected`, and carries [entry] so the screen can start focus there.
+ * is no tooltip. The selected one reports `selected`, and carries [entry], so the screen can start focus there.
  */
 @Composable
 internal fun LinkTypeChooser(
@@ -74,7 +72,7 @@ internal fun LinkTypeChooser(
     selected: Transport,
     onSelect: (Transport) -> Unit,
     modifier: Modifier = Modifier,
-    entry: FocusRequester? = null,
+    entry: Modifier = Modifier,
 ) {
     val content = labeledContentWidth(kinds.map { it.label })
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -90,7 +88,7 @@ internal fun LinkTypeChooser(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
                 val checked = kind == selected
-                val focus = if (checked && entry != null) Modifier.focusRequester(entry) else Modifier
+                val focus = if (checked) entry else Modifier
                 Box(Modifier.weight(1f)) {
                     ToggleButton(
                         checked = checked,

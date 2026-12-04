@@ -113,7 +113,7 @@ internal fun StatusOverlay(
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = open
     val armed = controls.disconnect.armed
-    HudLifecycle(controls, armed)
+    HudLifecycle(controls)
     // Under reduced motion the toolbar only fades; read on each open, so a changed setting applies the next time.
     val still = ReducedMotion.enabled
     val enter = fadeIn(motion.defaultEffectsSpec()) +
@@ -153,9 +153,10 @@ internal fun StatusOverlay(
 
 /** Disarms an armed Disconnect after its window, and drops the HUD's hold on the timer when the HUD goes away. */
 @Composable
-private fun HudLifecycle(controls: Controls, armed: Boolean) {
-    LaunchedEffect(armed) {
-        if (!armed) return@LaunchedEffect
+private fun HudLifecycle(controls: Controls) {
+    // Keyed on the arming time, so a press that re-arms after the window restarts the countdown.
+    LaunchedEffect(controls.disconnect.armedAt) {
+        if (!controls.disconnect.armed) return@LaunchedEffect
         delay(DISCONNECT_CONFIRM_MILLIS)
         controls.disconnect.clear()
     }

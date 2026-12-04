@@ -59,7 +59,9 @@ internal const val DISCONNECT_CONFIRM_MILLIS = 3_000L
  * second within [DISCONNECT_CONFIRM_MILLIS] confirms. Time is passed in, so it tests without a clock.
  */
 internal class DisconnectConfirm {
-    private var armedAt by mutableLongStateOf(NOT_ARMED)
+    /** When the latest arming press came, which restarts the HUD's expiry timer; meaningless while not [armed]. */
+    var armedAt by mutableLongStateOf(NOT_ARMED)
+        private set
 
     /** True from the first press until it is confirmed or expires; drives the hint. */
     val armed: Boolean get() = armedAt != NOT_ARMED

@@ -79,19 +79,21 @@ internal const val REOPEN_GUARD_MILLIS = 300L
 
 /**
  * Puts focus back on [button] once the popout over it closes. It asks only after the window has window focus again and
- * a frame has passed: regaining window focus from the popout's window moves focus to the window's first control.
+ * a frame has passed: regaining window focus from the popout's window moves focus to the window's first control. After
+ * a pointer closes it, focus stays off the HUD, which focus would hold open.
  */
 @Composable
 internal fun rememberFocusReturn(button: FocusRequester): () -> Unit {
     var asked by remember { mutableIntStateOf(0) }
     val window = LocalWindowInfo.current
+    val visibility = LocalFocusVisibility.current
     LaunchedEffect(asked) {
         if (asked == 0) return@LaunchedEffect
         snapshotFlow { window.isWindowFocused }.first { it }
         withFrameNanos {}
         button.requestFocus()
     }
-    return { asked++ }
+    return { if (visibility?.keyboard != false) asked++ }
 }
 
 /** The M3 Expressive medium slider's track. */

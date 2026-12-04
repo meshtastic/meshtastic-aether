@@ -62,10 +62,14 @@ class ConnectScreenUiTest {
         secureWebSocket: Boolean = false,
         serial: Boolean = false,
         fontScale: Float = 1f,
+        television: Boolean = false,
     ) = setContent {
         val density = LocalDensity.current
         AmbientTheme {
-            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(density.density, fontScale),
+                LocalTelevision provides television,
+            ) {
                 Box(Modifier.size(width.dp, height.dp)) {
                     ConnectScreen(
                         chosen::add,
@@ -96,6 +100,14 @@ class ConnectScreenUiTest {
         onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).requestFocus().assertIsFocused()
         waitForIdle()
         onAllNodes(isPopup()).assertCountEquals(0)
+    }
+
+    // A remote has no pointer to start with, so a television opens on Connect, which the remembered address enables.
+    @Test
+    fun `on a television the screen opens with focus on Connect`() = runComposeUiTest {
+        show(television = true)
+        waitForIdle()
+        onNode(hasClickAction() and hasText("Connect")).assertIsFocused()
     }
 
     @Test

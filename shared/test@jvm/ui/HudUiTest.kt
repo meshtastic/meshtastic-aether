@@ -317,6 +317,24 @@ class HudUiTest {
         assertFalse(controls.disconnect.armed)
     }
 
+    // Regression: the countdown was keyed on being armed, so a press that re-armed just as the window ran out was cleared
+    // moments later by the first press's timer.
+    @Test
+    fun `a press that re-arms as the window runs out gets its own three seconds`() = runComposeUiTest {
+        val controls = Controls().also { it.overlayOpen = true }
+        hud(controls)
+        waitForIdle()
+        runOnIdle { controls.disconnect.press(0L) }
+        mainClock.advanceTimeBy(DISCONNECT_CONFIRM_MILLIS - 100)
+        runOnIdle { assertFalse(controls.disconnect.press(DISCONNECT_CONFIRM_MILLIS)) }
+        mainClock.advanceTimeBy(500)
+        waitForIdle()
+        assertTrue(controls.disconnect.armed)
+        mainClock.advanceTimeBy(DISCONNECT_CONFIRM_MILLIS)
+        waitForIdle()
+        assertFalse(controls.disconnect.armed)
+    }
+
     // Regression: the HUD must leave no pixels while idle, or a still frame burns in.
     @Test
     fun `a closed hud composes no toolbar`() = runComposeUiTest {
