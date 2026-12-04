@@ -184,7 +184,7 @@ The scene is full screen, dark and on the shared clock. `SceneModel` (in `visual
 A standalone repository with these modules:
 
 - `engine`: a KMP library without Compose for all targets: sources, mood, the music contracts and shared theory, the synth primitives, the audio and MIDI sinks and the log.
-- `genre-ambient`, `genre-dub`, `genre-trance`, `genre-house`, `genre-lofi`, `genre-holiday`, `genre-fireplace`: one composer and synth pair each, on `engine`. Every build lists all seven, Fireplace under Experimental.
+- `genre-ambient`, `genre-dub`, `genre-trance`, `genre-house`, `genre-lofi`, `genre-holiday`, `genre-fireplace`: one composer and synth pair each, on `engine`. Every build lists all seven.
 - `visual-api`: the contract a visual draws through, on `engine`, with no Compose. `visual-ambient` is the default visual; `visual-constellation` is the second visual, fixed stars on a night sky; `visual-contour` is the third, contour lines of the mesh's terrain; `visual-strands` is the fourth, a swaying strand for each node hung around the compass; `visual-holiday` is the fifth, a snowy spruce whose ornaments are the nodes; `visual-fireplace` is the sixth, a close-up fire over a bed of coals that Match genre draws for Fireplace; `visual-template` is the starting point that `scripts/new-visual.sh` copies, never registered.
 - `shared`: a KMP library with Compose for all targets that exports `engine`, the genres and the visuals and registers them: the scene hosts, UI, the app shell, the link pickers and updates.
 - `desktopApp`, `androidApp`, `iosApp`, `webApp`: thin entry points.
@@ -229,7 +229,7 @@ Built:
 - An update check on Android and desktop that follows the build's own channel (a snapshot is its own app), desktop installers (deb, AppImage, dmg, msi), a signed apt repository beside the deb on each release and snapshot, and a web build deployed from every release and snapshot.
 - A file log on desktop, a HUD with key controls, and the `tools` render, analyze, video and MIDI export commands.
 - MIDI output on desktop: `--midi` and a Settings section, timed to the audio sink, ending every note on stop or exit. Settings is a list-detail of topics on a Navigation 3 back stack, laid out by the window, over the running scene, which is drawn once beneath the whole stack; the panes' background takes the Appearance opacity and their text stays opaque.
-- Genres and visuals as modules: Ambient, Dub, Trance, Melodic House, Lo-Fi, Holiday and the experimental Fireplace in every build, and Ambient, Constellation, Contour, Strands, Holiday and Fireplace as listed visuals in every build, picked from a list that starts on Match genre, with each node handed over within about four seconds.
+- Genres and visuals as modules: Ambient, Dub, Trance, Melodic House, Lo-Fi, Holiday and Fireplace in every build, and Ambient, Constellation, Contour, Strands, Holiday and Fireplace as listed visuals in every build, picked from a list that starts on Match genre, with each node handed over within about four seconds.
 - Surround output (stereo, 5.1 or 7.1 under Settings > Speakers) on every client, and Spatial view in WebXR browsers, on Android XR headsets and in phone AR.
 - Headless play on desktop with no window (`--headless`), to MIDI, the speakers, a WAV stream or H.264 video (`--video`), and `meshtastic://aether` deep links.
 - Kiosk mode (`--kiosk`) on desktop and Android, which hides Settings and Disconnect, and an audio output watchdog that exits with status 3 when the output stalls, in a desktop kiosk or headless run.
