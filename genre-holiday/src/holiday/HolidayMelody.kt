@@ -51,7 +51,7 @@ internal class HolidayMelody(seed: Long) {
         when (plan.kind) {
             SectionKind.Head, SectionKind.HeadOut -> headBar(plan, keyPc, out)
             SectionKind.Solo -> solo.bar(plan, keyPc, activity, themeA, out)
-            SectionKind.Trades -> if (!plan.drumBreak) solo.bar(plan, keyPc, (activity + 1.0) / 2, themeA, out)
+            SectionKind.Trades -> if (!plan.drumBreak) solo.bar(plan, keyPc, activity, themeA, out)
             SectionKind.Tag -> if (plan.barInPhrase % 2 == 0) {
                 cadenceBar(plan, keyPc, out, final = plan.barInPhrase == plan.phraseBars - 2, pickupsInto = out)
             }

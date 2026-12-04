@@ -9,9 +9,9 @@ internal class DrumHit(val step: Int, val voice: Voice, val velocity: Float, val
 /**
  * The drummer, on brushes. Swing is the ride's ding, ding-a with its skips varied bar to bar, the hi-hat foot on two
  * and four and a feathered kick; under a melody the snare sweeps with taps on two and four, under a solo it comps as
- * busy as the mesh. Ballads are brush sweeps with taps. The last bar
- * of a strain gets a fill into the next, a drum break in trading fours is a solo, and sleigh bells ring only in the
- * intro and on the head's downbeats.
+ * busy as the mesh. Ballads are brush sweeps with taps. The intro keeps the foot on two and four under its sleigh
+ * bells, the last bar of a strain gets a fill into the next, a drum break in trading fours is a solo, and sleigh bells
+ * ring only in the intro and on the head's downbeats.
  */
 internal class HolidayDrums(seed: Long) {
     private val rng = Rng.stream(seed, DRUM_STREAM)
@@ -33,6 +33,8 @@ internal class HolidayDrums(seed: Long) {
 
     private fun intro(plan: BarPlan, out: MutableList<DrumHit>) {
         if (plan.barInPhrase == 0) out += DrumHit(0, Voice.Shimmer, SLEIGH_VEL, 2.0, SLEIGH_BRIGHT)
+        out += DrumHit(BEAT_2, Voice.HiHatClosed, FOOT_VEL, 1.0, FOOT_BRIGHT)
+        out += DrumHit(BEAT_4, Voice.HiHatClosed, FOOT_VEL, 1.0, FOOT_BRIGHT)
         if (plan.lastBar) {
             out += DrumHit(HALF_BAR, Voice.Snare, SWEEP_VEL, HALF_BAR.toDouble(), SNARE_BRIGHT)
         }

@@ -56,6 +56,44 @@ class HolidayLinesTest {
     }
 
     @Test
+    fun `the bass keeps time in two under a drum break so the trio never drops out`() {
+        val chord = JazzChord(2, Quality.Min7)
+        val plan = plan(SectionKind.Trades, Feel.Swing, chord, JazzChord(7, Quality.Dom9)).apply { barInPhrase = 4 }
+        assertTrue(plan.drumBreak)
+        repeat(10) { seed ->
+            val notes = ArrayList<BassNote>()
+            HolidayBass(seed.toLong()).bar(plan, keyPc = 0, notes)
+            val onsets = notes.filter { !it.ghost }.map { it.step }
+            assertEquals(listOf(0, STEPS_PER_BAR / 2), onsets, "seed $seed")
+            assertEquals(chord.rootPc(0), notes.first { it.step == 0 }.pitch.mod(12), "seed $seed: not on the root")
+        }
+    }
+
+    @Test
+    fun `a solo on a busy mesh keeps most of the rests it takes on a quiet one`() {
+        val theme = Theme(intArrayOf(0, 3, 6, 9), intArrayOf(2, 2, 2, 2), intArrayOf(0, 1, -1, 2), startRole = 0)
+        val plan = plan(SectionKind.Solo, Feel.Swing, JazzChord(2, Quality.Min7), JazzChord(7, Quality.Dom9))
+        fun restingBeats(activity: Double): Int {
+            var rests = 0
+            repeat(20) { seed ->
+                val solo = HolidaySolo(Rng.stream(seed.toLong(), 7))
+                val notes = ArrayList<MelNote>()
+                repeat(40) {
+                    notes.clear()
+                    solo.bar(plan, keyPc = 0, activity, theme, notes)
+                    rests += (0 until BEATS_PER_BAR).count { b ->
+                        notes.none { it.step < (b + 1) * STEPS_PER_BEAT && it.step + it.steps > b * STEPS_PER_BEAT }
+                    }
+                }
+            }
+            return rests
+        }
+        val quiet = restingBeats(0.0)
+        val busy = restingBeats(1.0)
+        assertTrue(busy * 10 >= quiet * 7, "busy $busy resting beats against quiet $quiet")
+    }
+
+    @Test
     fun `a tritone sub replaces only a dominant that resolves down a fifth`() {
         var subs = 0
         for (seed in 1L..60L) {
