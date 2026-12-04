@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,8 +44,11 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -53,6 +59,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.delay
 import org.meshtastic.aether.music.MusicGenre
+import kotlin.math.roundToInt
 
 private val LIST_WIDTH = 300.dp
 private val ROW_MIN_HEIGHT = 56.dp
@@ -92,16 +99,20 @@ internal fun GenreButton(controls: Controls, tooltips: Boolean, modifier: Modifi
 /**
  * A list over its HUD button, shared by the genre and visual lists: closes on an outside tap, Esc or Back, or after
  * [PICKER_IDLE_MILLIS] untouched, and [content] closes it on a pick. Focus starts on the row chosen, so a remote's Up
- * and Down move through the list and Select picks.
+ * and Down move through the list and Select picks. A list taller than [spaceAbove], the pixels above its button,
+ * scrolls, and the focused row scrolls into view; a button too near the top for that gets half the window.
  */
 @Composable
-internal fun PickerPopout(onClose: () -> Unit, content: @Composable () -> Unit) {
+internal fun PickerPopout(onClose: () -> Unit, spaceAbove: Int, content: @Composable () -> Unit) {
     var touchedAt by remember { mutableLongStateOf(nowMillis()) }
     LaunchedEffect(touchedAt) {
         delay(PICKER_IDLE_MILLIS)
         onClose()
     }
-    val gap = with(LocalDensity.current) { POPOUT_GAP.roundToPx() }
+    val density = LocalDensity.current
+    val gap = with(density) { POPOUT_GAP.roundToPx() }
+    val window = LocalWindowInfo.current.containerSize.height
+    val maxHeight = with(density) { maxOf(spaceAbove - 2 * gap, window / 2).toDp() }
     val shown = remember { MutableTransitionState(false) }
     shown.targetState = true
     Popup(
@@ -113,6 +124,7 @@ internal fun PickerPopout(onClose: () -> Unit, content: @Composable () -> Unit) 
             Surface(
                 Modifier
                     .width(LIST_WIDTH)
+                    .heightIn(max = maxHeight)
                     .onPreviewKeyEvent {
                         touchedAt = nowMillis()
                         closesPopout(it, onClose)
@@ -127,7 +139,7 @@ internal fun PickerPopout(onClose: () -> Unit, content: @Composable () -> Unit) 
                     },
                 color = MaterialTheme.colorScheme.surfaceContainer,
                 shape = MaterialTheme.shapes.large,
-            ) { content() }
+            ) { Box(Modifier.verticalScroll(rememberScrollState())) { content() } }
         }
     }
 }
@@ -150,6 +162,7 @@ internal fun PickerButton(
     list: @Composable (close: () -> Unit) -> Unit,
 ) {
     var closedAt by remember { mutableLongStateOf(0L) }
+    var buttonTop by remember { mutableIntStateOf(0) }
     val button = remember { FocusRequester() }
     val returnFocus = rememberFocusReturn(button)
     DisposableEffect(open) {
@@ -157,7 +170,7 @@ internal fun PickerButton(
         onDispose { if (open) controls.popouts-- }
     }
     DisposableEffect(Unit) { onDispose { setOpen(false) } }
-    Box {
+    Box(Modifier.onGloballyPositioned { buttonTop = it.positionInWindow().y.roundToInt() }) {
         HudTooltip(label, tooltips && !open) {
             IconButton(
                 onClick = { if (nowMillis() - closedAt > REOPEN_GUARD_MILLIS) setOpen(!open) },
@@ -174,7 +187,7 @@ internal fun PickerButton(
                 // Focus comes back to this button rather than falling to the scene, where Select hides the HUD.
                 returnFocus()
             }
-            PickerPopout(close) { list(close) }
+            PickerPopout(close, buttonTop) { list(close) }
         }
     }
 }
