@@ -41,8 +41,11 @@ internal class FireplaceEmitter(private val nodes: NodeRegistry, rng: Rng, priva
     /** The fire under everything; a text spits through it too. */
     val hearth = FireplaceHearth(rng, sampleRate)
 
-    /** A packet is the fire's sound for its node at [at], or a draught when encrypted. */
-    fun emitPacket(at: Long, e: MeshEvent.PacketHeard, voice: Voice, wood: Double, notes: MutableList<NoteEvent>) {
+    /**
+     * A packet is the fire's sound for its node at [at] in the hearth's wood, or a draught when encrypted; a text's
+     * flurry keeps only the crackles that fall within [leftMs] of the packet's TTL.
+     */
+    fun emitPacket(at: Long, e: MeshEvent.PacketHeard, voice: Voice, leftMs: Long, notes: MutableList<NoteEvent>) {
         val breath = voice == Voice.Breath
         val scale = if (breath) FireplacePatterns.BREATH_VEL_SCALE else FireplacePatterns.PACKET_VEL_SCALE
         val vel = Ornaments.velocityFor(e.snr) * scale
@@ -51,10 +54,11 @@ internal class FireplaceEmitter(private val nodes: NodeRegistry, rng: Rng, priva
         val send = Ornaments.reverbSendFor(e.hopsTaken, e.viaMqtt)
         val bright = Ornaments.brightnessFor(e.kind, e.hopsTaken, e.viaMqtt)
         val frames = (FireplacePatterns.seconds(voice) * sampleRate).toLong()
-        val pitch = FireplacePatterns.bandHz(voice, e.from, wood)
+        val pitch = FireplacePatterns.bandHz(voice, e.from, hearth.woodTarget)
         notes += NoteEvent(at, voice, pitch, vel, pan, send, frames, bright, e.from, azimuth)
         if (breath || e.kind != PacketKind.Text) return
         for (offsetMs in FireplacePatterns.FLURRY_OFFSETS_MS) {
+            if (offsetMs > leftMs) break
             val flurryAt = at + offsetMs * sampleRate / MILLIS_PER_SECOND
             notes += hearth.crackle(flurryAt, e.from, pan, azimuth, velocityScale = FLURRY_VEL)
         }

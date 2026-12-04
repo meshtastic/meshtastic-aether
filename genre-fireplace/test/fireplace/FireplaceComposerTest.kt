@@ -144,6 +144,29 @@ class FireplaceComposerTest {
         assertTrue(notes.all { it.atFrame <= start + 10 * tick + ttlFrames }, "a note sounds past the ttl")
     }
 
+    // Design: nothing queues past the ornament TTL, a text's trailing crackles included.
+    @Test
+    fun `a text placed near its ttl sounds no flurry crackle past it`() {
+        val composer = FireplaceComposer(seed = 5L, sampleRate = sr)
+        run(composer, ticks = 20)
+        val start = 20 * tick
+        val arrived = start - sr * 19 / 10
+        composer.onEvent(heard(from = 42L, frame = arrived))
+        val notes = run(composer, ticks = 10, from = start).notes.filter { it.node == 42L }
+        val ttlFrames = (Ornaments.TTL_SECONDS * sr).toLong()
+        assertTrue(notes.isNotEmpty(), "the text made no sound")
+        val late = notes.map { it.atFrame - arrived }.filter { it > ttlFrames }
+        assertTrue(late.isEmpty(), "sounds past the ttl at $late frames after arrival")
+    }
+
+    // Design: the Clap band runs 650 to 4200 Hz, and nodes spread across all of it at a neutral wood.
+    @Test
+    fun `node band centres spread across the whole band`() {
+        val hz = (1L..200L).map { FireplacePatterns.bandHz(Voice.Clap, it, wood = 1.0) }
+        assertTrue(hz.all { it in 650.0..4200.0 }, "outside the band: ${hz.filter { it !in 650.0..4200.0 }}")
+        assertTrue(hz.min() < 900.0 && hz.max() > 3000.0, "centres span only ${hz.min()}..${hz.max()} Hz")
+    }
+
     // Design: role picks the class family and hardware the member inside it, so each role maps to its own classes.
     @Test
     fun `a node role picks its family and its hardware picks the member`() {
@@ -190,7 +213,7 @@ class FireplaceComposerTest {
         assertEquals("", status.key)
         assertEquals("", status.mode)
         assertTrue(status.headline in setOf("Low fire", "Steady fire", "Roaring fire"), status.headline)
-        assertEquals("1 embers", status.section)
+        assertEquals("1 ember", status.section)
         assertTrue("BPM" !in status.section && "BPM" !in status.headline)
     }
 

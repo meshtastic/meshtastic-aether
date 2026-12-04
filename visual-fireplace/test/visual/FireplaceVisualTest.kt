@@ -340,10 +340,13 @@ class FireplaceVisualTest {
         val s = scene(2000)
         val view = FlatScene()
         val out = DisplayList()
-        repeat(5) { view.emit(s, light, 0.0, 1920f, 1080f, 2f, out) }
-        val start = TimeSource.Monotonic.markNow()
         repeat(20) { view.emit(s, light, 0.0, 1920f, 1080f, 2f, out) }
-        val perFrame = start.elapsedNow().inWholeMicroseconds / 20.0 / 1000
+        // The best of three batches, so a busy CI runner's stall in one batch does not count against the visual.
+        val perFrame = (1..3).minOf {
+            val start = TimeSource.Monotonic.markNow()
+            repeat(10) { view.emit(s, light, 0.0, 1920f, 1080f, 2f, out) }
+            start.elapsedNow().inWholeMicroseconds / 10.0 / 1000
+        }
         // A desktop JVM fills this in well under 1 ms, CI's coverage agent and the Wasm and iOS test builds in several
         // times that. The bound catches a frame that walks every pair of nodes, not a few percent of tuning.
         assertTrue(perFrame < 50.0, "$perFrame ms a frame")

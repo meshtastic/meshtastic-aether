@@ -38,8 +38,6 @@ internal object FireplacePatterns {
     /** Wood: a weekday's key semitones stretch every band by this many octaves a semitone. */
     private const val SEMITONES_PER_OCTAVE_OF_WOOD = 24.0
 
-    private const val BAND_HASH_SHIFT = 9
-
     // Band centres by class, in Hz, before the wood stretches them.
     private const val CLAP_LOW_HZ = 650.0
     private const val CLAP_HIGH_HZ = 4200.0
@@ -98,7 +96,7 @@ internal object FireplacePatterns {
 
     /** The band centre of [node] on [voice], which [wood] stretches. */
     fun bandHz(voice: Voice, node: Long, wood: Double): Double {
-        val u = Rng.unitDouble(Rng.mix(node) ushr BAND_HASH_SHIFT)
+        val u = Rng.unitDouble(Rng.mix(node))
         val lo = bandLow(voice)
         return lo * (bandHigh(voice) / lo).pow(u) * wood
     }

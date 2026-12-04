@@ -141,7 +141,7 @@ class FireplaceComposer(seed: Long, private val sampleRate: Int) : MusicComposer
             emitter.hearth.settle(maxOf(nextHour, nowFrame), notes)
             nextHour += SECONDS_PER_HOUR * sampleRate
         }
-        placePackets(nowFrame, moment, wood, notes)
+        placePackets(nowFrame, moment, notes)
         emitter.hearth.emit(nowFrame, windowEnd, FireplacePatterns.crackleRate(snapshot), notes)
         notes.sortBy { it.atFrame }
         return ComposerOutput(notes, controls)
@@ -158,7 +158,7 @@ class FireplaceComposer(seed: Long, private val sampleRate: Int) : MusicComposer
      * Places every waiting packet from the next grid point on, at most [FireplacePatterns.PACKETS_PER_POINT] to a
      * point, so a burst rolls over the points after it; a packet that would sound past the ornament TTL is dropped.
      */
-    private fun placePackets(nowFrame: Long, moment: LocalMoment, wood: Double, notes: MutableList<NoteEvent>) {
+    private fun placePackets(nowFrame: Long, moment: LocalMoment, notes: MutableList<NoteEvent>) {
         if (pending.isEmpty()) return
         val ttlMs = (Ornaments.TTL_SECONDS * MILLIS_PER_SECOND).toLong()
         var at = -((-nowFrame).floorDiv(gridFrames)) * gridFrames
@@ -173,8 +173,9 @@ class FireplaceComposer(seed: Long, private val sampleRate: Int) : MusicComposer
                 at += gridFrames
                 onPoint = 0
             }
-            if (emitter.ageMillis(e, moment.epochMillis, nowFrame, at) > ttlMs) continue
-            emitter.emitPacket(at, e, cast.voiceFor(e), wood, notes)
+            val left = ttlMs - emitter.ageMillis(e, moment.epochMillis, nowFrame, at)
+            if (left < 0) continue
+            emitter.emitPacket(at, e, cast.voiceFor(e), left, notes)
             onPoint++
             lastPoint = at
             onLastPoint = onPoint
@@ -184,7 +185,7 @@ class FireplaceComposer(seed: Long, private val sampleRate: Int) : MusicComposer
     override fun statusAt(nowFrame: Long, moment: LocalMoment): MusicStatus = MusicStatus(
         key = "",
         mode = "",
-        section = "${cast.embers.size} embers",
+        section = cast.embers.size.let { if (it == 1) "1 ember" else "$it embers" },
         headline = FireplacePatterns.headline(FireplacePatterns.burn(snapshot)),
     )
 }
