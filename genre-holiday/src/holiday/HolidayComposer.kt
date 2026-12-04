@@ -177,7 +177,9 @@ class HolidayComposer(
                 welcomedThisBar = false
             }
             score.emitStep(JazzStep(at, stepIndex, barIndex, currentGrid.stepFrames, day), notes)
-            licks.emit(at, currentGrid.stepFrames, barIndex, stepIndex, mood.packetsPerMinute, notes)
+            if (score.bars.kind != SectionKind.Fermata) {
+                licks.emit(at, currentGrid.stepFrames, barIndex, stepIndex, mood.packetsPerMinute, notes)
+            }
             val stepMillis = moment.epochMillis + (at - nowFrame) * MILLIS_PER_SECOND / sampleRate
             emitPendingAtStep(at, stepMillis, currentGrid.stepFrames, notes)
             stepsOnGrid++
@@ -208,11 +210,13 @@ class HolidayComposer(
     /**
      * A node note lands on a beat or its swung eighth, never the triplet between, one to a step, and only while the bar
      * has room for it: fewer while the piano plays, softer under it. A new node's welcome takes one beat a bar at
-     * most. A packet waits for such a step until it is [TTL_MILLIS] old, counted from when it was heard.
+     * most. A packet waits for such a step until it is [TTL_MILLIS] old, counted from when it was heard. Nothing
+     * plays over the fermata's held last chord.
      */
     private fun emitPendingAtStep(at: Long, stepMillis: Long, stepFrames: Double, notes: MutableList<NoteEvent>) {
-        if (stepIndex % STEPS_PER_BEAT == 0) emitWelcome(at, stepFrames, notes)
         while (pending.isNotEmpty() && stepMillis - pending.first().atMillis > TTL_MILLIS) pending.removeFirst()
+        if (score.bars.kind == SectionKind.Fermata) return
+        if (stepIndex % STEPS_PER_BEAT == 0) emitWelcome(at, stepFrames, notes)
         val melodyRests = score.melodyRests(stepIndex, 1)
         val budget = if (melodyRests) NODE_NOTES_IN_RESTS else NODE_NOTES_UNDER_MELODY
         val gate = (stepFrames * PACKET_GATE_STEPS).toLong().coerceAtLeast(1L)

@@ -230,4 +230,38 @@ class HolidayComposerTest {
         assertTrue(breaths.size >= 2, "only ${breaths.size} breaths")
         assertEquals(breaths.size, breaths.toSet().size, "two node notes shared a step")
     }
+
+    private val timekeepers = setOf(Voice.HiHatOpen, Voice.HiHatClosed, Voice.Snare, Voice.Kick, Voice.Sub)
+
+    /** The fermata's long ride ring, [atFrame] to its end; the swing ride's dings are two steps long. */
+    private fun fermatas(notes: List<NoteEvent>) = notes
+        .filter { it.node == null && it.voice == Voice.HiHatOpen && it.durationFrames > 2L * sr }
+        .map { it.atFrame until it.atFrame + it.durationFrames }
+
+    @Test
+    fun `the trio keeps time through every bar of a tune but the fermata`() {
+        val composer = HolidayComposer(seed = 37L, sampleRate = sr)
+        val (notes, _) = run(composer, ticks = 600 * 4)
+        val held = fermatas(notes)
+        assertTrue(held.size >= 2, "only ${held.size} fermatas in ten minutes")
+        val onsets = notes.filter { it.node == null && it.voice in timekeepers }.map { it.atFrame }.distinct().sorted()
+        // Two beats at the slowest tempo, 84 BPM, is 1.43 s; a bar at the fastest, 104 BPM, is 2.31 s.
+        val gaps = onsets.zipWithNext().filter { (a, b) -> b - a > 2L * sr && held.none { a in it } }
+        assertTrue(gaps.isEmpty(), "pulse lost for ${gaps.map { (a, b) -> "${(b - a) * 1000 / sr} ms at ${a / sr} s" }}")
+    }
+
+    @Test
+    fun `no node note plays over the fermata's held last chord`() {
+        val composer = HolidayComposer(seed = 41L, sampleRate = sr)
+        val (notes, _) = run(composer, ticks = 600 * 4) { frame ->
+            val n = 300L + (frame / tick) % 40L
+            composer.onEvent(MeshEvent.PacketHeard(n, PacketKind.Text, 5f, -80, 0, false, frame * 1000L / sr))
+        }
+        val held = fermatas(notes)
+        assertTrue(held.size >= 2, "only ${held.size} fermatas")
+        val nodeNotes = notes.filter { it.node != null }
+        assertTrue(nodeNotes.size > 100, "only ${nodeNotes.size} node notes")
+        val over = nodeNotes.filter { n -> held.any { n.atFrame in it } }
+        assertTrue(over.isEmpty(), "${over.size} node notes over a fermata, at ${over.map { it.atFrame / sr }}")
+    }
 }
