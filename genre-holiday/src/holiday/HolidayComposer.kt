@@ -27,9 +27,18 @@ import kotlin.math.roundToInt
 
 private const val RNG_STREAM = 29
 private const val MAX_PENDING_PACKETS = 512
-private const val MAX_HITS_PER_STEP = 3
+
+// Node notes per bar while the piano plays, and the extra a bar may take in the piano's rests.
+private const val NODE_NOTES_UNDER_MELODY = 4
+private const val NODE_NOTES_IN_RESTS = 6
+
+// A broker introduces new nodes all session long, so welcomes wait in a short queue and take one beat a bar at most.
+private const val MAX_PENDING_WELCOMES = 8
+private const val MILLIS_PER_SECOND = 1000L
+private const val TTL_MILLIS = (Ornaments.TTL_SECONDS * MILLIS_PER_SECOND).toLong()
 private const val BPM_SLEW = 0.15
 private const val PACKET_VEL_SCALE = 0.62f
+private const val PACKET_VEL_UNDER_MELODY = 0.45f
 private const val MIN_PACKET_BRIGHT = 0.18f
 private const val MAX_PACKET_BRIGHT = 0.72f
 private const val WELCOME_VEL = 0.28f
@@ -70,6 +79,8 @@ class HolidayComposer(
     private var stepsOnGrid = 0L
     private var stepIndex = 0
     private var barIndex = 0
+    private var nodeNotesThisBar = 0
+    private var welcomedThisBar = false
     private var bpm = NEUTRAL_BPM
 
     override var origin: GeoPoint?
@@ -99,7 +110,7 @@ class HolidayComposer(
                 val entry = info.getOrPut(e.node) { NodeInfo() }
                 if (e.role != null) entry.role = e.role
                 if (e.hardware != null) entry.hardware = e.hardware
-                if (e.firstThisSession && !mood.warmingUp && welcomes.size < MAX_PENDING_PACKETS) {
+                if (e.firstThisSession && !mood.warmingUp && welcomes.size < MAX_PENDING_WELCOMES) {
                     welcomes.addLast(e.node)
                 }
             }
@@ -162,10 +173,13 @@ class HolidayComposer(
                 tempo.atStep(stepIndex, at, bpm, controls)
                 score.beginBar(at, day, snapshot, controls)
                 licks.newBar()
+                nodeNotesThisBar = 0
+                welcomedThisBar = false
             }
             score.emitStep(JazzStep(at, stepIndex, barIndex, currentGrid.stepFrames, day), notes)
             licks.emit(at, currentGrid.stepFrames, barIndex, stepIndex, mood.packetsPerMinute, notes)
-            emitPendingAtStep(at, windowEnd, currentGrid.stepFrames, notes)
+            val stepMillis = moment.epochMillis + (at - nowFrame) * MILLIS_PER_SECOND / sampleRate
+            emitPendingAtStep(at, stepMillis, currentGrid.stepFrames, notes)
             stepsOnGrid++
             stepIndex++
             if (stepIndex >= STEPS_PER_BAR) {
@@ -191,51 +205,60 @@ class HolidayComposer(
         )
     }
 
-    private fun emitPendingAtStep(
+    /**
+     * A node note lands on a beat or its swung eighth, never the triplet between, one to a step, and only while the bar
+     * has room for it: fewer while the piano plays, softer under it. A new node's welcome takes one beat a bar at
+     * most. A packet waits for such a step until it is [TTL_MILLIS] old, counted from when it was heard.
+     */
+    private fun emitPendingAtStep(at: Long, stepMillis: Long, stepFrames: Double, notes: MutableList<NoteEvent>) {
+        if (stepIndex % STEPS_PER_BEAT == 0) emitWelcome(at, stepFrames, notes)
+        while (pending.isNotEmpty() && stepMillis - pending.first().atMillis > TTL_MILLIS) pending.removeFirst()
+        val melodyRests = score.melodyRests(stepIndex, 1)
+        val budget = if (melodyRests) NODE_NOTES_IN_RESTS else NODE_NOTES_UNDER_MELODY
+        val gate = (stepFrames * PACKET_GATE_STEPS).toLong().coerceAtLeast(1L)
+        val open = pending.isNotEmpty() && stepIndex % STEPS_PER_BEAT != 1 && nodeNotesThisBar < budget
+        if (open && slots.allocate(at, gate, at) != null) {
+            emitPacket(pending.removeFirst(), at, gate, melodyRests, notes)
+            nodeNotesThisBar++
+        }
+    }
+
+    private fun emitWelcome(at: Long, stepFrames: Double, notes: MutableList<NoteEvent>) {
+        if (welcomes.isEmpty() || welcomedThisBar || nodeNotesThisBar >= NODE_NOTES_UNDER_MELODY) return
+        val node = welcomes.removeFirst()
+        welcomedThisBar = true
+        nodeNotesThisBar++
+        val gate = (stepFrames * WELCOME_GATE_STEPS).toLong().coerceAtLeast(1L)
+        val hz = Pitch.hz(score.nodePitch(Ornaments.role(node), 1))
+        val voice = HolidayPalette.voiceFor(info[node]?.role, info[node]?.hardware, node)
+        notes += NoteEvent(
+            at, voice, hz, WELCOME_VEL, nodes.panOf(node), WELCOME_SEND, gate, WELCOME_BRIGHT,
+            node = node, azimuth = nodes.azimuthOf(node),
+        )
+    }
+
+    private fun emitPacket(
+        p: MeshEvent.PacketHeard,
         at: Long,
-        windowEnd: Long,
-        stepFrames: Double,
+        gate: Long,
+        melodyRests: Boolean,
         notes: MutableList<NoteEvent>,
     ) {
-        if (welcomes.isNotEmpty() && stepIndex % STEPS_PER_BEAT == 0) {
-            val node = welcomes.removeFirst()
-            val gate = (stepFrames * WELCOME_GATE_STEPS).toLong().coerceAtLeast(1L)
-            val hz = Pitch.hz(score.nodePitch(Ornaments.role(node), 1))
-            val voice = HolidayPalette.voiceFor(info[node]?.role, info[node]?.hardware, node)
-            notes += NoteEvent(
-                at, voice, hz, WELCOME_VEL, nodes.panOf(node), WELCOME_SEND, gate, WELCOME_BRIGHT,
-                node = node, azimuth = nodes.azimuthOf(node),
-            )
-        }
-        val ttlFrames = (Ornaments.TTL_SECONDS * sampleRate).toLong()
-        val deadline = minOf(windowEnd + ttlFrames, at + ttlFrames)
-        var emitted = 0
-        while (pending.isNotEmpty() && emitted < MAX_HITS_PER_STEP) {
-            val p = pending.removeFirst()
-            val encrypted = p.kind == PacketKind.Encrypted
-            val entry = info[p.from]
-            val voice = if (encrypted) Voice.Breath else HolidayPalette.voiceFor(entry?.role, entry?.hardware, p.from)
-            val gate = (stepFrames * PACKET_GATE_STEPS).toLong().coerceAtLeast(1L)
-            val due = slots.allocate(at, gate, deadline)
-            if (due != null) {
-                val band = Ornaments.band(p.from).coerceAtMost(1)
-                val hz = if (encrypted) {
-                    Ornaments.BREATH_HZ
-                } else {
-                    Pitch.hz(score.nodePitch(Ornaments.role(p.from), band))
-                }
-                val vel = Ornaments.velocityFor(p.snr) * PACKET_VEL_SCALE
-                val send = Ornaments.reverbSendFor(p.hopsTaken, p.viaMqtt)
-                val bright = Ornaments.brightnessFor(p.kind, p.hopsTaken, p.viaMqtt)
-                    .coerceIn(MIN_PACKET_BRIGHT, MAX_PACKET_BRIGHT)
-                notes += NoteEvent(
-                    due, voice, hz, vel, nodes.panOf(p.from), send, gate, bright,
-                    node = p.from, azimuth = nodes.azimuthOf(p.from),
-                )
-                if (!encrypted) licks.claim(p.from, voice)
-                if (p.kind == PacketKind.Text) score.requestQuote(Ornaments.role(p.from), cellOf(p.from))
-                emitted++
-            }
-        }
+        val encrypted = p.kind == PacketKind.Encrypted
+        val entry = info[p.from]
+        val voice = if (encrypted) Voice.Breath else HolidayPalette.voiceFor(entry?.role, entry?.hardware, p.from)
+        val band = Ornaments.band(p.from).coerceAtMost(1)
+        val hz = if (encrypted) Ornaments.BREATH_HZ else Pitch.hz(score.nodePitch(Ornaments.role(p.from), band))
+        val scale = if (melodyRests) PACKET_VEL_SCALE else PACKET_VEL_UNDER_MELODY
+        val vel = Ornaments.velocityFor(p.snr) * scale
+        val send = Ornaments.reverbSendFor(p.hopsTaken, p.viaMqtt)
+        val bright = Ornaments.brightnessFor(p.kind, p.hopsTaken, p.viaMqtt)
+            .coerceIn(MIN_PACKET_BRIGHT, MAX_PACKET_BRIGHT)
+        notes += NoteEvent(
+            at, voice, hz, vel, nodes.panOf(p.from), send, gate, bright,
+            node = p.from, azimuth = nodes.azimuthOf(p.from),
+        )
+        if (!encrypted) licks.claim(p.from, voice)
+        if (p.kind == PacketKind.Text) score.requestQuote(Ornaments.role(p.from), cellOf(p.from))
     }
 }

@@ -94,11 +94,10 @@ class HolidayComposerTest {
         val composer = HolidayComposer(seed = 5L, sampleRate = sr)
         run(composer, ticks = 4)
         val voices = (1L..5L).map { n ->
-            val f = (4 + n) * tick
+            val f = (4 + 8 * n) * tick
             composer.onEvent(MeshEvent.NodeSeen(n, null, null, false, 0L, role = "REPEATER", hardware = "HELTEC_V3"))
             composer.onEvent(MeshEvent.PacketHeard(n, PacketKind.Text, 5f, -80, 0, false, f * 1000L / sr))
-            val out = composer.advance(f, lookahead, moment(f))
-            out.notes.first { it.node == n }.voice
+            run(composer, ticks = 8, from = f).first.first { it.node == n }.voice
         }
         assertEquals(1, voices.toSet().size)
         assertTrue(voices.first() in HolidayFamily.Vibes.voices)
@@ -109,7 +108,7 @@ class HolidayComposerTest {
         val composer = HolidayComposer(seed = 9L, sampleRate = sr)
         run(composer, ticks = 4)
         composer.onEvent(MeshEvent.PacketHeard(55L, PacketKind.Encrypted, 2f, -90, 1, false, 2000L))
-        val notes = composer.advance(4 * tick, lookahead, moment(4 * tick)).notes.filter { it.node == 55L }
+        val notes = run(composer, ticks = 4, from = 4 * tick).first.filter { it.node == 55L }
         assertTrue(notes.isNotEmpty())
         assertTrue(notes.all { it.voice == Voice.Breath && abs(it.pitchHz - Ornaments.BREATH_HZ) < 1e-6 })
     }
@@ -120,7 +119,7 @@ class HolidayComposerTest {
         run(composer, ticks = 4)
         composer.onEvent(MeshEvent.NodeSeen(77L, null, null, false, 0L))
         composer.onEvent(MeshEvent.PacketHeard(77L, PacketKind.Position, null, null, null, false, 2000L))
-        val notes = composer.advance(4 * tick, lookahead, moment(4 * tick)).notes.filter { it.node == 77L }
+        val notes = run(composer, ticks = 4, from = 4 * tick).first.filter { it.node == 77L }
         assertTrue(notes.isNotEmpty())
         val first = notes.first()
         assertEquals(0f, first.pan, 1e-5f)
@@ -137,8 +136,7 @@ class HolidayComposerTest {
         for (i in 0 until 200) {
             composer.onEvent(MeshEvent.PacketHeard(100L + i, PacketKind.Text, 3f, -85, 0, false, baseMs + i * 5L))
         }
-        val out = composer.advance(baseFrame, lookahead, moment(baseFrame))
-        val packetNotes = out.notes.filter { it.node != null }
+        val packetNotes = run(composer, ticks = 4, from = baseFrame).first.filter { it.node != null }
         val maxFrame = baseFrame + lookahead + (Ornaments.TTL_SECONDS * sr).toLong()
         assertTrue(packetNotes.isNotEmpty())
         assertTrue(packetNotes.all { it.atFrame <= maxFrame }, "packet note queued past TTL")
@@ -180,5 +178,56 @@ class HolidayComposerTest {
             val st = composer.statusAt(0L, LocalMoment(dayOfWeek = 1, minuteOfDay = minute, epochMillis = 0L))
             assertTrue(st.mode != "Locrian", "Locrian appeared at minute $minute")
         }
+    }
+
+    @Test
+    fun `no node of any role sounds in the trio's own piano or bass`() {
+        val band = setOf(Voice.Mallet, Voice.Pad, Voice.Stab, Voice.Choir, Voice.Bowed, Voice.Sub, Voice.Drone)
+        val roles = listOf("CLIENT", "CLIENT_MUTE", "CLIENT_BASE", "ROUTER", "ROUTER_LATE", "REPEATER", "TRACKER", null)
+        val hardware = listOf("HELTEC_V3", "TBEAM", "RAK4631", "T_ECHO", "STATION_G2", "PORTDUINO", null)
+        val composer = HolidayComposer(seed = 29L, sampleRate = sr)
+        run(composer, ticks = 4)
+        var node = 1000L
+        for (role in roles) for (hw in hardware) {
+            composer.onEvent(MeshEvent.NodeSeen(node++, null, null, false, 0L, role = role, hardware = hw))
+        }
+        val (notes, _) = run(composer, ticks = 160, from = 4 * tick) { frame ->
+            val n = 1000L + (frame / tick) % (node - 1000L)
+            composer.onEvent(MeshEvent.PacketHeard(n, PacketKind.Position, 5f, -80, 0, false, frame * 1000L / sr))
+        }
+        val nodeNotes = notes.filter { it.node != null }
+        assertTrue(nodeNotes.size > 20, "only ${nodeNotes.size} node notes")
+        assertTrue(nodeNotes.none { it.voice in band }, "${nodeNotes.filter { it.voice in band }.map { it.voice }.toSet()}")
+    }
+
+    @Test
+    fun `a broker's endless new nodes are welcomed at most once a bar`() {
+        val composer = HolidayComposer(seed = 31L, sampleRate = sr)
+        run(composer, ticks = 4)
+        var node = 5000L
+        val seconds = 30
+        val (notes, _) = run(composer, ticks = seconds * 4, from = 4 * tick) { frame ->
+            repeat(5) {
+                composer.onEvent(MeshEvent.NodeSeen(node++, null, null, true, frame * 1000L / sr, role = "CLIENT"))
+            }
+        }
+        val welcomes = notes.count { it.node != null }
+        // A bar is four beats; at the fastest swing tempo, 104 BPM, 30 s holds under 14 of them.
+        val bars = seconds * 104.0 / 60 / BEATS_PER_BAR
+        assertTrue(welcomes in 1..(bars.toInt() + 1), "$welcomes welcomes in $seconds s")
+    }
+
+    @Test
+    fun `a burst of packets plays one node note to a step`() {
+        val composer = HolidayComposer(seed = 37L, sampleRate = sr)
+        run(composer, ticks = 4)
+        val baseMs = 4 * tick * 1000L / sr
+        for (i in 0 until 60) {
+            composer.onEvent(MeshEvent.PacketHeard(200L + i, PacketKind.Encrypted, 3f, -85, 0, false, baseMs + i))
+        }
+        val (notes, _) = run(composer, ticks = 8, from = 4 * tick)
+        val breaths = notes.filter { it.voice == Voice.Breath }.map { it.atFrame }
+        assertTrue(breaths.size >= 2, "only ${breaths.size} breaths")
+        assertEquals(breaths.size, breaths.toSet().size, "two node notes shared a step")
     }
 }
