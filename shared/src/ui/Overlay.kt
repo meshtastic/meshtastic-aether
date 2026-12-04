@@ -66,6 +66,9 @@ internal fun shortcutLine(genre: Boolean, visual: Boolean, disconnect: Boolean =
 /** The line that appears after the first Disconnect press. */
 internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
 
+/** The same line when Back made the first press, on a TV. */
+internal const val BACK_DISCONNECT_HINT = "Press Back again to disconnect"
+
 /**
  * What the HUD needs from the session around it: the brightness the slider sets, the Disconnect action (null in a
  * kiosk, which hides the button),
@@ -110,7 +113,7 @@ internal fun StatusOverlay(
     val visible = remember { MutableTransitionState(false) }
     visible.targetState = open
     val armed = controls.disconnect.armed
-    HudLifecycle(controls, armed)
+    HudLifecycle(controls)
     // Under reduced motion the toolbar only fades; read on each open, so a changed setting applies the next time.
     val still = ReducedMotion.enabled
     val enter = fadeIn(motion.defaultEffectsSpec()) +
@@ -140,7 +143,7 @@ internal fun StatusOverlay(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            DisconnectHint(armed)
+            DisconnectHint(armed, controls.disconnect.byBack)
             AnimatedVisibility(visibleState = visible, enter = enter, exit = exit) {
                 HudToolbar(controls, host, input, stacked = compact)
             }
@@ -150,9 +153,10 @@ internal fun StatusOverlay(
 
 /** Disarms an armed Disconnect after its window, and drops the HUD's hold on the timer when the HUD goes away. */
 @Composable
-private fun HudLifecycle(controls: Controls, armed: Boolean) {
-    LaunchedEffect(armed) {
-        if (!armed) return@LaunchedEffect
+private fun HudLifecycle(controls: Controls) {
+    // Keyed on the arming time, so a press that re-arms after the window restarts the countdown.
+    LaunchedEffect(controls.disconnect.armedAt) {
+        if (!controls.disconnect.armed) return@LaunchedEffect
         delay(DISCONNECT_CONFIRM_MILLIS)
         controls.disconnect.clear()
     }
@@ -165,9 +169,9 @@ private fun HudLifecycle(controls: Controls, armed: Boolean) {
     }
 }
 
-/** [DISCONNECT_HINT] in an error card while the first Disconnect press waits for the second. */
+/** [DISCONNECT_HINT], or [BACK_DISCONNECT_HINT], in an error card while the first press waits for the second. */
 @Composable
-private fun DisconnectHint(armed: Boolean) {
+private fun DisconnectHint(armed: Boolean, byBack: Boolean) {
     val motion = MaterialTheme.motionScheme
     AnimatedVisibility(
         visible = armed,
@@ -176,7 +180,7 @@ private fun DisconnectHint(armed: Boolean) {
     ) {
         Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.large) {
             Text(
-                DISCONNECT_HINT,
+                if (byBack) BACK_DISCONNECT_HINT else DISCONNECT_HINT,
                 Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = MaterialTheme.typography.bodyLarge,

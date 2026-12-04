@@ -3,6 +3,7 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.ListItemShapes
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -24,17 +26,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
@@ -163,6 +173,14 @@ internal fun SettingsList(
 ) {
     SettingsScaffold("Settings", chrome, modifier) {
         val topics = content.topics
+        val rows = remember(topics) { topics.associateWith { FocusRequester() } }
+        var lastShown by remember { mutableStateOf<SettingsTopic?>(null) }
+        val television = LocalTelevision.current
+        // A remote starts on a topic rather than the bar's Back, and returns to the topic it left.
+        LaunchedEffect(selected) {
+            if (selected != null) lastShown = selected
+            if (television) rows[selected ?: lastShown ?: topics.firstOrNull()]?.requestFocus()
+        }
         Column(
             Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
@@ -172,7 +190,7 @@ internal fun SettingsList(
                 SegmentedListItem(
                     onClick = { onTopic(topic) },
                     shapes = ListItemDefaults.segmentedShapes(index, topics.size),
-                    modifier = Modifier.semantics {
+                    modifier = Modifier.focusRequester(rows.getValue(topic)).semantics {
                         role = Role.Button
                         this.selected = shown
                     },
@@ -257,13 +275,8 @@ private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifi
 @Composable
 private fun VersionSection(updates: TrackedUpdates?) {
     if (updates == null) {
-        val uriHandler = LocalUriHandler.current
-        SegmentedListItem(
-            onClick = { val _ = runCatching { uriHandler.openUri("$SOURCE_URL/releases") } },
-            shapes = ListItemDefaults.segmentedShapes(0, 1),
-            supportingContent = { Text("Aether ${BuildInfo.VERSION}") },
-            content = { Text("Version") },
-        )
+        val version = "Aether ${BuildInfo.VERSION}"
+        LinkItem("Version", version, "$SOURCE_URL/releases", ListItemDefaults.segmentedShapes(0, 1), version)
         return
     }
     val updater = updates.updater
@@ -297,6 +310,37 @@ internal const val COPYRIGHT_NOTICE = "Meshtastic® Copyright Meshtastic LLC. " 
 internal const val LICENSE_NOTICE = "Free software under the GNU General Public License v3 or later, " +
     "with no warranty. You may redistribute it under the same license."
 
+/**
+ * A row that opens [url]. A television has no browser to open it in, so there the D-pad skips the row and it shows
+ * the bare address (or [tvLabel]) for typing elsewhere.
+ */
+@Composable
+private fun LinkItem(
+    title: String,
+    label: String,
+    url: String,
+    shapes: ListItemShapes,
+    tvLabel: String = address(url),
+) {
+    val television = LocalTelevision.current
+    val uriHandler = LocalUriHandler.current
+    val shown = if (television) tvLabel else label
+    SegmentedListItem(
+        onClick = { val _ = runCatching { uriHandler.openUri(url) } },
+        shapes = shapes,
+        modifier = if (television) {
+            Modifier.focusProperties { canFocus = false }.clearAndSetSemantics { contentDescription = "$title, $shown" }
+        } else {
+            Modifier
+        },
+        supportingContent = { Text(shown) },
+        content = { Text(title) },
+    )
+}
+
+/** "https://www.gnu.org/licenses/gpl-3.0.html" as "gnu.org/licenses/gpl-3.0.html". */
+internal fun address(url: String): String = url.substringAfter("://").removePrefix("www.").removeSuffix("/")
+
 /** The version and its updates, the project's links, then who owns the name and under what license it is shared. */
 @Composable
 private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
@@ -309,7 +353,6 @@ private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
             content = { Text(export.label) },
         )
     }
-    val uriHandler = LocalUriHandler.current
     val links = listOf(
         "Documentation" to ("meshtastic.github.io/meshtastic-aether" to DOCS_URL),
         "Source code" to ("github.com/meshtastic/meshtastic-aether" to SOURCE_URL),
@@ -322,15 +365,15 @@ private fun AboutSection(updates: TrackedUpdates?, logExport: LogExport?) {
     )
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
         links.forEachIndexed { index, (title, detail) ->
-            SegmentedListItem(
-                onClick = { val _ = runCatching { uriHandler.openUri(detail.second) } },
-                shapes = ListItemDefaults.segmentedShapes(index, links.size),
-                supportingContent = { Text(detail.first) },
-                content = { Text(title) },
-            )
+            LinkItem(title, detail.first, detail.second, ListItemDefaults.segmentedShapes(index, links.size))
         }
     }
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // On a TV the D-pad skips the links, so the notices are a stop of their own: reaching them scrolls the links past.
+    val stop = if (LocalTelevision.current) Modifier.focusable() else Modifier
+    Column(
+        Modifier.fillMaxWidth().then(stop).padding(vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         for (notice in listOf(COPYRIGHT_NOTICE, LICENSE_NOTICE)) {
             Text(
                 notice,

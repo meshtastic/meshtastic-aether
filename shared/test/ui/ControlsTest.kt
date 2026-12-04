@@ -90,12 +90,15 @@ class ControlsTest {
 
     // Regression: on a TV the first Back was spent on a HUD button's focus and the HUD stayed open until a second press.
     @Test
-    fun `back closes an open overlay in one press and leaves a closed one to the system`() {
+    fun `back closes an open overlay on its release and leaves a closed one to the system`() {
         val c = Controls()
         c.overlayOpen = true
-        assertTrue(c.back())
+        assertTrue(c.backKey(down = true))
+        assertTrue(c.overlayOpen)
+        assertTrue(c.backKey(down = false))
         assertFalse(c.overlayOpen)
-        assertFalse(c.back())
+        assertFalse(c.backKey(down = true))
+        assertFalse(c.backKey(down = false))
     }
 
     // Regression: Esc must close the overlay before it leaves fullscreen, or one press does two things.
@@ -153,6 +156,78 @@ class ControlsTest {
         assertFalse(confirm.armed)
         assertFalse(confirm.press(1_000))
         assertTrue(confirm.press(1_500))
+    }
+
+    // Regression: on a TV one stray Back with the HUD closed ended the music; the second Back within 3 s leaves.
+    @Test
+    fun `on a television the first back only arms with the back hint and a second within three seconds leaves`() {
+        val c = Controls()
+        assertFalse(c.systemBack(confirmLeave = true, now = 10_000))
+        assertTrue(c.disconnect.armed)
+        assertTrue(c.disconnect.byBack)
+        assertTrue(c.overlayOpen)
+        assertFalse(c.focusOnOpen)
+        assertTrue(c.systemBack(confirmLeave = true, now = 12_999))
+    }
+
+    @Test
+    fun `on a television a second back at three seconds or later only arms again`() {
+        val c = Controls()
+        c.systemBack(confirmLeave = true, now = 0)
+        assertFalse(c.systemBack(confirmLeave = true, now = 3_000))
+        assertTrue(c.disconnect.byBack)
+        assertTrue(c.systemBack(confirmLeave = true, now = 4_000))
+    }
+
+    @Test
+    fun `on a television back closes an open hud before it arms`() {
+        val c = Controls()
+        c.overlayOpen = true
+        assertFalse(c.systemBack(confirmLeave = true, now = 0))
+        assertFalse(c.overlayOpen)
+        assertFalse(c.disconnect.armed)
+    }
+
+    // Regression: a Disconnect armed by its button let the Back that dismissed the HUD and the next one end the session.
+    @Test
+    fun `a disconnect armed by its button is not confirmed by back`() {
+        val c = Controls()
+        c.apply(KeyAction.Disconnect, false, false, now = 0)
+        assertFalse(c.systemBack(confirmLeave = true, now = 500))
+        assertFalse(c.overlayOpen)
+        assertFalse(c.systemBack(confirmLeave = true, now = 1_000))
+        assertTrue(c.disconnect.byBack)
+        assertTrue(c.systemBack(confirmLeave = true, now = 1_500))
+    }
+
+    // Regression: on a TV the system's Back opened the HUD on its hint before the release reached the scene, and the
+    // release closed it again.
+    @Test
+    fun `the release of a back the system took leaves the hud it opened`() {
+        val c = Controls()
+        assertFalse(c.backKey(down = true))
+        assertFalse(c.systemBack(confirmLeave = true, now = 0))
+        assertFalse(c.backKey(down = false))
+        assertTrue(c.overlayOpen)
+    }
+
+    // Regression: the scene held back the second Back while the HUD was open, so it closed the HUD and never confirmed.
+    @Test
+    fun `a back that would confirm goes past the scene to the system`() {
+        val c = Controls()
+        c.systemBack(confirmLeave = true, now = 0)
+        assertFalse(c.backKey(down = true))
+        assertTrue(c.systemBack(confirmLeave = true, now = 1_000))
+    }
+
+    @Test
+    fun `without the confirmation back closes the hud then leaves at once`() {
+        val c = Controls()
+        c.overlayOpen = true
+        assertFalse(c.systemBack(confirmLeave = false, now = 0))
+        assertFalse(c.overlayOpen)
+        assertTrue(c.systemBack(confirmLeave = false, now = 1))
+        assertFalse(c.disconnect.armed)
     }
 
     // Regression: a clock step backwards must not read as a confirmation.

@@ -24,6 +24,7 @@ import org.meshtastic.aether.theme.AmbientTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class TooltipFocusUiTest {
@@ -103,4 +104,20 @@ class TooltipFocusUiTest {
             assertEquals(true, focused("Back"))
             assertEquals(1, tooltips("Back"))
         }
+
+    // Regression: a popout the mouse opened put focus back on its button when it closed, which held the HUD open.
+    @Test
+    fun `a popout opened with the mouse leaves focus off the hud when it closes`() = runDesktopComposeUiTest(1000, 700) {
+        val controls = Controls().also { it.togglePointer() }
+        hud(controls)
+        waitForIdle()
+        onNodeWithContentDescription("Volume").performMouseInput { click() }
+        waitForIdle()
+        assertTrue(controls.popoutOpen)
+        mainClock.advanceTimeBy(POPOUT_IDLE_MILLIS + 500)
+        waitForIdle()
+        assertFalse(controls.popoutOpen)
+        assertEquals(false, focused("Volume"))
+        assertFalse(controls.focusWithin)
+    }
 }

@@ -59,10 +59,15 @@ internal const val DISCONNECT_CONFIRM_MILLIS = 3_000L
  * second within [DISCONNECT_CONFIRM_MILLIS] confirms. Time is passed in, so it tests without a clock.
  */
 internal class DisconnectConfirm {
-    private var armedAt by mutableLongStateOf(NOT_ARMED)
+    /** When the latest arming press came, which restarts the HUD's expiry timer; meaningless while not [armed]. */
+    var armedAt by mutableLongStateOf(NOT_ARMED)
+        private set
 
     /** True from the first press until it is confirmed or expires; drives the hint. */
     val armed: Boolean get() = armedAt != NOT_ARMED
+
+    /** Whether the system Back made the latest arming press, so the hint names Back and a second Back confirms. */
+    var byBack by mutableStateOf(false)
 
     /**
      * A press at [nowMillis]: true when it confirms an armed press, false when it only arms (or re-arms after expiry).
@@ -70,10 +75,11 @@ internal class DisconnectConfirm {
     fun press(nowMillis: Long): Boolean {
         val first = armedAt
         if (first != NOT_ARMED && nowMillis - first in 0 until DISCONNECT_CONFIRM_MILLIS) {
-            armedAt = NOT_ARMED
+            clear()
             return true
         }
         armedAt = nowMillis
+        byBack = false
         return false
     }
 
@@ -236,15 +242,50 @@ internal class Controls(
         overlayOpen = !overlayOpen
     }
 
+    private var backHeld = false
+
     /**
-     * The Back key while the scene is up: closes the HUD and says so, or returns false when there is nothing to close
-     * and the system's own Back (leave the session) applies. A focused HUD control would otherwise spend the first
-     * Back on its focus.
+     * The Back key as the scene sees it before the system does, true when used here: a press while the HUD is open
+     * closes it on its release, where a focused HUD control would otherwise spend the first Back on its focus. A press
+     * that would confirm a Back-armed disconnect, and the release of a press the system took, go on to [systemBack]; on
+     * a TV that release arrives after the system's Back has already opened the HUD.
      */
-    fun back(): Boolean {
-        if (!overlayOpen) return false
-        overlayOpen = false
-        return true
+    fun backKey(down: Boolean): Boolean {
+        if (down) {
+            backHeld = overlayOpen && !(disconnect.armed && disconnect.byBack)
+            return backHeld
+        }
+        val close = backHeld && overlayOpen
+        backHeld = false
+        if (close) overlayOpen = false
+        return close
+    }
+
+    /**
+     * The system Back on the scene, true when it should leave the session. Where [confirmLeave] (a TV, where one stray
+     * press would end the music) a Back with the HUD closed arms the Disconnect confirmation and opens the HUD on its
+     * hint, and a second Back within [DISCONNECT_CONFIRM_MILLIS] leaves; elsewhere it closes the HUD, then leaves.
+     */
+    fun systemBack(confirmLeave: Boolean, now: Long = nowMillis()): Boolean {
+        val armedByBack = confirmLeave && disconnect.armed && disconnect.byBack
+        return when {
+            !armedByBack && overlayOpen -> {
+                overlayOpen = false
+                false
+            }
+            !confirmLeave -> true
+            else -> {
+                // A press of the Disconnect button is not half of a Back's confirmation.
+                if (!armedByBack) disconnect.clear()
+                val leave = disconnectPress(now).effect == Effect.Disconnect
+                if (!leave) {
+                    disconnect.byBack = true
+                    // A focused HUD button's tooltip would cover the hint, and focus would keep the HUD from hiding.
+                    focusOnOpen = false
+                }
+                leave
+            }
+        }
     }
 
     private fun step(delta: Float): Result {

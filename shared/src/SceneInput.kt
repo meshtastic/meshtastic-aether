@@ -94,8 +94,11 @@ internal fun Modifier.sceneKeys(
     .onPreviewKeyEvent { event ->
         input.lastInput = nowMillis()
         if (event.key != Key.Back) return@onPreviewKeyEvent false
-        // Down is held back while the HUD is up so only the release acts; with the HUD closed Back is the system's.
-        if (event.type == KeyEventType.KeyUp) controls.back() else controls.overlayOpen
+        when (event.type) {
+            KeyEventType.KeyDown -> controls.backKey(down = true)
+            KeyEventType.KeyUp -> controls.backKey(down = false)
+            else -> false
+        }
     }
     .onKeyEvent { event ->
         val action = keyActionFor(event.key) ?: return@onKeyEvent false

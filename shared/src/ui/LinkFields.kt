@@ -84,13 +84,15 @@ private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> 
     val hostError = message?.takeIf { it != PORT_ERROR }
     val portError = message?.takeIf { it == PORT_ERROR }
     val hostField: @Composable (Modifier) -> Unit = { m ->
+        val edit = rememberRemoteEdit()
         OutlinedTextField(
             form.host,
             {
                 onEdit()
                 form.host = it
             },
-            m.errorSemantics(hostError),
+            m.errorSemantics(hostError).then(edit.modifier),
+            readOnly = edit.readOnly,
             label = { Text("Address") },
             placeholder = { Text(if (form.tcp) "meshtastic.local or ws://…" else "wss://meshtastic.local/api/v1/ws") },
             singleLine = true,
@@ -105,13 +107,15 @@ private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> 
         )
     }
     val portField: @Composable (Modifier) -> Unit = { m ->
+        val edit = rememberRemoteEdit()
         OutlinedTextField(
             form.port,
             {
                 onEdit()
                 form.port = it.filter(Char::isDigit)
             },
-            m.errorSemantics(portError),
+            m.errorSemantics(portError).then(edit.modifier),
+            readOnly = edit.readOnly,
             label = { Text("Port") },
             singleLine = true,
             isError = portError != null,
@@ -236,24 +240,27 @@ private fun TextEntry(field: Field, value: String, onValue: (String) -> Unit, er
         LaunchedEffect(state) {
             snapshotFlow { state.text.toString() }.collect { text -> if (text != latest.first) latest.second(text) }
         }
+        val keypad = rememberRemoteKeypad(keyboard)
         OutlinedSecureTextField(
             state,
-            modifier.errorSemantics(error),
+            modifier.errorSemantics(error).then(keypad.modifier),
             label = label,
             placeholder = placeholder,
             supportingText = supporting,
             isError = error != null,
             textObfuscationMode = TextObfuscationMode.Hidden,
-            keyboardOptions = keyboard,
+            keyboardOptions = keypad.options,
             onKeyboardAction = { performDefaultAction ->
                 field.submit?.invoke() ?: performDefaultAction()
             },
         )
     } else {
+        val edit = rememberRemoteEdit()
         OutlinedTextField(
             value,
             onValue,
-            modifier.errorSemantics(error),
+            modifier.errorSemantics(error).then(edit.modifier),
+            readOnly = edit.readOnly,
             label = { Text(field.label) },
             placeholder = placeholder,
             singleLine = true,
@@ -271,11 +278,16 @@ private fun Modifier.errorSemantics(message: String?): Modifier =
 
 /** Connect over the pane's link, enabled once the fields describe one. */
 @Composable
-internal fun PrimaryButton(selected: Transport, link: LinkChoice?, onConnect: (LinkChoice) -> Unit) {
+internal fun PrimaryButton(
+    selected: Transport,
+    link: LinkChoice?,
+    modifier: Modifier = Modifier,
+    onConnect: (LinkChoice) -> Unit,
+) {
     Button(
         { link?.let(onConnect) },
         ButtonDefaults.shapes(),
-        Modifier.fillMaxWidth().heightIn(min = MinTouch),
+        modifier.fillMaxWidth().heightIn(min = MinTouch),
         enabled = link != null,
     ) {
         Text(

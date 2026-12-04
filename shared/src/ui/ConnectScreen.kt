@@ -5,6 +5,7 @@ package org.meshtastic.aether.ui
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +15,9 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.layout.onPlaced
 import org.meshtastic.aether.ble.bleSupported
 import org.meshtastic.aether.getPlatform
 import org.meshtastic.aether.mesh.ChannelKeys
@@ -273,6 +277,15 @@ internal fun ConnectScreen(
 
     val link = currentLink(selected, form)
     val active = pending?.takeIf { !it.cancelled }
+    // A remote starts on the button that connects, or on the chooser when that is disabled or the pane picks from a
+    // list; chosen once, so a change of pane leaves focus where it is. The ask waits for the target's first placement,
+    // since both compose inside the layout's measure pass.
+    val entry = remember { FocusRequester() }
+    val entryOnPrimary = remember { !selected.picksFromList && link != null }
+    val television = LocalTelevision.current
+    var entryPlaced by remember { mutableStateOf(false) }
+    LaunchedEffect(entryPlaced) { if (television && entryPlaced) entry.requestFocus() }
+    val entryFocus = Modifier.focusRequester(entry).onPlaced { entryPlaced = true }
     val fields: @Composable ColumnScope.(Boolean) -> Unit = { sideBySide ->
         LinkFields(selected, form, sideBySide, ::cancelPending, ::choose)
         if (context.failure != null && form.failureShowsOn(selected)) ErrorSurface(context.failure)
@@ -285,14 +298,26 @@ internal fun ConnectScreen(
         },
         heading = { PaneHeading(selected) },
         chooser = {
-            LinkTypeChooser(kinds, selected, onSelect = {
-                cancelPending()
-                form.kind = it
-                onKind(it)
-            })
+            LinkTypeChooser(
+                kinds,
+                selected,
+                onSelect = {
+                    cancelPending()
+                    form.kind = it
+                    onKind(it)
+                },
+                entry = if (entryOnPrimary) Modifier else entryFocus,
+            )
         },
         fields = fields,
-        primary = if (selected.picksFromList) null else { { PrimaryButton(selected, link) { choose(selected, it) } } },
+        primary = if (selected.picksFromList) {
+            null
+        } else {
+            {
+                val focus = if (entryOnPrimary) entryFocus else Modifier
+                PrimaryButton(selected, link, focus) { choose(selected, it) }
+            }
+        },
     )
     ConnectLayout(slots, modifier)
 }

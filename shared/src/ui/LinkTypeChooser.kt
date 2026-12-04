@@ -64,8 +64,7 @@ private fun labeledContentWidth(labels: List<String>): Dp {
 /**
  * A connected single-select group of toggle buttons. Each shows its icon and label when every segment has room, and
  * only its icon otherwise, named by the label for a screen reader; the pane's heading names the selected one, so there
- * is no tooltip. The selected one reports `selected`. Nothing here takes focus on its own: the first D-pad or arrow
- * press does.
+ * is no tooltip. The selected one reports `selected`, and carries [entry], so the screen can start focus there.
  */
 @Composable
 internal fun LinkTypeChooser(
@@ -73,6 +72,7 @@ internal fun LinkTypeChooser(
     selected: Transport,
     onSelect: (Transport) -> Unit,
     modifier: Modifier = Modifier,
+    entry: Modifier = Modifier,
 ) {
     val content = labeledContentWidth(kinds.map { it.label })
     BoxWithConstraints(modifier.fillMaxWidth()) {
@@ -88,11 +88,12 @@ internal fun LinkTypeChooser(
                     else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                 }
                 val checked = kind == selected
+                val focus = if (checked) entry else Modifier
                 Box(Modifier.weight(1f)) {
                     ToggleButton(
                         checked = checked,
                         onCheckedChange = { onSelect(kind) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = ChooserHeight).semantics {
+                        modifier = Modifier.fillMaxWidth().heightIn(min = ChooserHeight).then(focus).semantics {
                             role = Role.RadioButton
                             this.selected = checked
                             contentDescription = kind.label

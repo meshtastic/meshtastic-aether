@@ -37,7 +37,8 @@ import androidx.compose.ui.unit.dp
 internal fun HudToolbar(controls: Controls, host: HudHost, input: HudInput, stacked: Boolean) {
     val focusFirst = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (controls.focusOnOpen) focusFirst.requestFocus() }
-    val tooltips = input.hasKeyboard
+    // A remote's focus lands on bare icons, so the TV names them as a keyboard's focus does.
+    val tooltips = input.hasKeyboard || input.isTelevision
     val colors = FloatingToolbarDefaults.standardFloatingToolbarColors()
     val volume: @Composable RowScope.() -> Unit = {
         VolumeButton(controls, tooltips, Modifier.focusRequester(focusFirst))
