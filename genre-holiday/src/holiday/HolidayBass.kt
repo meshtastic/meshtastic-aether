@@ -9,8 +9,8 @@ internal class BassNote(val step: Int, val pitch: Int, val steps: Double, val gh
 /**
  * The upright bass. It walks in swing (the root on each new chord, chord and scale tones stepping toward the next
  * root, and a chromatic approach from a half step away on the beat before the change, from the side the line is
- * already moving), plays in two over ballads and the heads' first strains, and holds a pedal (the dominant under
- * intros, the tonic under fermatas), with the odd ghosted triplet skip.
+ * already moving), plays in two over ballads, the heads' first strains and the drum breaks, and holds a pedal (the
+ * dominant under intros, the tonic under fermatas), with the odd ghosted triplet skip.
  */
 internal class HolidayBass(seed: Long) {
     private val rng = Rng.stream(seed, BASS_STREAM)
@@ -18,7 +18,6 @@ internal class HolidayBass(seed: Long) {
 
     fun bar(plan: BarPlan, keyPc: Int, out: MutableList<BassNote>) {
         out.clear()
-        if (plan.drumBreak) return
         when (style(plan)) {
             Style.Pedal -> pedal(plan, keyPc, out)
             Style.Two -> two(plan, keyPc, out)
@@ -30,7 +29,7 @@ internal class HolidayBass(seed: Long) {
 
     private fun style(plan: BarPlan): Style = when {
         plan.kind == SectionKind.Intro || plan.kind == SectionKind.Fermata -> Style.Pedal
-        plan.feel == Feel.Ballad -> Style.Two
+        plan.feel == Feel.Ballad || plan.drumBreak -> Style.Two
         plan.kind == SectionKind.Head && (plan.part == "A1" || plan.part == "A2") -> Style.Two
         else -> Style.Walk
     }

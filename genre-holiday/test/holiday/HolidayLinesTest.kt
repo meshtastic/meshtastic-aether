@@ -56,6 +56,20 @@ class HolidayLinesTest {
     }
 
     @Test
+    fun `the bass keeps time in two under a drum break so the trio never drops out`() {
+        val chord = JazzChord(2, Quality.Min7)
+        val plan = plan(SectionKind.Trades, Feel.Swing, chord, JazzChord(7, Quality.Dom9)).apply { barInPhrase = 4 }
+        assertTrue(plan.drumBreak)
+        repeat(10) { seed ->
+            val notes = ArrayList<BassNote>()
+            HolidayBass(seed.toLong()).bar(plan, keyPc = 0, notes)
+            val onsets = notes.filter { !it.ghost }.map { it.step }
+            assertEquals(listOf(0, STEPS_PER_BAR / 2), onsets, "seed $seed")
+            assertEquals(chord.rootPc(0), notes.first { it.step == 0 }.pitch.mod(12), "seed $seed: not on the root")
+        }
+    }
+
+    @Test
     fun `a tritone sub replaces only a dominant that resolves down a fifth`() {
         var subs = 0
         for (seed in 1L..60L) {
