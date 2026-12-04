@@ -222,13 +222,15 @@ class HolidayComposerTest {
         val composer = HolidayComposer(seed = 37L, sampleRate = sr)
         run(composer, ticks = 4)
         val baseMs = 4 * tick * 1000L / sr
+        for (i in 0 until 4) composer.onEvent(MeshEvent.NodeSeen(900L + i, null, null, true, baseMs))
         for (i in 0 until 60) {
             composer.onEvent(MeshEvent.PacketHeard(200L + i, PacketKind.Encrypted, 3f, -85, 0, false, baseMs + i))
         }
         val (notes, _) = run(composer, ticks = 8, from = 4 * tick)
-        val breaths = notes.filter { it.voice == Voice.Breath }.map { it.atFrame }
-        assertTrue(breaths.size >= 2, "only ${breaths.size} breaths")
-        assertEquals(breaths.size, breaths.toSet().size, "two node notes shared a step")
+        val nodeNotes = notes.filter { it.node != null }.map { it.atFrame }
+        assertTrue(notes.count { it.voice == Voice.Breath } >= 2, "only ${nodeNotes.size} node notes")
+        assertTrue(notes.any { it.node != null && it.voice != Voice.Breath }, "no welcome played")
+        assertEquals(nodeNotes.size, nodeNotes.toSet().size, "two node notes shared a step")
     }
 
     private val timekeepers = setOf(Voice.HiHatOpen, Voice.HiHatClosed, Voice.Snare, Voice.Kick, Voice.Sub)
@@ -254,14 +256,19 @@ class HolidayComposerTest {
     fun `no node note plays over the fermata's held last chord`() {
         val composer = HolidayComposer(seed = 41L, sampleRate = sr)
         val (notes, _) = run(composer, ticks = 600 * 4) { frame ->
+            val ms = frame * 1000L / sr
             val n = 300L + (frame / tick) % 40L
-            composer.onEvent(MeshEvent.PacketHeard(n, PacketKind.Text, 5f, -80, 0, false, frame * 1000L / sr))
+            composer.onEvent(MeshEvent.NodeSeen(10_000L + frame / tick, null, null, true, ms))
+            composer.onEvent(MeshEvent.PacketHeard(n, PacketKind.Text, 5f, -80, 0, false, ms))
         }
         val held = fermatas(notes)
         assertTrue(held.size >= 2, "only ${held.size} fermatas")
         val nodeNotes = notes.filter { it.node != null }
         assertTrue(nodeNotes.size > 100, "only ${nodeNotes.size} node notes")
-        val over = nodeNotes.filter { n -> held.any { n.atFrame in it } }
-        assertTrue(over.isEmpty(), "${over.size} node notes over a fermata, at ${over.map { it.atFrame / sr }}")
+        // Node notes and the piano's quotes of a text message alike; the held chord itself starts on the ring.
+        val over = notes.filter { n ->
+            (n.node != null || n.voice == Voice.Mallet) && held.any { n.atFrame in it && n.atFrame != it.first }
+        }
+        assertTrue(over.isEmpty(), "${over.size} notes over a fermata, at ${over.map { "${it.voice} ${it.atFrame / sr}" }}")
     }
 }

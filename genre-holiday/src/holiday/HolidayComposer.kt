@@ -216,19 +216,19 @@ class HolidayComposer(
     private fun emitPendingAtStep(at: Long, stepMillis: Long, stepFrames: Double, notes: MutableList<NoteEvent>) {
         while (pending.isNotEmpty() && stepMillis - pending.first().atMillis > TTL_MILLIS) pending.removeFirst()
         if (score.bars.kind == SectionKind.Fermata) return
-        if (stepIndex % STEPS_PER_BEAT == 0) emitWelcome(at, stepFrames, notes)
+        val welcomed = stepIndex % STEPS_PER_BEAT == 0 && emitWelcome(at, stepFrames, notes)
         val melodyRests = score.melodyRests(stepIndex, 1)
         val budget = if (melodyRests) NODE_NOTES_IN_RESTS else NODE_NOTES_UNDER_MELODY
         val gate = (stepFrames * PACKET_GATE_STEPS).toLong().coerceAtLeast(1L)
-        val open = pending.isNotEmpty() && stepIndex % STEPS_PER_BEAT != 1 && nodeNotesThisBar < budget
+        val open = !welcomed && pending.isNotEmpty() && stepIndex % STEPS_PER_BEAT != 1 && nodeNotesThisBar < budget
         if (open && slots.allocate(at, gate, at) != null) {
             emitPacket(pending.removeFirst(), at, gate, melodyRests, notes)
             nodeNotesThisBar++
         }
     }
 
-    private fun emitWelcome(at: Long, stepFrames: Double, notes: MutableList<NoteEvent>) {
-        if (welcomes.isEmpty() || welcomedThisBar || nodeNotesThisBar >= NODE_NOTES_UNDER_MELODY) return
+    private fun emitWelcome(at: Long, stepFrames: Double, notes: MutableList<NoteEvent>): Boolean {
+        if (welcomes.isEmpty() || welcomedThisBar || nodeNotesThisBar >= NODE_NOTES_UNDER_MELODY) return false
         val node = welcomes.removeFirst()
         welcomedThisBar = true
         nodeNotesThisBar++
@@ -239,6 +239,7 @@ class HolidayComposer(
             at, voice, hz, WELCOME_VEL, nodes.panOf(node), WELCOME_SEND, gate, WELCOME_BRIGHT,
             node = node, azimuth = nodes.azimuthOf(node),
         )
+        return true
     }
 
     private fun emitPacket(

@@ -136,7 +136,8 @@ internal class HolidayScore(private val sampleRate: Int, seed: Long, pinned: Boo
         if (plan.tuneStart) melody.newTune()
         melody.bar(plan, keyPc, activity, melNotes)
         val cell = quoteCell
-        if (cell != null && !plan.drumBreak && melody.insertCell(plan, keyPc, quoteRole, cell, melNotes)) {
+        val open = !plan.drumBreak && plan.kind != SectionKind.Fermata
+        if (cell != null && open && melody.insertCell(plan, keyPc, quoteRole, cell, melNotes)) {
             quoteCell = null
         }
         comp.bar(plan, keyPc, melodyRests = melNotes.size <= 2, compHits)
