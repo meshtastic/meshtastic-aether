@@ -15,6 +15,7 @@ import org.meshtastic.aether.theme.SceneLight
 import org.meshtastic.aether.visual.ConstellationVisual
 import org.meshtastic.aether.visual.ContourVisual
 import org.meshtastic.aether.visual.DisplayList
+import org.meshtastic.aether.visual.FireplaceVisual
 import org.meshtastic.aether.visual.FlatScene
 import org.meshtastic.aether.visual.Group
 import org.meshtastic.aether.visual.HolidayVisual
@@ -65,11 +66,12 @@ class VisualsTest {
 
     @Test
     fun `the picker offers every finished visual and keeps each as a pin`() {
-        assertEquals(listOf("ambient", "constellation", "contour", "strands", "holiday"), Visuals.listed.map { it.id })
+        assertEquals(listOf("ambient", "constellation", "contour", "strands", "holiday", "fireplace"), Visuals.listed.map { it.id })
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
         assertSame(ContourVisual, Visuals.pinned("contour"))
         assertSame(StrandsVisual, Visuals.pinned("strands"))
         assertSame(HolidayVisual, Visuals.pinned("holiday"))
+        assertSame(FireplaceVisual, Visuals.pinned("fireplace"))
     }
 
     @Test

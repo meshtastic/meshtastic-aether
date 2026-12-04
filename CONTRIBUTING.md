@@ -65,8 +65,8 @@ cd meshtastic-aether
 | Full check (the tests and detekt) | `./kotlin check` |
 | Lint only, ktlint's formatting rules included; a finding is fixed in code, never baselined | `./kotlin check detekt` |
 | Apply ktlint's formatting fixes | `./kotlin do formatKotlin` |
-| Engine, genre, visual and shared tests on the JVM | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-strands -m visual-contour -m shared -p jvm` |
-| The same tests on Wasm, when any of those modules changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-strands -m visual-contour -m shared -p wasmJs` |
+| Engine, genre, visual and shared tests on the JVM | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p jvm` |
+| The same tests on Wasm, when any of those modules changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |
 | `BuildInfo` generator tests | `./kotlin test -m build-info` |
 | JVM line coverage of engine, the genre and visual modules, shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
@@ -101,7 +101,7 @@ Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` 
 3. Make the change:
    - Add tests where there is behavior to verify. A test names the regression it catches, and its expected values come from music theory, the design documents, the proto or the design standards, never from running the code under test.
    - Update `docs/` and `README.md` if the change touches behavior, flags or design.
-   - Run `./kotlin check`, plus `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-strands -m visual-contour -m shared -p wasmJs` when engine, genre, visual or shared code changed, and fix anything red.
+   - Run `./kotlin check`, plus `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p wasmJs` when engine, genre, visual or shared code changed, and fix anything red.
 4. Sign off every commit (`git commit -s`).
 5. Open the PR and fill in the template.
 6. Iterate on review. PRs are squash-merged, so intermediate commits don't need to be tidy, but each PR lands as one coherent commit.

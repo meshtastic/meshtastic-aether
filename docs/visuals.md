@@ -1,7 +1,7 @@
 # Write a visual
 
 A visual is a way the scene can look, as a genre is a way it can sound. Ambient, the cloud of glowing orbs, is the
-default; Constellation, a still night sky, is the second, Contour, contour lines of the mesh's terrain, the third, Strands, swaying strands around the compass, the fourth, and Holiday, ornaments on a spruce with snow settling on its boughs, the fifth. A new visual is a module of its own that depends only
+default; Constellation, a still night sky, is the second, Contour, contour lines of the mesh's terrain, the third, Strands, swaying strands around the compass, the fourth, Holiday, ornaments on a spruce with snow settling on its boughs, the fifth, and Fireplace, a close-up fire over a bed of coals that the Fireplace genre draws, the sixth. A new visual is a module of its own that depends only
 on `visual-api`, and every host draws it: desktop, Android and Android TV, iOS, the web, phone AR, Android XR and the
 offline video tool. No host needs code of its own for it.
 

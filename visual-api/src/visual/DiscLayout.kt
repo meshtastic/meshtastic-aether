@@ -56,7 +56,8 @@ open class DiscPoint {
  * from the origin (our node, else the middle of the nodes that have a place), and its distance from the centre follows
  * its rank from nearest to farthest, spread so the nodes fill the disc evenly however the mesh's distances bunch. A
  * nearer node is always nearer the centre; the disc keeps the order of distances, not their scale. A node with no
- * position stands on the rim at a bearing fixed by its node number.
+ * position stands on the rim at a bearing fixed by its node number, or inside the disc when a visual asks to scatter
+ * them.
  */
 object DiscLayout {
     private const val KM_PER_DEGREE = 111.32
@@ -67,6 +68,8 @@ object DiscLayout {
     private const val RIM_SPREAD = 0.05
     private const val BEARING_SALT = 21
     private const val RIM_SALT = 22
+    private const val SCATTER_SALT = 23
+    private const val SCATTER_REACH = 0.76
 
     /** Time constant of a point gliding to a new laid-out place when another node joins or leaves. */
     const val GLIDE_SECONDS = 2.5
@@ -75,8 +78,17 @@ object DiscLayout {
     fun glideFactor(dtSeconds: Double): Double =
         if (dtSeconds <= 0.0) 0.0 else 1.0 - exp(-dtSeconds / GLIDE_SECONDS)
 
-    /** Places every node of [scene], making its [P] under [visual] with [make] the first time. */
-    fun <P : DiscPoint> place(scene: SceneModel, visual: SceneVisual, make: (Orb) -> P) {
+    /**
+     * Places every node of [scene], making its [P] under [visual] with [make] the first time. A node with no position
+     * stands on the rim; with [scatterUnplaced] it lands at a radius from [INNER] to the placed nodes' reach, fixed by
+     * its node number and spread evenly over the disc's area, never on the rim.
+     */
+    fun <P : DiscPoint> place(
+        scene: SceneModel,
+        visual: SceneVisual,
+        scatterUnplaced: Boolean = false,
+        make: (Orb) -> P,
+    ) {
         val origin = scene.origin ?: centroid(scene.orbs)
         val placed = ArrayList<DiscPoint>()
         for (o in scene.orbs) {
@@ -92,7 +104,11 @@ object DiscLayout {
             } else {
                 point.km = 0.0
                 val bearing = SceneModel.unit(Rng.mix(o.node + BEARING_SALT)) * 2 * PI
-                val r = RIM + RIM_SPREAD * SceneModel.unit(Rng.mix(o.node + RIM_SALT))
+                val r = if (scatterUnplaced) {
+                    INNER + SCATTER_REACH * sqrt(SceneModel.unit(Rng.mix(o.node + SCATTER_SALT)))
+                } else {
+                    RIM + RIM_SPREAD * SceneModel.unit(Rng.mix(o.node + RIM_SALT))
+                }
                 point.x = r * sin(bearing)
                 point.y = -r * cos(bearing)
                 point.initShown()

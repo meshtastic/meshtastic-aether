@@ -31,7 +31,7 @@ The 90 second demo above has sound; it was rendered offline from the in-repo sim
 
 ![The scene after the cloud has turned](docs/screenshots/scene-3.jpg)
 
-The HUD in Demo Mode: the key, the connection, the node count and genre, the keyboard shortcuts, and the toolbar:
+The HUD in Demo Mode: the key, the connection, the node count, the genre and visual, the keyboard shortcuts, and the toolbar:
 
 ![The HUD with the status card and toolbar](docs/screenshots/hud.jpg)
 

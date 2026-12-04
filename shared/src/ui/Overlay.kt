@@ -13,14 +13,17 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -125,9 +129,8 @@ internal fun StatusOverlay(
         ) {
             StatusSurface(
                 status,
+                controls,
                 input,
-                showGenre = controls.choosesGenre,
-                showVisual = controls.choosesVisual,
                 showDisconnect = host.onDisconnect != null,
             )
         }
@@ -184,17 +187,19 @@ private fun DisconnectHint(armed: Boolean) {
 }
 
 /**
- * The key and mode in the serif italic, then the connection and node count, any error and the shortcut line.
+ * The key and mode in the serif italic, then the connection and node count, the genre and visual with icons, any
+ * error and the shortcut line.
  * The app's name and glyph stay off the HUD (`docs/brand.md`, Glyph).
  */
 @Composable
 private fun StatusSurface(
     status: EngineStatus,
+    controls: Controls,
     input: HudInput,
-    showGenre: Boolean,
-    showVisual: Boolean,
     showDisconnect: Boolean,
 ) {
+    val showGenre = controls.choosesGenre
+    val showVisual = controls.choosesVisual
     val colors = MaterialTheme.colorScheme
     Surface(
         Modifier.padding(ScreenGutter / 2).widthIn(max = MaxContentWidth),
@@ -209,10 +214,18 @@ private fun StatusSurface(
                 listOfNotNull(
                     linkStatusText(status.link),
                     nodeCount(status.nodes),
-                    status.genreName.takeIf { showGenre },
                 ).joinToString(" · "),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            if (showGenre || showVisual) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (showGenre) IconLabel(HudIcons.Genre, "Genre", status.genreName)
+                    if (showVisual) IconLabel(HudIcons.Visual, "Visual", controls.visual.name)
+                }
+            }
             status.error?.let { Text("Error: $it", style = MaterialTheme.typography.bodyLarge, color = colors.error) }
             Text(
                 when {
@@ -224,6 +237,15 @@ private fun StatusSurface(
                 color = colors.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** A small [icon] read as [role], then [text]: one indicator on the status surface's genre and visual line. */
+@Composable
+private fun IconLabel(icon: ImageVector, role: String, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = role, Modifier.size(20.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge)
     }
 }
 

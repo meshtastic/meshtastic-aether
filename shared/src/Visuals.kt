@@ -4,6 +4,7 @@ import org.meshtastic.aether.music.MusicGenre
 import org.meshtastic.aether.visual.AmbientVisual
 import org.meshtastic.aether.visual.ConstellationVisual
 import org.meshtastic.aether.visual.ContourVisual
+import org.meshtastic.aether.visual.FireplaceVisual
 import org.meshtastic.aether.visual.HolidayVisual
 import org.meshtastic.aether.visual.SceneVisual
 import org.meshtastic.aether.visual.StrandsVisual
@@ -21,6 +22,7 @@ object Visuals {
         ContourVisual,
         StrandsVisual,
         HolidayVisual,
+        FireplaceVisual,
     )
 
     /** The visuals the picker offers: every one but the drafts, which only `--visual` and the tools reach. */

@@ -72,7 +72,7 @@ jobs:
         run: scripts/coverage.sh
 
       - name: Engine, genre and shared tests (Android and Wasm)
-        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-strands -m visual-contour -m shared -p android -p wasmJs
+        run: ./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p android -p wasmJs
 
       - name: Build info plugin tests
         run: ./kotlin test -m build-info
@@ -135,7 +135,7 @@ jobs:
           - shard: shared
             modules: -m shared
           - shard: modules
-            modules: -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-strands
+            modules: -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
