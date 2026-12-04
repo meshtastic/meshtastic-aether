@@ -240,16 +240,16 @@ private fun TextEntry(field: Field, value: String, onValue: (String) -> Unit, er
         LaunchedEffect(state) {
             snapshotFlow { state.text.toString() }.collect { text -> if (text != latest.first) latest.second(text) }
         }
+        val keypad = rememberRemoteKeypad(keyboard)
         OutlinedSecureTextField(
             state,
-            modifier.errorSemantics(error),
+            modifier.errorSemantics(error).then(keypad.modifier),
             label = label,
             placeholder = placeholder,
             supportingText = supporting,
             isError = error != null,
             textObfuscationMode = TextObfuscationMode.Hidden,
-            // This field takes no readOnly, but unlike the others it honors showKeyboardOnFocus.
-            keyboardOptions = if (LocalTelevision.current) keyboard.copy(showKeyboardOnFocus = false) else keyboard,
+            keyboardOptions = keypad.options,
             onKeyboardAction = { performDefaultAction ->
                 field.submit?.invoke() ?: performDefaultAction()
             },

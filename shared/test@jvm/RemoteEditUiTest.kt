@@ -4,6 +4,9 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -25,6 +28,7 @@ import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlin.test.Test
+import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class RemoteEditUiTest {
@@ -40,6 +44,37 @@ class RemoteEditUiTest {
         onNodeWithTag(OTHER).requestFocus()
         field.assert(editable(false))
     }
+
+    // The secret field takes no readOnly: its keypad must stay shut as focus passes and open on Select.
+    @Test
+    fun `on a television a secret field asks for its keypad only after Select and until focus leaves`() =
+        runComposeUiTest {
+            var options = KeyboardOptions.Default
+            setContent {
+                CompositionLocalProvider(LocalTelevision provides true) {
+                    Column {
+                        val keypad = rememberRemoteKeypad(KeyboardOptions.Default)
+                        options = keypad.options
+                        OutlinedSecureTextField(
+                            rememberTextFieldState(),
+                            Modifier.testTag(FIELD).then(keypad.modifier),
+                            keyboardOptions = keypad.options,
+                        )
+                        Box(Modifier.size(10.dp).testTag(OTHER).focusable())
+                    }
+                }
+            }
+            val field = onNodeWithTag(FIELD)
+            field.requestFocus()
+            waitForIdle()
+            assertEquals(false, options.showKeyboardOnFocus)
+            field.performKeyInput { pressKey(Key.DirectionCenter) }
+            waitForIdle()
+            assertEquals(true, options.showKeyboardOnFocus)
+            onNodeWithTag(OTHER).requestFocus()
+            waitForIdle()
+            assertEquals(false, options.showKeyboardOnFocus)
+        }
 
     // A screen reader activates a field with a click, never Select, so a field waiting for Select could never be typed in.
     @Test

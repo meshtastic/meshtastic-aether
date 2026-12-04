@@ -1,5 +1,6 @@
 package org.meshtastic.aether.ui
 
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -41,6 +42,27 @@ internal fun rememberRemoteEdit(): RemoteEdit {
             true
         }
     return RemoteEdit(readOnly = !editing, modifier = modifier)
+}
+
+/** A state-based field's [KeyboardOptions] and the [modifier] that opens its keypad; see [rememberRemoteKeypad]. */
+internal class RemoteKeypad(val options: KeyboardOptions, val modifier: Modifier)
+
+/**
+ * [rememberRemoteEdit] for a state-based field, which takes no readOnly: on a television its keypad stays closed as
+ * focus passes, and Select turns on [KeyboardOptions.showKeyboardOnFocus], which the focused field applies at once.
+ */
+@Composable
+internal fun rememberRemoteKeypad(options: KeyboardOptions): RemoteKeypad {
+    if (!LocalTelevision.current || LocalScreenReader.current) return RemoteKeypad(options, Modifier)
+    var editing by remember { mutableStateOf(false) }
+    val modifier = Modifier
+        .onFocusChanged { if (!it.isFocused) editing = false }
+        .onPreviewKeyEvent {
+            if (editing || !it.key.isSelect()) return@onPreviewKeyEvent false
+            if (it.type == KeyEventType.KeyUp) editing = true
+            true
+        }
+    return RemoteKeypad(options.copy(showKeyboardOnFocus = editing), modifier)
 }
 
 private fun Key.isSelect(): Boolean = this == Key.DirectionCenter || this == Key.Enter || this == Key.NumPadEnter
