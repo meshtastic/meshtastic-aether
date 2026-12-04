@@ -46,8 +46,9 @@ internal class HolidaySolo(private val rng: Rng) {
     }
 
     private fun drawCell(busy: Double): Int {
-        val restWeight = REST_WEIGHT * (1.0 - busy)
-        val runWeight = RUN_WEIGHT * (HALF + busy)
+        // A busy mesh fills the air with node notes, so the solo keeps half its rests and only half again its runs.
+        val restWeight = REST_WEIGHT * (1.0 - HALF * busy)
+        val runWeight = RUN_WEIGHT * (1.0 + HALF * busy)
         val roll = rng.nextDouble() * (restWeight + runWeight + OTHER_WEIGHTS)
         return when {
             roll < restWeight -> REST
