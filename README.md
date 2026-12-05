@@ -9,7 +9,7 @@ Aether is a slow piece of generative music with a scene to match: a cloud of glo
 
 Aether only listens. It sends nothing to the mesh and shows no charts or node lists. It's made to be left on.
 
-It targets desktop, Android (phones, tablets, Android TV, and Google TV), iOS, and the web, and connects over Bluetooth, Network, or USB, or listens to a Meshtastic MQTT broker. Demo Mode plays without a node. On desktop, Aether can also play its notes to a MIDI output for a synth or DAW. On Android and in a WebXR browser, Spatial view puts the scene around you.
+It targets desktop, Android (phones, tablets, Android TV, and Google TV), iOS, and the web, and connects over Bluetooth, Network, or USB, or listens to a Meshtastic MQTT broker. Demo Mode plays without a node. On desktop, Aether can also play its notes to a MIDI output for a synth or DAW, and on desktop and Android it can paint the scene on a WLED light strip. On Android and in a WebXR browser, Spatial view puts the scene around you.
 
 Meshtastic® is a registered trademark of Meshtastic LLC. Aether is a Meshtastic project.
 
@@ -60,6 +60,7 @@ Using Aether:
 - [Controls](docs/controls.md): the HUD, the toolbar, the keys, Android's media controls, reduced motion, and kiosk mode for a public install.
 - [Genres](docs/genres/README.md) and [Visuals](docs/visuals/README.md): each way Aether can sound and look, with a sample of each.
 - [MIDI output](docs/midi.md): playing the notes to a synth or DAW from the desktop app.
+- [WLED lights](docs/wled.md): painting the scene on a WLED light strip from the desktop or Android app.
 - [Spatial view](docs/spatial.md): the scene around you on an Android phone, a headset, or a browser that supports WebXR.
 - [Headless](docs/headless.md): playing with no window, to MIDI, the speakers, or an audio or video stream.
 - [Troubleshooting](docs/troubleshooting.md): common problems and where the log is.

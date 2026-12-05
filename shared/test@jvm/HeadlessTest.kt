@@ -1,6 +1,7 @@
 package org.meshtastic.aether
 
 import org.meshtastic.aether.ble.BleRadio
+import org.meshtastic.aether.light.LightChoice
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.video.H264Encoder
@@ -26,6 +27,23 @@ class HeadlessTest {
         assertEquals(LinkChoice.Demo, plan.link)
         assertEquals("virmidi", plan.midi.output)
         assertTrue(plan.midiOnly)
+    }
+
+    // A headless install is configured by its flags: --wled must light that strip even with other lights saved.
+    @Test
+    fun `the wled flags light that strip in place of the saved lights`() {
+        val saved = SavedLook(lights = LightChoice(target = "old.local", leds = 30))
+        val flagged = headlessPlan(
+            arrayOf("--headless", "--demo", "--wled", "wled.local:5000", "--wled-leds", "144"),
+            null,
+            MidiChoice(),
+            outputs,
+            saved,
+        )
+        assertEquals(LightChoice("wled.local:5000", 144), assertIs<HeadlessResolution.Ready>(flagged).plan.lights)
+        val unflagged = headlessPlan(arrayOf("--headless", "--demo"), null, MidiChoice(), outputs, saved)
+        assertEquals(saved.lights, assertIs<HeadlessResolution.Ready>(unflagged).plan.lights)
+        assertTrue("--wled" in refused("--demo", "--wled", "--demo"))
     }
 
     // The saved release and latency are the person's tuning for their synth; a launch flag names only the output.

@@ -59,7 +59,7 @@ class DebugPanelUiTest {
         var playing by mutableStateOf(true)
         setContent {
             AmbientTheme {
-                val content = if (playing) content { EngineStatus() } else SettingsContent(updates = null, midi = null)
+                val content = if (playing) content { EngineStatus() } else SettingsContent(updates = null)
                 SettingsList(content, selected = null, onTopic = {}, chrome = PaneChrome({}))
             }
         }
@@ -67,10 +67,10 @@ class DebugPanelUiTest {
         playing = false
         waitForIdle()
         onNodeWithText("Debug Panel").assertDoesNotExist()
-        assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null, midi = null).topics)
+        assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null).topics)
     }
 
-    private fun content(status: () -> EngineStatus) = SettingsContent(updates = null, midi = null, debug = DebugContent(status))
+    private fun content(status: () -> EngineStatus) = SettingsContent(updates = null, debug = DebugContent(status))
 
     // The pins: Pin holds a row at its live value, Lower steps it within its range, and pressing Pin again lets go.
     @Test
@@ -79,7 +79,6 @@ class DebugPanelUiTest {
         val live = ParamValues(tiltDegrees = 9.0)
         val content = SettingsContent(
             updates = null,
-            midi = null,
             debug = DebugContent({ EngineStatus(params = pins.applyTo(live)) }, DebugPins({ pins }, { pins = it })),
         )
         setContent { AmbientTheme { SettingsTopicPane(SettingsTopic.Debug, content, PaneChrome({})) } }

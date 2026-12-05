@@ -90,6 +90,7 @@ nav:
           - Strands: docs/visuals/strands.md
       - Spatial view: docs/spatial.md
       - MIDI output: docs/midi.md
+      - WLED lights: docs/wled.md
       - Headless: docs/headless.md
       - Troubleshooting: docs/troubleshooting.md
   - Reference:
