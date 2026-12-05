@@ -3,6 +3,7 @@ package org.meshtastic.aether.ui
 import org.meshtastic.aether.Genres
 import org.meshtastic.aether.Visuals
 import org.meshtastic.aether.audio.ChannelLayout
+import org.meshtastic.aether.light.LightTarget
 import org.meshtastic.aether.log.Level
 import org.meshtastic.aether.log.parseLevel
 import org.meshtastic.aether.mood.ParamPins
@@ -30,6 +31,10 @@ data class LaunchArgs(
     val kiosk: Boolean = false,
     /** The `--tune` flags' pins, held for every session this launch starts; none by default. */
     val tune: ParamPins = ParamPins.NONE,
+    /** The `--wled` flag's light controller, in place of the saved one; null keeps the saved one. */
+    val wled: LightTarget? = null,
+    /** The `--wled-leds` flag's LED count, in place of the saved one; null keeps the saved one. */
+    val wledLeds: Int? = null,
 )
 
 /** The `--log-level` asked for, or null for the build's default or a bad value, which [parseLaunchArgs] reports. */
@@ -64,8 +69,9 @@ fun resolveBrightness(flag: Float?, saved: Float?, fullscreenLaunch: Boolean): F
  * is or contains NAME, `--log-level debug|info|warn|error` overrides the build's log level, `--channels 2.0|5.1|7.1`
  * asks for surround output (stereo when the device has fewer channels), `--visual ID` draws the scene with that
  * visual, `--tune KEY=VALUE[,KEY=VALUE]` (repeatable) holds Debug Panel parameters at a value for each session, and
- * `--kiosk` hides Settings and Disconnect. A bad `--tcp`, `--mqtt`, `--brightness`, `--log-level`, `--genre`,
- * `--channels`, `--visual` or `--tune` value is an error to show, not a choice. A deep link ([parseDeepLink]) among the
+ * `--kiosk` hides Settings and Disconnect, and `--wled host[:port]` paints the scene on the WLED strip there, of
+ * `--wled-leds N` LEDs. A bad `--tcp`, `--mqtt`, `--brightness`, `--log-level`, `--genre`, `--channels`, `--visual`,
+ * `--tune`, `--wled` or `--wled-leds` value is an error to show, not a choice. A deep link ([parseDeepLink]) among the
  * arguments shows the connect screen, as `--ask` does; [launchPrompt] reads the connection it asks about.
  */
 fun parseLaunchArgs(args: Array<String>): LaunchArgs {
@@ -83,6 +89,7 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val visual = visualValue?.let(Visuals::byId)
     val tuneValues = args.indices.filter { args[it] == "--tune" }.map { args.getOrNull(it + 1).orEmpty() }
     val tune = ParamPins.parse(tuneValues)
+    val lights = lightFlags(valueAfter(args, "--wled"), valueAfter(args, "--wled-leds"))
     val launch = when {
         brightnessValue != null && brightness == null ->
             LaunchLink(null, "Cannot use --brightness \"$brightnessValue\": expected a level from 0 to 100.")
@@ -99,7 +106,7 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
             "Cannot use --tune \"${tuneValues.joinToString(",")}\": ${tune.exceptionOrNull()?.message}; " +
                 "${ParamPins.usage()}.",
         )
-        else -> launchLink(args)
+        else -> launchLink(args, lights.error)
     }
     val midi = valueAfter(args, "--midi")?.trim()?.takeIf { it.isNotEmpty() }
     return LaunchArgs(
@@ -114,6 +121,8 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
         visual,
         tune = tune.getOrDefault(ParamPins.NONE),
         kiosk = "--kiosk" in args,
+        wled = lights.target,
+        wledLeds = lights.leds,
     )
 }
 
@@ -126,11 +135,12 @@ private fun valueAfter(args: Array<String>, flag: String): String? {
     return if (at >= 0) args.getOrNull(at + 1).orEmpty() else null
 }
 
-/** `--serial` wins over `--tcp`, then `--mqtt`, `--demo` and `--replay`. */
-private fun launchLink(args: Array<String>): LaunchLink {
+/** [flagError] first, then `--serial` wins over `--tcp`, then `--mqtt`, `--demo` and `--replay`. */
+private fun launchLink(args: Array<String>, flagError: String?): LaunchLink {
     val serial = valueAfter(args, "--serial")
     val tcp = valueAfter(args, "--tcp")
     return when {
+        flagError != null -> LaunchLink(null, flagError)
         serial != null -> serialLink(serial.trim())
         tcp != null -> tcpLink(tcp)
         "--mqtt" in args -> {

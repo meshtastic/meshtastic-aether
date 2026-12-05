@@ -85,26 +85,36 @@ internal class TrackedUpdates(
 )
 
 /**
- * The settings list's topics, in order; MIDI output only where Aether can play to MIDI, and the Debug Panel only while
- * a session plays.
+ * The settings list's topics, in order; MIDI output only where Aether can play to MIDI, Lights only where it can reach
+ * network lights, and the Debug Panel only while a session plays.
  */
 internal enum class SettingsTopic(val title: String) {
     Speakers("Speakers"),
     Midi("MIDI output"),
+    Lights("Lights"),
     Debug("Debug Panel"),
     Appearance("Appearance"),
     About("About"),
 }
 
+/** What Aether also plays to besides the speakers; each is null where this platform has none. */
+@Stable
+internal class SettingsOutputs(
+    /** The MIDI output; null where Aether cannot play to MIDI. */
+    val midi: MidiSettingsState? = null,
+    /** The network lights; null where Aether cannot reach them. */
+    val lights: LightSettingsState? = null,
+)
+
 /**
  * What the settings panes show. [updates] is null where updates come another way (an app store, iOS, the web) or on a
- * local build, and About then shows the version alone. [midi] is null where Aether cannot play to MIDI, and [debug],
- * which reads the running session's status, is null while none plays; the list leaves out a topic it has nothing for.
+ * local build, and About then shows the version alone. [outputs] holds what Aether also plays to, and [debug], which
+ * reads the running session's status, is null while none plays; the list leaves out a topic it has nothing for.
  */
 @Stable
 internal class SettingsContent(
     val updates: TrackedUpdates?,
-    val midi: MidiSettingsState?,
+    val outputs: SettingsOutputs = SettingsOutputs(),
     val debug: DebugContent? = null,
     /** The speakers chosen and the ones the running session's output took; null leaves the topic out. */
     val speakers: SpeakersState? = null,
@@ -113,11 +123,15 @@ internal class SettingsContent(
     /** The pane opacity; null leaves the topic out. */
     val appearance: AppearanceState? = null,
 ) {
+    val midi: MidiSettingsState? get() = outputs.midi
+    val lights: LightSettingsState? get() = outputs.lights
+
     val topics: List<SettingsTopic>
         get() = SettingsTopic.entries.filter {
             when (it) {
                 SettingsTopic.Speakers -> speakers != null
                 SettingsTopic.Midi -> midi != null
+                SettingsTopic.Lights -> lights != null
                 SettingsTopic.Debug -> debug != null
                 SettingsTopic.Appearance -> appearance != null
                 SettingsTopic.About -> true
@@ -129,6 +143,7 @@ internal class SettingsContent(
 internal fun topicSummary(topic: SettingsTopic, content: SettingsContent): String = when (topic) {
     SettingsTopic.Speakers -> content.speakers?.choice?.let(::speakersLabel).orEmpty()
     SettingsTopic.Midi -> content.midi?.choice?.output ?: "Off"
+    SettingsTopic.Lights -> content.lights?.choice?.target ?: "Off"
     SettingsTopic.Debug -> "Each parameter's live value"
     SettingsTopic.Appearance -> content.appearance?.let { "Pane opacity ${opacityLabel(it.opacity)}" }.orEmpty()
     SettingsTopic.About -> "Version, updates, licenses and links"
@@ -219,6 +234,7 @@ internal fun SettingsTopicPane(
         when (topic) {
             SettingsTopic.Speakers -> content.speakers?.let { SpeakerSettings(it) }
             SettingsTopic.Midi -> content.midi?.let { MidiSettings(it) }
+            SettingsTopic.Lights -> content.lights?.let { LightSettings(it) }
             SettingsTopic.Debug -> content.debug?.let { DebugPanel(it.status(), pins = it.pins) }
             SettingsTopic.Appearance -> content.appearance?.let { AppearanceSettings(it) }
             SettingsTopic.About -> AboutSection(content.updates, content.logExport)

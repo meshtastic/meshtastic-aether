@@ -1,6 +1,9 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.filterToOne
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,7 +28,8 @@ class MidiSettingsUiTest {
         onNodeWithText("Not connected now; plays when it is.").performScrollTo()
         onNodeWithText("Output").performClick()
         waitForIdle()
-        onNodeWithText("Off").performClick()
+        // The Lights topic's summary in the list also reads Off.
+        onAllNodesWithText("Off").filterToOne(!hasText("Lights")).performClick()
         waitForIdle()
         assertNull(settings.midi.output)
     }

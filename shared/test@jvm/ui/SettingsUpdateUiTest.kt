@@ -57,7 +57,7 @@ class SettingsUpdateUiTest {
     ) = setContent {
         AmbientTheme {
             val updates = TrackedUpdates(updater, canBrowse)
-            SettingsTopicPane(SettingsTopic.About, SettingsContent(updates, midi = null), PaneChrome(onBack = {}))
+            SettingsTopicPane(SettingsTopic.About, SettingsContent(updates), PaneChrome(onBack = {}))
         }
     }
 
