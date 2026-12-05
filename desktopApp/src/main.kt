@@ -174,6 +174,8 @@ private fun launchOptions(launch: LaunchArgs, appArgs: List<String>) = LaunchOpt
     visual = launch.visual,
     kiosk = launch.kiosk,
     tune = launch.tune,
+    wled = launch.wled,
+    wledLeds = launch.wledLeds,
 )
 
 /** The macOS menu bar: the host menus call `AppCommands`, like Back and the keys do. A kiosk has no Disconnect. */

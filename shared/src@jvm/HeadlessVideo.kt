@@ -7,6 +7,7 @@ import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.audio.AudioStreamServer
 import org.meshtastic.aether.audio.ChannelLayout
+import org.meshtastic.aether.light.LightChoice
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.ui.AmbientEngine
@@ -40,10 +41,15 @@ internal data class VideoPlan(
 )
 
 /**
- * The saved genre and visual ids and brightness: what plays and how the video looks unless `--genre`, `--visual` or
- * `--brightness` says otherwise.
+ * The saved genre and visual ids, brightness and lights: what plays, how the video looks and where the lights go
+ * unless `--genre`, `--visual`, `--brightness` or `--wled` and `--wled-leds` say otherwise.
  */
-internal data class SavedLook(val genre: String? = null, val visual: String? = null, val brightness: Float? = null)
+internal data class SavedLook(
+    val genre: String? = null,
+    val visual: String? = null,
+    val brightness: Float? = null,
+    val lights: LightChoice = LightChoice(),
+)
 
 /**
  * A `--video` value, `WxH` or `WxH@FPS` like `1280x720@30`, or null when it is not one: both sides even (H.264's

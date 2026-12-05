@@ -7,6 +7,7 @@ import org.meshtastic.aether.audio.AudioStreamServer
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.ClockSink
 import org.meshtastic.aether.audio.createAudioSink
+import org.meshtastic.aether.light.LightChoice
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.MidiLiveOutput
@@ -37,8 +38,15 @@ private const val BAD_PORT = -1
 /** The port `--stream` serves on when no port follows it. */
 internal const val DEFAULT_STREAM_PORT = 8000
 
-/** Where the built-in synth goes over the network: the `--stream` port and the `--video`; neither is the speakers. */
-internal data class StreamTargets(val port: Int? = null, val video: VideoPlan? = null)
+/**
+ * What goes over the network: the built-in synth to the `--stream` port and the `--video` (neither is the speakers),
+ * and the scene to the [lights].
+ */
+internal data class StreamTargets(
+    val port: Int? = null,
+    val video: VideoPlan? = null,
+    val lights: LightChoice = LightChoice(),
+)
 
 /**
  * What a headless run plays: the connection, the MIDI choices with the output to play to (null for none), and where
@@ -54,6 +62,9 @@ internal class HeadlessPlan(
     /** The `--tune` flags' pins, held for the run. */
     val pins: ParamPins = ParamPins.NONE,
 ) {
+    /** The lights: the `--wled` and `--wled-leds` flags', else the saved ones. */
+    val lights: LightChoice get() = targets.lights
+
     /** The `--stream` port; null without the flag. */
     val streamPort: Int? get() = targets.port
 
@@ -133,7 +144,14 @@ internal fun headlessPlan(
             HeadlessPlan(
                 link = link,
                 midi = midi,
-                targets = StreamTargets(stream, video),
+                targets = StreamTargets(
+                    stream,
+                    video,
+                    saved.lights.copy(
+                        target = launch.wled?.toString() ?: saved.lights.target,
+                        leds = launch.wledLeds ?: saved.lights.leds,
+                    ),
+                ),
                 genre = genre,
                 channels = launch.channels ?: ChannelLayout.Stereo,
                 pins = launch.tune,
@@ -158,7 +176,7 @@ fun runHeadless(args: Array<String>): Int {
             settings.link,
             settings.midi,
             midiOutputNames(),
-            SavedLook(settings.genre, settings.visual, settings.brightness),
+            SavedLook(settings.genre, settings.visual, settings.brightness, settings.lights),
         )
         when (r) {
             is HeadlessResolution.Refused -> throw Refusal(r.message)
@@ -206,6 +224,7 @@ private fun play(plan: HeadlessPlan) {
                 onSinkStall = ::exitOnAudioStall,
                 pins = plan.pins,
                 visual = plan.video?.visual ?: Visuals.default,
+                lights = lightStrip(plan.lights),
             ),
         )
         logTargets(output, stream, speakers = !plan.midiOnly && !plan.streamed, plan.genre)

@@ -15,10 +15,14 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.aether.audio.createAudioSink
+import org.meshtastic.aether.light.LightChoice
+import org.meshtastic.aether.light.LightTarget
+import org.meshtastic.aether.light.openLightOutput
 import org.meshtastic.aether.midi.openLiveOutput
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
+import org.meshtastic.aether.ui.LightStrip
 import org.meshtastic.aether.ui.Picks
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.fadeIn
@@ -156,9 +160,16 @@ internal class RunningSession(
     internal var fade = 0f
 }
 
+/** The strip [choice] names, null when it names none or an address that can't be read. */
+internal fun lightStrip(choice: LightChoice): LightStrip? {
+    val target = choice.target?.let(LightTarget::parse) ?: return null
+    return LightStrip(choice.leds) { openLightOutput(target) }
+}
+
 /**
- * The engine for [session] as [env] asks: its MIDI output when one is chosen, the genre it starts on as its music
- * generator, the output asked for its speakers (stereo where the device has fewer), and the visual it draws.
+ * The engine for [session] as [env] asks: its MIDI output when one is chosen, the lights when they are, the genre it
+ * starts on as its music generator, the output asked for its speakers (stereo where the device has fewer), and the
+ * visual it draws.
  */
 internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine {
     val midi = env.midiChoice()
@@ -177,6 +188,7 @@ internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine 
             visual = env.startingVisual(),
             onSinkStall = env.onAudioStall,
             pins = env.tune,
+            lights = lightStrip(env.lightChoice()),
         ),
     ).also { platform.resumeAudio() }
 }
