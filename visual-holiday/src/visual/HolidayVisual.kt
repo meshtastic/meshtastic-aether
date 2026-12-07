@@ -2,7 +2,6 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
-import kotlin.math.PI
 import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.atan2
