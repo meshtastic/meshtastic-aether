@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -39,7 +38,6 @@ internal class SpeakersState(
 )
 
 /** The speakers the output is asked for: stereo, 5.1 or 7.1. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SpeakerSettings(state: SpeakersState) {
     val layouts = ChannelLayout.entries

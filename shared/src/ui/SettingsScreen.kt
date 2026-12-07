@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -162,7 +161,6 @@ internal fun Modifier.paneBackground(opacity: Float): Modifier =
  * The settings list, the list pane of the settings scene: one row per topic, [selected] marked while shown beside.
  * The rows navigate, so they read as buttons; a selectable row would read as a radio button.
  */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun SettingsList(
     content: SettingsContent,
@@ -230,7 +228,6 @@ internal fun SettingsTopicPane(
  * A settings pane: a collapsing title bar with Back, over a scrolling column held to a readable width, on a background
  * at the chrome's opacity. The bar is clear so it shares that background rather than covering the scene twice.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun SettingsScaffold(title: String, chrome: PaneChrome, modifier: Modifier, body: @Composable () -> Unit) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
