@@ -170,13 +170,15 @@ private fun LatencySlider(state: MidiSettingsState) {
     )
     val steps = (MidiChoice.MAX_LATENCY - MidiChoice.MIN_LATENCY) / MidiChoice.LATENCY_STEP - 1
     Slider(
-        value = millis.toFloat(),
+        state = rememberHoistedSliderState(
+            millis.toFloat(),
+            steps,
+            MidiChoice.MIN_LATENCY.toFloat()..MidiChoice.MAX_LATENCY.toFloat(),
+        ),
         onValueChange = { v ->
             val snapped = (v / MidiChoice.LATENCY_STEP).roundToInt() * MidiChoice.LATENCY_STEP
             if (snapped != millis) state.onChoice(state.choice.copy(latencyMillis = snapped))
         },
-        valueRange = MidiChoice.MIN_LATENCY.toFloat()..MidiChoice.MAX_LATENCY.toFloat(),
-        steps = steps,
         modifier = Modifier.fillMaxWidth().semantics {
             contentDescription = "MIDI delay"
             stateDescription = latencyLabel(millis)

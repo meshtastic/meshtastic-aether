@@ -315,20 +315,20 @@ private fun PopoutSliderBar(
         state = state,
         onValueChange = onValueChange,
         modifier = modifier.height(TRACK_LENGTH).onPreviewKeyEvent { selectToggles(it, toggle) },
-        reverseVerticalDirection = true,
+        topToBottom = false,
         colors = colors,
         interactionSource = interactions,
         thumb = {
             SliderDefaults.Thumb(
-                interactions,
-                it,
+                interactionSource = interactions,
+                isVertical = true,
                 colors = colors,
                 thumbSize = DpSize(THUMB_LENGTH, THUMB_THICKNESS),
             )
         },
         track = {
             SliderDefaults.Track(
-                it,
+                sliderState = it,
                 modifier = Modifier.width(TRACK_WIDTH),
                 colors = colors,
                 drawTick = { _, _ -> },
