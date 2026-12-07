@@ -5,7 +5,6 @@ package org.meshtastic.aether
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.debug.Diagnostics
@@ -75,7 +74,6 @@ private fun pageLaunch(): LaunchOptions {
     return LaunchOptions(ask = launch.ask, prompt = launchPrompt(args), channels = channels)
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     Diagnostics.install()
     keepAwake()
