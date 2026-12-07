@@ -64,7 +64,7 @@ cd meshtastic-aether
 | Build every target that compiles on this OS | `./kotlin build` |
 | Full check (the tests and detekt) | `./kotlin check` |
 | Lint only, ktlint's formatting rules included; a finding is fixed in code, never baselined | `./kotlin check detekt` |
-| Apply ktlint's formatting fixes | `./kotlin do formatKotlin` |
+| Apply ktlint's formatting fixes | `./kotlin do detektFormat` |
 | Engine, genre, visual and shared tests on the JVM | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p jvm` |
 | The same tests on Wasm, when any of those modules changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |

@@ -17,7 +17,7 @@ naming:
     requireRootInDeclaration: true
 
 formatting:
-  # ktlint's rules, through detekt-formatting: `./kotlin check detekt` reports them, `./kotlin do formatKotlin` fixes
+  # ktlint's rules, through detekt-formatting: `./kotlin check detekt` reports them, `./kotlin do detektFormat` fixes
   # what it can.
   Filename:
     # An application's entry point is main.kt.
