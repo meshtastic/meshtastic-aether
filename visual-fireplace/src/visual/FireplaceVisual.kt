@@ -2,7 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 
 /**
@@ -23,7 +23,7 @@ object FireplaceVisual : SceneVisual {
 
 /** One node's ember: its place in the bed ([DiscPoint]) and the phase its glow flickers on. */
 internal class Coal(node: Long) : DiscPoint() {
-    val phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
+    val phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * TAU
     val rate: Double = FLICKER_HZ * (1 + FLICKER_JITTER * (2 * SceneModel.unit(Rng.mix(node + RATE_SALT)) - 1))
 
     private companion object {

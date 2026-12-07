@@ -1,6 +1,6 @@
 package org.meshtastic.aether.music
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 
 /**
@@ -49,9 +49,9 @@ object Day {
     fun at(m: LocalMoment): DayState {
         val minute = minuteOf(m)
         val semis = Theory.keySemitones(m.dayOfWeek).toDouble()
-        val phase = 2 * PI * (minute / MINUTES_PER_DAY.toDouble())
-        val brightness = BRIGHTNESS_MEAN + BRIGHTNESS_SWING * cos(phase - 2 * PI * BRIGHTEST_HOUR / HOURS_PER_DAY)
-        val daylight = (1 + cos(phase - 2 * PI * DAYLIGHT_PEAK_HOUR / HOURS_PER_DAY)) / 2
+        val phase = TAU * (minute / MINUTES_PER_DAY.toDouble())
+        val brightness = BRIGHTNESS_MEAN + BRIGHTNESS_SWING * cos(phase - TAU * BRIGHTEST_HOUR / HOURS_PER_DAY)
+        val daylight = (1 + cos(phase - TAU * DAYLIGHT_PEAK_HOUR / HOURS_PER_DAY)) / 2
         return DayState(
             rootHz = Theory.rootHz(semis),
             rootSemitones = semis,

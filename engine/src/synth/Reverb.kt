@@ -1,5 +1,6 @@
 package org.meshtastic.aether.synth
 
+import kotlin.math.TAU
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.roundToInt
@@ -137,15 +138,15 @@ class Reverb(private val sampleRate: Int) {
     /** Reads [n] mono input samples and writes the stereo wet signal (no dry) to [outL] and [outR], and [rear]. */
     fun process(input: FloatArray, outL: FloatArray, outR: FloatArray, n: Int) {
         val rearOut = rear
-        val lfoInc1 = TWO_PI * LFO_1_HZ * LFO_PERIOD / sampleRate
-        val lfoInc2 = TWO_PI * LFO_2_HZ * LFO_PERIOD / sampleRate
+        val lfoInc1 = TAU * LFO_1_HZ * LFO_PERIOD / sampleRate
+        val lfoInc2 = TAU * LFO_2_HZ * LFO_PERIOD / sampleRate
         for (k in 0 until n) {
             wp = (wp - 1) and mask
             if ((wp and LFO_PERIOD_MASK) == 0) {
                 lfo1Phase += lfoInc1
                 lfo2Phase += lfoInc2
-                if (lfo1Phase > TWO_PI) lfo1Phase -= TWO_PI
-                if (lfo2Phase > TWO_PI) lfo2Phase -= TWO_PI
+                if (lfo1Phase > TAU) lfo1Phase -= TAU
+                if (lfo2Phase > TAU) lfo2Phase -= TAU
                 lfo1 = ((1.0 + sin(lfo1Phase)) / 2).toFloat()
                 lfo2 = ((1.0 + sin(lfo2Phase)) / 2).toFloat()
             }

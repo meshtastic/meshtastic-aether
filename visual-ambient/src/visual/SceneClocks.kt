@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mood.ParamValues
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 
 /**
@@ -30,7 +30,7 @@ internal class SceneClocks {
         drift.scale += (params.driftPeriodScale - drift.scale) * ease
         anchorScale = PhaseClock.clamp(anchorScale + (params.anchorPeriodScale - anchorScale) * ease)
         val period = if (linked) ANCHOR_PERIOD_SECONDS else UNLINKED_ANCHOR_PERIOD_SECONDS
-        anchorPhase = (anchorPhase + 2 * PI * dtSeconds / (period * anchorScale)).mod(2 * PI)
+        anchorPhase = (anchorPhase + TAU * dtSeconds / (period * anchorScale)).mod(TAU)
         cloud.advance(dtSeconds)
         drift.advance(dtSeconds)
         orbBreath.advance(dtSeconds)

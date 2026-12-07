@@ -1,6 +1,6 @@
 package org.meshtastic.aether.tools
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -39,7 +39,7 @@ class WindowAnalyzer(private val sampleRate: Int, private val windowFrames: Long
     private val results = ArrayList<WindowStats>()
     private val hopFrames = (HOP_SEC * sampleRate).toInt().coerceAtLeast(1)
     private val spectrumPeriod = (SPECTRUM_PERIOD_SEC * sampleRate).toLong()
-    private val hann = DoubleArray(FFT_SIZE) { (1 - cos(2 * PI * it / FFT_SIZE)) / 2 }
+    private val hann = DoubleArray(FFT_SIZE) { (1 - cos(TAU * it / FFT_SIZE)) / 2 }
     private val re = DoubleArray(FFT_SIZE)
     private val im = DoubleArray(FFT_SIZE)
     private val power = DoubleArray(FFT_SIZE / 2 + 1)
@@ -220,7 +220,7 @@ internal fun fft(re: DoubleArray, im: DoubleArray) {
     }
     var len = 2
     while (len <= n) {
-        val ang = -(2 * PI / len)
+        val ang = -(TAU / len)
         val wr = cos(ang)
         val wi = sin(ang)
         var i = 0

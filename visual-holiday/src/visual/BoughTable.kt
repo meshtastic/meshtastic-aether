@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.floor
 import kotlin.math.round
 import kotlin.math.sqrt
@@ -17,7 +17,6 @@ internal object BoughTable {
     const val PER_WHORL = 9
     const val COUNT = WHORLS * PER_WHORL
 
-    private const val TWO_PI = 2.0 * PI
     private const val HALF = 0.5
     private const val CAPACITY_SCALE = 4.0
     private const val BASE_DROOP = 0.035
@@ -63,14 +62,14 @@ internal object BoughTable {
     fun bough(whorl: Int, i: Int): Int = whorl * PER_WHORL + i
 
     /** Bearing of bough [i] in whorl [k], radians clockwise from north. */
-    fun angle(k: Int, i: Int): Double = (i + HALF * (k and 1)) * TWO_PI / PER_WHORL
+    fun angle(k: Int, i: Int): Double = (i + HALF * (k and 1)) * TAU / PER_WHORL
 
     /** The whorl a tier (0 crown .. 1 base) hangs from. */
     fun whorlOf(tier: Double): Int = floor(tier * WHORLS).toInt().coerceIn(0, WHORLS - 1)
 
     /** The bough of whorl [k] nearest [bearing]. */
     fun nearest(k: Int, bearing: Double): Int {
-        val step = bearing.mod(TWO_PI) / (TWO_PI / PER_WHORL) - HALF * (k and 1)
+        val step = bearing.mod(TAU) / (TAU / PER_WHORL) - HALF * (k and 1)
         return bough(k, round(step).toInt().mod(PER_WHORL))
     }
 

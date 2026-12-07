@@ -5,7 +5,7 @@ import org.meshtastic.aether.visual.DisplayList.Companion.argb
 import org.meshtastic.aether.visual.DisplayList.Companion.blue
 import org.meshtastic.aether.visual.DisplayList.Companion.green
 import org.meshtastic.aether.visual.DisplayList.Companion.red
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -110,7 +110,7 @@ private const val MINUTES_PER_DAY = 1440.0
 
 /** Degrees of background hue offset by the local time of day: 0 at 06:00 and 18:00, +12 at noon, -12 at midnight. */
 fun timeHueOffset(minuteOfDay: Int): Double =
-    TIME_HUE_SWING_DEG * sin(2 * PI * (minuteOfDay - DAWN_MINUTE) / MINUTES_PER_DAY)
+    TIME_HUE_SWING_DEG * sin(TAU * (minuteOfDay - DAWN_MINUTE) / MINUTES_PER_DAY)
 
 /** The cool blue a far or MQTT-heard orb is pulled toward. */
 private val COOL_TINT = argb(0.55f, 0.70f, 1.0f)

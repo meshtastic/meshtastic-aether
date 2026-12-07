@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -89,7 +89,7 @@ internal object OrbitalField {
         val s = strength.coerceIn(0f, 1f).toDouble()
         if (s <= 0.0) return
         orb.phKicks++
-        val angle = (orb.orb.node * GOLDEN_FRACTION + orb.phKicks * GOLDEN_ANGLE).mod(2 * PI)
+        val angle = (orb.orb.node * GOLDEN_FRACTION + orb.phKicks * GOLDEN_ANGLE).mod(TAU)
         orb.phVx += cos(angle) * KICK_SPEED * s
         orb.phVy += sin(angle) * KICK_SPEED * s
     }
@@ -161,10 +161,10 @@ internal object OrbitalField {
 
     private fun advanceOrb(o: OrbPlace, dt: Double, g: Double, sign: Double) {
         val home = hypot(o.x, o.y)
-        o.phPhase = (o.phPhase + sign * angularRate(home) * dt).mod(2 * PI)
+        o.phPhase = (o.phPhase + sign * angularRate(home) * dt).mod(TAU)
         val ring = ringRadius(binding(o.orb.rssi), g)
         // Where on its ring the orb starts: a fixed function of the node number, so orbs do not move in lockstep.
-        val start = (o.orb.node * PLASTIC_FRACTION).mod(1.0) * 2 * PI
+        val start = (o.orb.node * PLASTIC_FRACTION).mod(1.0) * TAU
         val tx = ring * cos(o.phPhase + start)
         val ty = ring * sin(o.phPhase + start)
         val ax = SPRING * (tx - o.phOx) - DAMPING * o.phVx + o.phAx

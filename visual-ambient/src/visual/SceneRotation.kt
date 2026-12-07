@@ -5,7 +5,7 @@ import org.meshtastic.aether.mood.RotationIntegrator
 import org.meshtastic.aether.mood.RotationState
 import org.meshtastic.aether.mood.RotationTarget
 import org.meshtastic.aether.mood.RotationTargets
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 import kotlin.math.ln
 
@@ -35,7 +35,7 @@ internal class SceneRotation {
         private set
 
     /** The integrated rotation as of the last [step]: yaw is the unwrapped angle, pitch is tilt plus wobble. */
-    var rotation = RotationState(0.0, 2 * PI / RotationTargets.NEUTRAL_PERIOD_SECONDS, 0.0, 0.0, 1)
+    var rotation = RotationState(0.0, TAU / RotationTargets.NEUTRAL_PERIOD_SECONDS, 0.0, 0.0, 1)
         private set
 
     /**

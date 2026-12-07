@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -35,12 +35,12 @@ private const val DRIFT_Z_SALT = 5
 internal fun AmbientLook.breath(node: Long): Double {
     val period = BREATH_MIN_PERIOD + BREATH_PERIOD_SPREAD * SceneModel.unit(Rng.mix(node + BREATH_PERIOD_SALT))
     val t = orbBreathClock.seconds
-    return BREATH_REST + BREATH_DEPTH * sin(2 * PI * t / period + phase(node, BREATH_PHASE_SALT))
+    return BREATH_REST + BREATH_DEPTH * sin(TAU * t / period + phase(node, BREATH_PHASE_SALT))
 }
 
 /** Multiplier near 1.0 that the pad level breathes the field with: swells and recedes over about 11 s. */
 internal fun AmbientLook.fieldBreath(tSeconds: Double): Double =
-    1.0 + FIELD_BREATH * padLevel * sin(2 * PI * tSeconds / FIELD_BREATH_PERIOD)
+    1.0 + FIELD_BREATH * padLevel * sin(TAU * tSeconds / FIELD_BREATH_PERIOD)
 
 /** Slow drift of an orb around its laid-out place, in unit-disc units; the whole field wanders against burn-in. */
 internal fun AmbientLook.driftX(node: Long): Double =
@@ -52,4 +52,4 @@ internal fun AmbientLook.driftY(node: Long): Double =
 internal fun AmbientLook.driftZ(node: Long): Double =
     DRIFT * sin(driftClock.seconds * DRIFT_Z_RATE + phase(node, DRIFT_Z_SALT))
 
-private fun phase(node: Long, salt: Int): Double = SceneModel.unit(Rng.mix(node + salt)) * 2 * PI
+private fun phase(node: Long, salt: Int): Double = SceneModel.unit(Rng.mix(node + salt)) * TAU

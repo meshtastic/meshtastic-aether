@@ -3,6 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -66,7 +67,7 @@ internal class Ornament(node: Long) : DiscPoint() {
     private val sideHash = SceneModel.unit(Rng.mix(node + SIDE_SALT))
 
     /** Slow sinusoidal twinkle phase and period in seconds. */
-    val twinklePhase: Double = SceneModel.unit(Rng.mix(node + TWINKLE_PHASE_SALT)) * TWO_PI
+    val twinklePhase: Double = SceneModel.unit(Rng.mix(node + TWINKLE_PHASE_SALT)) * TAU
     val twinklePeriod: Double = MIN_TWINKLE_SEC +
         (MAX_TWINKLE_SEC - MIN_TWINKLE_SEC) * SceneModel.unit(Rng.mix(node + TWINKLE_PERIOD_SALT))
 
@@ -134,12 +135,11 @@ internal class Ornament(node: Long) : DiscPoint() {
 
     /** Gentle twinkle factor around 1.0 at [seconds]. */
     fun twinkle(seconds: Double): Float {
-        val wave = sin(TWO_PI * seconds / twinklePeriod + twinklePhase)
+        val wave = sin(TAU * seconds / twinklePeriod + twinklePhase)
         return (TWINKLE_BASE + TWINKLE_DEPTH * wave).toFloat()
     }
 
     private companion object {
-        const val TWO_PI = 2.0 * PI
         const val DISC_INNER = 0.12
 
         // DiscLayout places nodes with a position from 0.12 to 0.88 of the radius, nearest first.
@@ -217,7 +217,7 @@ internal class HolidayInstance : VisualInstance {
             snowSeconds += scaledDt
             swayClock += scaledDt
             snow.step(scaledDt)
-            spinAngle = (spinAngle + scaledDt * SPIN_RAD_PER_SEC * atmosphere.direction).mod(TWO_PI)
+            spinAngle = (spinAngle + scaledDt * SPIN_RAD_PER_SEC * atmosphere.direction).mod(TAU)
         }
         val glide = DiscLayout.glideFactor(dtSeconds)
         for (o in scene.orbs) {
@@ -241,7 +241,6 @@ internal class HolidayInstance : VisualInstance {
     }
 
     private companion object {
-        const val TWO_PI = 2.0 * PI
         const val SPIN_RAD_PER_SEC = 0.045
         const val DIR_DEADBAND = 0.1
     }

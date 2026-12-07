@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -176,7 +176,7 @@ internal class MetricSpace(private val look: AmbientLook) : ViewSpace {
 
     /** A band of halos at eye height around the viewer, close enough that neighbours read as one glow. */
     override fun haze(out: DisplayList, argb: Int, alpha: Float) {
-        val step = 2 * PI / SpatialLayout.HAZE_SPRITES
+        val step = TAU / SpatialLayout.HAZE_SPRITES
         val y = SpatialLayout.EYE_METERS.toFloat()
         for (i in 0 until SpatialLayout.HAZE_SPRITES) {
             val x = (SpatialLayout.FAR_METERS * cos(i * step)).toFloat()
@@ -195,7 +195,7 @@ internal class MetricSpace(private val look: AmbientLook) : ViewSpace {
         fillAlpha: Float,
     ) {
         val radius = SpatialLayout.ANCHOR_RING_METERS * breathing
-        val step = 2 * PI / SpatialLayout.RING_SEGMENTS
+        val step = TAU / SpatialLayout.RING_SEGMENTS
         for (i in 0 until SpatialLayout.RING_SEGMENTS) {
             out.line(
                 (radius * cos(i * step)).toFloat(), 0f, (radius * sin(i * step)).toFloat(),

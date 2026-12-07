@@ -3,6 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.music.Rng
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -103,7 +104,7 @@ object DiscLayout {
                 placed += point
             } else {
                 point.km = 0.0
-                val bearing = SceneModel.unit(Rng.mix(o.node + BEARING_SALT)) * 2 * PI
+                val bearing = SceneModel.unit(Rng.mix(o.node + BEARING_SALT)) * TAU
                 val r = if (scatterUnplaced) {
                     INNER + SCATTER_REACH * sqrt(SceneModel.unit(Rng.mix(o.node + SCATTER_SALT)))
                 } else {

@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -262,14 +262,14 @@ private const val SIDES_16 = 16
 private const val SIDES_24 = 24
 private const val SIDES_32 = 32
 
-private val COS_12 = FloatArray(SIDES_12) { cos(2 * PI * it / SIDES_12).toFloat() }
-private val SIN_12 = FloatArray(SIDES_12) { sin(2 * PI * it / SIDES_12).toFloat() }
-private val COS_16 = FloatArray(SIDES_16) { cos(2 * PI * it / SIDES_16).toFloat() }
-private val SIN_16 = FloatArray(SIDES_16) { sin(2 * PI * it / SIDES_16).toFloat() }
-private val COS_24 = FloatArray(SIDES_24) { cos(2 * PI * it / SIDES_24).toFloat() }
-private val SIN_24 = FloatArray(SIDES_24) { sin(2 * PI * it / SIDES_24).toFloat() }
-private val COS_32 = FloatArray(SIDES_32) { cos(2 * PI * it / SIDES_32).toFloat() }
-private val SIN_32 = FloatArray(SIDES_32) { sin(2 * PI * it / SIDES_32).toFloat() }
+private val COS_12 = FloatArray(SIDES_12) { cos(TAU * it / SIDES_12).toFloat() }
+private val SIN_12 = FloatArray(SIDES_12) { sin(TAU * it / SIDES_12).toFloat() }
+private val COS_16 = FloatArray(SIDES_16) { cos(TAU * it / SIDES_16).toFloat() }
+private val SIN_16 = FloatArray(SIDES_16) { sin(TAU * it / SIDES_16).toFloat() }
+private val COS_24 = FloatArray(SIDES_24) { cos(TAU * it / SIDES_24).toFloat() }
+private val SIN_24 = FloatArray(SIDES_24) { sin(TAU * it / SIDES_24).toFloat() }
+private val COS_32 = FloatArray(SIDES_32) { cos(TAU * it / SIDES_32).toFloat() }
+private val SIN_32 = FloatArray(SIDES_32) { sin(TAU * it / SIDES_32).toFloat() }
 
 private fun scaleAlpha(argb: Int, scale: Float): Int {
     val a = (((argb ushr ALPHA_SHIFT_BITS) and BYTE_MASK) * scale + ROUND_HALF).toInt().coerceIn(0, BYTE_MASK)

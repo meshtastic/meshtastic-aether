@@ -2,7 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
+import kotlin.math.TAU
 
 /** Per-frame inputs the tree and snow are drawn with, reused every frame. */
 internal class TreeLook {
@@ -34,7 +34,7 @@ internal class SnowField {
             speed[i] = (speedBase * (FAR_SPEED + (1f - FAR_SPEED) * layer)).toFloat()
             val sizeBase = MIN_SIZE + (MAX_SIZE - MIN_SIZE) * SceneModel.unit(Rng.mix(h + SIZE_SALT))
             size[i] = (sizeBase * (FAR_SIZE + (1f - FAR_SIZE) * layer)).toFloat()
-            swayPhase[i] = (TWO_PI * SceneModel.unit(Rng.mix(h + SWAY_SALT))).toFloat()
+            swayPhase[i] = (TAU * SceneModel.unit(Rng.mix(h + SWAY_SALT))).toFloat()
             val alphaBase = MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * SceneModel.unit(Rng.mix(h + ALPHA_SALT))
             alpha[i] = (alphaBase * (FAR_ALPHA + (1f - FAR_ALPHA) * layer)).toFloat()
             depth[i] = SceneModel.unit(Rng.mix(h + DEPTH_SALT)).toFloat() * DEPTH_BAND + (1f - layer) * DEPTH_BAND
@@ -53,7 +53,6 @@ internal class SnowField {
         private const val FAR_SPEED = 0.6f
         private const val FAR_SIZE = 0.55f
         private const val FAR_ALPHA = 0.55f
-        private const val TWO_PI = 2.0 * PI
         private const val MIN_SPEED = 0.022
         private const val MAX_SPEED = 0.055
         private const val MIN_SIZE = 0.0028

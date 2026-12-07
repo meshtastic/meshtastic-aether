@@ -1,7 +1,7 @@
 package org.meshtastic.aether.ambient
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Voice
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.floor
@@ -61,7 +61,7 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
 
     /** 0 at the quietest point of the arc, 1 at the fullest. */
     fun energy(tSec: Double): Double =
-        if (pinnedFull) PINNED_ENERGY else (1 - cos(2 * PI * (tSec / ARC_SECONDS + phase))) / 2
+        if (pinnedFull) PINNED_ENERGY else (1 - cos(TAU * (tSec / ARC_SECONDS + phase))) / 2
 
     private fun sectionMultiplier(t: Double): Double {
         val k = sectionIndex(t)
@@ -95,7 +95,7 @@ class Form(seed: Long, private val pinnedFull: Boolean = false) {
             val breath = if (pinnedFull || layer.breathDepth <= 0.0) {
                 1.0
             } else {
-                val wave = (1.0 + cos(2 * PI * (tSec / layer.breathPeriod + breathPhases[idx]))) / 2.0
+                val wave = (1.0 + cos(TAU * (tSec / layer.breathPeriod + breathPhases[idx]))) / 2.0
                 (1.0 - layer.breathDepth) + layer.breathDepth * wave
             }
             layer.voice to (r * layer.gain * breath * smoothstep(layer.enter, layer.full, x)).toFloat()

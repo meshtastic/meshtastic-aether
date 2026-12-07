@@ -1,5 +1,6 @@
 package org.meshtastic.aether.synth
 
+import kotlin.math.TAU
 import kotlin.math.sin
 
 /**
@@ -34,12 +35,12 @@ class Ensemble(private val sampleRate: Int) {
             if (phase1 >= 1.0) phase1 -= 1.0
             phase2 += inc2
             if (phase2 >= 1.0) phase2 -= 1.0
-            val slow0 = sin(TWO_PI * phase1).toFloat()
-            val slow120 = sin(TWO_PI * (phase1 + ONE_THIRD)).toFloat()
-            val slow240 = sin(TWO_PI * (phase1 + 2 * ONE_THIRD)).toFloat()
-            val fast0 = sin(TWO_PI * phase2).toFloat()
-            val fast120 = sin(TWO_PI * (phase2 + ONE_THIRD)).toFloat()
-            val fast240 = sin(TWO_PI * (phase2 + 2 * ONE_THIRD)).toFloat()
+            val slow0 = sin(TAU * phase1).toFloat()
+            val slow120 = sin(TAU * (phase1 + ONE_THIRD)).toFloat()
+            val slow240 = sin(TAU * (phase1 + 2 * ONE_THIRD)).toFloat()
+            val fast0 = sin(TAU * phase2).toFloat()
+            val fast120 = sin(TAU * (phase2 + ONE_THIRD)).toFloat()
+            val fast240 = sin(TAU * (phase2 + 2 * ONE_THIRD)).toFloat()
             val mod1 = slow0 * a + fast0 * b
             val mod2 = slow120 * a + fast120 * b
             val mod3 = slow240 * a + fast240 * b

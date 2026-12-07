@@ -4,7 +4,7 @@ import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mood.RotationState
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.sin
@@ -62,7 +62,7 @@ internal class AmbientLook(private val visual: SceneVisual = AmbientVisual) {
 
     /** Multiplier near 1.0 for every coordinate of the cloud: 3 percent over a minute, from its own clock. */
     val cloudBreath: Double
-        get() = CloudMotion.breathing(2 * PI * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
+        get() = CloudMotion.breathing(TAU * clocks.cloud.seconds / CloudMotion.BREATH_PERIOD_SECONDS)
 
     /** The anchor ring's breath 0..1: a calm 8 s cycle while linked, a slower, longer one while not. */
     val anchorBreath: Double get() = (1 + sin(clocks.anchorPhase)) / 2
@@ -95,7 +95,7 @@ internal class AmbientLook(private val visual: SceneVisual = AmbientVisual) {
     fun onTexture(texture: Texture) {
         val octaves = if (texture.rootHz > 0.0) ln(texture.rootHz / MIDDLE_C_HZ) / ln(2.0) else 0.0
         val pitchClass = (octaves * SEMITONES_PER_OCTAVE).mod(SEMITONES_PER_OCTAVE)
-        hueTarget = HUE_SPAN * sin(2 * PI * pitchClass / SEMITONES_PER_OCTAVE) +
+        hueTarget = HUE_SPAN * sin(TAU * pitchClass / SEMITONES_PER_OCTAVE) +
             (texture.brightness - NEUTRAL_BRIGHTNESS) * BRIGHTNESS_HUE
         padTarget = (texture.layerLevels[Voice.Pad] ?: 0f).toDouble().coerceIn(0.0, 1.0)
         swayTarget = SWAY_MOVE + SWAY_MOVE_PER_TEXTURE * (texture.detune + texture.noise)
@@ -150,7 +150,7 @@ internal class AmbientLook(private val visual: SceneVisual = AmbientVisual) {
         hueShift += (hueTarget - hueShift) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
         padLevel += (padTarget - padLevel) * (1 - exp(-dtSeconds / PAD_TAU_SECONDS))
         swayRate += (swayTarget - swayRate) * (1 - exp(-dtSeconds / HUE_TAU_SECONDS))
-        swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(2 * PI)
+        swayPhase = (swayPhase + SWAY_RATE * swayRate * dtSeconds).mod(TAU)
         val satTarget = if (scene.linked) 1.0 else UNLINKED_SATURATION
         saturation += (satTarget - saturation) * (1 - exp(-dtSeconds / SATURATION_TAU_SECONDS))
         clocks.step(dtSeconds, scene.params, scene.linked)

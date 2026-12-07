@@ -3,7 +3,7 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -62,7 +62,7 @@ internal class TemplateInstance : VisualInstance {
 
 /** A node's place on the ring, fixed by its node number. */
 internal class Dot(node: Long) {
-    private val angle = SceneModel.unit(Rng.mix(node)) * 2 * PI
+    private val angle = SceneModel.unit(Rng.mix(node)) * TAU
     val x = cos(angle)
     val y = sin(angle)
 }
