@@ -100,7 +100,7 @@ internal fun LinkTypeChooser(
                         },
                         shapes = shapes,
                         // The default unchecked container is surfaceContainer, the same as the form's pane.
-                        colors = ToggleButtonDefaults.toggleButtonColors(
+                        colors = ToggleButtonDefaults.colors(
                             containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                         ),
                         contentPadding = ChooserPadding,

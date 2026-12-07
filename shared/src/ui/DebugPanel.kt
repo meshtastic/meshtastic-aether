@@ -127,7 +127,7 @@ private fun PinControls(name: String, key: ParamKey, pins: DebugPins, live: Para
                 contentDescription = "Pin $name"
                 stateDescription = if (pinned) "Pinned" else "Not pinned"
             },
-            shapes = ToggleButtonDefaults.shapes(),
+            shapes = ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.MinHeight),
         ) { Text(if (pinned) "Pinned" else "Pin") }
         if (pinned) {
             if (key == ParamKey.RotationDirection) {

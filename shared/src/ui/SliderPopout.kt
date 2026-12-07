@@ -227,7 +227,7 @@ internal fun closesPopout(event: KeyEvent, onClose: () -> Unit): Boolean {
 private fun PopoutTrack(slider: PopoutSlider, modifier: Modifier, onTouch: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val focus = remember { FocusRequester() }
-    val state = rememberPopoutState(slider, onTouch)
+    val (state, onValueChange) = rememberPopoutState(slider, onTouch)
     LaunchedEffect(Unit) { focus.requestFocus() }
     val off = slider.toggle.off
     val toggle = {
@@ -239,6 +239,7 @@ private fun PopoutTrack(slider: PopoutSlider, modifier: Modifier, onTouch: () ->
     Box(modifier) {
         PopoutSliderBar(
             state,
+            onValueChange,
             off,
             toggle,
             Modifier.focusRequester(focus).semantics {
@@ -272,14 +273,14 @@ private fun PopoutTrack(slider: PopoutSlider, modifier: Modifier, onTouch: () ->
  * and a firmer one at the ends.
  */
 @Composable
-private fun rememberPopoutState(slider: PopoutSlider, onTouch: () -> Unit): SliderState {
+private fun rememberPopoutState(slider: PopoutSlider, onTouch: () -> Unit): Pair<SliderState, (Float) -> Unit> {
     val haptics = LocalHapticFeedback.current
     val current by rememberUpdatedState(slider)
     val state = remember { SliderState(value = slider.value, steps = POPOUT_STEPS) }
     LaunchedEffect(slider.value) {
         if (popoutStop(state.value) != popoutStop(slider.value)) state.value = slider.value
     }
-    state.onValueChange = { next ->
+    val onValueChange = { next: Float ->
         val stop = popoutStop(next)
         if (stop != popoutStop(current.value)) {
             val end = stop == 0 || stop == POPOUT_STEPS + 1
@@ -291,12 +292,18 @@ private fun rememberPopoutState(slider: PopoutSlider, onTouch: () -> Unit): Slid
         current.setValue(next)
         onTouch()
     }
-    return state
+    return state to onValueChange
 }
 
 /** The vertical M3 Expressive medium slider, higher upward, its track and handle greyed while [off]. */
 @Composable
-private fun PopoutSliderBar(state: SliderState, off: Boolean, toggle: () -> Unit, modifier: Modifier) {
+private fun PopoutSliderBar(
+    state: SliderState,
+    onValueChange: (Float) -> Unit,
+    off: Boolean,
+    toggle: () -> Unit,
+    modifier: Modifier,
+) {
     val interactions = remember { MutableInteractionSource() }
     val greyed = MaterialTheme.colorScheme.onSurface.copy(alpha = OFF_TRACK_ALPHA)
     val colors = if (off) {
@@ -306,21 +313,22 @@ private fun PopoutSliderBar(state: SliderState, off: Boolean, toggle: () -> Unit
     }
     VerticalSlider(
         state = state,
+        onValueChange = onValueChange,
         modifier = modifier.height(TRACK_LENGTH).onPreviewKeyEvent { selectToggles(it, toggle) },
-        reverseDirection = true,
+        reverseVerticalDirection = true,
         colors = colors,
         interactionSource = interactions,
         thumb = {
             SliderDefaults.Thumb(
-                interactionSource = interactions,
-                sliderState = it,
+                interactions,
+                it,
                 colors = colors,
                 thumbSize = DpSize(THUMB_LENGTH, THUMB_THICKNESS),
             )
         },
         track = {
             SliderDefaults.Track(
-                sliderState = it,
+                it,
                 modifier = Modifier.width(TRACK_WIDTH),
                 colors = colors,
                 drawTick = { _, _ -> },
