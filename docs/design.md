@@ -53,7 +53,7 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
 2. MIDI out is an addition to the built-in synth, never a replacement: a synth app or DAW can sound better, but it needs setup per install and works only on desktop. On desktop the composer's notes can also go to a MIDI output, each as the nearest key plus a pitch bend on its own MPE channel, with the built-in synth muted by default while it plays.
 3. Synth in shared Kotlin with a note-event seam, which the MIDI output also takes.
 4. Every audio sink is an `expect`/`actual` on platform APIs with no third-party audio library. kc-audio-bridge (Apache-2.0) is reference reading only.
-5. The Kotlin Toolchain is the build tool, with Gradle as the fallback.
+5. The Kotlin Toolchain is the build tool.
 6. The piece is autonomous with long-form harmonic movement, perturbed by the mesh. A note per packet over a static drone is one drone for hours at a few packets a minute.
 
 ## How it works
