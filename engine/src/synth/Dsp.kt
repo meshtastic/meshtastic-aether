@@ -1,12 +1,9 @@
 package org.meshtastic.aether.synth
 
-import kotlin.math.PI
 import kotlin.math.pow
 
 /** Amplitude injected into every feedback path so decaying state never reaches the denormal range. */
 const val DENORMAL_FLOOR = 1.0e-18f
-
-const val TWO_PI = 2.0 * PI
 
 private const val SEMITONES_PER_OCTAVE = 12.0
 

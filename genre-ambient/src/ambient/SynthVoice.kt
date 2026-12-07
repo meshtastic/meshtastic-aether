@@ -18,6 +18,7 @@ import org.meshtastic.aether.synth.Svf
 import org.meshtastic.aether.synth.clamp
 import org.meshtastic.aether.synth.semitonesToRatio
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
@@ -468,7 +469,7 @@ internal class SynthVoice(
         val detuneCents = 2.0 + DETUNE_RANGE_CENTS * detune
         ratioUp = semitonesToRatio(detuneCents / CENTS_PER_SEMITONE)
         ratioDown = 1.0 / ratioUp
-        breathScale = 1.0 + VOICE_BREATH_DEPTH * sin(2.0 * PI * breathPhase)
+        breathScale = 1.0 + VOICE_BREATH_DEPTH * sin(TAU * breathPhase)
         tuneFilter(tex)
         breathPhase = (breathPhase + n / (sr * breathPeriod)) % 1.0
         var fadeDone = false

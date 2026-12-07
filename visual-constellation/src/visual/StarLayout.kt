@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 
 /**
@@ -10,7 +10,7 @@ import kotlin.math.exp
  */
 internal class Star(node: Long) : DiscPoint() {
     /** The twinkle's phase and rate in radians and radians a second. */
-    val phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
+    val phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * TAU
     val rate: Double = TWINKLE_MIN_RATE + TWINKLE_RATE_SPREAD * SceneModel.unit(Rng.mix(node + RATE_SALT))
 
     val style = NodeStyle()

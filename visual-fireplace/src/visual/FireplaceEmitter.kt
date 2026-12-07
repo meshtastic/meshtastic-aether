@@ -2,7 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.sin
 
@@ -142,7 +142,7 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
             if (coal == null || !scene.handover.draws(instance, o.node)) continue
             hearth.bed(coal.shownX, coal.shownY, a)
             val g = scene.glow(o)
-            val flicker = 1 + CORE_FLICKER * sin(coal.phase + 2 * PI * coal.rate * instance.seconds)
+            val flicker = 1 + CORE_FLICKER * sin(coal.phase + TAU * coal.rate * instance.seconds)
             val heat = ((COAL_HEAT + COAL_HEAT_GLOW * g) * flicker).toInt().coerceIn(0, HeatGrid.MAX_HEAT)
             val r = radiusOf(hearth, g)
             val own = desaturate(colors.node(o.node), sat)

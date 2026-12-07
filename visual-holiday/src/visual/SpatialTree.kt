@@ -2,7 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -58,7 +58,7 @@ internal class SpatialTree : TreeSpace() {
             val fall = (snow.v0[i] + look.snowSeconds * snow.speed[i]).mod(1.0)
             val y = (SNOW_TOP_M - fall * SNOW_SPAN_M).toFloat()
             val sway = sin(look.driftSeconds * SNOW_SWAY_RATE + snow.swayPhase[i]) * SNOW_ANGLE_SWAY
-            val theta = snow.u[i] * TWO_PI + sway
+            val theta = snow.u[i] * TAU + sway
             val r = SNOW_MIN_R_M + (SNOW_MAX_R_M - SNOW_MIN_R_M) * snow.depth[i]
             val x = (r * sin(theta)).toFloat()
             val z = (-r * cos(theta)).toFloat()
@@ -81,7 +81,7 @@ internal class SpatialTree : TreeSpace() {
             val h = Rng.mix(LUMP_SALT + n)
             val bin = n % TreeSnow.GROUND_BINS
             val d = snow.ground[bin]
-            val a = (bin + SceneModel.unit(h)) * (TWO_PI / TreeSnow.GROUND_BINS)
+            val a = (bin + SceneModel.unit(h)) * (TAU / TreeSnow.GROUND_BINS)
             val r = LUMP_MIN_R_M + (LUMP_MAX_R_M - LUMP_MIN_R_M) * SceneModel.unit(Rng.mix(h + 1L)).pow(LUMP_SPREAD)
             val size = LUMP_MIN_M + LUMP_SPAN_M * SceneModel.unit(Rng.mix(h + 2L)).toFloat()
             val x = (r * sin(a)).toFloat()
@@ -92,7 +92,6 @@ internal class SpatialTree : TreeSpace() {
     }
 
     companion object {
-        const val TWO_PI = 2.0 * PI
         const val NEEDLE_SPREAD = 0.3
         const val LINE_GAIN = 0.55f
         const val CENTER_Z_M = -2.5

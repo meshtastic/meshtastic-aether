@@ -1,7 +1,6 @@
 package org.meshtastic.aether.theme
 
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.test.ExperimentalTestApi
@@ -10,7 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 
-@OptIn(ExperimentalTestApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalTestApi::class)
 class MotionSchemeTest {
     // Regression: MaterialExpressiveTheme defaults to the expressive scheme, whose spatial springs overshoot; the piece is calm.
     @Test

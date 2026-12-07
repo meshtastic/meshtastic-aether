@@ -1,5 +1,6 @@
 package org.meshtastic.aether.synth
 
+import kotlin.math.TAU
 import kotlin.math.sin
 
 // The two halves of the polynomial step residual, t^2 / 2 either side of the discontinuity.
@@ -80,14 +81,14 @@ class SineOsc {
     fun next(frequency: Double): Float {
         phase += frequency
         if (phase >= 1.0) phase -= phase.toLong()
-        return sin(TWO_PI * phase).toFloat()
+        return sin(TAU * phase).toFloat()
     }
 
     /** Phase-modulated read for FM; [modulation] is in radians. */
     fun nextPm(frequency: Double, modulation: Double): Float {
         phase += frequency
         if (phase >= 1.0) phase -= phase.toLong()
-        return sin(TWO_PI * phase + modulation).toFloat()
+        return sin(TAU * phase + modulation).toFloat()
     }
 }
 

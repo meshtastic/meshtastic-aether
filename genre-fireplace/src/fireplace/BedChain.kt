@@ -3,7 +3,7 @@ package org.meshtastic.aether.fireplace
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.SmoothedTexture
 import org.meshtastic.aether.synth.Svf
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 
 // Roar: brown-ish noise, flat below its corner and 6 dB an octave down above it, high-passed so no low rumble, then
@@ -74,9 +74,9 @@ internal class BedChain(private val sampleRate: Int, seed: Int) {
     private val lapHighA = Svf()
     private val lapHighB = Svf()
     private var brown = 0f
-    private val brownLeak = exp(-2.0 * PI * ROAR_CORNER_HZ / sampleRate).toFloat()
+    private val brownLeak = exp(-TAU * ROAR_CORNER_HZ / sampleRate).toFloat()
     private var burstState = 0f
-    private val burstSmooth = (1.0 - exp(-2.0 * PI * BURST_HZ / sampleRate)).toFloat()
+    private val burstSmooth = (1.0 - exp(-TAU * BURST_HZ / sampleRate)).toFloat()
     private var gust = 1f
     private var gustTarget = 1f
     private var gustLeft = 0

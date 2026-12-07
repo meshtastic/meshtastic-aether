@@ -4,7 +4,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import org.meshtastic.aether.music.Rng
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.sin
@@ -188,7 +188,7 @@ private fun simNode(i: Int, rnd: Rng, attr: Rng, link: Rng): SimNode {
     val climate = SimClimate(
         hasEnvironment = hasEnv,
         baseTempC = rnd.range(BASE_TEMP_MIN_C, BASE_TEMP_MAX_C),
-        phase = rnd.range(0.0, 2 * PI),
+        phase = rnd.range(0.0, TAU),
         hasWind = hasEnv && attr.nextDouble() < WIND_CHANCE,
         windDirDeg = attr.range(0.0, FULL_TURN_DEG),
         windBaseMps = attr.range(WIND_BASE_MIN_MPS, WIND_BASE_MAX_MPS),
@@ -535,7 +535,7 @@ class SimulatedMeshSource(
 
     private fun environment(n: SimNode, simMs: Long, rnd: Rng): MeshEvent.Environment {
         val c = n.climate
-        val day = simMs / DAY_MS * 2 * PI
+        val day = simMs / DAY_MS * TAU
         val temp = c.baseTempC + TEMP_SWING_C * cos(day + c.phase) + rnd.range(-TEMP_NOISE_C, TEMP_NOISE_C)
         val wind = c.windBaseMps * (1.0 + WIND_SWING * sin(day * WIND_CYCLES_PER_DAY + c.phase)) +
             rnd.range(-WIND_NOISE_MPS, WIND_NOISE_MPS)

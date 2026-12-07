@@ -9,7 +9,7 @@ import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
@@ -554,7 +554,7 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
 
         /** Where a node with no position sits: a pure function of the node number, so it never moves between runs. */
         fun seededPosition(node: Long): Pair<Double, Double> {
-            val angle = unit(Rng.mix(node xor SEED_ANGLE_SALT)) * 2 * PI
+            val angle = unit(Rng.mix(node xor SEED_ANGLE_SALT)) * TAU
             val radius = SEED_RADIUS_MIN + SEED_RADIUS_SPREAD * unit(Rng.mix(node xor SEED_RADIUS_SALT))
             return Pair(radius * cos(angle), radius * sin(angle))
         }

@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 
 /** The low-battery flicker of an orb, from its battery percent; none at 30 percent and above or when unknown. */
@@ -31,5 +31,5 @@ object BatteryFlicker {
 
     /** Advances a flicker phase by [dtSeconds] at [hz], wrapped to 0..2 pi. */
     fun advanceFlicker(phase: Double, hz: Double, dtSeconds: Double): Double =
-        (phase + 2 * PI * hz * dtSeconds).mod(2 * PI)
+        (phase + TAU * hz * dtSeconds).mod(TAU)
 }

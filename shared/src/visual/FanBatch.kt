@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -95,7 +95,7 @@ internal class FanBatch {
 
         private const val INITIAL_CAPACITY = 64
         private const val RGB_MASK = 0x00FFFFFF
-        private val COS = FloatArray(RIM) { cos(2 * PI * it / RIM).toFloat() }
-        private val SIN = FloatArray(RIM) { sin(2 * PI * it / RIM).toFloat() }
+        private val COS = FloatArray(RIM) { cos(TAU * it / RIM).toFloat() }
+        private val SIN = FloatArray(RIM) { sin(TAU * it / RIM).toFloat() }
     }
 }

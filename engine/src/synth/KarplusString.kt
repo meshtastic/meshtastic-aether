@@ -1,6 +1,7 @@
 package org.meshtastic.aether.synth
 
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.min
@@ -124,7 +125,7 @@ class KarplusString(private val sampleRate: Int, private val rng: Rng) {
         // Delay lost to the damping filter's phase at f0 (the original reads a table for this), as a fraction of a
         // period.
         val w = tan(PI * f0) / tan(PI * dampingF.toDouble())
-        val lag = atan2(2.0 * w, 1.0 - w * w) / (2.0 * PI)
+        val lag = atan2(2.0 * w, 1.0 - w * w) / (TAU)
         delay = clamp(delay * clamp((1.0 - lag).toFloat(), MIN_LAG_CORRECTION, 1.0f), MIN_DELAY, maxDelay)
 
         stretchPoint = nl * (2.0f - nl) * STRETCH_POINT_SCALE

@@ -1,6 +1,7 @@
 package org.meshtastic.aether.tools
 
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.log10
@@ -196,7 +197,7 @@ internal class TruePeak {
             val m = TRUE_PEAK_OVERSAMPLE * k + p
             val t = (m - centre) / TRUE_PEAK_OVERSAMPLE
             val sinc = if (t == 0.0) 1.0 else sin(PI * t) / (PI * t)
-            val hann = HANN_HALF - HANN_HALF * cos(2 * PI * (m + HANN_HALF) / length)
+            val hann = HANN_HALF - HANN_HALF * cos(TAU * (m + HANN_HALF) / length)
             sinc * hann
         }
     }

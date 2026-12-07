@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -155,8 +155,8 @@ internal class PitHearth : Hearth {
     override fun frame(out: DisplayList, fade: Float, saturation: Double, seconds: Double, blaze: Double) {
         val ring = desaturate(STONE_GLOW, saturation)
         for (i in 0 until RING_SEGMENTS) {
-            val t0 = 2 * PI * i / RING_SEGMENTS
-            val t1 = 2 * PI * (i + 1) / RING_SEGMENTS
+            val t0 = TAU * i / RING_SEGMENTS
+            val t1 = TAU * (i + 1) / RING_SEGMENTS
             out.line(
                 (RADIUS * cos(t0)).toFloat(), BED_HEIGHT.toFloat(), (CENTER_Z + RADIUS * sin(t0)).toFloat(),
                 (RADIUS * cos(t1)).toFloat(), BED_HEIGHT.toFloat(), (CENTER_Z + RADIUS * sin(t1)).toFloat(),

@@ -5,7 +5,7 @@ import org.meshtastic.aether.mood.RotationTargets
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.ln
@@ -76,7 +76,7 @@ class VisualAtmosphere {
     fun onTexture(texture: Texture) {
         val octaves = if (texture.rootHz > 0.0) ln(texture.rootHz / MIDDLE_C_HZ) / ln(2.0) else 0.0
         val pitchClass = (octaves * SEMITONES_PER_OCTAVE).mod(SEMITONES_PER_OCTAVE)
-        textureHueTarget = HUE_SPAN * sin(2 * PI * pitchClass / SEMITONES_PER_OCTAVE) +
+        textureHueTarget = HUE_SPAN * sin(TAU * pitchClass / SEMITONES_PER_OCTAVE) +
             (texture.brightness - NEUTRAL_BRIGHTNESS) * BRIGHTNESS_HUE
         padTarget = (texture.layerLevels[Voice.Pad] ?: 0f).toDouble().coerceIn(0.0, 1.0)
     }
@@ -107,9 +107,9 @@ class VisualAtmosphere {
         padLevel += (padTarget - padLevel) * (1.0 - exp(-dtSeconds / PAD_TAU_SECONDS))
 
         val fieldDt = dtSeconds * scene.turnScale
-        fieldBreathPhase = (fieldBreathPhase + 2 * PI * fieldDt / FIELD_BREATH_PERIOD).mod(2 * PI)
+        fieldBreathPhase = (fieldBreathPhase + TAU * fieldDt / FIELD_BREATH_PERIOD).mod(TAU)
         val anchorPeriod = if (scene.linked) ANCHOR_PERIOD_SECONDS else UNLINKED_ANCHOR_PERIOD_SECONDS
-        anchorPhase = (anchorPhase + 2 * PI * dtSeconds / (anchorPeriod * anchorScale)).mod(2 * PI)
+        anchorPhase = (anchorPhase + TAU * dtSeconds / (anchorPeriod * anchorScale)).mod(TAU)
         breath.advance(fieldDt)
         drift.advance(fieldDt)
     }
@@ -162,7 +162,7 @@ class VisualAtmosphere {
         val color = desaturate(light.haze, sat)
         val alpha = (scene.haze * HAZE_ALPHA * dim).toFloat() * scene.handover.share(instance)
         out.haze = withAlpha(color, (scene.haze * HAZE_ALPHA * dim).toFloat())
-        val step = 2 * PI / SpatialLayout.HAZE_SPRITES
+        val step = TAU / SpatialLayout.HAZE_SPRITES
         val y = SpatialLayout.EYE_METERS.toFloat()
         val spread = HAZE_SPREAD * SpatialLayout.SIZE_METERS.toFloat()
         for (i in 0 until SpatialLayout.HAZE_SPRITES) {

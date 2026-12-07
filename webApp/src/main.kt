@@ -5,10 +5,10 @@ package org.meshtastic.aether
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.debug.Diagnostics
+import org.meshtastic.aether.theme.aetherFontsReady
 import org.meshtastic.aether.ui.DEEP_LINK_HOST
 import org.meshtastic.aether.ui.DEEP_LINK_SCHEME
 import org.meshtastic.aether.ui.parseDeepLink
@@ -75,7 +75,6 @@ private fun pageLaunch(): LaunchOptions {
     return LaunchOptions(ask = launch.ask, prompt = launchPrompt(args), channels = channels)
 }
 
-@OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     Diagnostics.install()
     keepAwake()
@@ -85,12 +84,14 @@ fun main() {
     probeSpatial { spatialMode = it }
     ComposeViewport {
         val mode = spatialMode
-        App(
-            launch = launch,
-            host = HostWindow(
-                onToggleFullscreen = ::toggleBrowserFullscreen,
-                onEnterSpatial = if (mode == SPATIAL_NONE) null else { source -> enterSpatial(mode, source) },
-            ),
-        )
+        if (aetherFontsReady()) {
+            App(
+                launch = launch,
+                host = HostWindow(
+                    onToggleFullscreen = ::toggleBrowserFullscreen,
+                    onEnterSpatial = if (mode == SPATIAL_NONE) null else { source -> enterSpatial(mode, source) },
+                ),
+            )
+        }
     }
 }

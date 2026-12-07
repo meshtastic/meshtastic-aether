@@ -77,7 +77,7 @@ Launch flags: `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT`, `--mqt
 ## UI rules
 
 - Material3 is `org.jetbrains.compose.material3:material3:1.12.0-alpha03` in `libs.versions.toml`, because the Expressive APIs are public only in the 1.12 line, which pairs with Compose 1.12.2; 1.9.0 had them internal. Bump it with Compose, never alone.
-- Expressive opt-ins are file-level (`@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)`), never in a build flag.
+- Material 3 1.13 left `LoadingIndicator` and `MaterialShapes` (and its `toShape` and `toPath`) under `@file:OptIn(ExperimentalMaterial3ExpressiveApi::class)` (opt-ins are file-level, never in a build flag); `TooltipBox`, `ExposedDropdownMenu` and the like still need `@OptIn(ExperimentalMaterial3Api::class)`.
 - The theme is `MaterialExpressiveTheme` with `MotionScheme.standard()`: no overshoot, and the toolbar keeps its standard colors so a saturated slab never burns in.
 - UI colors come from `MaterialTheme` roles, never hardcoded values; only the scene reads `LocalSceneLight`.
 - A user-visible change adds a fragment to `changelog.d/` (`scripts/changelog.sh check` validates it); never edit `CHANGELOG.md` or the manifest versions by hand, the release cut does both (`RELEASING.md`). Never commit a stamped Android `versionCode`: CI writes it (`scripts/stamp-build.sh`).

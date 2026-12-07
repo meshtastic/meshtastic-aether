@@ -1,6 +1,6 @@
 package org.meshtastic.aether.visual
 
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -241,10 +241,10 @@ class SpatialMesh(spriteCapacity: Int, lineCapacity: Int, ringCapacity: Int = 0)
         const val RING_VERTICES = 2 * RING_SEGMENTS
         const val RING_INDICES = 6 * RING_SEGMENTS
 
-        private val FAN_COS = FloatArray(FAN_SEGMENTS) { cos(2 * PI * it / FAN_SEGMENTS).toFloat() }
-        private val FAN_SIN = FloatArray(FAN_SEGMENTS) { sin(2 * PI * it / FAN_SEGMENTS).toFloat() }
-        private val RING_COS = FloatArray(RING_SEGMENTS) { cos(2 * PI * it / RING_SEGMENTS).toFloat() }
-        private val RING_SIN = FloatArray(RING_SEGMENTS) { sin(2 * PI * it / RING_SEGMENTS).toFloat() }
+        private val FAN_COS = FloatArray(FAN_SEGMENTS) { cos(TAU * it / FAN_SEGMENTS).toFloat() }
+        private val FAN_SIN = FloatArray(FAN_SEGMENTS) { sin(TAU * it / FAN_SEGMENTS).toFloat() }
+        private val RING_COS = FloatArray(RING_SEGMENTS) { cos(TAU * it / RING_SEGMENTS).toFloat() }
+        private val RING_SIN = FloatArray(RING_SEGMENTS) { sin(TAU * it / RING_SEGMENTS).toFloat() }
 
         /**
          * What the Android XR view's mesh holds, so a review render drops what a headset drops: sprites, lines, and

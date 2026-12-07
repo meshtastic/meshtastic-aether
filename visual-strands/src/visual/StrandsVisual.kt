@@ -4,6 +4,7 @@ import org.meshtastic.aether.mood.RotationTargets
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Texture
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -50,7 +51,7 @@ internal class Strand(node: Long) : DiscPoint() {
     val style = NodeStyle()
 
     /** The pendulum's phase in radians and its period in seconds; a longer strand swings more slowly. */
-    var phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * 2 * PI
+    var phase: Double = SceneModel.unit(Rng.mix(node + PHASE_SALT)) * TAU
         private set
     private val jitter: Double = 1 + PERIOD_JITTER * (2 * SceneModel.unit(Rng.mix(node + PERIOD_SALT)) - 1)
     var period = SHORTEST_PERIOD
@@ -73,7 +74,7 @@ internal class Strand(node: Long) : DiscPoint() {
         // A pendulum's period goes with the square root of its length.
         val next = SHORTEST_PERIOD * sqrt(1 + (LONGEST_RATIO - 1) * reach) * jitter
         if (settled) {
-            if (next != period) phase = (phase + 2 * PI * seconds * (1 / period - 1 / next)).mod(2 * PI)
+            if (next != period) phase = (phase + TAU * seconds * (1 / period - 1 / next)).mod(TAU)
         } else {
             shownBearing = bearing
             shownReach = reach
@@ -86,7 +87,7 @@ internal class Strand(node: Long) : DiscPoint() {
     fun kick(strength: Float) {
         val impulse = strength.toDouble().coerceIn(0.0, 1.0) * KICK_IMPULSE * kickSign
         kickSign = -kickSign
-        val omega = 2 * PI / period
+        val omega = TAU / period
         kVel = (kVel + impulse * omega).coerceIn(-MAX_KICK * omega, MAX_KICK * omega)
     }
 
@@ -94,16 +95,16 @@ internal class Strand(node: Long) : DiscPoint() {
     fun step(o: Orb, dtSeconds: Double, glide: Double) {
         ease(glide)
         if (glide > 0.0) {
-            var delta = (bearing - shownBearing).mod(2 * PI)
-            if (delta > PI) delta -= 2 * PI
+            var delta = (bearing - shownBearing).mod(TAU)
+            if (delta > PI) delta -= TAU
             shownBearing += delta * glide
-            if (shownBearing > PI) shownBearing -= 2 * PI
-            if (shownBearing < -PI) shownBearing += 2 * PI
+            if (shownBearing > PI) shownBearing -= TAU
+            if (shownBearing < -PI) shownBearing += TAU
             shownReach += (reach - shownReach) * glide
         }
         style.step(o, dtSeconds)
         if (dtSeconds > 0.0 && (kPos != 0.0 || kVel != 0.0)) {
-            val omega = 2 * PI / period
+            val omega = TAU / period
             val decay = exp(-dtSeconds / KICK_TAU_SECONDS)
             val c = cos(omega * dtSeconds)
             val s = sin(omega * dtSeconds)
@@ -120,15 +121,15 @@ internal class Strand(node: Long) : DiscPoint() {
 
     /** The strand's swing from hanging straight down at [seconds] of the visual's clock, in radians. */
     fun swing(seconds: Double): Double =
-        SWING * sin(2 * PI * seconds / period + phase) +
-            BREEZE * sin(2 * PI * seconds / BREEZE_PERIOD - bearing)
+        SWING * sin(TAU * seconds / period + phase) +
+            BREEZE * sin(TAU * seconds / BREEZE_PERIOD - bearing)
 
     /** The strand's live swing paced by the mood's [breezePhase], [gravity] and [wobble], plus any packet kick. */
     fun swing(seconds: Double, breezePhase: Double, gravity: Double, wobble: Double): Double {
         val swingAmp = SWING * (GRAVITY_SWING_BASE - GRAVITY_SWING_SPAN * gravity)
         val wobbleFactor = WOBBLE_BREEZE_BASE + WOBBLE_BREEZE_SPAN * wobble / RotationTargets.NEUTRAL_WOBBLE_DEGREES
         val breezeAmp = (BREEZE * wobbleFactor).coerceAtMost(MAX_BREEZE)
-        val total = swingAmp * sin(2 * PI * seconds / period + phase) +
+        val total = swingAmp * sin(TAU * seconds / period + phase) +
             breezeAmp * sin(breezePhase - shownBearing) + kPos
         return total.coerceIn(-MAX_TOTAL_SWING, MAX_TOTAL_SWING)
     }
@@ -193,9 +194,9 @@ internal class StrandsInstance : VisualInstance {
         if (dtSeconds > 0.0) {
             breezePhase = (
                 breezePhase +
-                    2 * PI * dtSeconds * scene.turnScale * atmosphere.direction /
+                    TAU * dtSeconds * scene.turnScale * atmosphere.direction /
                     (Strand.BREEZE_PERIOD * atmosphere.drift.scale)
-                ).mod(2 * PI)
+                ).mod(TAU)
         }
         val glide = DiscLayout.glideFactor(dtSeconds)
         for (o in scene.orbs) (o.visualState(StrandsVisual) as? Strand)?.step(o, dtSeconds, glide)

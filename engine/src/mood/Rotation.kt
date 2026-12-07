@@ -1,6 +1,7 @@
 package org.meshtastic.aether.mood
 
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.exp
 import kotlin.math.sin
 
@@ -47,7 +48,7 @@ data class RotationState(
  */
 class RotationIntegrator(initialPeriodSeconds: Double = RotationTargets.NEUTRAL_PERIOD_SECONDS) {
     private var yaw = 0.0
-    private var omega = 2 * PI / initialPeriodSeconds.coerceAtLeast(RotationTargets.MIN_PERIOD_SECONDS)
+    private var omega = TAU / initialPeriodSeconds.coerceAtLeast(RotationTargets.MIN_PERIOD_SECONDS)
     private var total = omega
     private var dir = 1
     private var turning = false
@@ -67,7 +68,7 @@ class RotationIntegrator(initialPeriodSeconds: Double = RotationTargets.NEUTRAL_
         var rem = if (dtSeconds.isFinite() && dtSeconds > 0.0) minOf(dtSeconds, MAX_DT_SECONDS) else 0.0
         val period = finiteOr(target.targetPeriodSeconds, RotationTargets.NEUTRAL_PERIOD_SECONDS)
             .coerceAtLeast(RotationTargets.MIN_PERIOD_SECONDS)
-        val speed = 2 * PI / period
+        val speed = TAU / period
         val impulse = clamp01(finiteOr(target.impulse, 0.0))
         val strength = clamp01(finiteOr(target.directionStrength, 0.0))
         val tTilt = finiteOr(target.tiltDegrees, 0.0).coerceIn(0.0, MAX_OFFSET_DEGREES) * DEG
@@ -92,7 +93,7 @@ class RotationIntegrator(initialPeriodSeconds: Double = RotationTargets.NEUTRAL_
             yaw += total * h
             tilt = moveToward(tilt, tTilt, TILT_RATE * h)
             amp = moveToward(amp, tAmp, TILT_RATE * h)
-            phase = (phase + 2 * PI * h / WOBBLE_PERIOD_SECONDS) % (2 * PI)
+            phase = (phase + TAU * h / WOBBLE_PERIOD_SECONDS) % (TAU)
         }
         val tiltOut = tilt.coerceIn(0.0, MAX_OFFSET_DEGREES * DEG)
         val ampOut = amp.coerceIn(0.0, MAX_OFFSET_DEGREES * DEG - tiltOut)
@@ -113,10 +114,10 @@ class RotationIntegrator(initialPeriodSeconds: Double = RotationTargets.NEUTRAL_
 
     companion object {
         /** Angular acceleration cap in rad/s2: from rest to the fastest turn in about 20 s. */
-        const val MAX_ACCELERATION = 2 * PI / RotationTargets.MIN_PERIOD_SECONDS / 20.0
+        const val MAX_ACCELERATION = TAU / RotationTargets.MIN_PERIOD_SECONDS / 20.0
 
         /** One turn is never faster than 150 s. */
-        const val MAX_ANGULAR_VELOCITY = 2 * PI / RotationTargets.MIN_PERIOD_SECONDS
+        const val MAX_ANGULAR_VELOCITY = TAU / RotationTargets.MIN_PERIOD_SECONDS
 
         /** A flip needs this fraction of the trend range in favor of the new direction. */
         const val HYSTERESIS = 0.25

@@ -2,7 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.sin
 
 /**
@@ -33,7 +33,7 @@ internal class StrandsEmitter(private val instance: StrandsInstance) {
         atmo.emitBackdrop(light, dim, sat, out)
         loom.haze(scene, light, dim, sat, instance, atmo, out)
         out.endGroup(ScenePasses.BACKGROUND)
-        val lift = sin(2 * PI * instance.seconds / ARC_BREATH_SECONDS)
+        val lift = sin(TAU * instance.seconds / ARC_BREATH_SECONDS)
         strands(scene, loom, atmo, lift, dim, out)
         beads(loom, dim, out)
         anchor(scene, light, loom, atmo, dim, out)
