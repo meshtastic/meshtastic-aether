@@ -1,9 +1,9 @@
 [versions]
-# Material 3 Expressive (button shapes, toggle buttons, SliderState) ships only on the alpha line.
+# Material 3 with the Expressive APIs (button shapes, toggle buttons, SliderState).
 compose-material3 = "1.13.0"
-# The version compose ui-backhandler 1.12.2 resolves; BackHandler is deprecated in favor of its NavigationBackHandler.
+# The version compose ui-backhandler resolves; BackHandler is deprecated in favor of its NavigationBackHandler.
 compose-navigationevent = "1.1.0"
-# JetBrains' multiplatform Navigation 3 UI and Material 3 adaptive, the versions Compose 1.12 pairs with.
+# JetBrains' multiplatform Navigation 3 UI and Material 3 adaptive, the versions the template's Compose pairs with.
 navigation3-ui = "1.2.0"
 compose-adaptive = "1.3.0"
 meshtastic-sdk = "0.7.0"
