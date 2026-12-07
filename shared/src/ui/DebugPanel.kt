@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Alignment
@@ -127,7 +126,6 @@ private fun PinControls(name: String, key: ParamKey, pins: DebugPins, live: Para
                 contentDescription = "Pin $name"
                 stateDescription = if (pinned) "Pinned" else "Not pinned"
             },
-            shapes = ToggleButtonDefaults.shapes(),
         ) { Text(if (pinned) "Pinned" else "Pin") }
         if (pinned) {
             if (key == ParamKey.RotationDirection) {

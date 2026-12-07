@@ -1,6 +1,6 @@
 [versions]
 # Material 3 Expressive (button shapes, toggle buttons, SliderState) ships only on the alpha line.
-compose-material3 = "1.12.0-alpha03"
+compose-material3 = "1.13.0"
 # The version compose ui-backhandler 1.12.2 resolves; BackHandler is deprecated in favor of its NavigationBackHandler.
 compose-navigationevent = "1.1.0"
 # JetBrains' multiplatform Navigation 3 UI and Material 3 adaptive, the versions Compose 1.12 pairs with.

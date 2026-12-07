@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Text
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
  * [LocalFocusVisibility] says the keyboard put it there. Material's own focus trigger shows the tooltip on any focus
  * and keeps it up until a hover ends.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun HudTooltip(label: String, enabled: Boolean, content: @Composable () -> Unit) {
     if (!enabled) {
@@ -68,6 +70,7 @@ internal fun HudTooltip(label: String, enabled: Boolean, content: @Composable ()
 }
 
 /** Shows [state]'s tooltip until [hide], the latest of hover and focus winning, as Material's own trigger did. */
+@OptIn(ExperimentalMaterial3Api::class)
 private class TooltipShowing(private val state: TooltipState, private val scope: CoroutineScope) {
     private var job: Job? = null
 

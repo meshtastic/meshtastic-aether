@@ -41,13 +41,15 @@ internal fun AppearanceSettings(state: AppearanceState) {
     )
     val stepCount = ((1f - PANE_OPACITY_MIN) * PERCENT).roundToInt() / OPACITY_STEP_PERCENT - 1
     Slider(
-        value = state.opacity,
+        state = rememberHoistedSliderState(
+            state.opacity,
+            stepCount,
+            PANE_OPACITY_MIN..1f,
+        ),
         onValueChange = { v ->
             val snapped = snapOpacity(v)
             if (snapped != state.opacity) state.onOpacity(snapped)
         },
-        valueRange = PANE_OPACITY_MIN..1f,
-        steps = stepCount,
         modifier = Modifier.fillMaxWidth().semantics {
             contentDescription = "Pane opacity"
             stateDescription = opacityLabel(state.opacity)
