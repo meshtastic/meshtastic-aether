@@ -1,10 +1,7 @@
-# Applied by the library, desktop and tool modules; android/app, ios/app and wasm-js/app modules are not checked.
+# Applied by every module.
 plugins:
   detekt:
     enabled: true
     configFile: detekt.yml # relative to this template
     buildUponDefaultConfig: true
     formatting: true
-    # The JVM sources the earlier plugin read. Tests and the android, ios and wasmJs sources have findings to fix
-    # before they join.
-    sourceSets: [src, src@jvm, src@ble, src@skiko, src@updatable]
