@@ -76,7 +76,6 @@ class MainActivity : ComponentActivity() {
         val systemBars = WindowInsetsCompat.Type.systemBars()
         controller.hide(systemBars)
         val launchArgs = if (savedInstanceState == null) launchArgsFrom(intent) else emptyArray()
-        val launch = parseLaunchArgs(launchArgs)
         // A link that reopens the window over a running session is acted on like one sent to the open window.
         if (savedInstanceState == null && Playback.sessions.isRunning) {
             deepLinkFrom(intent)?.let {
@@ -91,20 +90,7 @@ class MainActivity : ComponentActivity() {
             ?: phoneArSpatialHost(this, isTelevision)?.let { it::enter }
         setContent {
             App(
-                launch = LaunchOptions(
-                    link = launch.link,
-                    startupError = launch.error,
-                    brightness = launch.brightness,
-                    ask = launch.ask,
-                    prompt = launchPrompt(launchArgs),
-                    genre = launch.genre,
-                    channels = launch.channels,
-                    visual = launch.visual,
-                    kiosk = Playback.kiosk(launch.kiosk),
-                    tune = launch.tune,
-                    wled = launch.wled,
-                    wledLeds = launch.wledLeds,
-                ),
+                launch = launchOptions(launchArgs),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {
                         null
@@ -219,6 +205,25 @@ private val SWITCH_EXTRAS = listOf(
     "ask" to "--ask",
     "kiosk" to "--kiosk",
 )
+
+/** What the launch [args] ask of the app. */
+private fun launchOptions(args: Array<String>): LaunchOptions {
+    val launch = parseLaunchArgs(args)
+    return LaunchOptions(
+        link = launch.link,
+        startupError = launch.error,
+        brightness = launch.brightness,
+        ask = launch.ask,
+        prompt = launchPrompt(args),
+        genre = launch.genre,
+        channels = launch.channels,
+        visual = launch.visual,
+        kiosk = Playback.kiosk(launch.kiosk),
+        tune = launch.tune,
+        wled = launch.wled,
+        wledLeds = launch.wledLeds,
+    )
+}
 
 /** The deep link a VIEW intent carries, or null. */
 private fun deepLinkFrom(intent: Intent?): DeepLink? =

@@ -18,6 +18,7 @@ import org.meshtastic.aether.audio.createAudioSink
 import org.meshtastic.aether.light.LightChoice
 import org.meshtastic.aether.light.LightTarget
 import org.meshtastic.aether.light.openLightOutput
+import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.openLiveOutput
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
@@ -160,10 +161,17 @@ internal class RunningSession(
     internal var fade = 0f
 }
 
-/** The strip [choice] names, null when it names none or an address that can't be read. */
+/**
+ * The strip [choice] names, null when it names none or an address that can't be read. Any session asks for the local
+ * network permission, Demo Mode and MQTT included. A denial is logged and the output still opens: it keeps sending, and
+ * looks the controller up again after a failed send.
+ */
 internal fun lightStrip(choice: LightChoice): LightStrip? {
     val target = choice.target?.let(LightTarget::parse) ?: return null
-    return LightStrip(choice.leds) { openLightOutput(target) }
+    val permit: suspend () -> Unit = {
+        if (!ensureLocalNetworkPermission(ask = true)) Log.w("lights", "local network permission denied for $target")
+    }
+    return LightStrip(choice.leds, permit) { openLightOutput(target) }
 }
 
 /**

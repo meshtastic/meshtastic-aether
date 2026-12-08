@@ -25,6 +25,8 @@ class LightTargetTest {
     @Test
     fun `a pasted web address keeps its host on the DDP port and a flag is not a host`() {
         assertEquals(LightTarget("wled.local", 4048), LightTarget.parse("http://wled.local:80/settings"))
+        assertEquals(LightTarget("wled.local", 4048), LightTarget.parse("http://wled.local?x=1"))
+        assertEquals(LightTarget("wled.local", 4048), LightTarget.parse("http://wled.local#top"))
         assertNull(LightTarget.parse("--demo"))
     }
 }

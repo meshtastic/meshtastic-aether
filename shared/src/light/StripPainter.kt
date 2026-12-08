@@ -15,11 +15,15 @@ private const val CHANNELS = 3
 private const val CHANNEL_MAX = 255
 private const val RED_SHIFT = 16
 private const val GREEN_SHIFT = 8
-private const val MAX_BED_NOTES = 64
+private const val MAX_PENDING_NOTES = 64
 private const val MAX_COLORS = 4096
 private const val RELAYOUT_SECONDS = 2.0
 private const val TWO_PI = 2 * PI
 private const val DEGREES_PER_TURN = 360
+private const val HALF_TURN_DEGREES = 180.0
+
+/** Spreads node numbers before they are summed into the roster fingerprint (the 64-bit golden ratio). */
+private const val SPREAD = -0x61c8864680b583ebL
 
 /** Light every node shows at rest, of full. */
 private const val BASE = 0.1f
@@ -46,8 +50,9 @@ private val BLACK = Rgb(0, 0, 0)
  * The scene on a strip of LEDs, in node colors. Each node holds its own run of the strip, by bearing from us as the
  * Strands visual hangs them: north in the middle, south at both ends, our own node in the middle too, and a node with
  * no position at a place its number gives it. A node rests dim, flares when its note sounds and flashes when the
- * visual's ripple for its packet does, and the notes that stand for no node lift them all. The night dims the strip as
- * it dims the scene. Arrays are reused, so a frame allocates only the boxed keys of its ripples' lookups.
+ * visual's ripple for its packet does, and the notes that stand for no node lift them all. Our own node has no orb, so
+ * its notes are kept here. The night dims the strip as it dims the scene. Arrays are reused, so a frame allocates only
+ * the roster's iterator and the boxed keys of its ripples' lookups.
  */
 class StripPainter(private val sampleRate: Int) {
     private var slots = 0
@@ -59,31 +64,38 @@ class StripPainter(private val sampleRate: Int) {
     private val slotOf = HashMap<Long, Int>()
     private val colors = LinkedHashMap<Long, Int>()
     private var laidOutSize = -1
+    private var laidOutRoster = 0L
     private var laidOutSelf: Long? = null
     private var nextLayoutFrame = 0L
     private var lastFrame = Long.MIN_VALUE
 
-    private val bedDue = LongArray(MAX_BED_NOTES)
-    private val bedVelocity = FloatArray(MAX_BED_NOTES)
-    private var bedNotes = 0
+    private val bedNotes = DueNotes()
     private var bed = 0f
+    private val selfNotes = DueNotes()
+    private var selfPulseFrame = Orb.NEVER
+    private var selfPulseStrength = 0f
 
-    /** Takes a note the composer scheduled; the ones no node stands for lift the whole strip when they sound. */
+    /**
+     * Takes a note the composer scheduled: the ones no node stands for lift the whole strip when they sound, and our
+     * own node's flare its slot. Other nodes' notes reach the strip through their orbs.
+     */
     fun onNote(note: NoteEvent) {
-        if (note.node != null) return
-        if (bedNotes == MAX_BED_NOTES) dropBedNote(0)
-        bedDue[bedNotes] = note.atFrame
-        bedVelocity[bedNotes] = note.velocity.coerceIn(0f, 1f)
-        bedNotes++
+        val velocity = note.velocity.coerceIn(0f, 1f)
+        when (note.node) {
+            null -> bedNotes.add(note.atFrame, velocity)
+            laidOutSelf -> selfNotes.add(note.atFrame, velocity)
+        }
     }
 
     /** Paints [scene] at the playback [frame] into the first [leds] pixels of [out], three bytes each. */
     fun paint(scene: SceneModel, frame: Long, leds: Int, out: ByteArray) {
         val dt = if (lastFrame == Long.MIN_VALUE) 0.0 else (frame - lastFrame).coerceAtLeast(0L).toDouble() / sampleRate
         lastFrame = frame
-        stepBed(frame, dt)
+        stepNotes(frame, dt)
         val self = scene.anchor?.node
-        if (scene.orbs.size != laidOutSize || self != laidOutSelf || frame >= nextLayoutFrame) layout(scene, frame)
+        val roster = rosterFingerprint(scene)
+        val moved = scene.orbs.size != laidOutSize || roster != laidOutRoster || self != laidOutSelf
+        if (moved || frame >= nextLayoutFrame) layout(scene, frame, roster)
         if (slots == 0) {
             out.fill(0, 0, leds * CHANNELS)
             return
@@ -109,23 +121,20 @@ class StripPainter(private val sampleRate: Int) {
         }
     }
 
-    private fun stepBed(frame: Long, dt: Double) {
+    private fun stepNotes(frame: Long, dt: Double) {
         bed *= exp(-dt / BED_TAU_SECONDS).toFloat()
-        var i = 0
-        while (i < bedNotes) {
-            if (bedDue[i] <= frame) {
-                bed = maxOf(bed, bedVelocity[i])
-                dropBedNote(i)
-            } else {
-                i++
-            }
+        if (bedNotes.takeDue(frame)) bed = maxOf(bed, bedNotes.strongest)
+        if (selfNotes.takeDue(frame)) {
+            selfPulseFrame = selfNotes.strongestAt
+            selfPulseStrength = selfNotes.strongest
         }
     }
 
-    private fun dropBedNote(i: Int) {
-        bedDue.copyInto(bedDue, i, i + 1, bedNotes)
-        bedVelocity.copyInto(bedVelocity, i, i + 1, bedNotes)
-        bedNotes--
+    /** Which nodes the scene holds, as an order-free sum; a node swapped for another at the same count changes it. */
+    private fun rosterFingerprint(scene: SceneModel): Long {
+        var sum = 0L
+        for (orb in scene.orbs) sum += orb.node * SPREAD
+        return sum
     }
 
     /** Each slot's level this frame, before the night and the connection dim it. */
@@ -133,8 +142,10 @@ class StripPainter(private val sampleRate: Int) {
         for (s in 0 until slots) {
             var level = BASE + BED_LIFT * bed
             val orb = orbs[s]
-            if (orb != null && orb.notePulseFrame != Orb.NEVER && frame >= orb.notePulseFrame) {
-                level += PULSE * orb.notePulseStrength * fade(frame - orb.notePulseFrame, PULSE_TAU_SECONDS)
+            val pulseFrame = orb?.notePulseFrame ?: if (nodes[s] == laidOutSelf) selfPulseFrame else Orb.NEVER
+            val pulseStrength = orb?.notePulseStrength ?: selfPulseStrength
+            if (pulseFrame != Orb.NEVER && frame >= pulseFrame) {
+                level += PULSE * pulseStrength * fade(frame - pulseFrame, PULSE_TAU_SECONDS)
             }
             levels[s] = level
         }
@@ -152,7 +163,7 @@ class StripPainter(private val sampleRate: Int) {
 
     private fun fade(frames: Long, tauSeconds: Double): Float = exp(-frames / (tauSeconds * sampleRate)).toFloat()
 
-    private fun layout(scene: SceneModel, frame: Long) {
+    private fun layout(scene: SceneModel, frame: Long, roster: Long) {
         val self = scene.anchor?.node
         val count = scene.orbs.size + if (self != null) 1 else 0
         if (nodes.size < count) {
@@ -185,6 +196,7 @@ class StripPainter(private val sampleRate: Int) {
         for (s in n until orbs.size) orbs[s] = null
         slots = n
         laidOutSize = scene.orbs.size
+        laidOutRoster = roster
         laidOutSelf = self
         nextLayoutFrame = frame + (RELAYOUT_SECONDS * sampleRate).toLong()
     }
@@ -223,13 +235,58 @@ class StripPainter(private val sampleRate: Int) {
 
 private fun channel(value: Float): Byte = value.toInt().coerceIn(0, CHANNEL_MAX).toByte()
 
+/** Notes waiting to sound, the oldest dropped past [MAX_PENDING_NOTES]; [takeDue] reports the strongest come due. */
+private class DueNotes {
+    private val due = LongArray(MAX_PENDING_NOTES)
+    private val velocity = FloatArray(MAX_PENDING_NOTES)
+    private var count = 0
+    var strongest = 0f
+        private set
+    var strongestAt = 0L
+        private set
+
+    fun add(atFrame: Long, strength: Float) {
+        if (count == MAX_PENDING_NOTES) drop(0)
+        due[count] = atFrame
+        velocity[count] = strength
+        count++
+    }
+
+    /** Drops every note due by [frame]; true when there was one, the strongest in [strongest] and [strongestAt]. */
+    fun takeDue(frame: Long): Boolean {
+        var any = false
+        var i = 0
+        while (i < count) {
+            if (due[i] <= frame) {
+                if (!any || velocity[i] > strongest) {
+                    strongest = velocity[i]
+                    strongestAt = due[i]
+                }
+                any = true
+                drop(i)
+            } else {
+                i++
+            }
+        }
+        return any
+    }
+
+    private fun drop(i: Int) {
+        due.copyInto(due, i, i + 1, count)
+        velocity.copyInto(velocity, i, i + 1, count)
+        count--
+    }
+}
+
 /**
  * Where [node] sits along the strip, 0 until 2π: its bearing from [origin] turned half a turn, so south is at both ends
  * and north in the middle. A node with no position, or with nowhere to measure from, takes a bearing from its number.
  */
 internal fun stripKey(node: Long, origin: GeoPoint?, position: GeoPoint?): Double {
     if (origin == null || position == null) return node.mod(DEGREES_PER_TURN) * TWO_PI / DEGREES_PER_TURN
-    val east = (position.lon - origin.lon) * cos(origin.lat * PI / (DEGREES_PER_TURN / 2))
+    val lon = position.lon - origin.lon + HALF_TURN_DEGREES
+    val westToEast = lon.mod(DEGREES_PER_TURN.toDouble()) - HALF_TURN_DEGREES
+    val east = westToEast * cos(origin.lat * PI / HALF_TURN_DEGREES)
     val north = position.lat - origin.lat
     return if (east == 0.0 && north == 0.0) PI else (atan2(east, north) + PI).mod(TWO_PI)
 }

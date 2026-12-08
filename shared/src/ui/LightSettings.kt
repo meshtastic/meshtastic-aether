@@ -52,9 +52,29 @@ internal fun lightFlags(targetValue: String?, ledsValue: String?): LightFlags {
     return LightFlags(target, leds, error)
 }
 
-/** The Lights section's state: the saved [choice] and where a change goes. */
+/** What the Lights section says first: when a change applies, and which launch flags stand in for what is saved. */
+internal fun lightsIntro(launchTarget: LightTarget?, launchLeds: Int?): String {
+    val overrides = listOfNotNull(
+        launchTarget?.let { "--wled $it is used in place of the saved address" },
+        launchLeds?.let { "--wled-leds $it is used in place of the saved count" },
+    )
+    val launch = if (overrides.isEmpty()) "" else " For this launch, ${overrides.joinToString(" and ")}."
+    return "Paints the scene on a WLED light strip on your network, each node in its own color. It starts with the " +
+        "next connection.$launch"
+}
+
+/** The address field's note for a readable [address]: the UDP port it sends to. */
+internal fun lightPortNote(address: String): String =
+    "Sends to UDP port ${LightTarget.parse(address)?.port ?: LightTarget.DDP_PORT} (DDP)."
+
+/** The Lights section's state: the saved [choice], where a change goes, and the launch flags that override it. */
 @Stable
-internal class LightSettingsState(val choice: LightChoice, val onChoice: (LightChoice) -> Unit)
+internal class LightSettingsState(
+    val choice: LightChoice,
+    val onChoice: (LightChoice) -> Unit,
+    val launchTarget: LightTarget? = null,
+    val launchLeds: Int? = null,
+)
 
 /** Where the scene is also painted: a WLED strip's address and how many LEDs it has, saved as each becomes valid. */
 @Composable
@@ -64,8 +84,7 @@ internal fun LightSettings(state: LightSettingsState) {
     val addressError = LIGHT_ADDRESS_ERROR.takeIf { withAddress(state.choice, address) == null }
     val ledsError = LIGHT_LEDS_ERROR.takeIf { withLeds(state.choice, leds) == null }
     Text(
-        "Paints the scene on a WLED light strip on your network, each node in its own color. It starts with the " +
-            "next connection.",
+        lightsIntro(state.launchTarget, state.launchLeds),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -82,7 +101,7 @@ internal fun LightSettings(state: LightSettingsState) {
         placeholder = { Text("wled.local") },
         singleLine = true,
         isError = addressError != null,
-        supportingText = { Text(addressError ?: if (address.isBlank()) "Off" else "Sends to UDP port 4048 (DDP).") },
+        supportingText = { Text(addressError ?: if (address.isBlank()) "Off" else lightPortNote(address)) },
         keyboardOptions = KeyboardOptions(
             keyboardType = KeyboardType.Uri,
             imeAction = ImeAction.Next,

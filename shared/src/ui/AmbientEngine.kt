@@ -145,8 +145,11 @@ class EngineOptions(
     val lights: LightStrip? = null,
 )
 
-/** A strip of [leds] LEDs the scene is painted on; [open] makes its output when the engine starts, null if none. */
-class LightStrip(val leds: Int, val open: () -> LightOutput?)
+/**
+ * A strip of [leds] LEDs the scene is painted on; [open] makes its output when the engine starts, null if none.
+ * [permit] runs beside the painting, so a permission prompt it shows never holds up the music.
+ */
+class LightStrip(val leds: Int, val permit: suspend () -> Unit = {}, val open: () -> LightOutput?)
 
 /**
  * MeshSource -> Composer -> Synth -> AudioSink on one clock: the count of frames the synth has rendered. A dedicated
@@ -329,6 +332,7 @@ class AmbientEngine(
             launch { for (r in outbound) apply(r) }
             val strip = lightStrip
             if (lights != null && strip != null && painter != null) {
+                launch { strip.permit() }
                 launch { paintLights(scene, sink::playbackFrame, LightJob(lights, strip.leds, painter)) }
             }
             launch {

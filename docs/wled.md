@@ -1,6 +1,8 @@
 # WLED lights
 
-The desktop and Android apps, and a headless run, can paint the scene on a [WLED](https://kno.wled.ge/) light strip on your network. Enter the controller's address under Settings > Lights, or name it at launch with `--wled host[:port]`, and set how many LEDs the strip has (`--wled-leds N`, 60 by default). On Android the same flags are the intent extras `wled` and `wled_leds`. The lights start with the next connection and stop when the session ends.
+The desktop and Android apps, and a headless run, can paint the scene on a [WLED](https://kno.wled.ge/) light strip on your network. Enter the controller's address under Settings > Lights, or name it at launch with `--wled host[:port]`, and set how many LEDs the strip has (`--wled-leds N`, 60 by default). On Android the same flags are the intent extras `wled` and `wled_leds`. The lights start with the next connection and stop when the session ends. A launch flag stands in for the saved value for that launch only.
+
+Android 17 asks for the local network permission when the lights start, in Demo Mode and over MQTT too. The music plays whether or not it is allowed.
 
 - Each node holds its own run of the strip in its node color, the one the scene draws it in. They hang by their bearing from your node, as the Strands visual hangs them: north in the middle, south at both ends, and your own node in the middle too. A node with no position takes a place of its own.
 - A node rests dim, flares when its note plays and flashes when it is heard. The music's own notes lift the whole strip a little as they sound, and the strip dims at night with the scene.

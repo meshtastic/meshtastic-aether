@@ -68,6 +68,36 @@ class StripPainterTest {
     }
 
     @Test
+    fun `a note for our own node flares its slot once it sounds though it has no orb`() {
+        val self = 0x0010E010L
+        val scene = SceneModel(sr).also {
+            it.linked = true
+            it.onEvent(MeshEvent.Self(self, null, null, 0), 0)
+        }
+        val painter = StripPainter(sr)
+        val rest = red(paint(painter, scene, 0), 0)
+        painter.onNote(NoteEvent(800, Voice.entries.first(), 220.0, 1f, 0f, 0f, 100, 0.5f, node = self))
+        assertEquals(rest, red(paint(painter, scene, 700), 0))
+        assertTrue(red(paint(painter, scene, 800), 0) > rest)
+    }
+
+    @Test
+    fun `a node that takes a leaving node's place at the same count lights the strip at once`() {
+        val gone = 0x00E01010L
+        val joined = 0x001010E0L
+        val scene = SceneModel(sr).also {
+            it.linked = true
+            it.onEvent(MeshEvent.NodeSeen(gone, null, null, true, 0), 0)
+        }
+        val painter = StripPainter(sr)
+        val out = paint(painter, scene, 0)
+        assertEquals(gone, closest(out, 0, gone, joined))
+        scene.onEvent(MeshEvent.NodeGone(gone, 0), 100)
+        scene.onEvent(MeshEvent.NodeSeen(joined, null, null, true, 0), 100)
+        assertEquals(joined, closest(paint(painter, scene, 100), 0, gone, joined))
+    }
+
+    @Test
     fun `west hangs at the start of the strip our node in the middle and east at the end`() {
         val origin = GeoPoint(45.0, -122.0)
         val self = 0x0010E010L
@@ -94,7 +124,8 @@ class StripPainterTest {
         val g = (out[led * 3 + 1].toInt() and 0xFF).toDouble()
         val b = (out[led * 3 + 2].toInt() and 0xFF).toDouble()
         val dot = r * c.r + g * c.g + b * c.b
-        dot / (kotlin.math.sqrt(r * r + g * g + b * b) * kotlin.math.sqrt((c.r * c.r + c.g * c.g + c.b * c.b).toDouble()))
+        val nodeLength = kotlin.math.sqrt((c.r * c.r + c.g * c.g + c.b * c.b).toDouble())
+        dot / (kotlin.math.sqrt(r * r + g * g + b * b) * nodeLength)
     }
 
     @Test
@@ -112,5 +143,11 @@ class StripPainterTest {
         assertEquals(0.0, stripKey(1, origin, GeoPoint(44.9, -122.0)), 1e-9)
         assertEquals(PI / 2, stripKey(1, origin, GeoPoint(45.0, -122.1)), 1e-9)
         assertEquals(3 * PI / 2, stripKey(1, origin, GeoPoint(45.0, -121.9)), 1e-9)
+    }
+
+    @Test
+    fun `a node just across the antimeridian hangs on the side it lies`() {
+        assertEquals(3 * PI / 2, stripKey(1, GeoPoint(0.0, 179.9), GeoPoint(0.0, -179.9)), 1e-9)
+        assertEquals(PI / 2, stripKey(1, GeoPoint(0.0, -179.9), GeoPoint(0.0, 179.9)), 1e-9)
     }
 }

@@ -210,7 +210,7 @@ internal fun AppRoot(
         val engine = sessions.running?.engine
         // The settings entries keep the lambda they were built with, so they read the content through state.
         val content by rememberUpdatedState(
-            rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine),
+            rememberSettingsContent(settingsState, platform, launch, Screen.SettingsHome in backStack, engine),
         )
         val directive = paneDirective()
         val input = paneInput(platform)
@@ -294,6 +294,7 @@ private fun rememberSettingsState(settings: Settings): SettingsState {
 private fun rememberSettingsContent(
     state: SettingsState,
     platform: Platform,
+    launch: LaunchOptions,
     open: Boolean,
     engine: AmbientEngine?,
 ): SettingsContent {
@@ -303,7 +304,11 @@ private fun rememberSettingsContent(
         updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
         outputs = SettingsOutputs(
             midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
-            lights = if (lightsSupported()) LightSettingsState(state.lights, state::chooseLights) else null,
+            lights = if (lightsSupported()) {
+                LightSettingsState(state.lights, state::chooseLights, launch.wled, launch.wledLeds)
+            } else {
+                null
+            },
         ),
         speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
         debug = engine?.let { running ->

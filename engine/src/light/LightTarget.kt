@@ -16,12 +16,14 @@ data class LightTarget(val host: String, val port: Int = DDP_PORT) {
 
         /**
          * Reads `host`, `host:port`, `[v6]`, `[v6]:port` or a bare IPv6 literal; null when there is no host or the port
-         * is not 1..65535. A pasted URL such as `http://wled.local:80/` gives its host on the DDP port, since its port
-         * is the web page's.
+         * is not 1..65535. A pasted URL such as `http://wled.local:80/?x#y` gives its host on the DDP port, since its
+         * port is the web page's.
          */
         fun parse(text: String): LightTarget? {
             val trimmed = text.trim()
-            val bare = trimmed.substringAfter("://").substringBefore('/')
+            val authority = trimmed.substringAfter("://")
+            val end = authority.indexOfAny(charArrayOf('/', '?', '#'))
+            val bare = if (end < 0) authority else authority.substring(0, end)
             return when {
                 bare.isEmpty() || bare.any { it.isWhitespace() } || bare.startsWith("-") -> null
                 "://" in trimmed -> parse(bare)?.let { LightTarget(it.host) }

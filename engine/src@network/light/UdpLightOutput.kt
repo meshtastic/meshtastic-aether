@@ -22,7 +22,7 @@ actual fun openLightOutput(target: LightTarget): LightOutput? = UdpLightOutput(t
  * DDP over UDP to [target], from a thread of its own: Android refuses the network on the main thread, and a host name
  * resolves there too. Only the newest frame is kept; one the thread has not taken yet is overwritten. A host that does
  * not resolve is retried every few seconds, and a failed send is logged once until a send succeeds and looks the host
- * up again.
+ * up again. Nothing is sent once [close] returns, even from a lookup or a frame already under way.
  */
 internal class UdpLightOutput(private val target: LightTarget) : LightOutput {
     override val name: String = target.toString()
@@ -56,7 +56,9 @@ internal class UdpLightOutput(private val target: LightTarget) : LightOutput {
     private val datagram = DatagramPacket(encoder.packet, 0)
     private var frame = ByteArray(0)
     private var address: InetAddress? = null
-    private var nextResolve = 0L
+
+    /** When the last lookup or send failed, on the [System.nanoTime] clock; null looks the host up at once. */
+    private var failedAt: Long? = null
     private var failing = false
 
     // Started last, once every field the send thread reads is set.
@@ -76,12 +78,15 @@ internal class UdpLightOutput(private val target: LightTarget) : LightOutput {
         }
         socket.use {
             val emit = { packet: ByteArray, length: Int ->
-                datagram.setData(packet, 0, length)
-                socket.send(datagram)
+                if (!closed) {
+                    datagram.setData(packet, 0, length)
+                    socket.send(datagram)
+                }
             }
             while (true) {
                 val leds = takeFrame() ?: return
-                val to = addressNow() ?: continue
+                // takeFrame ends the loop once closed, so a lookup that finishes after close sends nothing.
+                val to = addressNow()?.takeUnless { closed } ?: continue
                 datagram.address = to
                 datagram.port = target.port
                 send(leds, emit)
@@ -102,9 +107,10 @@ internal class UdpLightOutput(private val target: LightTarget) : LightOutput {
 
     /** The controller's address, resolving it at most every few seconds until it resolves. */
     private fun addressNow(): InetAddress? {
-        if (address == null && System.nanoTime() >= nextResolve) {
+        val since = failedAt
+        if (address == null && (since == null || System.nanoTime() - since >= RESOLVE_RETRY_NANOS)) {
             address = resolve()
-            if (address == null) nextResolve = System.nanoTime() + RESOLVE_RETRY_NANOS
+            failedAt = if (address == null) System.nanoTime() else null
         }
         return address
     }
@@ -115,12 +121,19 @@ internal class UdpLightOutput(private val target: LightTarget) : LightOutput {
             if (failing) Log.i(TAG, "sending to $name again")
             failing = false
         } catch (e: IOException) {
-            if (!failing) Log.w(TAG, "couldn't send to $name: ${e.message}")
-            failing = true
-            // The controller may have a new address; look it up again after the usual wait.
-            address = null
-            nextResolve = System.nanoTime() + RESOLVE_RETRY_NANOS
+            sendFailed(e)
+        } catch (e: SecurityException) {
+            // Android 17 refuses a local socket without ACCESS_LOCAL_NETWORK; a later grant lets the retry through.
+            sendFailed(e)
         }
+    }
+
+    private fun sendFailed(e: Exception) {
+        if (!failing) Log.w(TAG, "couldn't send to $name: ${e.message}")
+        failing = true
+        // The controller may have a new address; look it up again after the usual wait.
+        address = null
+        failedAt = System.nanoTime()
     }
 
     private fun resolve(): InetAddress? = try {
