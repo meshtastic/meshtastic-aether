@@ -61,9 +61,15 @@ internal class PhoneArRenderer(
         try {
             pipeline.init()
         } catch (e: IllegalStateException) {
-            Log.w(TAG, "AR GL setup failed: $e")
-            cameraLost = true
+            failSetup(e)
+        } catch (e: FatalException) {
+            failSetup(e)
         }
+    }
+
+    private fun failSetup(e: RuntimeException) {
+        Log.w(TAG, "AR GL setup failed: $e")
+        cameraLost = true
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {

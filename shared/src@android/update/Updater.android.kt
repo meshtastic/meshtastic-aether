@@ -192,6 +192,8 @@ private fun confirmationState(context: Context, confirm: Intent?): InstallState 
         InstallState.Idle
     } catch (e: ActivityNotFoundException) {
         confirmationFailed(e.message)
+    } catch (e: SecurityException) {
+        confirmationFailed(e.message)
     }
 }
 

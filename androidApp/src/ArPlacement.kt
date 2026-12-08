@@ -9,6 +9,7 @@ import com.google.ar.core.Pose
 import com.google.ar.core.Session
 import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
+import com.google.ar.core.exceptions.FatalException
 import com.google.ar.core.exceptions.NotTrackingException
 import com.google.ar.core.exceptions.ResourceExhaustedException
 import org.meshtastic.aether.log.Log
@@ -253,6 +254,8 @@ internal class ArPlacement(private val session: Session, private val rotation: A
     } catch (e: NotTrackingException) {
         failedAnchor(what, e)
     } catch (e: ResourceExhaustedException) {
+        failedAnchor(what, e)
+    } catch (e: FatalException) {
         failedAnchor(what, e)
     }
 
