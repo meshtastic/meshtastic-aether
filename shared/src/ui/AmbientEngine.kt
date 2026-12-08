@@ -22,6 +22,9 @@ import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.SinkWatchdog
+import org.meshtastic.aether.light.LightOutput
+import org.meshtastic.aether.light.SceneDriver
+import org.meshtastic.aether.light.StripPainter
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.log.Tally
 import org.meshtastic.aether.log.describeEvent
@@ -125,7 +128,8 @@ class EngineTiming(
  * the pluggable composer and synthesizer pair the session starts on (defaults to [Genres.default]);
  * setting [AmbientEngine.genre] moves to another while it plays. [pins] holds parameters at a value from the start
  * (`--tune`); [AmbientEngine.pins] changes them while it plays. [onSinkStall], when set, is called once if the sink
- * stops pulling audio ([SinkWatchdog]), so an install can exit and be restarted.
+ * stops pulling audio ([SinkWatchdog]), so an install can exit and be restarted. [lights] is a strip of LEDs the
+ * scene is also painted on, opened and closed with the MIDI output.
  */
 @Suppress("LongParameterList") // Each option has a default; callers name the few they set.
 class EngineOptions(
@@ -138,7 +142,14 @@ class EngineOptions(
     val visual: SceneVisual = Visuals.default,
     val pins: ParamPins = ParamPins.NONE,
     val onSinkStall: (() -> Unit)? = null,
+    val lights: LightStrip? = null,
 )
+
+/**
+ * A strip of [leds] LEDs the scene is painted on; [open] makes its output when the engine starts, null if none.
+ * [permit] runs beside the painting, so a permission prompt it shows never holds up the music.
+ */
+class LightStrip(val leds: Int, val permit: suspend () -> Unit = {}, val open: () -> LightOutput?)
 
 /**
  * MeshSource -> Composer -> Synth -> AudioSink on one clock: the count of frames the synth has rendered. A dedicated
@@ -158,6 +169,8 @@ class AmbientEngine(
     private val failureText = options.failureText
     private val openMidi = options.midi
     private val onSinkStall = options.onSinkStall
+    private val lightStrip = options.lights
+    private val painter = lightStrip?.let { StripPainter(sink.sampleRate) }
 
     @Volatile private var midi: MidiLiveOutput? = null
 
@@ -290,9 +303,14 @@ class AmbientEngine(
         val output = openMidi?.invoke(sampleRate)
         midi = output
         builtInSilent = output != null && midiMutesBuiltIn
+        val lights = lightStrip?.open?.invoke()
         try {
-            runPlaying(afterStart)
+            runPlaying(afterStart, lights)
         } finally {
+            lights?.let {
+                it.close()
+                Log.i(TAG, "lights ${it.name} closed")
+            }
             // runPlaying returns only once the composer, the output's one user, has stopped, started or not.
             output?.let {
                 it.close()
@@ -301,7 +319,7 @@ class AmbientEngine(
         }
     }
 
-    private suspend fun runPlaying(afterStart: suspend () -> Unit): Nothing = coroutineScope {
+    private suspend fun runPlaying(afterStart: suspend () -> Unit, lights: LightOutput?): Nothing = coroutineScope {
         NodeAllowance.nodes = NodeAllowance.FLOOR
         Log.i(TAG, "start sampleRate=$sampleRate lookaheadMs=${lookaheadFrames * MILLIS_PER_SECOND / sampleRate}")
         if (!pins.isEmpty) Log.i(TAG, "pins ${pins.format()}")
@@ -312,6 +330,11 @@ class AmbientEngine(
         try {
             onSinkStall?.let { stall -> launch(composerContext) { watchSink(rendered::load, elapsed, stall) } }
             launch { for (r in outbound) apply(r) }
+            val strip = lightStrip
+            if (lights != null && strip != null && painter != null) {
+                launch { strip.permit() }
+                launch { paintLights(scene, sink::playbackFrame, LightJob(lights, strip.leds, painter)) }
+            }
             launch {
                 // Five sources and the packet mapping feed this; any failure stops input with a banner, not the audio.
                 @Suppress("TooGenericExceptionCaught")
@@ -397,7 +420,10 @@ class AmbientEngine(
 
     /** Main thread: shows what the composer scheduled. */
     private fun apply(r: TickResult) {
-        for (n in r.notes) scene.onNote(n, n.atFrame)
+        for (n in r.notes) {
+            scene.onNote(n, n.atFrame)
+            painter?.onNote(n)
+        }
         val genre = deck.genre
         if (genre.id != status.genreId) status = status.copy(genreId = genre.id, genreName = genre.name)
         r.texture?.let {
@@ -516,6 +542,31 @@ class AmbientEngine(
 }
 
 private const val WATCHDOG_TAG = "engine"
+private const val LIGHTS_TAG = "lights"
+private const val LIGHT_FRAME_MILLIS = 33L
+private const val LIGHT_STALE_SECONDS = 0.25
+private const val RGB_CHANNELS = 3
+
+/** A strip to paint: its [output], its [leds] and the [painter] that fills it. */
+private class LightJob(val output: LightOutput, val leds: Int, val painter: StripPainter)
+
+/**
+ * Paints [scene] onto the strip about 30 times a second at the sink's [playbackFrame], on the thread that runs the
+ * engine. With no view drawing the scene (headless, or an Android session whose window is closed), it advances the
+ * scene itself.
+ */
+private suspend fun paintLights(scene: SceneModel, playbackFrame: () -> Long, job: LightJob): Nothing {
+    val rgb = ByteArray(job.leds * RGB_CHANNELS)
+    val driver = SceneDriver((scene.sampleRate * LIGHT_STALE_SECONDS).toLong())
+    Log.i(LIGHTS_TAG, "lights ${job.output.name}: ${job.leds} LEDs")
+    while (true) {
+        val frame = playbackFrame()
+        driver.advance(scene, frame)
+        job.painter.paint(scene, frame, job.leds, rgb)
+        job.output.show(rgb, job.leds)
+        delay(LIGHT_FRAME_MILLIS)
+    }
+}
 
 /** Calls [onStall] once the sink has pulled no more [frames] for [SinkWatchdog.STALL_MILLIS] on the [elapsed] clock. */
 private suspend fun watchSink(frames: () -> Long, elapsed: () -> Long, onStall: () -> Unit) {

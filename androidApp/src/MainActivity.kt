@@ -76,7 +76,6 @@ class MainActivity : ComponentActivity() {
         val systemBars = WindowInsetsCompat.Type.systemBars()
         controller.hide(systemBars)
         val launchArgs = if (savedInstanceState == null) launchArgsFrom(intent) else emptyArray()
-        val launch = parseLaunchArgs(launchArgs)
         // A link that reopens the window over a running session is acted on like one sent to the open window.
         if (savedInstanceState == null && Playback.sessions.isRunning) {
             deepLinkFrom(intent)?.let {
@@ -91,18 +90,7 @@ class MainActivity : ComponentActivity() {
             ?: phoneArSpatialHost(this, isTelevision)?.let { it::enter }
         setContent {
             App(
-                launch = LaunchOptions(
-                    link = launch.link,
-                    startupError = launch.error,
-                    brightness = launch.brightness,
-                    ask = launch.ask,
-                    prompt = launchPrompt(launchArgs),
-                    genre = launch.genre,
-                    channels = launch.channels,
-                    visual = launch.visual,
-                    kiosk = Playback.kiosk(launch.kiosk),
-                    tune = launch.tune,
-                ),
+                launch = launchOptions(launchArgs),
                 host = HostWindow(
                     onToggleFullscreen = if (isTelevision) {
                         null
@@ -177,9 +165,9 @@ class MainActivity : ComponentActivity() {
 /**
  * The desktop flags, from intent extras, so a TV with no keyboard can be started from adb:
  * `am start -n org.meshtastic.aether/.MainActivity --es tcp host:port` (also `--es serial <port>`, `--ez demo true`,
- * `--ez replay true`, `--es brightness 40`, `--es tune tilt=8,wobble=2`, `--ez ask true`, `--es log_level debug`,
- * `--es mqtt <broker>` or `--ez mqtt true` for the public broker, with `--es mqtt_topic msh/US`). A deep link's URI
- * comes along as it would on the desktop command line.
+ * `--ez replay true`, `--es brightness 40`, `--es tune tilt=8,wobble=2`, `--es wled wled.local`, `--es wled_leds 120`,
+ * `--ez ask true`, `--es log_level debug`, `--es mqtt <broker>` or `--ez mqtt true` for the public broker, with
+ * `--es mqtt_topic msh/US`). A deep link's URI comes along as it would on the desktop command line.
  */
 internal fun launchArgsFrom(intent: Intent?): Array<String> = buildList {
     if (intent == null) return@buildList
@@ -207,6 +195,8 @@ private val VALUE_EXTRAS = listOf(
     "channels" to "--channels",
     "visual" to "--visual",
     "tune" to "--tune",
+    "wled" to "--wled",
+    "wled_leds" to "--wled-leds",
 )
 
 private val SWITCH_EXTRAS = listOf(
@@ -215,6 +205,25 @@ private val SWITCH_EXTRAS = listOf(
     "ask" to "--ask",
     "kiosk" to "--kiosk",
 )
+
+/** What the launch [args] ask of the app. */
+private fun launchOptions(args: Array<String>): LaunchOptions {
+    val launch = parseLaunchArgs(args)
+    return LaunchOptions(
+        link = launch.link,
+        startupError = launch.error,
+        brightness = launch.brightness,
+        ask = launch.ask,
+        prompt = launchPrompt(args),
+        genre = launch.genre,
+        channels = launch.channels,
+        visual = launch.visual,
+        kiosk = Playback.kiosk(launch.kiosk),
+        tune = launch.tune,
+        wled = launch.wled,
+        wledLeds = launch.wledLeds,
+    )
+}
 
 /** The deep link a VIEW intent carries, or null. */
 private fun deepLinkFrom(intent: Intent?): DeepLink? =

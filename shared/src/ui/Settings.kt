@@ -1,6 +1,7 @@
 package org.meshtastic.aether.ui
 
 import org.meshtastic.aether.audio.ChannelLayout
+import org.meshtastic.aether.light.LightChoice
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 
@@ -153,7 +154,22 @@ internal class Settings(private val store: KeyValueStore) {
             store.put(KEY_MIDI_LATENCY, value.latencyMillis.toString())
         }
 
+    /** The network lights; a saved LED count out of range reads as the nearest valid one. */
+    var lights: LightChoice
+        get() = LightChoice(
+            target = store.get(KEY_WLED_TARGET)?.takeIf { it.isNotBlank() },
+            leds = (store.get(KEY_WLED_LEDS)?.toIntOrNull() ?: LightChoice.DEFAULT_LEDS)
+                .coerceIn(LightChoice.MIN_LEDS, LightChoice.MAX_LEDS),
+        )
+        set(value) {
+            val target = value.target
+            if (target == null) store.remove(KEY_WLED_TARGET) else store.put(KEY_WLED_TARGET, target)
+            store.put(KEY_WLED_LEDS, value.leds.toString())
+        }
+
     private companion object {
+        const val KEY_WLED_TARGET = "wled_target"
+        const val KEY_WLED_LEDS = "wled_leds"
         const val KEY_MIDI_OUTPUT = "midi_output"
         const val KEY_MIDI_ALONGSIDE = "midi_alongside"
         const val KEY_MIDI_RELEASE = "midi_release"

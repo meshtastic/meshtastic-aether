@@ -1,4 +1,4 @@
-# The engine: mesh input, the mood and composer, the synth and the audio and MIDI sinks. No Compose and no UI, so the
+# The engine: mesh input, the mood and composer, the synth and the audio, MIDI and light sinks. No Compose and no UI, so the
 # tools and a future headless host can use it without a window; shared's visual and ui read it, nothing flows back.
 product:
   type: kmp/lib
@@ -7,6 +7,9 @@ product:
 apply:
   - //common.module-template.yaml
   - //detekt.module-template.yaml
+
+aliases:
+  - network: [jvm, android] # java.net: the network lights' UDP sender
 
 dependencies:
   - $libs.kotlinx.coroutines.core

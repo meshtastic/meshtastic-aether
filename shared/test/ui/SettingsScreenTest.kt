@@ -37,17 +37,16 @@ class SettingsScreenTest {
     fun `the speakers topic leads the list and sums up the choice`() {
         val content = SettingsContent(
             updates = null,
-            midi = null,
             speakers = SpeakersState(ChannelLayout.Surround71, null) {}
         )
         assertEquals(listOf(SettingsTopic.Speakers, SettingsTopic.About), content.topics)
         assertEquals("7.1 surround", topicSummary(SettingsTopic.Speakers, content))
-        assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null, midi = null).topics)
+        assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null).topics)
     }
 
     @Test
     fun `the appearance topic sits before About and sums up the opacity`() {
-        val content = SettingsContent(updates = null, midi = null, appearance = AppearanceState(0.85f) {})
+        val content = SettingsContent(updates = null, appearance = AppearanceState(0.85f) {})
         assertEquals(listOf(SettingsTopic.Appearance, SettingsTopic.About), content.topics)
         assertEquals("Pane opacity 85%", topicSummary(SettingsTopic.Appearance, content))
     }

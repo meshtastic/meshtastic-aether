@@ -39,6 +39,9 @@ import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.audio.SinkWatchdog
 import org.meshtastic.aether.debug.Diagnostics
+import org.meshtastic.aether.light.LightChoice
+import org.meshtastic.aether.light.LightTarget
+import org.meshtastic.aether.light.lightsSupported
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.midi.midiOutputNames
 import org.meshtastic.aether.midi.midiSupported
@@ -55,6 +58,7 @@ import org.meshtastic.aether.ui.DebugContent
 import org.meshtastic.aether.ui.DebugPins
 import org.meshtastic.aether.ui.HudIcon
 import org.meshtastic.aether.ui.HudIcons
+import org.meshtastic.aether.ui.LightSettingsState
 import org.meshtastic.aether.ui.LinkChoice
 import org.meshtastic.aether.ui.MidiSettingsState
 import org.meshtastic.aether.ui.MinTouch
@@ -62,6 +66,7 @@ import org.meshtastic.aether.ui.PaneInput
 import org.meshtastic.aether.ui.PendingConnect
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.SettingsContent
+import org.meshtastic.aether.ui.SettingsOutputs
 import org.meshtastic.aether.ui.SpeakersState
 import org.meshtastic.aether.ui.TrackedUpdates
 import org.meshtastic.aether.ui.Transport
@@ -100,6 +105,10 @@ data class LaunchOptions(
     val kiosk: Boolean = false,
     /** The `--tune` flags' pins, held for every session this launch starts. */
     val tune: ParamPins = ParamPins.NONE,
+    /** The `--wled` flag's light controller, in place of the saved one; null keeps the saved one. */
+    val wled: LightTarget? = null,
+    /** The `--wled-leds` flag's LED count, in place of the saved one. */
+    val wledLeds: Int? = null,
 )
 
 /**
@@ -141,6 +150,9 @@ internal class AppEnvironment(
 
     /** The saved MIDI choices, with a `--midi` launch flag naming the output in place of the saved one. */
     fun midiChoice(): MidiChoice = settings.midi.let { saved -> launch.midi?.let { saved.copy(output = it) } ?: saved }
+
+    /** The saved lights, with the `--wled` and `--wled-leds` flags in their place; none where there are no lights. */
+    fun lightChoice(): LightChoice = if (!lightsSupported()) LightChoice() else settings.lights.withLaunch(launch)
 
     /** The genre a session starts on: the `--genre` flag's, else the one last chosen in the HUD. */
     fun startingGenre(): MusicGenre = Genres.starting(launch.genre, settings.genre)
@@ -198,7 +210,7 @@ internal fun AppRoot(
         val engine = sessions.running?.engine
         // The settings entries keep the lambda they were built with, so they read the content through state.
         val content by rememberUpdatedState(
-            rememberSettingsContent(settingsState, platform, Screen.SettingsHome in backStack, engine),
+            rememberSettingsContent(settingsState, platform, launch, Screen.SettingsHome in backStack, engine),
         )
         val directive = paneDirective()
         val input = paneInput(platform)
@@ -253,7 +265,18 @@ private class SettingsState(private val settings: Settings) {
         midi = next
         settings.midi = next
     }
+
+    var lights by mutableStateOf(settings.lights)
+        private set
+
+    fun chooseLights(next: LightChoice) {
+        lights = next
+        settings.lights = next
+    }
 }
+
+private fun LightChoice.withLaunch(launch: LaunchOptions): LightChoice =
+    copy(target = launch.wled?.toString() ?: target, leds = launch.wledLeds ?: leds)
 
 /** The settings state, with the update checks on the build's own channel. */
 @Composable
@@ -271,6 +294,7 @@ private fun rememberSettingsState(settings: Settings): SettingsState {
 private fun rememberSettingsContent(
     state: SettingsState,
     platform: Platform,
+    launch: LaunchOptions,
     open: Boolean,
     engine: AmbientEngine?,
 ): SettingsContent {
@@ -278,7 +302,14 @@ private fun rememberSettingsContent(
     val outputs = remember(open) { if (open && midiSupported()) midiOutputNames() else emptyList() }
     return SettingsContent(
         updates = updater?.let { TrackedUpdates(it, canBrowse = !platform.isTelevision) },
-        midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
+        outputs = SettingsOutputs(
+            midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
+            lights = if (lightsSupported()) {
+                LightSettingsState(state.lights, state::chooseLights, launch.wled, launch.wledLeds)
+            } else {
+                null
+            },
+        ),
         speakers = SpeakersState(state.speakers, engine?.layout, state::chooseSpeakers),
         debug = engine?.let { running ->
             DebugContent({ running.status }, DebugPins({ running.pins }, { running.pins = it }))

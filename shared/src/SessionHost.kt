@@ -15,10 +15,15 @@ import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.meshtastic.aether.audio.createAudioSink
+import org.meshtastic.aether.light.LightChoice
+import org.meshtastic.aether.light.LightTarget
+import org.meshtastic.aether.light.openLightOutput
+import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.midi.openLiveOutput
 import org.meshtastic.aether.ui.AmbientEngine
 import org.meshtastic.aether.ui.EngineOptions
 import org.meshtastic.aether.ui.EngineTiming
+import org.meshtastic.aether.ui.LightStrip
 import org.meshtastic.aether.ui.Picks
 import org.meshtastic.aether.ui.Settings
 import org.meshtastic.aether.ui.fadeIn
@@ -157,8 +162,22 @@ internal class RunningSession(
 }
 
 /**
- * The engine for [session] as [env] asks: its MIDI output when one is chosen, the genre it starts on as its music
- * generator, the output asked for its speakers (stereo where the device has fewer), and the visual it draws.
+ * The strip [choice] names, null when it names none or an address that can't be read. Any session asks for the local
+ * network permission, Demo Mode and MQTT included. A denial is logged and the output still opens: it keeps sending, and
+ * looks the controller up again after a failed send.
+ */
+internal fun lightStrip(choice: LightChoice): LightStrip? {
+    val target = choice.target?.let(LightTarget::parse) ?: return null
+    val permit: suspend () -> Unit = {
+        if (!ensureLocalNetworkPermission(ask = true)) Log.w("lights", "local network permission denied for $target")
+    }
+    return LightStrip(choice.leds, permit) { openLightOutput(target) }
+}
+
+/**
+ * The engine for [session] as [env] asks: its MIDI output when one is chosen, the lights when they are, the genre it
+ * starts on as its music generator, the output asked for its speakers (stereo where the device has fewer), and the
+ * visual it draws.
  */
 internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine {
     val midi = env.midiChoice()
@@ -177,6 +196,7 @@ internal fun createEngine(session: Session, env: AppEnvironment): AmbientEngine 
             visual = env.startingVisual(),
             onSinkStall = env.onAudioStall,
             pins = env.tune,
+            lights = lightStrip(env.lightChoice()),
         ),
     ).also { platform.resumeAudio() }
 }
