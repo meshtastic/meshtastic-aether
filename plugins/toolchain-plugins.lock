@@ -1,11 +1,11 @@
 # Vendored from meshtastic/toolchain-plugins by scripts/sync-toolchain-plugins.sh; check with `scripts/sync-toolchain-plugins.sh --check`.
-ref v0.1.1
-commit 5eeb79f2d5d9a7c362472d9c0ec9b7bb90e58210
+ref v0.1.2
+commit 450fb2e995f8bfb1ba18585899784c29b76fc1b0
 plugin detekt
 2791f47db3de608376b57b45a7a2602833e083f360a3e374f70d9675f3b5b4d0  plugins/detekt/.gitattributes
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  plugins/detekt/LICENSE
 d5120ffce1f198ae2cf9c24bce8038281fa7a3a811cb6b93dda148537f8fdb46  plugins/detekt/module.yaml
 188499c962d1a6382ba214acc3cef61807f46635d6e529957018b2d082acc20b  plugins/detekt/plugin.yaml
 9c592ffeb61373af0d5e23b8beb4e76eea878dea3377c0c6e264a9d34f84edde  plugins/detekt/src/Settings.kt
-9ab456ff07251b46bee47298e96e7f48a21186b5b5fa624362661dda403b2952  plugins/detekt/src/runDetekt.kt
-0da81e96118191fcfef5b07b90fcd82e6e9983b695f18fa1666ea726f167315e  scripts/sync-toolchain-plugins.sh
+d251d496dc2988f5e04f29477b0e1a25607a0a510faa8af74d4a82ff80695001  plugins/detekt/src/runDetekt.kt
+8aa2090b3b974fda81b22c4a8f38b615906c4449771000d6914a59abadd701cf  scripts/sync-toolchain-plugins.sh
