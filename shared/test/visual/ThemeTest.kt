@@ -1,13 +1,13 @@
 package org.meshtastic.aether.visual
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import org.meshtastic.aether.HINT_ALPHA
 import org.meshtastic.aether.STATUS_ALPHA
 import org.meshtastic.aether.theme.Brightness
-import org.meshtastic.aether.ui.PANE_OPACITY_MIN
 import org.meshtastic.aether.theme.ambientColorScheme
+import org.meshtastic.aether.ui.PANE_OPACITY_MIN
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -49,7 +49,8 @@ class ThemeTest {
         for (m in 0..5 * 60) assertEquals(0.65, std.dim(m), 1e-9, "minute $m")
     }
 
-    // Smoothstep midpoints are exactly halfway: 23:00 is half way down the 22:00 to 00:00 fade and 06:00 half way up 05:00 to 07:00.
+    // Smoothstep midpoints are exactly halfway: 23:00 is half way down the 22:00 to 00:00 fade
+    // and 06:00 half way up 05:00 to 07:00.
     @Test
     fun `the fade halfway points sit halfway between full light and the floor`() {
         assertEquals(0.825, Brightness.light(Brightness.DEFAULT).dim(23 * 60), 1e-9)
@@ -68,12 +69,15 @@ class ThemeTest {
         }
     }
 
-    // Regression: the night dim multiplied an already dark picture to black on a projector (review: Projector floor 0.8).
+    // Regression: the night dim multiplied an already dark picture to black on a projector
+    // (review: Projector floor 0.8).
     @Test
     fun `the top never dims below eighty percent and the true-black level dims deepest`() {
         for (m in 0 until 1440) {
             assertTrue(Brightness.light(1f).dim(m) >= 0.8 - 1e-9)
-            assertTrue(Brightness.light(Brightness.BLACK_UNTIL).dim(m) <= Brightness.light(Brightness.DEFAULT).dim(m) + 1e-9)
+            assertTrue(
+                Brightness.light(Brightness.BLACK_UNTIL).dim(m) <= Brightness.light(Brightness.DEFAULT).dim(m) + 1e-9
+            )
             assertTrue(Brightness.light(Brightness.DEFAULT).dim(m) <= Brightness.light(1f).dim(m) + 1e-9)
         }
         assertEquals(0.8, Brightness.light(1f).dim(2 * 60), 1e-9)
@@ -83,7 +87,9 @@ class ThemeTest {
     @Test
     fun `the true-black level has a black bottom and the top a brighter field than the default`() {
         assertEquals(Color(0xFF000000), Color(Brightness.light(Brightness.BLACK_UNTIL).backgroundBottom))
-        assertTrue(Color(Brightness.light(1f).backgroundTop).toRgb().relativeLuminance > Color(Brightness.light(Brightness.DEFAULT).backgroundTop).toRgb().relativeLuminance)
+        val brightest = Color(Brightness.light(1f).backgroundTop).toRgb().relativeLuminance
+        val standard = Color(Brightness.light(Brightness.DEFAULT).backgroundTop).toRgb().relativeLuminance
+        assertTrue(brightest > standard)
     }
 
     // Design standards 9: text and the accent must reach 4.5:1 on the background they sit on.
@@ -98,8 +104,8 @@ class ThemeTest {
         }
     }
 
-    // Regression: the controls hint drew the scene text at half alpha, 3.96:1 on the true-black field, under the 4.5:1 of
-    // design standards 9.
+    // Regression: the controls hint drew the scene text at half alpha, 3.96:1 on the true-black field,
+    // under the 4.5:1 of design standards 9.
     @Test
     fun `the scene status line and hint keep text contrast at their alpha on every background`() {
         for (c in everyStop()) {
@@ -113,8 +119,8 @@ class ThemeTest {
         }
     }
 
-    // Settings draws its text on the surface at the pane opacity over the scene; at the least opaque setting the text and
-    // the quieter supporting text must still reach 4.5:1 on every background the scene can show.
+    // Settings draws its text on the surface at the pane opacity over the scene; at the least opaque setting
+    // the text and the quieter supporting text must still reach 4.5:1 on every background the scene can show.
     @Test
     fun `pane text keeps its contrast at the least opaque pane over every background`() {
         val scheme = ambientColorScheme()
@@ -165,7 +171,8 @@ class ThemeTest {
         assertEquals(0.8f, grey.red, 1e-5f)
     }
 
-    // Regression: the flash burned to a white blob at alpha 1.0; the design caps orb alpha near 0.7 and holds idle at 0.2 or more.
+    // Regression: the flash burned to a white blob at alpha 1.0;
+    // the design caps orb alpha near 0.7 and holds idle at 0.2 or more.
     @Test
     fun `orb alpha is capped near 0 point 7 and never invisible at the idle floor`() {
         assertEquals(0.7f, orbCoreAlpha(1.0), 1e-6f)
@@ -174,6 +181,7 @@ class ThemeTest {
         assertTrue(orbHaloAlpha(SceneModel.IDLE_FLOOR) > 0f)
         assertTrue(orbHaloAlpha(1.0) < orbCoreAlpha(1.0))
     }
+
     // Regression: the dither tile was random grey at alpha 0.03, which lifted pixels by up to 7.6 of 255.
     @Test
     fun `the dither lifts a dark pixel by at most two code values`() {

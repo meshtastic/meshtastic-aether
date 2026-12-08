@@ -53,7 +53,11 @@ class VisualClocksTest {
     fun `every scale stays well inside the scene clock range`() {
         for (v in listOf(0.0, 0.5, 1.0)) {
             for (w in listOf(0.0, 0.5, 1.0)) {
-                for (x in listOf(VisualClocks.breathScale(sig(v)), VisualClocks.driftScale(sig(v), sig(w)), VisualClocks.anchorScale(sig(v)))) {
+                for (x in listOf(
+                    VisualClocks.breathScale(sig(v)),
+                    VisualClocks.driftScale(sig(v), sig(w)),
+                    VisualClocks.anchorScale(sig(v))
+                )) {
                     assertTrue(x in 0.25..4.0, "$x")
                 }
             }

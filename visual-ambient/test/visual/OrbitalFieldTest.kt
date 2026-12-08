@@ -20,15 +20,30 @@ class OrbitalFieldTest {
         rssi?.let { r -> it.hear(r.toInt()) }
     }
 
-    private fun step(orbs: List<Orb>, edges: List<Edge> = emptyList(), fade: Double = 1.0, dir: Int = 1, gravity: Double = 0.5, dtSeconds: Double = dt) {
+    private data class Drive(val fade: Double = 1.0, val dir: Int = 1, val gravity: Double = 0.5)
+
+    private fun step(
+        orbs: List<Orb>,
+        edges: List<Edge> = emptyList(),
+        drive: Drive = Drive(),
+        dtSeconds: Double = dt,
+    ) {
         if (!OrbitalField.canStep(dtSeconds)) return
-        OrbitalField.pullAlongEdges(edges, { fade }, { n -> orbs.firstOrNull { it.node == n }?.at }, null, gravity)
-        OrbitalField.advance(dtSeconds, orbs, AmbientLook(), dir, gravity)
+        val positionOf = { n: Long -> orbs.firstOrNull { it.node == n }?.at }
+        OrbitalField.pullAlongEdges(edges, { drive.fade }, positionOf, null, drive.gravity)
+        OrbitalField.advance(dtSeconds, orbs, AmbientLook(), drive.dir, drive.gravity)
     }
 
-    private fun run(orbs: List<Orb>, seconds: Double, edges: List<Edge> = emptyList(), fade: Double = 1.0, dir: Int = 1, gravity: Double = 0.5, each: () -> Unit = {}) {
+    private fun run(
+        orbs: List<Orb>,
+        seconds: Double,
+        edges: List<Edge> = emptyList(),
+        drive: Drive = Drive(),
+        each: () -> Unit = {
+        }
+    ) {
         repeat((seconds / dt).toInt()) {
-            step(orbs, edges, fade, dir, gravity)
+            step(orbs, edges, drive)
             each()
         }
     }
@@ -62,7 +77,7 @@ class OrbitalFieldTest {
             val edges = if (edge) listOf(Edge(10, 20, 0)) else emptyList()
             var sum = 0.0
             var n = 0
-            run(orbs, 60.0, edges, fade, gravity = 1.0) {
+            run(orbs, 60.0, edges, Drive(fade = fade, gravity = 1.0)) {
                 sum += hypot((b.x + b.phOx) - (a.x + a.phOx), (b.y + b.phOy) - (a.y + a.phOy))
                 n++
             }
@@ -80,7 +95,7 @@ class OrbitalFieldTest {
         fun maxOffset(gravity: Double, rssi: Double): Double {
             val o = orb(3, 0.4, 0.2, rssi)
             var m = 0.0
-            run(listOf(o), 60.0, gravity = gravity) { m = maxOf(m, offset(o)) }
+            run(listOf(o), 60.0, drive = Drive(gravity = gravity)) { m = maxOf(m, offset(o)) }
             return m
         }
         assertTrue(maxOffset(1.0, -40.0) < 0.5 * maxOffset(0.0, -40.0), "gravity tightens")
@@ -92,7 +107,7 @@ class OrbitalFieldTest {
         fun angularMomentum(dir: Int): Double {
             val o = orb(5, 0.5, 0.0)
             var l = 0.0
-            run(listOf(o), 40.0, dir = dir) { l += o.phOx * o.phVy - o.phOy * o.phVx }
+            run(listOf(o), 40.0, drive = Drive(dir = dir)) { l += o.phOx * o.phVy - o.phOy * o.phVx }
             return l
         }
         assertTrue(angularMomentum(1) > 0.0)
@@ -125,7 +140,7 @@ class OrbitalFieldTest {
         for (d in listOf(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY, 100.0, 0.016)) {
             for (k in 0 until 200) {
                 OrbitalField.kick(orbs[k % 3].at, 1f)
-                step(orbs, edges, 1.0, 1, 1.0, d)
+                step(orbs, edges, Drive(gravity = 1.0), d)
             }
         }
         for (o in orbs) {
@@ -158,14 +173,23 @@ class OrbitalFieldTest {
         assertTrue(abs(OrbitalField.binding(null) - 0.4) < 1e-12)
     }
 
-    // Regression: the edge pull was strong enough that a long link pinned both orbs against the offset limit, freezing their orbits.
+    // Regression: the edge pull was strong enough that a long link pinned both orbs against the offset limit,
+    // freezing their orbits.
     @Test
     fun `a long link at full gravity leans the orbs without pinning them to the limit`() {
         val a = orb(10, -0.5, 0.0, -40.0)
         val b = orb(20, 0.5, 0.0, -40.0)
         var maxOffset = 0.0
-        run(listOf(a, b), 30.0, listOf(Edge(10, 20, 0)), gravity = 1.0)
-        run(listOf(a, b), 30.0, listOf(Edge(10, 20, 0)), gravity = 1.0) { maxOffset = maxOf(maxOffset, offset(a), offset(b)) }
-        assertTrue(maxOffset < OrbitalField.MAX_OFFSET * 0.95, "an orb reached $maxOffset of the ${OrbitalField.MAX_OFFSET} limit")
+        run(listOf(a, b), 30.0, listOf(Edge(10, 20, 0)), Drive(gravity = 1.0))
+        run(
+            listOf(a, b),
+            30.0,
+            listOf(Edge(10, 20, 0)),
+            Drive(gravity = 1.0)
+        ) { maxOffset = maxOf(maxOffset, offset(a), offset(b)) }
+        assertTrue(
+            maxOffset < OrbitalField.MAX_OFFSET * 0.95,
+            "an orb reached $maxOffset of the ${OrbitalField.MAX_OFFSET} limit"
+        )
     }
 }

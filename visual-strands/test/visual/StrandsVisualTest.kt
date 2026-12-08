@@ -27,7 +27,10 @@ class StrandsVisualTest {
     /** A point [km] from our node at [bearingDeg] clockwise from north. */
     private fun at(km: Double, bearingDeg: Double): GeoPoint {
         val b = bearingDeg * PI / 180
-        return GeoPoint(origin.lat + km * cos(b) / 111.32, origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180)))
+        return GeoPoint(
+            origin.lat + km * cos(b) / 111.32,
+            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180))
+        )
     }
 
     /** Our node at the origin and [nodes] nodes in a spiral round it, each farther out than the last. */
@@ -247,21 +250,9 @@ class StrandsVisualTest {
     fun `each strand bead ring and the anchor wear their nodes own colors`() {
         val bg = 0xFF0F1017.toInt()
         val testLight = light.copy(backgroundTop = bg, anchor = 0xFF67EA94.toInt())
-        val anchorless = SceneModel(sr, StrandsVisual)
-        anchorless.onEvent(MeshEvent.NodeSeen(1L, null, at(1.0, 0.0), true, 0), 0)
-        anchorless.update(0)
         val flat = DisplayList()
-        FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
         val g = Group()
-        for (gi in 0 until flat.groupCount) {
-            flat.group(gi, g)
-            if (g.pass == ScenePasses.ANCHOR) {
-                val at = g.ringStart * DisplayList.RING_STRIDE
-                assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
-                assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
-                assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
-            }
-        }
+        assertAnchorlessAnchorColor(testLight, flat, g)
 
         val selfNode = 0x0A40C8F0L
         val brightNode = 0x0AE06040L
@@ -276,46 +267,76 @@ class StrandsVisualTest {
         FlatScene().emit(s, testLight, 0.2, 640f, 360f, 2f, flat)
 
         val bgRgb = rgbOf(bg)
-        val selfColor = nodeRgb(selfNode, bgRgb)
-        val brightColor = nodeRgb(brightNode, bgRgb)
-        val darkColor = nodeRgb(darkNode, bgRgb)
+        val colors = NodeColors(nodeRgb(selfNode, bgRgb), nodeRgb(brightNode, bgRgb), nodeRgb(darkNode, bgRgb))
 
         for (gi in 0 until flat.groupCount) {
             flat.group(gi, g)
             when (g.pass) {
-                ScenePasses.EDGES -> {
-                    assertEquals(2, g.segmentEnd - g.segmentStart)
-                    val strandRgbs = (g.segmentStart until g.segmentEnd).map { seg ->
-                        val at = 2 * seg * DisplayList.LINE_STRIDE
-                        Rgb((flat.lines[at + 3] * 255).toInt(), (flat.lines[at + 4] * 255).toInt(), (flat.lines[at + 5] * 255).toInt())
-                    }.toSet()
-                    assertEquals(setOf(brightColor, darkColor), strandRgbs)
-                }
-                ScenePasses.CORES -> {
-                    assertEquals(2, g.spriteEnd - g.spriteStart)
-                    val beadRgbs = (g.spriteStart until g.spriteEnd).map { si ->
-                        val at = si * DisplayList.SPRITE_STRIDE
-                        Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
-                    }.toSet()
-                    assertEquals(setOf(brightColor, darkColor), beadRgbs)
-                }
+                ScenePasses.EDGES -> assertStrandColors(flat, g, colors)
+                ScenePasses.CORES -> assertBeadColors(flat, g, colors)
                 ScenePasses.ANCHOR -> {
                     assertEquals(1, g.ringEnd - g.ringStart)
                     val at = g.ringStart * DisplayList.RING_STRIDE
-                    assertEquals(selfColor.r / 255f, flat.rings[at + 5], 1e-5f)
-                    assertEquals(selfColor.g / 255f, flat.rings[at + 6], 1e-5f)
-                    assertEquals(selfColor.b / 255f, flat.rings[at + 7], 1e-5f)
+                    assertEquals(colors.self.r / 255f, flat.rings[at + 5], 1e-5f)
+                    assertEquals(colors.self.g / 255f, flat.rings[at + 6], 1e-5f)
+                    assertEquals(colors.self.b / 255f, flat.rings[at + 7], 1e-5f)
                 }
-                ScenePasses.RIPPLES -> {
-                    assertTrue(g.ringEnd > g.ringStart)
-                    for (ri in g.ringStart until g.ringEnd) {
-                        val at = ri * DisplayList.RING_STRIDE
-                        assertEquals(brightColor.r / 255f, flat.rings[at + 5], 1e-5f)
-                        assertEquals(brightColor.g / 255f, flat.rings[at + 6], 1e-5f)
-                        assertEquals(brightColor.b / 255f, flat.rings[at + 7], 1e-5f)
-                    }
-                }
+                ScenePasses.RIPPLES -> assertRippleColor(flat, g, colors.bright)
             }
+        }
+    }
+
+    private class NodeColors(val self: Rgb, val bright: Rgb, val dark: Rgb)
+
+    private fun assertAnchorlessAnchorColor(testLight: SceneLight, flat: DisplayList, g: Group) {
+        val anchorless = SceneModel(sr, StrandsVisual)
+        anchorless.onEvent(MeshEvent.NodeSeen(1L, null, at(1.0, 0.0), true, 0), 0)
+        anchorless.update(0)
+        FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            if (g.pass == ScenePasses.ANCHOR) {
+                val at = g.ringStart * DisplayList.RING_STRIDE
+                assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
+                assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
+                assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
+            }
+        }
+    }
+
+    private fun assertStrandColors(flat: DisplayList, g: Group, colors: NodeColors) {
+        assertEquals(2, g.segmentEnd - g.segmentStart)
+        val strandRgbs = (g.segmentStart until g.segmentEnd).map { seg ->
+            val at = 2 * seg * DisplayList.LINE_STRIDE
+            Rgb(
+                (flat.lines[at + 3] * 255).toInt(),
+                (flat.lines[at + 4] * 255).toInt(),
+                (flat.lines[at + 5] * 255).toInt()
+            )
+        }.toSet()
+        assertEquals(setOf(colors.bright, colors.dark), strandRgbs)
+    }
+
+    private fun assertBeadColors(flat: DisplayList, g: Group, colors: NodeColors) {
+        assertEquals(2, g.spriteEnd - g.spriteStart)
+        val beadRgbs = (g.spriteStart until g.spriteEnd).map { si ->
+            val at = si * DisplayList.SPRITE_STRIDE
+            Rgb(
+                (flat.sprites[at + 4] * 255).toInt(),
+                (flat.sprites[at + 5] * 255).toInt(),
+                (flat.sprites[at + 6] * 255).toInt()
+            )
+        }.toSet()
+        assertEquals(setOf(colors.bright, colors.dark), beadRgbs)
+    }
+
+    private fun assertRippleColor(flat: DisplayList, g: Group, bright: Rgb) {
+        assertTrue(g.ringEnd > g.ringStart)
+        for (ri in g.ringStart until g.ringEnd) {
+            val at = ri * DisplayList.RING_STRIDE
+            assertEquals(bright.r / 255f, flat.rings[at + 5], 1e-5f)
+            assertEquals(bright.g / 255f, flat.rings[at + 6], 1e-5f)
+            assertEquals(bright.b / 255f, flat.rings[at + 7], 1e-5f)
         }
     }
 
@@ -377,14 +398,24 @@ class StrandsVisualTest {
         assertTrue(abs(strand.reach - strand.shownReach) < abs(strand.reach - beforeReach))
 
         // Packet triggers velocity kick with zero instant position jump and stays bounded under 6 degrees.
-        val swingBeforeKick = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        val swingBeforeKick = liveSwing(strand, inst)
         s.onEvent(
-            MeshEvent.PacketHeard(5L, PacketKind.Routing, 5f, -75, 0, viaMqtt = true, atMillis = 0, payloadBytes = 150, channel = 2),
+            MeshEvent.PacketHeard(
+                5L,
+                PacketKind.Routing,
+                5f,
+                -75,
+                0,
+                viaMqtt = true,
+                atMillis = 0,
+                payloadBytes = 150,
+                channel = 2,
+            ),
             sr.toLong() + 10,
         )
         s.onEvent(MeshEvent.PacketHeard(1L, PacketKind.Encrypted, 5f, -80, 0, false, 0), sr.toLong() + 10)
         s.update(sr.toLong() + 100)
-        val swingAfterKick = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        val swingAfterKick = liveSwing(strand, inst)
         assertTrue(abs(swingAfterKick - swingBeforeKick) < 0.015)
 
         val flatNow = DisplayList()
@@ -401,11 +432,14 @@ class StrandsVisualTest {
         s.onParams(ParamValues(rotationDirection = -1, driftPeriodScale = 0.5, wobbleDegrees = 6.0, gravity = 0.9))
         for (sec in 2L..45L) s.update(sec * sr)
         assertTrue(inst.atmosphere.direction < -0.5)
-        val totalSwing = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        val totalSwing = liveSwing(strand, inst)
         assertTrue(abs(totalSwing) < 6 * PI / 180, "bounded swing $totalSwing")
 
         val flat = DisplayList()
         FlatScene().emit(s, lit, 45.0, 800f, 480f, 2f, flat)
         assertTrue(flat.top != lit.backgroundTop)
     }
+
+    private fun liveSwing(strand: Strand, inst: StrandsInstance) =
+        strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
 }

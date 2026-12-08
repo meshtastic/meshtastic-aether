@@ -72,7 +72,10 @@ class TooltipFocusUiTest {
     // The tooltip follows the mouse itself now, so a hover still names a button and leaving still hides it, though
     // the click left focus on the button.
     @Test
-    fun `a clicked toolbar button names itself on hover and drops the name when the mouse leaves`() = runDesktopComposeUiTest(1000, 700) {
+    fun `a clicked toolbar button names itself on hover and drops it when the mouse leaves`() = runDesktopComposeUiTest(
+        1000,
+        700
+    ) {
         val controls = Controls().also { it.togglePointer() }
         hud(controls)
         waitForIdle()
@@ -107,7 +110,10 @@ class TooltipFocusUiTest {
 
     // Regression: a popout the mouse opened put focus back on its button when it closed, which held the HUD open.
     @Test
-    fun `a popout opened with the mouse leaves focus off the hud when it closes`() = runDesktopComposeUiTest(1000, 700) {
+    fun `a popout opened with the mouse leaves focus off the hud when it closes`() = runDesktopComposeUiTest(
+        1000,
+        700
+    ) {
         val controls = Controls().also { it.togglePointer() }
         hud(controls)
         waitForIdle()

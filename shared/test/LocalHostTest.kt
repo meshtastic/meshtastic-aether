@@ -19,8 +19,13 @@ class LocalHostTest {
     @Test
     fun `public addresses and names are not local`() {
         listOf(
-            "8.8.8.8", "172.15.0.1", "172.32.0.1", "192.169.0.1", "2001:4860:4860::8888",
-            "mesh.example.org", "localhost",
+            "8.8.8.8",
+            "172.15.0.1",
+            "172.32.0.1",
+            "192.169.0.1",
+            "2001:4860:4860::8888",
+            "mesh.example.org",
+            "localhost",
         ).forEach { assertFalse(isLocalHost(it), it) }
     }
 

@@ -26,8 +26,10 @@ class ParamValuesTest {
     fun `describe lists every parameter with its driver or no data`() {
         val rows = ParamValues.NEUTRAL.describe()
         assertEquals(
-            listOf("turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean", "pentatonic bias", "gravity",
-                "breath period", "drift period", "anchor period"),
+            listOf(
+                "turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean",
+                "pentatonic bias", "gravity", "breath period", "drift period", "anchor period"
+            ),
             rows.map { it.name },
         )
         assertTrue(rows.all { it.driver == null })
@@ -39,8 +41,13 @@ class ParamValuesTest {
     @Test
     fun `describe formats values as plain text`() {
         val rows = ParamValues(
-            rotationPeriodSeconds = 424.26, rotationDirection = -1, tiltDegrees = 9.05, wobbleDegrees = 3.5,
-            phraseSpeed = 0.75, modeLean = -0.456, scalePentatonicBias = 0.0,
+            rotationPeriodSeconds = 424.26,
+            rotationDirection = -1,
+            tiltDegrees = 9.05,
+            wobbleDegrees = 3.5,
+            phraseSpeed = 0.75,
+            modeLean = -0.456,
+            scalePentatonicBias = 0.0,
         ).describe().associateBy { it.name }
         assertEquals("424", rows.getValue("turn time").value)
         assertEquals("s", rows.getValue("turn time").unit)
@@ -71,7 +78,9 @@ class ParamValuesTest {
     fun `a driven parameter shows its driver with that signal's own value`() {
         val p = ParamValues(
             drivers = ParamDrivers(
-                rotationSpeed = "activity", wobble = "senders", modeLean = "link quality and warmth",
+                rotationSpeed = "activity",
+                wobble = "senders",
+                modeLean = "link quality and warmth",
                 readings = mapOf("turn time" to "0.62", "wobble" to "0.40", "mode lean" to "0.71 and 0.30"),
             ),
         )
@@ -83,7 +92,14 @@ class ParamValuesTest {
 
     @Test
     fun `the direction row shows the actual turning direction and names the target when they differ`() {
-        val p = ParamValues(rotationDirection = -1, drivers = ParamDrivers(rotationDirection = "pressure trend", readings = mapOf("rotation direction" to "-0.42")))
+        val p =
+            ParamValues(
+                rotationDirection = -1,
+                drivers = ParamDrivers(
+                    rotationDirection = "pressure trend",
+                    readings = mapOf("rotation direction" to "-0.42")
+                )
+            )
         val turning = p.describe(turningDirection = 1).first { it.name == "rotation direction" }
         assertEquals("clockwise", turning.value)
         assertEquals("pressure trend -0.42 - target counter-clockwise", turning.driverText)

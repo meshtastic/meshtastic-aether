@@ -1,7 +1,7 @@
 package org.meshtastic.aether.ui
 
-import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.audio.ChannelLayout
+import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.midi.MidiChoice
 import org.meshtastic.aether.theme.Brightness
 import kotlin.test.Test
@@ -63,7 +63,8 @@ class SettingsTest {
         assertNull(decodeLink("serial|"))
     }
 
-    // Regression: picking Bluetooth or the replay erased the saved TCP link, so the next launch had nothing to reconnect to.
+    // Regression: picking Bluetooth or the replay erased the saved TCP link,
+    // so the next launch had nothing to reconnect to.
     @Test
     fun `choosing a link that cannot be saved keeps the saved one`() {
         val settings = Settings(MemoryStore())
@@ -153,7 +154,11 @@ class SettingsTest {
     // A named setting saved before the brightness slider must come back as the level that draws the same scene, once.
     @Test
     fun `a setting saved by a build before the slider becomes its level once`() {
-        for ((name, level) in listOf("OledNight" to Brightness.BLACK_UNTIL, "Standard" to Brightness.DEFAULT, "Projector" to 1f)) {
+        for ((name, level) in listOf(
+            "OledNight" to Brightness.BLACK_UNTIL,
+            "Standard" to Brightness.DEFAULT,
+            "Projector" to 1f
+        )) {
             val store = MemoryStore().also { it.put("palette", name) }
             assertEquals(level, Settings(store).savedBrightness, name)
             assertNull(store.get("palette"), name)

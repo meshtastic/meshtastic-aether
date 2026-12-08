@@ -47,7 +47,9 @@ class VideoFanOutTest {
     // A viewer that starts on slices it cannot decode sees errors until the next keyframe, up to two seconds.
     @Test
     fun `a viewer starts on the next video keyframe with the program tables ahead of it`() {
-        val conn = URI("http://127.0.0.1:${server.address.port}$VIDEO_PATH").toURL().openConnection() as HttpURLConnection
+        val conn = URI(
+            "http://127.0.0.1:${server.address.port}$VIDEO_PATH"
+        ).toURL().openConnection() as HttpURLConnection
         conn.readTimeout = 5_000
         assertEquals(200, conn.responseCode)
         assertEquals("video/mp2t", conn.contentType)

@@ -30,13 +30,21 @@ class OfflineSinkTest {
 }
 
 class RenderFramesTest {
-    private class Run(val audio: FloatArray, val pictures: List<ByteArray>, val shownAt: List<Long>, val clock: RenderClock)
+    private class Run(
+        val audio: FloatArray,
+        val pictures: List<ByteArray>,
+        val shownAt: List<Long>,
+        val clock: RenderClock
+    )
 
     private fun render(spec: VideoSpec): Run {
         val audio = ArrayList<Float>()
         val pictures = ArrayList<ByteArray>()
         val shownAt = ArrayList<Long>()
-        val clock = renderFrames(spec, onAudio = { block, n -> for (i in 0 until n * 2) audio += block[i] }) { bgra, index, at ->
+        val clock = renderFrames(
+            spec,
+            onAudio = { block, n -> for (i in 0 until n * 2) audio += block[i] }
+        ) { bgra, index, at ->
             assertEquals(pictures.size, index)
             pictures += bgra.copyOf()
             shownAt += at
@@ -83,7 +91,10 @@ class RenderFramesTest {
         assertTrue(run.pictures.all { it.size == 64 * 43 * 4 })
         for ((k, p) in run.pictures.withIndex()) {
             val field = p.copyOf(4)
-            assertTrue(p.indices.step(4).any { i -> (0 until 3).any { p[i + it] != field[it] } }, "picture $k is bare field")
+            assertTrue(
+                p.indices.step(4).any { i -> (0 until 3).any { p[i + it] != field[it] } },
+                "picture $k is bare field"
+            )
         }
         assertFalse(run.pictures.first().contentEquals(run.pictures.last()), "the camera stood still")
     }
@@ -100,7 +111,10 @@ class WavStreamTest {
                 it.write(first, 4)
                 it.write(second, 3)
             }
-            assertContentEquals(org.meshtastic.aether.synth.wavBytes(first + second.copyOf(6), 48_000), file.readBytes())
+            assertContentEquals(
+                org.meshtastic.aether.synth.wavBytes(first + second.copyOf(6), 48_000),
+                file.readBytes()
+            )
         } finally {
             file.delete()
         }
@@ -115,8 +129,10 @@ class VideoArgsTest {
         assertEquals("out.mp4", v.out)
         assertEquals(VideoSpec(90.0), v.spec)
         val w = parseArgs(
-            listOf("video", "--nodes", "40", "12", "--size", "640x400", "o.mp4", "--brightness", "30", "--fps", "24",
-                "--warmup", "0", "--at", "2026-11-29T23:00:00Z"),
+            listOf(
+                "video", "--nodes", "40", "12", "--size", "640x400", "o.mp4", "--brightness", "30", "--fps", "24",
+                "--warmup", "0", "--at", "2026-11-29T23:00:00Z"
+            ),
         ) as Command.Video
         assertEquals(40, w.spec.nodes)
         assertContentEquals(intArrayOf(640, 400), intArrayOf(w.spec.width, w.spec.height))

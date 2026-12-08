@@ -68,27 +68,59 @@ class RotationTargetsTest {
 
     @Test
     fun `the neutral wobble is within the driven range`() {
-        assertTrue(RotationTargets.NEUTRAL_WOBBLE_DEGREES in RotationTargets.WOBBLE_MIN_DEGREES..RotationTargets.WOBBLE_MAX_DEGREES)
+        assertTrue(
+            RotationTargets.NEUTRAL_WOBBLE_DEGREES in
+                RotationTargets.WOBBLE_MIN_DEGREES..RotationTargets.WOBBLE_MAX_DEGREES
+        )
     }
 
-    private fun choose(p: Double, pc: Double, t: Double, tc: Double, b: Double, bc: Double, a: Double, ac: Double) =
-        RotationTargets.chooseDirection(MoodSignal(p, pc), MoodSignal(t, tc), MoodSignal(b, bc), MoodSignal(a, ac))
+    private fun choose(
+        pressure: Pair<Double, Double>,
+        temperature: Pair<Double, Double>,
+        battery: Pair<Double, Double>,
+        activity: Pair<Double, Double>,
+    ) = RotationTargets.chooseDirection(
+        MoodSignal(pressure.first, pressure.second),
+        MoodSignal(temperature.first, temperature.second),
+        MoodSignal(battery.first, battery.second),
+        MoodSignal(activity.first, activity.second),
+    )
+
+    private val noData = 0.0 to 0.0
 
     @Test
     fun `direction follows pressure then temperature then battery then activity and is clockwise with no data`() {
-        val all = choose(-0.4, 1.0, 0.7, 1.0, 0.8, 1.0, 0.9, 1.0)
+        val all = choose(-0.4 to 1.0, 0.7 to 1.0, 0.8 to 1.0, 0.9 to 1.0)
         assertEquals(RotationTargets.DirectionChoice(-1, 0.4, RotationTargets.DirectionSource.Pressure), all)
-        assertEquals(RotationTargets.DirectionChoice(1, 0.7, RotationTargets.DirectionSource.Temperature), choose(0.4, 0.0, 0.7, 0.5, -0.8, 1.0, -0.9, 1.0))
-        assertEquals(RotationTargets.DirectionChoice(-1, 0.8, RotationTargets.DirectionSource.Battery), choose(0.0, 0.0, 0.0, 0.0, -0.8, 1.0, 0.9, 1.0))
-        assertEquals(RotationTargets.DirectionChoice(-1, 0.9, RotationTargets.DirectionSource.Activity), choose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.9, 1.0))
-        assertEquals(RotationTargets.DirectionChoice(1, 0.0, RotationTargets.DirectionSource.None), choose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0))
+        assertEquals(
+            RotationTargets.DirectionChoice(1, 0.7, RotationTargets.DirectionSource.Temperature),
+            choose(0.4 to 0.0, 0.7 to 0.5, -0.8 to 1.0, -0.9 to 1.0)
+        )
+        assertEquals(
+            RotationTargets.DirectionChoice(-1, 0.8, RotationTargets.DirectionSource.Battery),
+            choose(noData, noData, -0.8 to 1.0, 0.9 to 1.0)
+        )
+        assertEquals(
+            RotationTargets.DirectionChoice(-1, 0.9, RotationTargets.DirectionSource.Activity),
+            choose(noData, noData, noData, -0.9 to 1.0)
+        )
+        assertEquals(
+            RotationTargets.DirectionChoice(1, 0.0, RotationTargets.DirectionSource.None),
+            choose(noData, noData, noData, noData)
+        )
     }
 
     @Test
     fun `a flat trend falls through to the next source and a weak activity trend is not a source`() {
-        assertEquals(RotationTargets.DirectionSource.Battery, choose(0.0, 1.0, 0.0, 1.0, 0.3, 1.0, 0.0, 0.0).source)
-        assertEquals(RotationTargets.DirectionChoice(1, 0.0, RotationTargets.DirectionSource.None), choose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, -0.2, 1.0))
-        assertEquals(RotationTargets.DirectionSource.Activity, choose(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.25, 1.0).source)
+        assertEquals(
+            RotationTargets.DirectionSource.Battery,
+            choose(0.0 to 1.0, 0.0 to 1.0, 0.3 to 1.0, noData).source
+        )
+        assertEquals(
+            RotationTargets.DirectionChoice(1, 0.0, RotationTargets.DirectionSource.None),
+            choose(noData, noData, noData, -0.2 to 1.0)
+        )
+        assertEquals(RotationTargets.DirectionSource.Activity, choose(noData, noData, noData, 0.25 to 1.0).source)
     }
 
     @Test

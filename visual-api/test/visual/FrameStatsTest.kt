@@ -48,7 +48,10 @@ class FrameStatsTest {
     fun `two 100 ms gaps among twenty frame times move p95 to rank 19`() {
         val one = LongArray(20) { frame }.also { it[3] = 100_000_000L }
         assertEquals(16.67, assertNotNull(stats(*one).takeReport()).p95Ms, tol)
-        val two = LongArray(20) { frame }.also { it[3] = 100_000_000L; it[9] = 100_000_000L }
+        val two = LongArray(20) { frame }.also {
+            it[3] = 100_000_000L
+            it[9] = 100_000_000L
+        }
         assertEquals(100.0, assertNotNull(stats(*two).takeReport()).p95Ms, tol)
     }
 

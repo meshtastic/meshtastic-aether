@@ -156,7 +156,11 @@ class OrnamentsTest {
     @Test
     fun `articulation changes length and brightness but stays in the bell mallet pluck family`() {
         val pitched = PacketKind.entries - PacketKind.Encrypted
-        pitched.forEach { assertTrue(Ornaments.articulation(it).voice in listOf(Voice.Bell, Voice.Mallet, Voice.Pluck)) }
+        pitched.forEach {
+            assertTrue(
+                Ornaments.articulation(it).voice in listOf(Voice.Bell, Voice.Mallet, Voice.Pluck)
+            )
+        }
         assertEquals(Voice.Breath, Ornaments.articulation(PacketKind.Encrypted).voice)
         assertTrue(pitched.map { Ornaments.articulation(it).seconds }.toSet().size > 3)
         assertTrue(PacketKind.entries.all { Ornaments.articulation(it).seconds <= 1.5 })

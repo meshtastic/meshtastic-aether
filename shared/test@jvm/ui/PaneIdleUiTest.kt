@@ -8,21 +8,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.unit.dp
-import org.meshtastic.aether.PaneActivity
-import org.meshtastic.aether.PaneAutoClose
-import org.meshtastic.aether.paneActivity
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
 import org.meshtastic.aether.AppRoot
 import org.meshtastic.aether.LaunchOptions
 import org.meshtastic.aether.PANE_IDLE_MILLIS
+import org.meshtastic.aether.PaneActivity
+import org.meshtastic.aether.PaneAutoClose
+import org.meshtastic.aether.paneActivity
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -55,7 +55,14 @@ class PaneIdleUiTest {
     @Test
     fun `settings stays open while a screen reader is on`() = runComposeUiTest {
         var open by mutableStateOf(true)
-        setContent { PaneAutoClose(open, PaneActivity(), screenReaderActive = true, idleMillis = WAIT) { open = false } }
+        setContent {
+            PaneAutoClose(
+                open,
+                PaneActivity(),
+                screenReaderActive = true,
+                idleMillis = WAIT
+            ) { open = false }
+        }
         mainClock.advanceTimeBy(WAIT * 2)
         assertTrue(open)
     }

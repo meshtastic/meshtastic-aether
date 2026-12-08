@@ -5,7 +5,8 @@ import kotlin.test.assertTrue
 
 /** Expected values are hand computed from each mapping's stated range, not read back from the functions. */
 class TraitsTest {
-    // Regression: a mapping that reacted to a missing attribute would change every note from a node that reports nothing.
+    // Regression: a mapping that reacted to a missing attribute would change every note
+    // from a node that reports nothing.
     @Test
     fun `every mapping is neutral when its attribute is absent`() {
         assertEquals(0f, Traits.rssiSendDelta(null))

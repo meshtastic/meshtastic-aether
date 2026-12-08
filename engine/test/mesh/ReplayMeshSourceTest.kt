@@ -14,8 +14,28 @@ class ReplayMeshSourceTest {
     private fun line(at: Long, f: FromRadio) = "$at\t${Base64.encode(f.encode())}"
 
     private val capture = listOf(
-        line(1_000, frame(encryptedPacket(0x11, hopStart = 3, hopLimit = 3, snr = 5.5f, rssi = -90))),
-        line(3_000, frame(decodedPacket(0x22, PortNum.TEXT_MESSAGE_APP, hopStart = 3, hopLimit = 1, snr = -2f, rssi = -110))),
+        line(
+            1_000,
+            frame(
+                encryptedPacket(0x11) {
+                    hop_start = 3
+                    hop_limit = 3
+                    rx_snr = 5.5f
+                    rx_rssi = -90
+                },
+            ),
+        ),
+        line(
+            3_000,
+            frame(
+                decodedPacket(0x22, PortNum.TEXT_MESSAGE_APP) {
+                    hop_start = 3
+                    hop_limit = 1
+                    rx_snr = -2f
+                    rx_rssi = -110
+                },
+            )
+        ),
         line(
             7_000,
             frame(

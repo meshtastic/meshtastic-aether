@@ -16,8 +16,7 @@ class RotationTest {
         tilt: Double = 0.0,
         wobble: Double = 8.0,
         impulse: Double = 0.0,
-        strength: Double = 1.0,
-    ) = RotationTarget(period, direction, tilt, wobble, impulse, strength)
+    ) = RotationTarget(period, direction, tilt, wobble, impulse)
 
     private fun settle(r: RotationIntegrator, t: RotationTarget, seconds: Int): RotationState {
         var s = r.step(0.0, t)
@@ -113,13 +112,13 @@ class RotationTest {
     fun `evidence inside the hysteresis band never flips the direction`() {
         val r = RotationIntegrator()
         settle(r, target(period = 300.0), 30)
-        val weak = target(period = 300.0, direction = -1, strength = 0.2)
+        val weak = target(period = 300.0, direction = -1).copy(directionStrength = 0.2)
         repeat(2 * 3600) {
             val s = r.step(1.0, weak)
             assertEquals(1, s.direction)
             assertTrue(s.angularVelocity > 0.0)
         }
-        val strong = target(period = 300.0, direction = -1, strength = 0.25)
+        val strong = target(period = 300.0, direction = -1).copy(directionStrength = 0.25)
         var flipped = false
         repeat(60) { if (r.step(1.0, strong).direction == -1) flipped = true }
         assertTrue(flipped)
@@ -185,10 +184,18 @@ class RotationTest {
     @Test
     fun `odd step sizes and non finite targets never give NaN`() {
         val r = RotationIntegrator()
-        val nan = target(period = Double.NaN, tilt = Double.NaN, wobble = Double.NaN, impulse = Double.NaN, strength = Double.NaN)
+        val nan = target(
+            period = Double.NaN,
+            tilt = Double.NaN,
+            wobble = Double.NaN,
+            impulse = Double.NaN,
+        ).copy(directionStrength = Double.NaN)
         for (dt in listOf(0.0, -3.0, Double.NaN, Double.POSITIVE_INFINITY, 1e12, 0.016)) {
             val s = r.step(dt, nan)
-            assertTrue(s.yawRadians.isFinite() && s.angularVelocity.isFinite() && s.tiltRadians.isFinite() && s.wobbleRadians.isFinite())
+            assertTrue(
+                s.yawRadians.isFinite() && s.angularVelocity.isFinite() && s.tiltRadians.isFinite() &&
+                    s.wobbleRadians.isFinite()
+            )
         }
         assertEquals(RotationState(0.0, 0.0, 0.0, 0.0, 1).direction, r.step(0.0, nan).direction)
     }

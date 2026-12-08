@@ -28,17 +28,25 @@ class FireplaceComposerTest {
 
     private fun heard(from: Long, frame: Long, kind: PacketKind = PacketKind.Text, limited: Boolean = false) =
         MeshEvent.PacketHeard(
-            from, kind, 5f, -85, hopsTaken = 0, viaMqtt = false, atMillis = frame * 1000L / sr, limited = limited,
+            from,
+            kind,
+            5f,
+            -85,
+            hopsTaken = 0,
+            viaMqtt = false,
+            atMillis = frame * 1000L / sr,
+            limited = limited,
         )
 
     private class Run(val notes: List<NoteEvent>, val controls: List<ControlEvent>)
+
+    private class Clock(val day: Int = 3, val startMinute: Int = 1320)
 
     private fun run(
         composer: FireplaceComposer,
         ticks: Int,
         from: Long = 0L,
-        day: Int = 3,
-        startMinute: Int = 1320,
+        clock: Clock = Clock(),
         before: (Long) -> Unit = {},
     ): Run {
         val notes = ArrayList<NoteEvent>()
@@ -46,7 +54,7 @@ class FireplaceComposerTest {
         var frame = from
         repeat(ticks) {
             before(frame)
-            val out = composer.advance(frame, lookahead, moment(frame, day, startMinute))
+            val out = composer.advance(frame, lookahead, moment(frame, clock.day, clock.startMinute))
             notes += out.notes
             controls += out.controls
             frame += tick
@@ -79,18 +87,23 @@ class FireplaceComposerTest {
     // Regression: each tick's lookahead overlaps the last, and a hearth that redraws its window plays every snap twice.
     @Test
     fun `overlapping lookahead windows never repeat a crackle`() {
-        val notes = run(FireplaceComposer(seed = 4L, sampleRate = sr), ticks = 600).notes.filter { it.voice == Voice.Clap }
+        val notes = run(
+            FireplaceComposer(seed = 4L, sampleRate = sr),
+            ticks = 600
+        ).notes.filter { it.voice == Voice.Clap }
         val frames = notes.map { it.atFrame }
         assertEquals(frames.size, frames.toSet().size)
         assertEquals(frames.sorted(), frames)
     }
 
-    // Design: the hour settles the fire once. A settle kept by window instead of by a next-frame field repeats per tick.
+    // Design: the hour settles the fire once.
+    // A settle kept by window instead of by a next-frame field repeats per tick.
     @Test
     fun `the hour settle plays once however the lookahead windows overlap`() {
         // The clock reads 22:59 at frame 0, so the hour falls at 60 s.
         val composer = FireplaceComposer(seed = 11L, sampleRate = sr)
-        val kicks = run(composer, ticks = 1300, startMinute = 1319).notes.filter { it.voice == Voice.Kick }
+        val kicks = run(composer, ticks = 1300, clock = Clock(startMinute = 1319)).notes
+            .filter { it.voice == Voice.Kick }
         assertEquals(listOf(60L * sr), kicks.map { it.atFrame }, "settles at ${kicks.map { it.atFrame }}")
     }
 
@@ -98,7 +111,11 @@ class FireplaceComposerTest {
     @Test
     fun `knocks sit in the weekday's wood band and never repeat across a day change`() {
         fun knocks(day: Int): List<NoteEvent> =
-            run(FireplaceComposer(seed = 12L, sampleRate = sr), ticks = 6000, day = day).notes.filter { it.voice == Voice.Perc }
+            run(
+                FireplaceComposer(seed = 12L, sampleRate = sr),
+                ticks = 6000,
+                clock = Clock(day = day),
+            ).notes.filter { it.voice == Voice.Perc }
         val days = (1..7).associateWith { knocks(it) }
         for ((day, list) in days) {
             val wood = FireplacePatterns.woodFor(org.meshtastic.aether.music.Theory.keySemitones(day).toDouble())
@@ -107,8 +124,8 @@ class FireplaceComposerTest {
         }
         assertTrue(days.values.map { it.first().pitchHz / it.first().pitchHz }.isNotEmpty())
         val switching = FireplaceComposer(seed = 12L, sampleRate = sr)
-        val first = run(switching, ticks = 3000, day = 1).notes
-        val second = run(switching, ticks = 3000, from = 3000 * tick, day = 5).notes
+        val first = run(switching, ticks = 3000, clock = Clock(day = 1)).notes
+        val second = run(switching, ticks = 3000, from = 3000 * tick, clock = Clock(day = 5)).notes
         val frames = (first + second).filter { it.voice == Voice.Perc }.map { it.atFrame }
         assertEquals(frames.size, frames.toSet().size)
     }
@@ -125,7 +142,8 @@ class FireplaceComposerTest {
         assertEquals(due, out.notes.filter { it.node == 7L }.minOf { it.atFrame })
     }
 
-    // Design: 3 packets to a grid point, the rest spill to the next, and none sounds more than the TTL after it arrived.
+    // Design: 3 packets to a grid point, the rest spill to the next,
+    // and none sounds more than the TTL after it arrived.
     @Test
     fun `a flood of packets gives at most three to a grid point and none later than the ttl`() {
         val composer = FireplaceComposer(seed = 5L, sampleRate = sr)
@@ -134,7 +152,11 @@ class FireplaceComposerTest {
         val notes = ArrayList<NoteEvent>()
         var frame = start
         repeat(30) { k ->
-            if (k < 10) for (n in 0 until 20) composer.onEvent(heard(from = 100L + n, frame = frame, kind = PacketKind.Position))
+            if (k < 10) {
+                for (n in 0 until 20) composer.onEvent(
+                    heard(from = 100L + n, frame = frame, kind = PacketKind.Position)
+                )
+            }
             notes += composer.advance(frame, lookahead, moment(frame)).notes.filter { it.node != null }
             frame += tick
         }
@@ -173,8 +195,12 @@ class FireplaceComposerTest {
         val composer = FireplaceComposer(seed = 6L, sampleRate = sr)
         run(composer, ticks = 5)
         val roles = mapOf(
-            "ROUTER" to NodeKind.Router, "REPEATER" to NodeKind.Repeater, "TRACKER" to NodeKind.Tracker,
-            "SENSOR" to NodeKind.Sensor, "CLIENT_BASE" to NodeKind.Base, "CLIENT" to NodeKind.Client,
+            "ROUTER" to NodeKind.Router,
+            "REPEATER" to NodeKind.Repeater,
+            "TRACKER" to NodeKind.Tracker,
+            "SENSOR" to NodeKind.Sensor,
+            "CLIENT_BASE" to NodeKind.Base,
+            "CLIENT" to NodeKind.Client,
         )
         var n = 0L
         var frame = 5 * tick
@@ -257,7 +283,15 @@ class FireplaceComposerTest {
     fun `a nameless placeless node pops at centre pan and mid velocity`() {
         val composer = FireplaceComposer(seed = 5L, sampleRate = sr)
         run(composer, ticks = 20)
-        val e = MeshEvent.PacketHeard(77L, PacketKind.Position, null, null, null, false, atMillis = 20 * tick * 1000 / sr)
+        val e = MeshEvent.PacketHeard(
+            77L,
+            PacketKind.Position,
+            null,
+            null,
+            null,
+            false,
+            atMillis = 20 * tick * 1000 / sr
+        )
         composer.onEvent(e)
         val note = composer.advance(20 * tick, lookahead, moment(20 * tick)).notes.single { it.node == 77L }
         val mid = (Ornaments.velocityFor(-20f) + Ornaments.velocityFor(10f)) / 2 * FireplacePatterns.PACKET_VEL_SCALE

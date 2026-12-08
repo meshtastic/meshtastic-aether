@@ -14,7 +14,11 @@ class ConnectLinkTest {
         assertEquals(Transport.Demo, initialTransport(all, null, Transport.Demo))
         assertEquals(Transport.Network, initialTransport(all, null, null))
         assertEquals(Transport.Network, initialTransport(web, null, null))
-        assertEquals(Transport.Network, initialTransport(web, null, Transport.Bluetooth), "kinds the platform lacks are skipped")
+        assertEquals(
+            Transport.Network,
+            initialTransport(web, null, Transport.Bluetooth),
+            "kinds the platform lacks are skipped"
+        )
     }
 
     @Test
@@ -23,7 +27,10 @@ class ConnectLinkTest {
             listOf(Transport.Network, Transport.Bluetooth, Transport.Serial, Transport.Mqtt, Transport.Demo),
             availableTransports(bluetooth = true, serial = true),
         )
-        assertEquals(listOf(Transport.Network, Transport.Mqtt, Transport.Demo), availableTransports(bluetooth = false, serial = false))
+        assertEquals(
+            listOf(Transport.Network, Transport.Mqtt, Transport.Demo),
+            availableTransports(bluetooth = false, serial = false)
+        )
     }
 
     // Regression: the WebSocket pane folded into Network, and a saved choice of it must not open on nothing.
@@ -91,7 +98,12 @@ class ConnectLinkTest {
         assertNull(webSocketError("ws://meshtastic.local:80/api/v1/ws"))
         assertNull(webSocketError("  WSS://node.example/ws "))
         assertEquals(WS_BLANK_ERROR, webSocketError("  "))
-        for (bad in listOf("http://node/ws", "node.local", "ws://", "ws:///ws")) assertEquals(WS_SCHEME_ERROR, webSocketError(bad), bad)
+        for (bad in listOf(
+            "http://node/ws",
+            "node.local",
+            "ws://",
+            "ws:///ws"
+        )) assertEquals(WS_SCHEME_ERROR, webSocketError(bad), bad)
     }
 
     // Regression: Connect now used the saved link and not the fields on screen.
@@ -115,7 +127,10 @@ class ConnectLinkTest {
         assertEquals(NetworkEntry.Invalid(HOST_ERROR), networkEntry(" ", "4403"))
         assertEquals(NetworkEntry.Invalid(WS_SCHEME_ERROR), networkEntry("node.local", "", tcp = false))
         assertEquals(NetworkEntry.Invalid(WS_BLANK_ERROR), networkEntry("", "", tcp = false))
-        assertEquals(NetworkEntry.Valid(LinkChoice.WebSocket("wss://n/ws")), networkEntry("wss://n/ws", "", tcp = false))
+        assertEquals(
+            NetworkEntry.Valid(LinkChoice.WebSocket("wss://n/ws")),
+            networkEntry("wss://n/ws", "", tcp = false)
+        )
     }
 
     @Test

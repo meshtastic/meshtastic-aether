@@ -15,7 +15,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** The integrated rotation, the phase accumulators and the per-event looks of [SceneModel]; expected values are hand computed. */
+/**
+ * The integrated rotation, the phase accumulators and the per-event looks of [SceneModel];
+ * expected values are hand computed.
+ */
 class MeshDrivenSceneTest {
     private val sr = 48_000
     private val deg = PI / 180.0
@@ -34,15 +37,33 @@ class MeshDrivenSceneTest {
         }
     }
 
-    private fun heard(node: Long, kind: PacketKind = PacketKind.Text, rssi: Int? = -80, viaMqtt: Boolean = false, payload: Int? = null, channel: Int? = null) =
-        MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload, channel = channel)
+    private fun heard(
+        node: Long,
+        kind: PacketKind = PacketKind.Text,
+        rssi: Int? = -80,
+        viaMqtt: Boolean = false,
+        payload: Int? = null,
+    ) = MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload)
 
-    private fun driven(period: Double = 600.0, dir: Int = 1, tilt: Double = 0.0, wobble: Double = 8.0, strength: Double = 1.0) = ParamValues(
-        rotationPeriodSeconds = period, rotationDirection = dir, tiltDegrees = tilt, wobbleDegrees = wobble,
-        drivers = ParamDrivers(rotationDirection = "pressure trend"), directionStrength = strength,
+    private fun heardOnChannel(node: Long, channel: Int) = heard(node).copy(channel = channel)
+
+    private fun driven(
+        period: Double = 600.0,
+        dir: Int = 1,
+        tilt: Double = 0.0,
+        wobble: Double = 8.0,
+        strength: Double = 1.0,
+    ) = ParamValues(
+        rotationPeriodSeconds = period,
+        rotationDirection = dir,
+        tiltDegrees = tilt,
+        wobbleDegrees = wobble,
+        drivers = ParamDrivers(rotationDirection = "pressure trend"),
+        directionStrength = strength,
     )
 
-    // Regression: neutral params must reproduce the neutral closed form: one turn in 600 s, a 3 degree pitch swing every 90 s.
+    // Regression: neutral params must reproduce the neutral closed form:
+    // one turn in 600 s, a 3 degree pitch swing every 90 s.
     @Test
     fun `neutral params turn once in ten minutes and swing the pitch three degrees every ninety seconds`() {
         val s = scene()
@@ -68,7 +89,10 @@ class MeshDrivenSceneTest {
         var lastStep = 0.0
         var worst = 0.0
         s.run(0.0, 100.0) { last = s.look.rotation.yawRadians }
-        s.run(100.0, 101.0) { lastStep = s.look.rotation.yawRadians - last; last = s.look.rotation.yawRadians }
+        s.run(100.0, 101.0) {
+            lastStep = s.look.rotation.yawRadians - last
+            last = s.look.rotation.yawRadians
+        }
         s.onParams(driven(period = 150.0))
         s.run(101.0, 300.0) {
             val step = s.look.rotation.yawRadians - last
@@ -77,7 +101,10 @@ class MeshDrivenSceneTest {
             lastStep = step
         }
         assertTrue(worst <= RotationIntegrator.MAX_ACCELERATION * 1.0 + 1e-9, "per-second change in step $worst")
-        assertTrue(s.look.rotation.angularVelocity > 2 * PI / 600.0 * 1.5, "it did speed up: ${s.look.rotation.angularVelocity}")
+        assertTrue(
+            s.look.rotation.angularVelocity > 2 * PI / 600.0 * 1.5,
+            "it did speed up: ${s.look.rotation.angularVelocity}"
+        )
         assertTrue(s.look.rotation.angularVelocity <= RotationIntegrator.MAX_ANGULAR_VELOCITY + 1e-12)
     }
 
@@ -112,7 +139,11 @@ class MeshDrivenSceneTest {
         assertEquals(-1, s.look.rotation.direction)
         s.onParams(driven(dir = 1))
         s.run(200.0, 1850.0)
-        assertEquals(-1, s.look.rotation.direction, "the first flip finished near 110 s so 1850 s is inside the 30 minutes")
+        assertEquals(
+            -1,
+            s.look.rotation.direction,
+            "the first flip finished near 110 s so 1850 s is inside the 30 minutes"
+        )
         s.run(1850.0, 2100.0)
         assertEquals(1, s.look.rotation.direction)
     }
@@ -133,7 +164,9 @@ class MeshDrivenSceneTest {
         val hour = 3_600_000L
         var t = 0L
         while (t <= 7 * hour / 2) {
-            for (n in 1L..3L) m.onEvent(MeshEvent.Environment(n, null, null, (1010.0 + perHour * t / hour).toFloat(), null, null, t))
+            for (n in 1L..3L) m.onEvent(
+                MeshEvent.Environment(n, null, null, (1010.0 + perHour * t / hour).toFloat(), null, null, t)
+            )
             t += hour / 2
         }
         return m
@@ -282,7 +315,10 @@ class MeshDrivenSceneTest {
         s.run(50.1, 200.0, 0.1)
         val now = s.look.anchorBreath
         s.run(200.0, 208.0, 0.1)
-        assertTrue(abs(s.look.anchorBreath - now) > 0.05, "a third of a 24 s cycle on it has moved: ${s.look.anchorBreath - now}")
+        assertTrue(
+            abs(s.look.anchorBreath - now) > 0.05,
+            "a third of a 24 s cycle on it has moved: ${s.look.anchorBreath - now}"
+        )
         s.run(208.0, 224.0, 0.1)
         assertEquals(now, s.look.anchorBreath, 1e-4, "the linked 8 s cycle at scale 3 takes 24 s")
     }
@@ -312,7 +348,8 @@ class MeshDrivenSceneTest {
         assertTrue(s.look.cloudBreath.isFinite() && s.look.anchorBreath.isFinite())
     }
 
-    // The cloud breath is 1 plus or minus 0.03 over 60 s and the drift at most 0.012 (the design); neither may leave that.
+    // The cloud breath is 1 plus or minus 0.03 over 60 s and the drift at most 0.012 (the design);
+    // neither may leave that.
     @Test
     fun `neutral breathing repeats every sixty seconds inside three percent and drift stays small`() {
         val s = scene()
@@ -354,7 +391,7 @@ class MeshDrivenSceneTest {
     }
 
     @Test
-    fun `role and hardware from a node announcement shape the core and the halo tint and a later blank one keeps them`() {
+    fun `role and hardware from a node announcement shape the core and halo tint and a later blank one keeps them`() {
         val s = scene()
         s.onEvent(MeshEvent.NodeSeen(1, "r", null, true, 0, role = "ROUTER", hardware = "HELTEC_V3"), 0)
         s.onEvent(MeshEvent.NodeSeen(2, "t", null, true, 0, role = "TRACKER"), 0)
@@ -367,7 +404,8 @@ class MeshDrivenSceneTest {
         assertTrue(s.look.style(s.orb(1)!!).coreSize > 1.0)
     }
 
-    // Regression: a flicker faster than two hertz is a flashing hazard. 15 percent is 1 Hz, empty is 2 Hz: count the dips in ten seconds.
+    // Regression: a flicker faster than two hertz is a flashing hazard.
+    // 15 percent is 1 Hz, empty is 2 Hz: count the dips in ten seconds.
     @Test
     fun `a low battery flickers at its rate and a healthy or powered node does not`() {
         fun dips(pct: Int): Int {
@@ -443,7 +481,10 @@ class MeshDrivenSceneTest {
         s.run(0.0, 200.0)
         assertEquals(-0.35, s.orb(1)!!.zOffset, 1e-6)
         s.onEvent(heard(1, rssi = -120), 0)
-        assertTrue(s.orb(1)!!.rssi!! in -80.0..-40.0, "one weak packet moves the average only part way: ${s.orb(1)!!.rssi}")
+        assertTrue(
+            s.orb(1)!!.rssi!! in -80.0..-40.0,
+            "one weak packet moves the average only part way: ${s.orb(1)!!.rssi}"
+        )
     }
 
     private fun ripple(e: MeshEvent.PacketHeard): Ripple {
@@ -460,7 +501,7 @@ class MeshDrivenSceneTest {
 
     @Test
     fun `channel index reaches the ripple hue offset`() {
-        assertEquals(6, RippleLook.hueDegrees(ripple(heard(1, channel = 2))))
+        assertEquals(6, RippleLook.hueDegrees(ripple(heardOnChannel(1, 2))))
     }
 
     @Test
@@ -477,7 +518,13 @@ class MeshDrivenSceneTest {
     @Test
     fun `non finite params never poison the rotation`() {
         val s = scene()
-        s.onParams(ParamValues(rotationPeriodSeconds = Double.NaN, tiltDegrees = Double.NaN, wobbleDegrees = Double.POSITIVE_INFINITY))
+        s.onParams(
+            ParamValues(
+                rotationPeriodSeconds = Double.NaN,
+                tiltDegrees = Double.NaN,
+                wobbleDegrees = Double.POSITIVE_INFINITY
+            )
+        )
         s.at(0.0)
         s.run(0.0, 100.0)
         assertTrue(s.look.rotation.yawRadians.isFinite() && s.look.rotation.angularVelocity.isFinite())

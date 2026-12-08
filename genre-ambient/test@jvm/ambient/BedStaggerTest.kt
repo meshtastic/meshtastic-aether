@@ -21,7 +21,9 @@ class BedStaggerTest {
         val pads = ArrayList<NoteEvent>()
         var f = 0L
         while (f < 60L * 60 * sr) {
-            pads += c.advance(f, lookahead, LocalMoment(3, 600, t0 + f * 1000 / sr)).notes.filter { it.voice == Voice.Pad && it.node == null && it.velocity == 0.5f }
+            pads += c.advance(f, lookahead, LocalMoment(3, 600, t0 + f * 1000 / sr)).notes.filter {
+                it.voice == Voice.Pad && it.node == null && it.velocity == 0.5f
+            }
             f += step
         }
         val pans = listOf(-0.5f, -0.17f, 0.17f, 0.5f)

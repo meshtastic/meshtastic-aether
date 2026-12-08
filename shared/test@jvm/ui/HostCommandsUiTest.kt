@@ -13,7 +13,8 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class HostCommandsUiTest {
-    // Regression: a host menu could not reach the running session, or kept reaching it after the session left the screen.
+    // Regression: a host menu could not reach the running session,
+    // or kept reaching it after the session left the screen.
     @Test
     fun `commands reach the session while it is composed and stop reaching it after`() = runComposeUiTest {
         val commands = AppCommands()
@@ -21,7 +22,10 @@ class HostCommandsUiTest {
         var session by mutableStateOf(true)
         setContent {
             if (session) {
-                val perform = rememberUpdatedState<(KeyAction) -> Boolean> { received += it; true }
+                val perform = rememberUpdatedState<(KeyAction) -> Boolean> {
+                    received += it
+                    true
+                }
                 HostCommands(commands, muted = false, perform = perform)
             }
         }

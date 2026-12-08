@@ -2,19 +2,19 @@ package org.meshtastic.aether.ui
 
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import org.meshtastic.aether.AppRoot
-import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.LaunchOptions
+import org.meshtastic.aether.audio.ChannelLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -78,7 +78,13 @@ class KioskConnectUiTest {
     fun `a kiosk connect screen has no Settings button`() {
         for (kiosk in listOf(false, true)) {
             runDesktopComposeUiTest(1280, 800) {
-                setContent { AppRoot(Settings(MemoryStore()), FakePlatform(), LaunchOptions(ask = true, kiosk = kiosk)) }
+                setContent {
+                    AppRoot(
+                        Settings(MemoryStore()),
+                        FakePlatform(),
+                        LaunchOptions(ask = true, kiosk = kiosk)
+                    )
+                }
                 waitForIdle()
                 val settings = onNodeWithContentDescription("Settings")
                 if (kiosk) settings.assertDoesNotExist() else settings.assertExists()

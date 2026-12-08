@@ -63,6 +63,7 @@ class PlaybackService : Service() {
     private lateinit var focus: AudioFocusRequest
     private var resumeOnGain = false
     private val artwork by lazy(::markArtwork)
+    private val notifications by lazy { PlaybackNotifications(this, sessions) }
 
     private val noisy = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -99,7 +100,7 @@ class PlaybackService : Service() {
                     }
                 },
             )
-            setSessionActivity(openApp())
+            setSessionActivity(notifications.openApp())
             isActive = true
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
@@ -135,7 +136,7 @@ class PlaybackService : Service() {
             ACTION_STOP -> sessions.stop()
             ACTION_NEXT_GENRE -> sessions.nextGenre()
         }
-        val notification = notification(sessions.paused)
+        val notification = notifications.build(sessions.paused, session.sessionToken)
         // The system may refuse the foreground state (a start it no longer allows from the background, or a stale
         // notification action after the session ended): stop instead of crashing the process.
         try {
@@ -192,17 +193,23 @@ class PlaybackService : Service() {
             getString(R.string.playback_next_visual),
             R.drawable.ic_visual,
         ).build()
-        // Android 13 and later draw the controls from this state and offer no stop of their own, so stop is a custom action.
+        // Android 13 and later draw the controls from this state and offer no stop of their own, so stop is a
+        // custom action.
         val stop = PlaybackState.CustomAction.Builder(ACTION_STOP, getString(R.string.playback_stop), STOP_ICON).build()
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(actions)
                 .addCustomAction(visual)
                 .addCustomAction(stop)
-                .setState(if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setState(
+                    if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
+                    PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                    1f
+                )
                 .build(),
         )
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(paused))
+        val shown = notifications.build(paused, session.sessionToken)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, shown)
     }
 
     /**
@@ -219,7 +226,8 @@ class PlaybackService : Service() {
                 .putBitmap(MediaMetadata.METADATA_KEY_ART, artwork)
                 .build(),
         )
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(sessions.paused))
+        val shown = notifications.build(sessions.paused, session.sessionToken)
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, shown)
     }
 
     /** The æther mark, the launcher icon's layers drawn full bleed, square, for the artwork. */
@@ -235,18 +243,36 @@ class PlaybackService : Service() {
         return bitmap
     }
 
-    private fun notification(paused: Boolean): Notification {
+    private companion object {
+        const val TAG = "playback"
+        const val NOTIFICATION_ID = 1
+        const val METADATA_INTERVAL_MS = 3_000L
+        const val ARTWORK_PX = 320
+    }
+}
+
+private const val CHANNEL = "playback"
+private const val ACTION_PLAY = "org.meshtastic.aether.PLAY"
+private const val ACTION_PAUSE = "org.meshtastic.aether.PAUSE"
+private const val ACTION_STOP = "org.meshtastic.aether.STOP"
+private const val ACTION_NEXT_GENRE = "org.meshtastic.aether.NEXT_GENRE"
+private const val ACTION_NEXT_VISUAL = "org.meshtastic.aether.NEXT_VISUAL"
+private val STOP_ICON = android.R.drawable.ic_menu_close_clear_cancel
+
+/** Builds the playback notification and the intents that open the app or send a transport action to the service. */
+private class PlaybackNotifications(private val context: Context, private val sessions: SessionHost) {
+    fun build(paused: Boolean, token: MediaSession.Token): Notification {
         val toggle = if (paused) {
             action(android.R.drawable.ic_media_play, R.string.playback_play, ACTION_PLAY)
         } else {
             action(android.R.drawable.ic_media_pause, R.string.playback_pause, ACTION_PAUSE)
         }
         val playing = sessions.nowPlaying
-        val text = if (paused) getString(R.string.playback_paused) else playing?.subtitle
-        return Notification.Builder(this, CHANNEL)
+        val text = if (paused) context.getString(R.string.playback_paused) else playing?.subtitle
+        return Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
-            .setContentTitle(playing?.title ?: getString(R.string.app_name))
-            .setContentText(text ?: getString(R.string.playback_playing))
+            .setContentTitle(playing?.title ?: context.getString(R.string.app_name))
+            .setContentText(text ?: context.getString(R.string.playback_playing))
             .setContentIntent(openApp())
             .setOngoing(true)
             .setOnlyAlertOnce(true)
@@ -254,37 +280,24 @@ class PlaybackService : Service() {
             .addAction(toggle)
             .addAction(action(android.R.drawable.ic_media_next, R.string.playback_next_genre, ACTION_NEXT_GENRE))
             .addAction(action(STOP_ICON, R.string.playback_stop, ACTION_STOP))
-            .setStyle(
-                Notification.MediaStyle().setMediaSession(session.sessionToken).setShowActionsInCompactView(0, 1, 2),
-            )
+            .setStyle(Notification.MediaStyle().setMediaSession(token).setShowActionsInCompactView(0, 1, 2))
             .build()
     }
 
     private fun action(icon: Int, label: Int, action: String): Notification.Action {
-        val intent = Intent(this, PlaybackService::class.java).setAction(action)
-        val pending = PendingIntent.getService(this, action.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Action.Builder(Icon.createWithResource(this, icon), getString(label), pending).build()
+        val intent = Intent(context, PlaybackService::class.java).setAction(action)
+        val pending = PendingIntent.getService(context, action.hashCode(), intent, PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Action.Builder(Icon.createWithResource(context, icon), context.getString(label), pending)
+            .build()
     }
 
     /** The launcher intent, so a tap brings back the running activity instead of starting a second session. */
-    private fun openApp(): PendingIntent {
-        val intent = packageManager.getLaunchIntentForPackage(packageName)
-            ?: Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+    fun openApp(): PendingIntent {
+        val intent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            ?: Intent(context, MainActivity::class.java)
+                .setAction(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        return PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
-    }
-
-    private companion object {
-        const val TAG = "playback"
-        const val CHANNEL = "playback"
-        const val NOTIFICATION_ID = 1
-        const val ACTION_PLAY = "org.meshtastic.aether.PLAY"
-        const val ACTION_PAUSE = "org.meshtastic.aether.PAUSE"
-        const val ACTION_STOP = "org.meshtastic.aether.STOP"
-        const val ACTION_NEXT_GENRE = "org.meshtastic.aether.NEXT_GENRE"
-        const val ACTION_NEXT_VISUAL = "org.meshtastic.aether.NEXT_VISUAL"
-        const val METADATA_INTERVAL_MS = 3_000L
-        const val ARTWORK_PX = 320
-        val STOP_ICON = android.R.drawable.ic_menu_close_clear_cancel
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
     }
 }

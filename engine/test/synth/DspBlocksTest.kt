@@ -110,6 +110,7 @@ class DspBlocksTest {
             if (phase >= 1.0) phase -= 1.0
             (2.0 * phase - 1.0).toFloat()
         }
+
         // Alias components of the naive saw fold below 22 kHz; the polyblep one suppresses them.
         fun band(x: FloatArray): Double {
             var e = 0.0
@@ -248,7 +249,8 @@ class DspBlocksTest {
         assertTrue(up > same * 5.0, "1 kHz $up 500 Hz $same")
     }
 
-    // Regression: a limiter without look-ahead overshoots on a sudden onset and one that colors quiet signals distorts the bed.
+    // Regression: a limiter without look-ahead overshoots on a sudden onset and one that colors quiet signals
+    // distorts the bed.
     @Test
     fun `the limiter passes a signal under its threshold unchanged apart from the delay`() {
         val lim = PeakLimiter(rate)

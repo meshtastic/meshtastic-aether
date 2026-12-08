@@ -58,7 +58,9 @@ class DeepLinkTest {
     fun `a websocket url is a websocket link`() {
         assertEquals(
             DeepLink.Connect(LinkChoice.WebSocket("wss://meshtastic.local/api/v1/ws")),
-            parseDeepLink("https://aether.meshtastic.org/connections?address=wss%3A%2F%2Fmeshtastic.local%2Fapi%2Fv1%2Fws"),
+            parseDeepLink(
+                "https://aether.meshtastic.org/connections?address=wss%3A%2F%2Fmeshtastic.local%2Fapi%2Fv1%2Fws"
+            ),
         )
         assertEquals(
             DeepLink.Connect(LinkChoice.WebSocket("ws://10.0.0.5/ws")),

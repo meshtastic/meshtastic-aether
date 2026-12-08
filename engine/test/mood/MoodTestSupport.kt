@@ -12,13 +12,20 @@ internal fun packet(
     kind: PacketKind = PacketKind.Position,
     snr: Float? = 5f,
     hops: Int? = 2,
-    toUs: Boolean = false,
-) = MeshEvent.PacketHeard(from, kind, snr, null, hops, false, at, toUs = toUs)
+) = MeshEvent.PacketHeard(from, kind, snr, null, hops, false, at)
 
-internal fun environment(node: Long, at: Long, pressure: Float? = null, temperature: Float? = null, wind: Float? = null) =
-    MeshEvent.Environment(node, temperature, null, pressure, wind, null, at)
+internal fun environment(
+    node: Long,
+    at: Long,
+    pressure: Float? = null,
+    temperature: Float? = null,
+    wind: Float? = null,
+) = MeshEvent.Environment(node, temperature, null, pressure, wind, null, at)
 
-/** Feeds [perMinute] packets per minute (fractions carry over) from [nodes] rotating senders for [minutes], ticking every 30 s. */
+/**
+ * Feeds [perMinute] packets per minute (fractions carry over) from [nodes] rotating senders for [minutes], ticking
+ * every 30 s.
+ */
 internal class Sim(val mood: MeshMood = MeshMood(), private val nodes: Int = 10) {
     var now = 0L
         private set
@@ -49,12 +56,15 @@ internal class Sim(val mood: MeshMood = MeshMood(), private val nodes: Int = 10)
 }
 
 internal fun MoodSnapshot.allFinite(): Boolean = listOf(
-    activity, activityConfidence, reach, reachConfidence, linkQuality, linkQualityConfidence, senders, sendersConfidence,
-    warmth, warmthConfidence, wind, windConfidence, pressureTrend, pressureTrendConfidence, temperatureTrend, temperatureTrendConfidence,
-    batteryTrend, batteryTrendConfidence, activityTrend, activityTrendConfidence, density, brightness, tension,
-    rotation.targetPeriodSeconds, rotation.tiltDegrees, rotation.wobbleDegrees, rotation.impulse, rotation.directionStrength,
+    activity, activityConfidence, reach, reachConfidence, linkQuality, linkQualityConfidence, senders,
+    sendersConfidence, warmth, warmthConfidence, wind, windConfidence, pressureTrend, pressureTrendConfidence,
+    temperatureTrend, temperatureTrendConfidence, batteryTrend, batteryTrendConfidence, activityTrend,
+    activityTrendConfidence, density, brightness, tension,
+    rotation.targetPeriodSeconds, rotation.tiltDegrees, rotation.wobbleDegrees, rotation.impulse,
+    rotation.directionStrength,
     params.directionStrength,
-    params.rotationPeriodSeconds, params.tiltDegrees, params.wobbleDegrees, params.phraseSpeed, params.modeLean, params.scalePentatonicBias,
+    params.rotationPeriodSeconds, params.tiltDegrees, params.wobbleDegrees, params.phraseSpeed, params.modeLean,
+    params.scalePentatonicBias,
 ).all { it.isFinite() }
 
 internal fun health(node: Long, at: Long, battery: Int?) = MeshEvent.Health(node, battery, null, null, at)

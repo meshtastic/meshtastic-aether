@@ -45,6 +45,29 @@ class HarmonyTest {
         return r
     }
 
+    private fun assertStepsWithinOne(mode: Mode, seed: Long, a: Chord, b: Chord) {
+        a.voicing.zip(b.voicing).forEach { (x, y) ->
+            assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y")
+        }
+    }
+
+    private fun assertPentatonicStep(mode: Mode, seed: Long, a: Chord, b: Chord) {
+        assertTrue(a.rootStep != b.rootStep)
+        assertStepsWithinOne(mode, seed, a, b)
+        b.voiceSemitones.forEach { assertTrue(it.mod(12) in mode.semitones, "${mode.name} has no $it") }
+    }
+
+    private fun assertWolfFree(mode: Mode, chord: Chord, wolves: List<Double>) {
+        val r = chord.voiceSemitones.map { chord.ratio(it) }
+        for (i in r.indices) for (j in i + 1 until r.size) {
+            val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
+            assertTrue(
+                wolves.none { abs(interval - it) < 1e-6 },
+                "${mode.name} root ${chord.rootStep} voicing ${chord.voicing} has wolf $interval",
+            )
+        }
+    }
+
     @Test
     fun `the first chord is the tonic in every scale`() {
         // The placeholder was root 0 and the first change excluded the previous root, so a session never opened home.
@@ -129,7 +152,7 @@ class HarmonyTest {
     @Test
     fun `every voice either holds or moves exactly one scale step`() {
         for (mode in Mode.entries) for (seed in 1L..2L) run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
-            a.voicing.zip(b.voicing).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
+            assertStepsWithinOne(mode, seed, a, b)
         }
     }
 
@@ -170,23 +193,29 @@ class HarmonyTest {
         }
     }
 
-    // Regression: the seven note wrap in the voice-leading search found no root in a five note scale and the progression stalled or threw.
+    // Regression: the seven note wrap in the voice-leading search found no root in a five note scale and the
+    // progression stalled or threw.
     @Test
     fun `a pentatonic progression keeps every voice within one step and every tone in the scale`() {
         for (mode in listOf(Mode.MajorPentatonic, Mode.MinorPentatonic)) for (seed in 1L..5L) {
-            run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
-                assertTrue(a.rootStep != b.rootStep)
-                a.voicing.zip(b.voicing).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
-                b.voiceSemitones.forEach { assertTrue(it.mod(12) in mode.semitones, "${mode.name} has no $it") }
-            }
+            run(mode, seed, 300).zipWithNext().forEach { (a, b) -> assertPentatonicStep(mode, seed, a, b) }
         }
     }
 
-    // Regression: a switch between a seven and a five note scale carried the old step numbers over and threw the voicing an octave or more away.
+    // Regression: a switch between a seven and a five note scale carried the old step numbers over and threw the
+    // voicing an octave or more away.
     @Test
     fun `switching between a mode and a pentatonic keeps the voicing within three octaves`() {
         val h = Harmony(9L, Mode.Dorian)
-        val sequence = listOf(Mode.Dorian, Mode.MinorPentatonic, Mode.Dorian, Mode.Aeolian, Mode.MinorPentatonic, Mode.Ionian, Mode.MajorPentatonic)
+        val sequence = listOf(
+            Mode.Dorian,
+            Mode.MinorPentatonic,
+            Mode.Dorian,
+            Mode.Aeolian,
+            Mode.MinorPentatonic,
+            Mode.Ionian,
+            Mode.MajorPentatonic
+        )
         repeat(700) { i ->
             val mode = sequence[(i / 5) % sequence.size]
             val chord = h.next(mode)
@@ -204,14 +233,7 @@ class HarmonyTest {
             for (chord in chords) {
                 val rel = chord.voicing.map { (it - chord.rootStep).mod(7) }.toSet()
                 if (2 !in rel) suspendedCount++
-                val r = chord.voiceSemitones.map { chord.ratio(it) }
-                for (i in r.indices) for (j in i + 1 until r.size) {
-                    val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
-                    assertTrue(
-                        wolves.none { abs(interval - it) < 1e-6 },
-                        "${mode.name} root ${chord.rootStep} voicing ${chord.voicing} has wolf $interval",
-                    )
-                }
+                assertWolfFree(mode, chord, wolves)
             }
         }
         assertTrue(suspendedCount > 10, "expected suspended voicings, saw $suspendedCount")

@@ -34,7 +34,8 @@ class AetherGlyphGeometryTest {
         assertEquals(52f / unit, GlyphGeometry.FRONT_ARC_SHADOW_STROKE, tolerance)
     }
 
-    // Regression: swapped sweep signs draw the back arc in front of the orb (SVG sweep 1 passes y -96, sweep 0 passes y +96).
+    // Regression: swapped sweep signs draw the back arc in front of the orb
+    // (SVG sweep 1 passes y -96, sweep 0 passes y +96).
     @Test
     fun `the back arc passes over the top and the front arc under the bottom`() {
         // Compose angles run clockwise from 3 o'clock with y down, so 270 is the top and 90 the bottom.

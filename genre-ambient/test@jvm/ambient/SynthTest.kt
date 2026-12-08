@@ -17,8 +17,8 @@ class SynthTest {
     fun `sixty seconds of every voice at extreme pitches and textures stays finite and bounded`() {
         val synth = Synth(rate)
         val extremes = listOf(
-            texture(brightness = 0f, size = 0f, wet = 0f, detune = 0f, shimmer = 0f, noise = 0f),
-            texture(brightness = 1f, size = 1f, wet = 1f, detune = 1f, shimmer = 1f, noise = 1f),
+            texture(brightness = 0f, size = 0f, wet = 0f, detune = 0f).copy(shimmer = 0f, noise = 0f),
+            texture(brightness = 1f, size = 1f, wet = 1f, detune = 1f).copy(shimmer = 1f, noise = 1f),
         )
         val pitches = doubleArrayOf(16.0, 55.0, 440.0, 4000.0, 14000.0, 40000.0)
         val list = ArrayList<NoteEvent>()
@@ -46,11 +46,12 @@ class SynthTest {
     @Test
     fun `output never exceeds one with every voice at full velocity`() {
         val synth = Synth(rate)
-        synth.schedule(controls(0, texture(brightness = 1f, size = 1f, wet = 1f, detune = 1f, shimmer = 1f)))
+        synth.schedule(controls(0, texture(brightness = 1f, size = 1f, wet = 1f, detune = 1f).copy(shimmer = 1f)))
         val list = ArrayList<NoteEvent>()
         val voices = listOf(Voice.Bell, Voice.Mallet, Voice.Pluck, Voice.Breath, Voice.Pad, Voice.Drone, Voice.Shimmer)
         for (i in 0 until Synth.VOICE_COUNT) {
-            list += note(voices[i % voices.size], 10, 110.0 * (1 + i % 5), 1f, 6.0, pan = 0f, send = 1f, brightness = 1f)
+            list += note(voices[i % voices.size], 10, 110.0 * (1 + i % 5), 1f, 6.0)
+                .copy(pan = 0f, reverbSend = 1f, brightness = 1f)
         }
         synth.schedule(ComposerOutput(list, emptyList()))
         val out = synth.renderAll(8 * rate)
@@ -58,18 +59,19 @@ class SynthTest {
         assertTrue(out.peak() > 0.2f, "scenario is silent: ${out.peak()}")
     }
 
-    // Regression: with the +8 dB makeup a bed at the composer's own velocities must still leave headroom under the limiter for ornaments.
+    // Regression: with the +8 dB makeup a bed at the composer's own velocities
+    // must still leave headroom under the limiter for ornaments.
     @Test
     fun `a drone and four pad bed at the composer velocities stays under minus two dBFS`() {
         val synth = Synth(rate)
         synth.schedule(controls(0, texture(brightness = 0.5f, size = 0.5f, wet = 0.6f, detune = 0.5f)))
         synth.schedule(
             notes(
-                note(Voice.Drone, 0, 110.0, 0.7f, 60.0, send = 0.5f),
-                note(Voice.Pad, 0, 220.0, 0.5f, 60.0, send = 0.6f),
-                note(Voice.Pad, 0, 275.0, 0.5f, 60.0, send = 0.6f),
-                note(Voice.Pad, 0, 330.0, 0.5f, 60.0, send = 0.6f),
-                note(Voice.Pad, 0, 412.5, 0.5f, 60.0, send = 0.6f),
+                note(Voice.Drone, 0, 110.0, 0.7f, 60.0).copy(reverbSend = 0.5f),
+                note(Voice.Pad, 0, 220.0, 0.5f, 60.0).copy(reverbSend = 0.6f),
+                note(Voice.Pad, 0, 275.0, 0.5f, 60.0).copy(reverbSend = 0.6f),
+                note(Voice.Pad, 0, 330.0, 0.5f, 60.0).copy(reverbSend = 0.6f),
+                note(Voice.Pad, 0, 412.5, 0.5f, 60.0).copy(reverbSend = 0.6f),
             ),
         )
         val out = synth.renderAll(60 * rate)
@@ -85,11 +87,11 @@ class SynthTest {
         synth.schedule(controls(0, texture(brightness = 0.5f, size = 0.5f, wet = 0.6f, detune = 0.5f)))
         synth.schedule(
             notes(
-                note(Voice.Drone, 0, 110.0, 0.7f, 60.0, send = 0.5f),
-                note(Voice.Pad, 0, 220.0, 0.5f, 60.0, send = 0.6f),
-                note(Voice.Pad, 0, 275.0, 0.5f, 60.0, send = 0.6f),
-                note(Voice.Pad, 0, 330.0, 0.5f, 60.0, send = 0.6f),
-                note(Voice.Pad, 0, 412.5, 0.5f, 60.0, send = 0.6f),
+                note(Voice.Drone, 0, 110.0, 0.7f, 60.0).copy(reverbSend = 0.5f),
+                note(Voice.Pad, 0, 220.0, 0.5f, 60.0).copy(reverbSend = 0.6f),
+                note(Voice.Pad, 0, 275.0, 0.5f, 60.0).copy(reverbSend = 0.6f),
+                note(Voice.Pad, 0, 330.0, 0.5f, 60.0).copy(reverbSend = 0.6f),
+                note(Voice.Pad, 0, 412.5, 0.5f, 60.0).copy(reverbSend = 0.6f),
             ),
         )
         val out = synth.renderAll(60 * rate)
@@ -120,13 +122,19 @@ class SynthTest {
         // The pad's detuned saws beat on their own, so the tick is held to the dips of an equal stretch of steady pad.
         val ownBeat = deepestDip(out, steady, 12.0, 18.5)
         val atTick = deepestDip(out, steady, 19.5, 26.0)
-        assertTrue(atTick < ownBeat + 1.0, "the bed dipped $atTick dB at the tick against $ownBeat dB of its own beating")
+        assertTrue(
+            atTick < ownBeat + 1.0,
+            "the bed dipped $atTick dB at the tick against $ownBeat dB of its own beating"
+        )
     }
 
     @Test
     fun `a quieter or shorter pad at the same pitch and pan leaves the sounding one as it was`() {
         // Carrying a voice on must not step its level to a quieter note's or cut a longer note short.
-        for (second in listOf(note(Voice.Pad, 10L * rate, 220.0, 0.1f, 5.0), note(Voice.Pad, 10L * rate, 220.0, 0.5f, 5.0))) {
+        for (second in listOf(
+            note(Voice.Pad, 10L * rate, 220.0, 0.1f, 5.0),
+            note(Voice.Pad, 10L * rate, 220.0, 0.5f, 5.0)
+        )) {
             val synth = Synth(rate)
             synth.schedule(controls(0, texture()))
             synth.schedule(notes(note(Voice.Pad, 0, 220.0, 0.5f, 40.0), second))
@@ -188,7 +196,7 @@ class SynthTest {
         for (v in ambientVoices) {
             val synth = Synth(rate)
             synth.schedule(controls(0, texture(wet = 0f)))
-            synth.schedule(notes(note(v, 100, 330.0, 1f, 2.0, send = 0f)))
+            synth.schedule(notes(note(v, 100, 330.0, 1f, 2.0).copy(reverbSend = 0f)))
             val out = synth.renderAll(20 * rate)
             assertTrue(out.peak(1000, 2 * rate) > 0.005f, "$v made no sound")
             assertTrue(out.peak(15 * rate, 20 * rate) < 1.0e-4f, "$v still sounds: ${out.peak(15 * rate, 20 * rate)}")
@@ -223,7 +231,7 @@ class SynthTest {
     fun `the reverb tail of a loud note falls under 1e-4 within the longest tail`() {
         val synth = Synth(rate)
         synth.schedule(controls(0, texture(size = 1f, wet = 1f)))
-        synth.schedule(notes(note(Voice.Bell, 100, 440.0, 1f, 2.0, send = 1f)))
+        synth.schedule(notes(note(Voice.Bell, 100, 440.0, 1f, 2.0).copy(reverbSend = 1f)))
         val out = synth.renderAll(150 * rate, 2048)
         assertTrue(out.peak(5 * rate, 8 * rate) > 1.0e-3f, "no tail to speak of")
         assertTrue(out.peak(140 * rate, 150 * rate) < 1.0e-4f, "tail peak ${out.peak(140 * rate, 150 * rate)}")
@@ -297,11 +305,17 @@ class SynthTest {
         assertEquals(22, pitches.countIn(299.0, 600.0))
     }
 
-    // Regression: a note still in its attack is quiet by level, so a loudness rule steals it at once and the swell never arrives.
+    // Regression: a note still in its attack is quiet by level, so a loudness rule steals it at once
+    // and the swell never arrives.
     @Test
     fun `stealing skips voices that are still attacking`() {
         val breaths = List(23) { note(Voice.Breath, 0, 1000.0 + it, 0.5f, 10.0) }
-        val synth = fullSynth(*breaths.toTypedArray(), note(Voice.Pluck, 0, 500.0, 1f, 40.0), note(Voice.Bell, rate.toLong(), 880.0, 1f, 2.0))
+        val synth =
+            fullSynth(
+                *breaths.toTypedArray(),
+                note(Voice.Pluck, 0, 500.0, 1f, 40.0),
+                note(Voice.Bell, rate.toLong(), 880.0, 1f, 2.0)
+            )
         synth.renderAll(rate + 2000)
         val pitches = synth.soundingPitches()
         assertTrue(!pitches.has(500.0), "the sounding pluck was not the victim: ${pitches.toList()}")
@@ -402,12 +416,12 @@ class SynthTest {
     fun `the output does not depend on the block size`() {
         fun run(block: Int): FloatArray {
             val synth = Synth(rate)
-            synth.schedule(controls(0, texture(wet = 0.5f, shimmer = 0.5f)))
+            synth.schedule(controls(0, texture(wet = 0.5f).copy(shimmer = 0.5f)))
             synth.schedule(
                 notes(
-                    note(Voice.Pad, 500, 220.0, 0.6f, 2.0, send = 0.5f),
-                    note(Voice.Pluck, 7001, 330.0, 0.7f, 2.0, send = 0.4f),
-                    note(Voice.Bell, 9000, 660.0, 0.7f, 2.0, send = 0.6f),
+                    note(Voice.Pad, 500, 220.0, 0.6f, 2.0).copy(reverbSend = 0.5f),
+                    note(Voice.Pluck, 7001, 330.0, 0.7f, 2.0).copy(reverbSend = 0.4f),
+                    note(Voice.Bell, 9000, 660.0, 0.7f, 2.0).copy(reverbSend = 0.6f),
                 ),
             )
             return synth.renderAll(3 * rate, block)
@@ -466,7 +480,7 @@ class SynthTest {
         fun run(pan: Float): FloatArray {
             val synth = Synth(rate)
             synth.schedule(controls(0, texture(wet = 0f)))
-            synth.schedule(notes(note(Voice.Bell, 0, 440.0, 1f, 1.0, pan = pan)))
+            synth.schedule(notes(note(Voice.Bell, 0, 440.0, 1f, 1.0).copy(pan = pan)))
             return synth.renderAll(rate)
         }
         val left = run(-1f)
@@ -510,10 +524,10 @@ class SynthTest {
     @Test
     fun `the noise texture makes sound with no notes and silence at zero`() {
         val quiet = Synth(rate)
-        quiet.schedule(controls(0, texture(noise = 0f)))
+        quiet.schedule(controls(0, texture().copy(noise = 0f)))
         assertTrue(quiet.renderAll(rate).peak() < 1.0e-6f)
         val windy = Synth(rate)
-        windy.schedule(controls(0, texture(noise = 1f)))
+        windy.schedule(controls(0, texture().copy(noise = 1f)))
         assertTrue(windy.renderAll(10 * rate).peak(5 * rate, 10 * rate) > 0.005f)
     }
 

@@ -11,7 +11,8 @@ import kotlin.test.assertNotEquals
 
 @OptIn(ExperimentalTestApi::class)
 class MotionSchemeTest {
-    // Regression: MaterialExpressiveTheme defaults to the expressive scheme, whose spatial springs overshoot; the piece is calm.
+    // Regression: MaterialExpressiveTheme defaults to the expressive scheme, whose spatial springs overshoot;
+    // the piece is calm.
     @Test
     fun `the theme uses the standard motion scheme not the expressive one`() = runComposeUiTest {
         var seen: FiniteAnimationSpec<Float>? = null

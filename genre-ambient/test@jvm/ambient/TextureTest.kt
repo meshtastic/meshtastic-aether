@@ -1,9 +1,9 @@
 package org.meshtastic.aether.ambient
+import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
-import org.meshtastic.aether.mesh.MeshEvent
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertTrue

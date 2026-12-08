@@ -16,6 +16,7 @@ class AmbientEmitterTest {
     private val sr = 48_000
     private val origin = GeoPoint(45.0, -93.0)
     private val self = 1L
+
     // The app's default brightness level (Brightness.MID in shared), which sits on a key level, so no blend.
     private val light = SceneLight(
         backgroundTop = 0xFF1A1B26.toInt(),
@@ -47,7 +48,9 @@ class AmbientEmitterTest {
         return DisplayList().also { AmbientEmitter(scene.look, scene.visual).emit(scene, light, 0.2, space, it) }
     }
 
-    private fun spatial(scene: SceneModel): DisplayList = DisplayList().also { scene.visual.spatialView().emit(scene, light, 0.2, it) }
+    private fun spatial(scene: SceneModel): DisplayList = DisplayList().also {
+        scene.visual.spatialView().emit(scene, light, 0.2, it)
+    }
 
     private fun crisp(list: DisplayList, group: Int): Int = (list.g(group).spriteStart until list.g(group).spriteEnd)
         .count { list.sprites[it * DisplayList.SPRITE_STRIDE + SPRITE_CRISP] != 0f }
@@ -58,8 +61,12 @@ class AmbientEmitterTest {
         val passes = (0 until list.groupCount).map { list.g(it).pass }
         assertEquals(
             listOf(
-                ScenePasses.BACKGROUND, ScenePasses.EDGES, ScenePasses.ANCHOR, ScenePasses.CORES,
-                ScenePasses.PULSES, ScenePasses.RIPPLES,
+                ScenePasses.BACKGROUND,
+                ScenePasses.EDGES,
+                ScenePasses.ANCHOR,
+                ScenePasses.CORES,
+                ScenePasses.PULSES,
+                ScenePasses.RIPPLES,
             ),
             passes,
         )
@@ -95,7 +102,10 @@ class AmbientEmitterTest {
         assertEquals(crisp(f, orbs), crisp(m, orbs))
         assertEquals(f.g(orbs).spriteEnd - f.g(orbs).spriteStart, m.g(orbs).spriteEnd - m.g(orbs).spriteStart)
         assertTrue(f.g(pulses).segmentEnd > f.g(pulses).segmentStart, "the route draws a pulse")
-        assertEquals(f.g(pulses).segmentEnd - f.g(pulses).segmentStart, m.g(pulses).segmentEnd - m.g(pulses).segmentStart)
+        assertEquals(
+            f.g(pulses).segmentEnd - f.g(pulses).segmentStart,
+            m.g(pulses).segmentEnd - m.g(pulses).segmentStart
+        )
         assertEquals(crisp(f, pulses), crisp(m, pulses))
         assertTrue(f.ringCount > 0, "the text packet draws a ripple")
         assertEquals(f.g(ripples).ringEnd - f.g(ripples).ringStart, m.g(ripples).ringEnd - m.g(ripples).ringStart)

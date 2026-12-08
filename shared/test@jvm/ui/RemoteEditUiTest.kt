@@ -32,7 +32,8 @@ import kotlin.test.assertEquals
 
 @OptIn(ExperimentalTestApi::class)
 class RemoteEditUiTest {
-    // A field that takes typing on focus opens the TV keypad as the D-pad passes over it, and the keypad keeps the D-pad.
+    // A field that takes typing on focus opens the TV keypad as the D-pad passes over it,
+    // and the keypad keeps the D-pad.
     @Test
     fun `on a television a field takes typing only after Select and until focus leaves`() = runComposeUiTest {
         fieldBesideAnother(television = true)
@@ -76,7 +77,8 @@ class RemoteEditUiTest {
             assertEquals(false, options.showKeyboardOnFocus)
         }
 
-    // A screen reader activates a field with a click, never Select, so a field waiting for Select could never be typed in.
+    // A screen reader activates a field with a click, never Select,
+    // so a field waiting for Select could never be typed in.
     @Test
     fun `under a screen reader a television field takes typing at once`() = runComposeUiTest {
         fieldBesideAnother(television = true, screenReader = true)

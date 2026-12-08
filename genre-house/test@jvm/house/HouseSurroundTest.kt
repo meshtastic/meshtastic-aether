@@ -14,7 +14,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Surround through the house step synth: placement by bearing, the same power as stereo, and stereo unchanged by bearings. */
+/**
+ * Surround through the house step synth: placement by bearing, the same power as stereo,
+ * and stereo unchanged by bearings.
+ */
 class HouseSurroundTest {
     private val rate = 32_000
 

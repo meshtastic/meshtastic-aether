@@ -76,8 +76,8 @@ class HolidaySynthTest {
     }
 
     /**
-     * The level at [pianoHz] after a piano note's ringing tail meets [nodeNotes] short node bells, each younger than the
-     * piano and still ringing too, as a busy broker's packets land over the band.
+     * The level at [pianoHz] after a piano note's ringing tail meets [nodeNotes] short node bells,
+     * each younger than the piano and still ringing too, as a busy broker's packets land over the band.
      */
     private fun pianoLevelAfterNodes(pianoHz: Double, nodeNotes: Int): Double {
         val synth = HolidaySynth(sr, ChannelLayout.Stereo)

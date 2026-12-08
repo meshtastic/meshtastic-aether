@@ -11,7 +11,7 @@ import platform.UIKit.UIAccessibilityIsReduceMotionEnabled
 import platform.UIKit.UIAccessibilityReduceMotionStatusDidChangeNotification
 import platform.UIKit.UIApplication
 
-fun ViewController() = ComposeUIViewController {
+fun viewController() = ComposeUIViewController {
     remember {
         Diagnostics.install()
         UIApplication.sharedApplication.idleTimerDisabled = true

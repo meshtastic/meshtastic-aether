@@ -5,25 +5,29 @@ import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.round
 import kotlin.math.sin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.round
 
 class HolidayVisualTest {
     private val sr = 1000
     private val light = SceneLight(-0x1000000, -0x1000000, 0, -1, -1, -1, dimFloor = 1.0)
-    private val blackout = SceneLight(-0x1000000, -0x1000000, 0, -1, -1, -1, dimFloor = 0.0, keepBlack = true, gain = 0.0)
+    private val blackout =
+        SceneLight(-0x1000000, -0x1000000, 0, -1, -1, -1, dimFloor = 0.0, keepBlack = true, gain = 0.0)
     private val origin = GeoPoint(45.0, -93.0)
 
     private fun at(km: Double, bearingDeg: Double): GeoPoint {
         val b = bearingDeg * PI / 180.0
-        return GeoPoint(origin.lat + km * cos(b) / 111.32, origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180.0)))
+        return GeoPoint(
+            origin.lat + km * cos(b) / 111.32,
+            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180.0))
+        )
     }
 
     private fun scene(nodes: Int): SceneModel {
@@ -115,7 +119,10 @@ class HolidayVisualTest {
                 tree.placeOrnament(ornament(s, n), at)
                 val t = (at.y - tree.tipY) / tree.treeH
                 val limit = tree.halfW * TreeProfile.widthAt(t) * BoughTable.MAX_TIP_SHARE + 0.5
-                assertTrue(abs(at.x - tree.cx) <= limit, "node $n at t=$t is ${abs(at.x - tree.cx)} from the spine, limit $limit")
+                assertTrue(
+                    abs(at.x - tree.cx) <= limit,
+                    "node $n at t=$t is ${abs(at.x - tree.cx)} from the spine, limit $limit"
+                )
                 assertTrue(t in 0.0..1.05, "node $n at t=$t is off the tree")
             }
         }
@@ -143,7 +150,8 @@ class HolidayVisualTest {
         assertTrue(covered > 0.02 * tree.area, "cores vanished: ${covered / tree.area}")
     }
 
-    // Regression: snow depth must stay a share 0..1 however long it falls, and gather at a rate scaled by the turn scale.
+    // Regression: snow depth must stay a share 0..1 however long it falls,
+    // and gather at a rate scaled by the turn scale.
     @Test
     fun `snow gathers within bounds and at half rate under reduced motion`() {
         val normal = scene(12)
@@ -240,7 +248,10 @@ class HolidayVisualTest {
         val s = scene(89)
         for (step in 1..100) s.update(step * 100L)
         val at = Placed()
-        val before = (1L..89L).map { tree.placeOrnament(ornament(s, it), at); at.x to at.y }
+        val before = (1L..89L).map {
+            tree.placeOrnament(ornament(s, it), at)
+            at.x to at.y
+        }
         s.onEvent(MeshEvent.NodeSeen(90L, null, at(0.05, 100.0), true, 0), 0)
         s.update(10_100)
         for (step in 1..200) s.update(10_100 + step * 100L)

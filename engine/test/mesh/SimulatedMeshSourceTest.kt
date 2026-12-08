@@ -115,7 +115,9 @@ class SimulatedMeshSourceTest {
         val ev = run(SimulatedMeshSource(8L, nodeCount = 40) { currentTime }, 24 * HOUR)
             .filterIsInstance<MeshEvent.Environment>()
         assertTrue(ev.isNotEmpty())
-        assertTrue(ev.all { it.temperatureC!! in -10f..45f && it.humidityPct!! in 0f..100f && it.pressureHpa!! in 950f..1050f })
+        assertTrue(
+            ev.all { it.temperatureC!! in -10f..45f && it.humidityPct!! in 0f..100f && it.pressureHpa!! in 950f..1050f }
+        )
     }
 
     @Test
@@ -154,8 +156,17 @@ class SimulatedMeshSourceTest {
         val nb = ev.filterIsInstance<MeshEvent.Neighbors>()
         val routes = ev.filterIsInstance<MeshEvent.Route>()
         assertTrue(nb.isNotEmpty() && routes.isNotEmpty(), "neighbors ${nb.size} routes ${routes.size}")
-        assertTrue(nb.all { it.node in known && it.neighbors.isNotEmpty() && it.node !in it.neighbors && known.containsAll(it.neighbors) })
-        assertTrue(routes.all { it.nodes.first() == src.self.num && it.nodes.drop(1).all { n -> n in known } && it.nodes.size >= 2 })
+        assertTrue(
+            nb.all {
+                it.node in known && it.neighbors.isNotEmpty() && it.node !in it.neighbors &&
+                    known.containsAll(it.neighbors)
+            }
+        )
+        assertTrue(
+            routes.all {
+                it.nodes.first() == src.self.num && it.nodes.drop(1).all { n -> n in known } && it.nodes.size >= 2
+            }
+        )
     }
 
     @Test
@@ -163,7 +174,9 @@ class SimulatedMeshSourceTest {
         val src = SimulatedMeshSource(31L, nodeCount = 200) { currentTime }
         val seen = run(src, 1_000L).filterIsInstance<MeshEvent.NodeSeen>()
         assertEquals(200, seen.size)
-        assertTrue(seen.all { it.role in SIM_ROLES.map { r -> r.first } && it.hardware in SIM_HARDWARE.map { h -> h.first } })
+        assertTrue(
+            seen.all { it.role in SIM_ROLES.map { r -> r.first } && it.hardware in SIM_HARDWARE.map { h -> h.first } }
+        )
         val roles = seen.groupingBy { it.role }.eachCount()
         assertTrue(roles.size >= 5, "roles $roles")
         assertTrue((roles["CLIENT"] ?: 0) > 70, "CLIENT ${roles["CLIENT"]} of 200 against a weight of 52 percent")
@@ -177,8 +190,13 @@ class SimulatedMeshSourceTest {
         val src = SimulatedMeshSource(32L, nodeCount = 60) { currentTime }
         val health = run(src, 12 * HOUR).filterIsInstance<MeshEvent.Health>()
         val known = src.nodes.map { it.num }.toSet()
-        assertTrue(health.all { it.node in known && it.batteryPct != null && it.voltage != null && it.uptimeSeconds != null })
-        assertTrue(health.map { it.node }.toSet().size > 50, "only ${health.map { it.node }.toSet().size} nodes reported")
+        assertTrue(
+            health.all { it.node in known && it.batteryPct != null && it.voltage != null && it.uptimeSeconds != null }
+        )
+        assertTrue(
+            health.map { it.node }.toSet().size > 50,
+            "only ${health.map { it.node }.toSet().size} nodes reported"
+        )
         val powered = health.filter { it.batteryPct == 101 }
         val cell = health.filter { it.batteryPct != 101 }
         assertTrue(powered.isNotEmpty() && cell.isNotEmpty())
@@ -186,9 +204,16 @@ class SimulatedMeshSourceTest {
         // a lithium cell reads 3.3 V empty to 4.2 V full, plus 10 mV of noise
         assertTrue(cell.all { it.batteryPct!! in 3..100 && it.voltage!! in 3.29f..4.21f })
         for ((_, list) in health.groupBy { it.node }) {
-            assertTrue(list.zipWithNext().all { (a, b) -> b.uptimeSeconds!! > a.uptimeSeconds!! && b.batteryPct!! <= a.batteryPct!! })
+            assertTrue(
+                list.zipWithNext().all { (a, b) ->
+                    b.uptimeSeconds!! > a.uptimeSeconds!! && b.batteryPct!! <= a.batteryPct!!
+                }
+            )
         }
-        assertTrue(health.groupBy { it.node }.values.any { it.size >= 20 }, "a node should report about every 30 minutes")
+        assertTrue(
+            health.groupBy { it.node }.values.any { it.size >= 20 },
+            "a node should report about every 30 minutes"
+        )
     }
 
     @Test
@@ -214,17 +239,32 @@ class SimulatedMeshSourceTest {
 
     @Test
     fun `some environment nodes report wind with gust above speed above lull`() = runTest {
-        val env = run(SimulatedMeshSource(34L, nodeCount = 100) { currentTime }, 6 * HOUR).filterIsInstance<MeshEvent.Environment>()
+        val env = run(
+            SimulatedMeshSource(34L, nodeCount = 100) { currentTime },
+            6 * HOUR
+        ).filterIsInstance<MeshEvent.Environment>()
         val wind = env.filter { it.windMps != null }
         assertTrue(wind.isNotEmpty(), "no wind reports")
         assertTrue(wind.map { it.node }.toSet().size < env.map { it.node }.toSet().size)
-        assertTrue(wind.all { it.windDirectionDeg!! in 0f..360f && it.windGustMps!! >= it.windMps!! && it.windMps >= it.windLullMps!! && it.windLullMps >= 0f })
-        assertTrue(env.filter { it.windMps == null }.all { it.windDirectionDeg == null && it.windGustMps == null && it.windLullMps == null })
+        assertTrue(
+            wind.all {
+                it.windDirectionDeg!! in 0f..360f && it.windGustMps!! >= it.windMps!! &&
+                    it.windMps >= it.windLullMps!! && it.windLullMps >= 0f
+            }
+        )
+        assertTrue(
+            env.filter {
+                it.windMps == null
+            }.all { it.windDirectionDeg == null && it.windGustMps == null && it.windLullMps == null }
+        )
     }
 
     @Test
     fun `packets carry payload sizes and channels`() = runTest {
-        val heard = run(SimulatedMeshSource(35L, nodeCount = 60) { currentTime }, 12 * HOUR).filterIsInstance<MeshEvent.PacketHeard>()
+        val heard = run(
+            SimulatedMeshSource(35L, nodeCount = 60) { currentTime },
+            12 * HOUR
+        ).filterIsInstance<MeshEvent.PacketHeard>()
         val text = heard.filter { it.kind == PacketKind.Text }
         assertTrue(text.size > 20 && heard.size > 200)
         assertTrue(text.all { it.payloadBytes!! in 4..200 })

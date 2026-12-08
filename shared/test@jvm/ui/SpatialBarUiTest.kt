@@ -39,7 +39,8 @@ class SpatialBarUiTest {
         onNodeWithContentDescription("Brightness").performClick()
         waitForIdle()
         assertTrue(controls.popoutOpen)
-        val slider = onNode(hasContentDescription("Brightness") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        val slider =
+            onNode(hasContentDescription("Brightness") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
         slider.requestFocus()
         slider.performKeyInput { pressKey(Key.DirectionUp) }
         waitForIdle()
@@ -54,7 +55,8 @@ class SpatialBarUiTest {
         setContent { SpatialBar(controls, ViewLight(0.5f, apply = {}), onExit = {}) }
         onNodeWithContentDescription("Volume").performClick()
         waitForIdle()
-        val slider = onNode(hasContentDescription("Volume") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        val slider =
+            onNode(hasContentDescription("Volume") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
         slider.requestFocus()
         slider.performKeyInput { pressKey(Key.DirectionDown) }
         waitForIdle()

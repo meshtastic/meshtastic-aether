@@ -26,7 +26,10 @@ class DubComposerTest {
     private fun text(from: Long, frame: Long, hops: Int = 0, kind: PacketKind = PacketKind.Text) =
         MeshEvent.PacketHeard(from, kind, 5f, -85, hopsTaken = hops, viaMqtt = false, atMillis = frame * 1000L / sr)
 
-    /** Ticks [composer] every 100 ms from [from] for [ticks] ticks, calling [before] ahead of each; returns its notes. */
+    /**
+     * Ticks [composer] every 100 ms from [from] for [ticks] ticks, calling [before] ahead of each;
+     * returns its notes.
+     */
     private fun run(
         composer: DubComposer,
         ticks: Int,
@@ -145,7 +148,11 @@ class DubComposerTest {
     @Test
     fun `the genre registers as dub with a tempo headline`() {
         assertEquals("dub", DubGenre.id)
-        val composer = DubGenre.createComposer(seed = 3L, sampleRate = sr, options = ComposerOptions(pinFormFull = true))
+        val composer = DubGenre.createComposer(
+            seed = 3L,
+            sampleRate = sr,
+            options = ComposerOptions(pinFormFull = true)
+        )
         composer.advance(0L, lookahead, moment(0L))
         val status = composer.statusAt(0L, moment(0L))
         assertTrue("BPM" in status.headline, status.headline)

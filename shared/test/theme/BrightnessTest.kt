@@ -52,7 +52,10 @@ class BrightnessTest {
                 assertTrue(hi.dim(minute) >= lo.dim(minute) - 1e-9, "stop $stop dim at $minute")
             }
             assertTrue(Color(hi.backgroundTop).luminance() >= Color(lo.backgroundTop).luminance(), "stop $stop top")
-            assertTrue(Color(hi.backgroundBottom).luminance() >= Color(lo.backgroundBottom).luminance(), "stop $stop bottom")
+            assertTrue(
+                Color(hi.backgroundBottom).luminance() >= Color(lo.backgroundBottom).luminance(),
+                "stop $stop bottom"
+            )
             assertTrue(Color(hi.haze).luminance() >= Color(lo.haze).luminance(), "stop $stop haze")
         }
     }

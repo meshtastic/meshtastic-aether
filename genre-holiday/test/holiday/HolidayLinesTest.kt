@@ -155,10 +155,12 @@ class HolidayLinesTest {
                     assertEquals(1, abs(first.pitch - from), "seed $seed bar $bar: approach from $from")
                 }
                 pending = null
-                for ((k, n) in notes.withIndex()) {
-                    val here = plan.chordAtStep(n.step)
-                    val ahead = plan.chordAcross(n.step + 1)
-                    if (n.steps != 1 || here.inScale(0, n.pitch) || ahead.inScale(0, n.pitch)) continue
+                val chromatic = notes.withIndex().filter { (_, n) ->
+                    n.steps == 1 &&
+                        !plan.chordAtStep(n.step).inScale(0, n.pitch) &&
+                        !plan.chordAcross(n.step + 1).inScale(0, n.pitch)
+                }
+                for ((k, n) in chromatic) {
                     approaches++
                     val next = notes.getOrNull(k + 1)
                     if (next == null) {
@@ -166,7 +168,11 @@ class HolidayLinesTest {
                         continue
                     }
                     assertEquals(n.step + 1, next.step, "seed $seed bar $bar: approach at ${n.step} led to a rest")
-                    assertEquals(1, abs(next.pitch - n.pitch), "seed $seed bar $bar: approach ${n.pitch} to ${next.pitch}")
+                    assertEquals(
+                        1,
+                        abs(next.pitch - n.pitch),
+                        "seed $seed bar $bar: approach ${n.pitch} to ${next.pitch}"
+                    )
                 }
             }
         }

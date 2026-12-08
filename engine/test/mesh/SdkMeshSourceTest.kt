@@ -17,9 +17,9 @@ import org.meshtastic.proto.MeshPacket
 import org.meshtastic.proto.Neighbor
 import org.meshtastic.proto.NeighborInfo
 import org.meshtastic.proto.NodeInfo
-import org.meshtastic.proto.RouteDiscovery
 import org.meshtastic.proto.PortNum
 import org.meshtastic.proto.Position
+import org.meshtastic.proto.RouteDiscovery
 import org.meshtastic.proto.Telemetry
 import org.meshtastic.proto.User
 import org.meshtastic.sdk.NodeChange
@@ -50,7 +50,10 @@ private class FakeFeed : SdkFeed {
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SdkMeshSourceTest {
-    private fun text(from: Int) = decodedPacket(from, PortNum.TEXT_MESSAGE_APP, hopStart = 3, hopLimit = 2)
+    private fun text(from: Int) = decodedPacket(from, PortNum.TEXT_MESSAGE_APP) {
+        hop_start = 3
+        hop_limit = 2
+    }
 
     @Test
     fun `packets inside the warm-up window emit nothing and after it emit normally`() = runTest {
@@ -106,7 +109,13 @@ class SdkMeshSourceTest {
         feed.state.value = RadioState.Disconnected
         runCurrent()
         assertEquals(
-            listOf(ConnectionState.Lost, ConnectionState.Connecting, ConnectionState.WarmingUp, ConnectionState.Connected, ConnectionState.Lost),
+            listOf(
+                ConnectionState.Lost,
+                ConnectionState.Connecting,
+                ConnectionState.WarmingUp,
+                ConnectionState.Connected,
+                ConnectionState.Lost
+            ),
             got.map { it.state },
         )
         assertEquals(5_000L, got[3].atMillis - got[2].atMillis)
@@ -247,7 +256,12 @@ class SdkMeshSourceTest {
     private fun own(num: Int, name: String?, lat: Int = 0, lon: Int = 0) = NodeInfo.Builder().also { n ->
         n.num = num
         if (name != null) n.user = User.Builder().also { it.long_name = name }.build()
-        if (lat != 0) n.position = Position.Builder().also { it.latitude_i = lat; it.longitude_i = lon }.build()
+        if (lat != 0) {
+            n.position = Position.Builder().also {
+                it.latitude_i = lat
+                it.longitude_i = lon
+            }.build()
+        }
     }.build()
 
     @Test
@@ -294,9 +308,12 @@ class SdkMeshSourceTest {
         advanceTimeBy(1_000)
         runCurrent()
         feed.packetFlow.emit(decodedPacket(7, PortNum.NEIGHBORINFO_APP, payload = nb))
-        feed.packetFlow.emit(decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = tr))
+        feed.packetFlow.emit(decodedPacket(0x10, PortNum.TRACEROUTE_APP, payload = tr) { to = 0x20 })
         runCurrent()
-        assertEquals(listOf(MeshEvent.Neighbors(7L, listOf(8L), currentTime)), got.filterIsInstance<MeshEvent.Neighbors>())
+        assertEquals(
+            listOf(MeshEvent.Neighbors(7L, listOf(8L), currentTime)),
+            got.filterIsInstance<MeshEvent.Neighbors>()
+        )
         assertEquals(listOf(listOf(0x10L, 0x11L, 0x20L)), got.filterIsInstance<MeshEvent.Route>().map { it.nodes })
     }
 
@@ -310,8 +327,8 @@ class SdkMeshSourceTest {
         runCurrent()
         feed.state.value = RadioState.Connected
         runCurrent()
-        feed.packetFlow.emit(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x42))
-        feed.packetFlow.emit(decodedPacket(2, PortNum.TEXT_MESSAGE_APP, to = -1))
+        feed.packetFlow.emit(decodedPacket(1, PortNum.TEXT_MESSAGE_APP) { to = 0x42 })
+        feed.packetFlow.emit(decodedPacket(2, PortNum.TEXT_MESSAGE_APP) { to = -1 })
         runCurrent()
         assertEquals(listOf(true, false), got.filterIsInstance<MeshEvent.PacketHeard>().map { it.toUs })
     }

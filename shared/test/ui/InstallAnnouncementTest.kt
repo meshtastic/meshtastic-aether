@@ -10,7 +10,13 @@ class InstallAnnouncementTest {
     // "Downloading 1%", "Downloading 2%" and on through the whole download.
     @Test
     fun `a download announces the same words at every percent`() {
-        val spoken = listOf(1, 2, 57, 100, null).map { installAnnouncement(InstallState.Downloading(it), InstallMode.INSTALL) }
+        val spoken = listOf(
+            1,
+            2,
+            57,
+            100,
+            null
+        ).map { installAnnouncement(InstallState.Downloading(it), InstallMode.INSTALL) }
         assertEquals(listOf("Downloading"), spoken.distinct())
     }
 }

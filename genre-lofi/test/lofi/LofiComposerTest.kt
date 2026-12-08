@@ -126,7 +126,11 @@ class LofiComposerTest {
         assertEquals("lofi", LofiGenre.id)
         assertEquals("Lo-Fi", LofiGenre.name)
         assertFalse(LofiGenre.experimental)
-        val composer = LofiGenre.createComposer(seed = 3L, sampleRate = sr, options = ComposerOptions(pinFormFull = true))
+        val composer = LofiGenre.createComposer(
+            seed = 3L,
+            sampleRate = sr,
+            options = ComposerOptions(pinFormFull = true)
+        )
         composer.advance(0L, lookahead, moment(0L))
         val status = composer.statusAt(0L, moment(0L))
         assertTrue("BPM" in status.headline, status.headline)

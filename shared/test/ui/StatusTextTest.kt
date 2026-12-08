@@ -12,15 +12,25 @@ class StatusTextTest {
     @Test
     fun `the status line and the overlay name a link state the same way`() {
         assertEquals("Listening", linkStatusText(ConnectionState.WarmingUp))
-        for (s in listOf(ConnectionState.Connecting, ConnectionState.WarmingUp)) assertEquals(linkStatusText(s), statusLineText(s, null))
+        for (s in listOf(
+            ConnectionState.Connecting,
+            ConnectionState.WarmingUp
+        )) assertEquals(linkStatusText(s), statusLineText(s, null))
         assertEquals("The connection dropped. Retrying.", statusLineText(ConnectionState.Lost, null))
         for (s in ConnectionState.entries) assertTrue(linkStatusText(s).first().isUpperCase(), "$s starts uppercase")
     }
 
     @Test
     fun `a settled link shows no status line and an error shows in its place`() {
-        for (s in listOf(ConnectionState.Connected, ConnectionState.Simulated, ConnectionState.Replaying)) assertNull(statusLineText(s, null), "$s")
-        assertEquals("Couldn't reach a:1. Retrying.", statusLineText(ConnectionState.Connecting, "Couldn't reach a:1. Retrying."))
+        for (s in listOf(
+            ConnectionState.Connected,
+            ConnectionState.Simulated,
+            ConnectionState.Replaying
+        )) assertNull(statusLineText(s, null), "$s")
+        assertEquals(
+            "Couldn't reach a:1. Retrying.",
+            statusLineText(ConnectionState.Connecting, "Couldn't reach a:1. Retrying.")
+        )
     }
 
     // The line reads "Couldn't reach host:port. Retrying.", never the exception text.
@@ -32,8 +42,14 @@ class StatusTextTest {
 
     @Test
     fun `a start failure keeps our own checks and hides anything else`() {
-        assertEquals("TCP is not available on this target", startFailureText(IllegalStateException("TCP is not available on this target")))
-        assertEquals("Couldn't connect. Check the node and try again.", startFailureText(RuntimeException("java.net.ConnectException: Connection refused")))
+        assertEquals(
+            "TCP is not available on this target",
+            startFailureText(IllegalStateException("TCP is not available on this target"))
+        )
+        assertEquals(
+            "Couldn't connect. Check the node and try again.",
+            startFailureText(RuntimeException("java.net.ConnectException: Connection refused"))
+        )
         assertEquals("Couldn't connect. Check the node and try again.", startFailureText(IllegalArgumentException()))
     }
 

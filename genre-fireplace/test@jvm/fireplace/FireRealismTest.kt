@@ -122,7 +122,10 @@ class FireRealismTest {
             val x = voice(note(Voice.Clap, hz, hold))
             val first = x.take(rate / 1000).sumOf { it.toDouble() * it }
             val ten = x.take(rate / 100).sumOf { it.toDouble() * it }
-            assertTrue(first > 0.15 * ten, "class at $hz Hz holds ${first / ten} of its energy in the first millisecond")
+            assertTrue(
+                first > 0.15 * ten,
+                "class at $hz Hz holds ${first / ten} of its energy in the first millisecond"
+            )
         }
     }
 
@@ -148,8 +151,9 @@ class FireRealismTest {
         }
     }
 
-    // Checklist: sap hiss is an irregular sputter: it drops to real gaps (under 5% of its loudest 1 ms) for a good share
-    // of its length (a gate left open has none) and its loud segments vary in length (coefficient of variation 0.5 or more).
+    // Checklist: sap hiss is an irregular sputter: it drops to real gaps (under 5% of its loudest 1 ms)
+    // for a good share of its length (a gate left open has none) and its loud segments vary in length
+    // (coefficient of variation 0.5 or more).
     @Test
     fun `sap hiss sputters with real gaps and irregular segment lengths`() {
         val lengths = ArrayList<Int>()
@@ -170,7 +174,12 @@ class FireRealismTest {
             frames += body.size
             var run = 0
             for (e in env) {
-                if (e > 0.25 * top) run++ else if (run > 0) { lengths += run; run = 0 }
+                if (e > 0.25 * top) {
+                    run++
+                } else if (run > 0) {
+                    lengths += run
+                    run = 0
+                }
             }
         }
         val mean = lengths.average()

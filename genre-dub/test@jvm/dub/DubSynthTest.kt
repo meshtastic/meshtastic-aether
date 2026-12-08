@@ -85,7 +85,18 @@ class DubSynthTest {
             val notes = buildList {
                 add(NoteEvent(100L, Voice.HiHatOpen, 7800.0, 0.9f, 0f, 0f, (0.6 * rate).toLong(), 0.8f))
                 if (choked) {
-                    add(NoteEvent((0.08 * rate).toLong(), Voice.HiHatClosed, 7800.0, 0.2f, 0f, 0f, (0.04 * rate).toLong(), 0.6f))
+                    add(
+                        NoteEvent(
+                            (0.08 * rate).toLong(),
+                            Voice.HiHatClosed,
+                            7800.0,
+                            0.2f,
+                            0f,
+                            0f,
+                            (0.04 * rate).toLong(),
+                            0.6f
+                        )
+                    )
                 }
             }
             synth.schedule(ComposerOutput(notes, emptyList()))
@@ -102,14 +113,19 @@ class DubSynthTest {
             val synth = StepSynth(rate, DubTuning)
             val notes = buildList {
                 add(NoteEvent(0L, Voice.Pad, 220.0, 0.8f, 0f, 0f, (2.0 * rate).toLong(), 0.6f))
-                if (withKick) add(NoteEvent((0.5 * rate).toLong(), Voice.Kick, 48.0, 1.0f, 0f, 0f, (0.1 * rate).toLong(), 0.8f))
+                if (withKick) {
+                    add(
+                        NoteEvent((0.5 * rate).toLong(), Voice.Kick, 48.0, 1.0f, 0f, 0f, (0.1 * rate).toLong(), 0.8f)
+                    )
+                }
             }
             synth.schedule(ComposerOutput(notes, emptyList()))
             return synth.renderAll(rate)
         }
         val dry = renderPad(withKick = false)
         val ducked = renderPad(withKick = true)
-        // Right after kick hits, sidechain envelope is active while kick's own 48 Hz decays; check overall finite & distinct.
+        // Right after kick hits, sidechain envelope is active while kick's own 48 Hz decays;
+        // check overall finite & distinct.
         assertTrue(dry.all { it.isFinite() } && ducked.all { it.isFinite() })
         val diff = (0 until dry.size).maxOf { abs(dry[it] - ducked[it]) }
         assertTrue(diff > 0.1f, "kick had no audible effect")
@@ -119,9 +135,31 @@ class DubSynthTest {
     fun `full dub composer through synth renders finite non clipping audible audio`() {
         val composer = DubComposer(seed = 7L, sampleRate = rate, pinFormFull = true)
         val synth = StepSynth(rate, DubTuning)
-        composer.onEvent(MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L))
-        composer.onEvent(MeshEvent.PacketHeard(1L, PacketKind.Text, snr = 7f, rssi = -80, hopsTaken = 1, viaMqtt = false, atMillis = 500L))
-        composer.onEvent(MeshEvent.PacketHeard(2L, PacketKind.Position, snr = 2f, rssi = -92, hopsTaken = 2, viaMqtt = false, atMillis = 1500L))
+        composer.onEvent(
+            MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L)
+        )
+        composer.onEvent(
+            MeshEvent.PacketHeard(
+                1L,
+                PacketKind.Text,
+                snr = 7f,
+                rssi = -80,
+                hopsTaken = 1,
+                viaMqtt = false,
+                atMillis = 500L
+            )
+        )
+        composer.onEvent(
+            MeshEvent.PacketHeard(
+                2L,
+                PacketKind.Position,
+                snr = 2f,
+                rssi = -92,
+                hopsTaken = 2,
+                viaMqtt = false,
+                atMillis = 1500L
+            )
+        )
 
         val totalSeconds = 8
         val block = 512
@@ -196,7 +234,12 @@ class DubSynthTest {
         }
         mapper.close(total) { events += it }
         assertTrue(events.any { (it.data[0].toInt() and 0xFF) == 0x99 }, "expected GM channel 10 drum note-ons")
-        assertTrue(events.any { (it.data[0].toInt() and 0xF0) == 0x90 && (it.data[0].toInt() and 0x0F) != 9 }, "expected melodic note-ons")
+        assertTrue(
+            events.any {
+                (it.data[0].toInt() and 0xF0) == 0x90 && (it.data[0].toInt() and 0x0F) != 9
+            },
+            "expected melodic note-ons"
+        )
     }
 
     @Test

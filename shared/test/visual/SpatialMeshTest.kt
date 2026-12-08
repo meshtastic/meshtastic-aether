@@ -53,10 +53,17 @@ class SpatialMeshTest {
         val core = SpatialMesh.SPRITE_VERTICES
         assertTrue(alpha(m.colors[halo]) > 0, "halo centre is invisible")
         for (k in 1..SpatialMesh.FAN_SEGMENTS) assertEquals(0, alpha(m.colors[halo + k]), "halo rim $k")
-        for (k in 1..SpatialMesh.FAN_SEGMENTS) assertEquals(alpha(m.colors[core]), alpha(m.colors[core + k]), "core rim $k")
+        for (k in 1..SpatialMesh.FAN_SEGMENTS) assertEquals(
+            alpha(m.colors[core]),
+            alpha(m.colors[core + k]),
+            "core rim $k"
+        )
     }
 
-    /** The first triangle's normal, (v1 - v0) x (v2 - v0), dotted with the way back to the eye: positive is front facing. */
+    /**
+     * The first triangle's normal, (v1 - v0) x (v2 - v0), dotted with the way back to the eye:
+     * positive is front facing.
+     */
     private fun facesEye(m: SpatialMesh, first: Int, ex: Float, ey: Float, ez: Float): Float {
         val (x0, y0, z0) = pos(m, m.indices[first])
         val (x1, y1, z1) = pos(m, m.indices[first + 1])

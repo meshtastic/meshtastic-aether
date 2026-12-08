@@ -68,7 +68,11 @@ class TextureMixerTest {
     fun `without pressure the detune follows the median channel use`() {
         assertEquals(0.1f, texture(neutral.copy(channelUse = 0.0, channelUseConfidence = 1.0)).detune, 1e-6f)
         assertEquals(0.5f, texture(neutral.copy(channelUse = 1.0, channelUseConfidence = 1.0)).detune, 1e-6f)
-        assertEquals(0.2f + (0.5f - 0.2f) * 0.5f, texture(neutral.copy(channelUse = 1.0, channelUseConfidence = 0.5)).detune, 1e-6f)
+        assertEquals(
+            0.2f + (0.5f - 0.2f) * 0.5f,
+            texture(neutral.copy(channelUse = 1.0, channelUseConfidence = 0.5)).detune,
+            1e-6f
+        )
     }
 
     @Test

@@ -142,7 +142,10 @@ class GenreSwitchTest {
         val layout = ChannelLayout.Surround71
         val n = 2_000
         val out = FloatArray(layout.channels * n)
-        GenreFade(n.toLong(), layout.channels).render(SynthPair(LevelSynth(0.25f, layout), LevelSynth(1f, layout)), out, n)
+        GenreFade(
+            n.toLong(),
+            layout.channels
+        ).render(SynthPair(LevelSynth(0.25f, layout), LevelSynth(1f, layout)), out, n)
         val stereo = FloatArray(2 * n)
         GenreFade(n.toLong()).render(SynthPair(LevelSynth(0.25f), LevelSynth(1f)), stereo, n)
         for (i in 0 until n) {
@@ -246,8 +249,14 @@ class GenreSwitchTest {
             awaitCancellation()
         }
         val e = AmbientEngine(
-            FlowSource(source), sink, seed = 1L,
-            timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
+            FlowSource(source),
+            sink,
+            seed = 1L,
+            timing = EngineTiming(
+                400,
+                now = { base + currentTime },
+                composerContext = StandardTestDispatcher(testScheduler)
+            ),
             EngineOptions(genre = first),
         )
         e.volume = 1f

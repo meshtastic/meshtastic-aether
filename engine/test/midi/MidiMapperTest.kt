@@ -17,11 +17,21 @@ private const val C4_HZ = 261.6255653005986
 
 private fun sec(s: Double): Long = (s * SR).toLong()
 
-private fun note(at: Double, hz: Double, seconds: Double, voice: Voice = Voice.Bell, velocity: Float = 0.5f, pan: Float = 0f, node: Long? = 1L) =
-    NoteEvent(sec(at), voice, hz, velocity, pan, 0.3f, sec(seconds), 0.5f, node)
+private fun note(at: Double, hz: Double, seconds: Double, voice: Voice = Voice.Bell, node: Long? = 1L) =
+    NoteEvent(sec(at), voice, hz, 0.5f, 0f, 0.3f, sec(seconds), 0.5f, node)
 
 private fun texture(at: Double, pad: Float) = ControlEvent.SetTexture(
-    sec(at), Texture(130.8, 0.5f, 0.5f, 0.3f, 0.2f, 0.2f, 0.1f, mapOf(Voice.Pad to pad, Voice.Drone to pad, Voice.Shimmer to 0.5f)),
+    sec(at),
+    Texture(
+        130.8,
+        0.5f,
+        0.5f,
+        0.3f,
+        0.2f,
+        0.2f,
+        0.1f,
+        mapOf(Voice.Pad to pad, Voice.Drone to pad, Voice.Shimmer to 0.5f)
+    ),
 )
 
 /** One note as a receiver hears it: decoded from the stream with the MIDI 1.0 pitch formula, not the mapper's code. */
@@ -54,31 +64,42 @@ private class Receiver(private val range: Int, private val allowance: Long = sec
         val d1 = e.data.getOrNull(1)?.toInt() ?: 0
         val d2 = e.data.getOrNull(2)?.toInt() ?: 0
         when (status) {
-            0xE0 -> {
-                if (sounding.keys.any { it.first == ch }) problems += "channel $ch re-bent while sounding at ${e.frame}"
-                val value = d1 or (d2 shl 7)
-                if (value != 8192 && e.frame < lastOffAt[ch] + allowance) problems += "channel $ch re-bent in its release at ${e.frame}"
-                bend[ch] = value
-                bent[ch] = true
-                lastBendAt[ch] = e.frame
-            }
-            0x90 -> {
-                if (sounding.containsKey(ch to d1)) problems += "second note-on for key $d1 on channel $ch at ${e.frame}"
-                if (!bent[ch] && ch != (if (range == MidiConfig.PLAIN_BEND_RANGE) 9 else 15)) {
-                    problems += "note-on on channel $ch whose bend was never set"
-                }
-                val semis = d1 - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
-                val h = Heard(ch, d1, d2, e.frame, -1, 440.0 * 2.0.pow(semis / 12))
-                if (e.frame - lastBendAt[ch] in 0 until sec(0.05) && lastBendAt[ch] > 0) problems += "bend only ${e.frame - lastBendAt[ch]} frames before note-on"
-                heard += h
-                sounding[ch to d1] = h
-            }
-            0x80 -> {
-                val h = sounding.remove(ch to d1)
-                if (h == null) problems += "note-off for silent key $d1 on channel $ch" else h.off = e.frame
-                lastOffAt[ch] = e.frame
-            }
+            0xE0 -> takeBend(ch, d1 or (d2 shl 7), e.frame)
+            0x90 -> takeNoteOn(ch, d1, d2, e.frame)
+            0x80 -> takeNoteOff(ch, d1, e.frame)
         }
+    }
+
+    private fun takeBend(ch: Int, value: Int, frame: Long) {
+        if (sounding.keys.any { it.first == ch }) problems += "channel $ch re-bent while sounding at $frame"
+        if (value != 8192 && frame < lastOffAt[ch] + allowance) {
+            problems += "channel $ch re-bent in its release at $frame"
+        }
+        bend[ch] = value
+        bent[ch] = true
+        lastBendAt[ch] = frame
+    }
+
+    private fun takeNoteOn(ch: Int, key: Int, velocity: Int, frame: Long) {
+        if (sounding.containsKey(ch to key)) {
+            problems += "second note-on for key $key on channel $ch at $frame"
+        }
+        if (!bent[ch] && ch != (if (range == MidiConfig.PLAIN_BEND_RANGE) 9 else 15)) {
+            problems += "note-on on channel $ch whose bend was never set"
+        }
+        val semis = key - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
+        val h = Heard(ch, key, velocity, frame, -1, 440.0 * 2.0.pow(semis / 12))
+        if (frame - lastBendAt[ch] in 0 until sec(0.05) && lastBendAt[ch] > 0) {
+            problems += "bend only ${frame - lastBendAt[ch]} frames before note-on"
+        }
+        heard += h
+        sounding[ch to key] = h
+    }
+
+    private fun takeNoteOff(ch: Int, key: Int, frame: Long) {
+        val h = sounding.remove(ch to key)
+        if (h == null) problems += "note-off for silent key $key on channel $ch" else h.off = frame
+        lastOffAt[ch] = frame
     }
 
     val stillSounding: Int get() = sounding.size
@@ -145,7 +166,13 @@ class MidiMapperTest {
         val offsets = List(20) { 2.0.pow((it * 3.3 - 30) / 1200) }
         return List(400) { i ->
             val hz = C4_HZ * 2.0.pow(next(24) / 12.0) * offsets[next(offsets.size)]
-            note(i * 0.15, hz, 0.3 + next(30) / 10.0, voice = if (i % 3 == 0) Voice.Marimba else Voice.Bell, node = i.toLong())
+            note(
+                i * 0.15,
+                hz,
+                0.3 + next(30) / 10.0,
+                voice = if (i % 3 == 0) Voice.Marimba else Voice.Bell,
+                node = i.toLong()
+            )
         }
     }
 
@@ -157,7 +184,10 @@ class MidiMapperTest {
         assertTrue(rx.problems.isEmpty(), rx.problems.take(5).joinToString("; "))
         assertEquals(0, rx.stillSounding)
         // The crowd ends by 63.3 s; a note still sounding at 80 s was ended by the close, not by its own end.
-        assertTrue(rx.heard.all { it.off in it.on until sec(70.0) }, "a note-off before its note-on or left to the close")
+        assertTrue(
+            rx.heard.all { it.off in it.on until sec(70.0) },
+            "a note-off before its note-on or left to the close"
+        )
         assertEquals(mapper.stats.notes, rx.heard.size + mapper.stats.carried + mapper.stats.held)
     }
 
@@ -231,8 +261,8 @@ class MidiMapperTest {
     @Test
     fun `a bed note at a key the bed already holds extends it to its own end`() {
         val notes = listOf(
-            note(0.0, C4_HZ, 20.0, Voice.Pad, velocity = 0.5f, pan = -0.5f, node = null),
-            note(5.0, C4_HZ, 20.0, Voice.Pad, velocity = 0.4f, pan = 0.2f, node = null),
+            note(0.0, C4_HZ, 20.0, Voice.Pad, node = null).copy(velocity = 0.5f, pan = -0.5f),
+            note(5.0, C4_HZ, 20.0, Voice.Pad, node = null).copy(velocity = 0.4f, pan = 0.2f),
         )
         val (mapper, rx) = run(notes, until = 40.0)
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
@@ -244,7 +274,8 @@ class MidiMapperTest {
     // A bed drone at the pitch of a node's drone is a note of its own: held into the node's, it never sounds.
     @Test
     fun `a bed note at the key of a held node drone is struck on its own`() {
-        val notes = listOf(note(0.0, C4_HZ, 20.0, Voice.Drone, node = 7L), note(5.0, C4_HZ, 20.0, Voice.Drone, node = null))
+        val notes =
+            listOf(note(0.0, C4_HZ, 20.0, Voice.Drone, node = 7L), note(5.0, C4_HZ, 20.0, Voice.Drone, node = null))
         val (mapper, rx) = run(notes, until = 40.0)
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
         assertEquals(listOf(sec(0.0), sec(5.0)), rx.heard.map { it.on })
@@ -280,7 +311,8 @@ class MidiMapperTest {
     // The synth never carries a voice a node started; a bed note at a node drone's pitch is struck on its own.
     @Test
     fun `a bed note does not carry on the drone of a node`() {
-        val notes = listOf(note(0.0, C4_HZ, 20.0, Voice.Drone, node = 7L), note(20.0, C4_HZ, 20.0, Voice.Drone, node = null))
+        val notes =
+            listOf(note(0.0, C4_HZ, 20.0, Voice.Drone, node = 7L), note(20.0, C4_HZ, 20.0, Voice.Drone, node = null))
         val (mapper, rx) = run(notes, until = 50.0)
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
         assertEquals(2, rx.heard.size)
@@ -301,15 +333,16 @@ class MidiMapperTest {
     // a fading pad would hold its first loudness for minutes.
     @Test
     fun `a carried bed note is struck again lower when its layer falls more than 3 dB`() {
-        val notes = listOf(note(0.0, C4_HZ, 20.0, Voice.Pad, node = null), note(20.0, C4_HZ, 20.0, Voice.Pad, node = null))
+        val notes =
+            listOf(note(0.0, C4_HZ, 20.0, Voice.Pad, node = null), note(20.0, C4_HZ, 20.0, Voice.Pad, node = null))
         val (mapper, rx) = run(notes, listOf(texture(0.0, 1f), texture(15.0, 0.5f)), until = 50.0)
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
         assertEquals(listOf(64, 32), rx.heard.map { it.velocity })
         assertEquals(1, mapper.stats.restruck)
     }
 
-    // RP-053: the MPE Configuration Message is RPN 6 on the master channel, here 14 members in the lower zone (channel 16 is for drums); each
-    // member's bend range is RPN 0, then the null RPN.
+    // RP-053: the MPE Configuration Message is RPN 6 on the master channel, here 14 members in the lower zone
+    // (channel 16 is for drums); each member's bend range is RPN 0, then the null RPN.
     @Test
     fun `an MPE output opens with the configuration and the bend range of each member`() {
         val (_, rx) = run(listOf(note(1.0, C4_HZ, 1.0)), until = 3.0)
@@ -332,8 +365,14 @@ class MidiMapperTest {
         val (_, rx) = run(crowd(), config = MidiConfig(bendRange = 2), until = 80.0)
         assertTrue(rx.problems.isEmpty(), rx.problems.take(3).joinToString())
         assertTrue(rx.events.none { (it.data[0].toInt() and 0x0F) == 9 })
-        assertTrue(rx.events.none { (it.data[0].toInt() and 0xF0) == 0xB0 && it.data[1].toInt() == 0x64 && it.data[2].toInt() == 6 })
-        val ranges = rx.events.filter { (it.data[0].toInt() and 0xF0) == 0xB0 && it.data[1].toInt() == 0x06 }.map { it.data[2].toInt() }
+        assertTrue(
+            rx.events.none {
+                (it.data[0].toInt() and 0xF0) == 0xB0 && it.data[1].toInt() == 0x64 && it.data[2].toInt() == 6
+            }
+        )
+        val ranges = rx.events.filter {
+            (it.data[0].toInt() and 0xF0) == 0xB0 && it.data[1].toInt() == 0x06
+        }.map { it.data[2].toInt() }
         assertEquals(List(15) { 2 }, ranges)
     }
 
@@ -343,7 +382,8 @@ class MidiMapperTest {
     fun `closing before a placed restrike still ends the note that is sounding`() {
         val mapper = MidiMapper(SR)
         val rx = Receiver(48)
-        val notes = listOf(note(0.0, C4_HZ, 20.0, Voice.Pad, node = null), note(20.0, C4_HZ, 20.0, Voice.Pad, node = null))
+        val notes =
+            listOf(note(0.0, C4_HZ, 20.0, Voice.Pad, node = null), note(20.0, C4_HZ, 20.0, Voice.Pad, node = null))
         mapper.schedule(ComposerOutput(notes, listOf(texture(0.0, 1f), texture(15.0, 0.5f))))
         var f = 0L
         while (f < sec(19.9)) {
@@ -362,7 +402,12 @@ class MidiMapperTest {
     fun `closing mid note ends every started note and sends sustain off and centred bends`() {
         val mapper = MidiMapper(SR)
         val rx = Receiver(48)
-        mapper.schedule(ComposerOutput(listOf(note(1.0, C4_HZ, 30.0), note(1.0, C4_HZ * 3 / 2, 30.0), note(9.0, C4_HZ, 5.0)), emptyList()))
+        mapper.schedule(
+            ComposerOutput(
+                listOf(note(1.0, C4_HZ, 30.0), note(1.0, C4_HZ * 3 / 2, 30.0), note(9.0, C4_HZ, 5.0)),
+                emptyList()
+            )
+        )
         var f = 0L
         while (f < sec(5.0)) {
             mapper.drain(f, rx::take)
@@ -374,7 +419,13 @@ class MidiMapperTest {
         assertEquals(2, rx.heard.size)
         val tail = rx.events.takeLast(16).map { e -> e.data.map { it.toInt() and 0xFF } }
         assertTrue(tail.contains(listOf(0xB0, 0x40, 0)), "no sustain off on the master channel")
-        assertEquals(14, rx.events.count { (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 && it.frame == f })
+        assertEquals(
+            14,
+            rx.events.count {
+                (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 &&
+                    it.frame == f
+            }
+        )
     }
 
     @Test
@@ -486,7 +537,10 @@ class MidiMapperTest {
         drainTo(mapper, rx, 0L, sec(3.0))
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
         val metas = rx.events.filter { it.isMeta }.map { e -> e.frame to e.data.map { it.toInt() and 0xFF } }
-        assertEquals(listOf(0L to listOf(0xFF, 0x51, 3, 0x07, 0xA1, 0x20), change to listOf(0xFF, 0x51, 3, 0x07, 0x53, 0x00)), metas)
+        assertEquals(
+            listOf(0L to listOf(0xFF, 0x51, 3, 0x07, 0xA1, 0x20), change to listOf(0xFF, 0x51, 3, 0x07, 0x53, 0x00)),
+            metas
+        )
         val pulses = rx.events.filter { it.data.size == 1 && it.data[0] == 0xF8.toByte() }.map { it.frame }
         // 120 bpm: 1,000 frames a pulse; 125 bpm: 960.
         assertEquals((0L until change step 1000L).toList(), pulses.filter { it < change })
@@ -520,4 +574,3 @@ class MidiMapperTest {
         assertEquals(sec(2.5), pulses()[before])
     }
 }
-

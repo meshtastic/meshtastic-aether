@@ -58,10 +58,21 @@ class SessionHostTest {
 
     private fun TestScope.played(): Played {
         val sink = FakeSink()
-        val source = FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() })
+        val source = FlowSource(
+            flow {
+                emit(MeshEvent.Connection(ConnectionState.Simulated, base))
+                awaitCancellation()
+            }
+        )
         val engine = AmbientEngine(
-            source, sink, seed = 11L,
-            timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
+            source,
+            sink,
+            seed = 11L,
+            timing = EngineTiming(
+                400,
+                now = { base + currentTime },
+                composerContext = StandardTestDispatcher(testScheduler)
+            ),
         )
         lateinit var played: Played
         played = Played(Session(source, close = { played.closed = true }), engine, sink)
@@ -111,7 +122,8 @@ class SessionHostTest {
         assertEquals(0.8f, a.engine.volume)
     }
 
-    // Regression: a pause from the system controls must silence the session and a resume bring back the viewer's volume.
+    // Regression: a pause from the system controls must silence the session
+    // and a resume bring back the viewer's volume.
     @Test
     fun `a pause silences the session and a resume restores the viewer's volume`() = runTest {
         val host = host()

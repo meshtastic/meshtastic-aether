@@ -25,10 +25,11 @@ private external fun reserve(spriteFloats: Int, lineFloats: Int, ringFloats: Int
 @JsFun("(array, index, value) => window.aetherSpatial.put(array, index, value)")
 private external fun put(array: Int, index: Int, value: Float)
 
-@JsFun(
-    "(sprites, lineVertices, rings, r, g, b) => window.aetherSpatial.commit(sprites, lineVertices, rings, r, g, b)",
-)
-private external fun commit(sprites: Int, lineVertices: Int, rings: Int, r: Float, g: Float, b: Float)
+@JsFun("(sprites, lineVertices, rings) => window.aetherSpatial.commit(sprites, lineVertices, rings)")
+private external fun commit(sprites: Int, lineVertices: Int, rings: Int)
+
+@JsFun("(r, g, b) => window.aetherSpatial.background(r, g, b)")
+private external fun background(r: Float, g: Float, b: Float)
 
 private const val SPRITES = 0
 private const val LINES = 1
@@ -42,8 +43,8 @@ internal fun probeSpatial(found: (Int) -> Unit) = probe(found)
  * call from a click.
  */
 internal fun enterSpatial(mode: Int, source: SpatialSource) {
-    // The frame check is a fallback: a browser stops XR frames while system UI covers the session, so closing the source
-    // ends the session directly, and the session's end releases the source.
+    // The frame check is a fallback: a browser stops XR frames while system UI covers the session, so closing the
+    // source ends the session directly, and the session's end releases the source.
     // The viewer's heading turns the music with the room; a closed session leaves it facing north again.
     val accepted = start(
         mode,
@@ -70,6 +71,7 @@ private fun push(frame: SpatialFrame): Boolean {
     val rings = frame.rings
     for (i in 0 until ringFloats) put(RINGS, i, rings[i])
     val bg = frame.background
-    commit(frame.spriteCount, frame.lineVertexCount, frame.ringCount, bg[0], bg[1], bg[2])
+    background(bg[0], bg[1], bg[2])
+    commit(frame.spriteCount, frame.lineVertexCount, frame.ringCount)
     return true
 }

@@ -2,8 +2,8 @@ package org.meshtastic.aether.update
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -13,8 +13,10 @@ class UpdateTest {
     private val label = "0.2.0-SNAPSHOT-abc1234"
 
     /** An asset of GitHub's release object, trimmed to the fields the check reads plus one it ignores. */
-    private fun asset(name: String, sha: String?) =
-        """{"name":"$name","size":1,"digest":${sha?.let { "\"sha256:$it\"" } ?: "null"},"uploader":{"login":"github-actions[bot]"}}"""
+    private fun asset(name: String, sha: String?): String {
+        val digest = sha?.let { "\"sha256:$it\"" } ?: "null"
+        return """{"name":"$name","size":1,"digest":$digest,"uploader":{"login":"github-actions[bot]"}}"""
+    }
 
     // The shape GitHub's releases API returns for the snapshot.yml snapshot, trimmed.
     private fun release(
@@ -27,7 +29,9 @@ class UpdateTest {
         ),
     ) = """
         {"url":"https://api.github.com/repos/meshtastic/meshtastic-aether/releases/1","tag_name":"$tag",
-         "name":"$title","prerelease":true,"body":"An unreleased build of `main`.\r\n\n- \u00e6ther","assets":[${assets.joinToString(",")}]}
+         "name":"$title","prerelease":true,"body":"An unreleased build of `main`.\r\n\n- \u00e6ther","assets":[${assets.joinToString(
+        ","
+    )}]}
     """.trimIndent()
 
     // Regression: pairing a file with another file's digest, or not lowercasing it, fails every install on CHECKSUM.
@@ -46,12 +50,18 @@ class UpdateTest {
         )
     }
 
-    // Regression: mid-replace the snapshot holds two builds' files; taking the other label's APK installs the wrong build.
+    // Regression: mid-replace the snapshot holds two builds' files;
+    // taking the other label's APK installs the wrong build.
     @Test
     fun `only the files named for the title's label count`() {
         val old = "0.2.0-SNAPSHOT-0ld0000"
         val build = PublishedBuild.parse(
-            release(assets = listOf(asset("aether-$old-android.apk", "d".repeat(64)), asset("aether-$label-android.apk", apkSha))),
+            release(
+                assets = listOf(
+                    asset("aether-$old-android.apk", "d".repeat(64)),
+                    asset("aether-$label-android.apk", apkSha)
+                )
+            ),
         )!!
         assertEquals(Asset("aether-$label-android.apk", apkSha), build.assets["android"])
         val before = PublishedBuild.parse(release(assets = listOf(asset("aether-$old-android.apk", "d".repeat(64)))))!!
@@ -61,7 +71,9 @@ class UpdateTest {
     // Regression: an unsigned APK listed for Android would fail every install over a signed one.
     @Test
     fun `an unsigned apk is never a platform file`() {
-        val build = PublishedBuild.parse(release(assets = listOf(asset("aether-$label-android-unsigned.apk", apkSha))))!!
+        val build = PublishedBuild.parse(
+            release(assets = listOf(asset("aether-$label-android-unsigned.apk", apkSha)))
+        )!!
         assertNull(build.assets["android"])
     }
 
@@ -112,11 +124,18 @@ class UpdateTest {
         assertTrue(PublishedBuild.parse(release(assets = listOf(asset(NOTES_NAME, apkSha))))!!.hasNotes)
     }
 
-    // A release build follows releases/latest, which skips prereleases; a snapshot follows its own tag; a local build none.
+    // A release build follows releases/latest, which skips prereleases; a snapshot follows its own tag;
+    // a local build none.
     @Test
     fun `each channel reads its own release and a local build none`() {
-        assertEquals("https://api.github.com/repos/meshtastic/meshtastic-aether/releases/latest", releaseUrl(Channel.RELEASE))
-        assertEquals("https://api.github.com/repos/meshtastic/meshtastic-aether/releases/tags/snapshot", releaseUrl(Channel.SNAPSHOT))
+        assertEquals(
+            "https://api.github.com/repos/meshtastic/meshtastic-aether/releases/latest",
+            releaseUrl(Channel.RELEASE)
+        )
+        assertEquals(
+            "https://api.github.com/repos/meshtastic/meshtastic-aether/releases/tags/snapshot",
+            releaseUrl(Channel.SNAPSHOT)
+        )
         assertNull(releaseUrl(Channel.DEV))
     }
 
@@ -129,11 +148,15 @@ class UpdateTest {
         assertIs<UpdateState.Available>(compare(56, build))
     }
 
-    // Regression: checking the version before the key would send a newer package signed by someone else to the installer.
+    // Regression: checking the version before the key would send a newer package signed by someone else
+    // to the installer.
     @Test
     fun `a newer package signed with another key is refused for its key`() {
         val app = "org.meshtastic.aether"
-        assertEquals(InstallFailure.DIFFERENT_KEY, packageVerdict(app, app, versionCode = 60, installedVersionCode = 57, sameKey = false))
+        assertEquals(
+            InstallFailure.DIFFERENT_KEY,
+            packageVerdict(app, app, versionCode = 60, installedVersionCode = 57, sameKey = false)
+        )
         assertEquals(InstallFailure.NOT_THIS_APP, packageVerdict("com.example", app, 60, 57, sameKey = true))
         assertEquals(InstallFailure.NOT_NEWER, packageVerdict(app, app, 57, 57, sameKey = true))
         assertNull(packageVerdict(app, app, 58, 57, sameKey = true))
@@ -144,6 +167,9 @@ class UpdateTest {
     @Test
     fun `a release package is not the snapshot app`() {
         val snapshot = "org.meshtastic.aether.snapshot"
-        assertEquals(InstallFailure.NOT_THIS_APP, packageVerdict("org.meshtastic.aether", snapshot, 60, 57, sameKey = true))
+        assertEquals(
+            InstallFailure.NOT_THIS_APP,
+            packageVerdict("org.meshtastic.aether", snapshot, 60, 57, sameKey = true)
+        )
     }
 }

@@ -3,23 +3,9 @@
 package org.meshtastic.aether
 
 import androidx.compose.ui.graphics.ImageBitmap
-import kotlin.js.ExperimentalWasmJsInterop
-import org.meshtastic.aether.audio.resumeAudioFromGesture
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.sdk.RadioTransport
-
-internal class WasmPlatform : Platform {
-    override val name: String = "Web with Kotlin/Wasm"
-    override val supportsTcp: Boolean = false
-    override val lookaheadMillis: Int = 1200
-    override val needsTapToStart: Boolean = true
-    override val isBrowser: Boolean = true
-    override val hasKeyboard: Boolean = true
-    override val hasSystemBack: Boolean = false
-    override val autoConnects: Boolean = false
-
-    override fun resumeAudio() = resumeAudioFromGesture()
-}
+import kotlin.js.ExperimentalWasmJsInterop
 
 internal actual fun getPlatform(): Platform = WasmPlatform()
 

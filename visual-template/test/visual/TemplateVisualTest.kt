@@ -64,7 +64,11 @@ class TemplateVisualTest {
         assertTrue(coresLowRes, "soft dots draw on the low-res soft layer")
         val spriteRgbs = (0 until flat.spriteCount).map { si ->
             val at = si * DisplayList.SPRITE_STRIDE
-            Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
+            Rgb(
+                (flat.sprites[at + 4] * 255).toInt(),
+                (flat.sprites[at + 5] * 255).toInt(),
+                (flat.sprites[at + 6] * 255).toInt()
+            )
         }.toSet()
         assertEquals(setOf(brightColor, darkColor), spriteRgbs)
         assertTrue(flat.ringCount >= 1)

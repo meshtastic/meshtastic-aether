@@ -15,18 +15,29 @@ import kotlin.test.assertTrue
  */
 class VoiceTimbreTest {
     private val rate = TEST_RATE
-    private val newVoices = listOf(Voice.Marimba, Voice.Vibes, Voice.Kalimba, Voice.Glass, Voice.Harp, Voice.Gong, Voice.Bowed, Voice.Choir, Voice.Sub)
+    private val newVoices =
+        listOf(
+            Voice.Marimba, Voice.Vibes, Voice.Kalimba, Voice.Glass, Voice.Harp,
+            Voice.Gong, Voice.Bowed, Voice.Choir, Voice.Sub,
+        )
 
-    private fun render(v: Voice, hz: Double, seconds: Double = 2.0, brightness: Float = 0.5f, seconds4: Int = 4): FloatArray {
+    private fun render(
+        v: Voice,
+        hz: Double,
+        seconds: Double = 2.0,
+        brightness: Float = 0.5f,
+        seconds4: Int = 4,
+    ): FloatArray {
         val s = Synth(rate)
         s.schedule(controls(0, texture(wet = 0f)))
-        s.schedule(notes(note(v, 0, hz, 0.8f, seconds, brightness = brightness)))
+        s.schedule(notes(note(v, 0, hz, 0.8f, seconds).copy(brightness = brightness)))
         return mono(s.renderAll(seconds4 * rate))
     }
 
     private fun at(t: Double) = (t * rate).toInt()
 
-    private fun db(m: FloatArray, from: Double, to: Double, hz: Double): Double = 20 * log10(goertzel(m, at(from), at(to), hz, rate) + 1e-12)
+    private fun db(m: FloatArray, from: Double, to: Double, hz: Double): Double =
+        20 * log10(goertzel(m, at(from), at(to), hz, rate) + 1e-12)
 
     private fun strongestHz(m: FloatArray, from: Double, to: Double, lo: Double, hi: Double): Double {
         var best = 0.0
@@ -43,13 +54,24 @@ class VoiceTimbreTest {
         return bestHz
     }
 
-    // Regression: a voice built on a wrong ratio, an octave error or a broken tuning put every note of that family off pitch.
+    // Regression: a voice built on a wrong ratio, an octave error or a broken tuning
+    // put every note of that family off pitch.
     @Test
     fun `every new voice sounds its requested pitch as the strongest partial within half a percent`() {
         for (v in newVoices) for (hz in doubleArrayOf(165.0, 330.0, 660.0)) {
             val m = render(v, hz)
             val sustained = v == Voice.Bowed || v == Voice.Choir || v == Voice.Sub
-            val found = if (sustained) strongestHz(m, 0.8, 1.8, hz * 0.7, hz * 1.45) else strongestHz(m, 0.1, 0.5, hz * 0.7, hz * 1.45)
+            val found = if (sustained) {
+                strongestHz(
+                    m,
+                    0.8,
+                    1.8,
+                    hz * 0.7,
+                    hz * 1.45
+                )
+            } else {
+                strongestHz(m, 0.1, 0.5, hz * 0.7, hz * 1.45)
+            }
             assertTrue(abs(found / hz - 1.0) < 0.005, "$v asked $hz sounded $found")
         }
     }
@@ -136,7 +158,10 @@ class VoiceTimbreTest {
                 return s.renderAll(44 * rate).peak(41 * rate, 42 * rate)
             }
             assertTrue(peak(7L) > 0.02f, "$v from a node is silent")
-            assertTrue(peak(null) < 1.0e-4f, "$v from the bed ignored a zero layer level that had forty seconds to settle")
+            assertTrue(
+                peak(null) < 1.0e-4f,
+                "$v from the bed ignored a zero layer level that had forty seconds to settle"
+            )
         }
     }
 }

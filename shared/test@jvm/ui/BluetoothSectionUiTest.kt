@@ -9,11 +9,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import org.meshtastic.aether.ble.BleChooserException
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.theme.AmbientTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** The browser path of the Bluetooth pane: no scan, one button that opens the platform's chooser. */
 @OptIn(ExperimentalTestApi::class)
@@ -48,7 +48,8 @@ class BluetoothSectionUiTest {
         onNodeWithText("Choose a Bluetooth device").assertIsEnabled()
     }
 
-    // Regression: a chooser that throws, as on a page without Bluetooth access, left the pane silent and its button dead.
+    // Regression: a chooser that throws, as on a page without Bluetooth access,
+    // left the pane silent and its button dead.
     @Test
     fun `a chooser that fails says why and can be opened again`() = runComposeUiTest {
         show { throw BleChooserException("Bluetooth adapter not available", IllegalStateException()) }

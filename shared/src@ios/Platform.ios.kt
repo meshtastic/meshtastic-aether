@@ -9,24 +9,16 @@ import platform.Foundation.NSTimeZone
 import platform.Foundation.NSUserDefaults
 import platform.Foundation.dateWithTimeIntervalSince1970
 import platform.Foundation.localTimeZone
-import platform.UIKit.UIDevice
-
-internal class IOSPlatform : Platform {
-    override val name: String = UIDevice.currentDevice.systemName() + " " + UIDevice.currentDevice.systemVersion
-    override val supportsTcp: Boolean = true
-    override val lookaheadMillis: Int = 400
-    override val needsTapToStart: Boolean = false
-    override val hasKeyboard: Boolean = false
-    override val hasSystemBack: Boolean = false
-    override val autoConnects: Boolean = true
-
-    override fun resumeAudio() = Unit
-}
 
 internal actual fun getPlatform(): Platform = IOSPlatform()
 
-internal actual fun localOffsetMinutes(epochMillis: Long): Int =
-    (NSTimeZone.localTimeZone.secondsFromGMTForDate(NSDate.dateWithTimeIntervalSince1970(epochMillis / 1000.0)) / 60).toInt()
+private const val MILLIS_PER_SECOND = 1000.0
+private const val SECONDS_PER_MINUTE = 60
+
+internal actual fun localOffsetMinutes(epochMillis: Long): Int {
+    val date = NSDate.dateWithTimeIntervalSince1970(epochMillis / MILLIS_PER_SECOND)
+    return (NSTimeZone.localTimeZone.secondsFromGMTForDate(date) / SECONDS_PER_MINUTE).toInt()
+}
 
 internal actual fun createTcpTransport(host: String, port: Int): RadioTransport? = TcpTransport(host, port)
 

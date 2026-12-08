@@ -93,23 +93,41 @@ class LaunchArgsTest {
     @Test
     fun `the reconnect link is dropped by ask a launch link an error or a tap first platform`() {
         val saved = LinkChoice.Tcp("node.local", 4403)
-        assertEquals(saved, autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false))
-        assertNull(autoConnectLink(saved, ask = true, autoConnects = true, hasLaunchLink = false, hasLaunchError = false))
-        assertNull(autoConnectLink(saved, ask = false, autoConnects = false, hasLaunchLink = false, hasLaunchError = false))
-        assertNull(autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = true, hasLaunchError = false))
-        assertNull(autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = true))
-        assertNull(autoConnectLink(null, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false))
+        assertEquals(
+            saved,
+            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+        )
+        assertNull(
+            autoConnectLink(saved, ask = true, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+        )
+        assertNull(
+            autoConnectLink(saved, ask = false, autoConnects = false, hasLaunchLink = false, hasLaunchError = false)
+        )
+        assertNull(
+            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = true, hasLaunchError = false)
+        )
+        assertNull(
+            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = true)
+        )
+        assertNull(
+            autoConnectLink(null, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+        )
     }
 
     @Test
     fun `a saved demo never starts at launch`() {
         val demo = LinkChoice.Demo
-        assertNull(autoConnectLink(demo, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false))
+        assertNull(
+            autoConnectLink(demo, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+        )
     }
 
     @Test
     fun `serial opens a port at launch and a missing port is an error`() {
-        assertEquals(LinkChoice.Serial("/dev/ttyACM0", "/dev/ttyACM0"), parseLaunchArgs(arrayOf("--serial", "/dev/ttyACM0")).link)
+        assertEquals(
+            LinkChoice.Serial("/dev/ttyACM0", "/dev/ttyACM0"),
+            parseLaunchArgs(arrayOf("--serial", "/dev/ttyACM0")).link
+        )
         val missing = parseLaunchArgs(arrayOf("--serial"))
         assertNull(missing.link)
         assertNotNull(missing.error)
@@ -157,7 +175,8 @@ class LaunchArgsTest {
         assertNotNull(parseLaunchArgs(arrayOf("--mqtt", "--mqtt-topic")).error)
     }
 
-    // The order the other connection flags already keep: a node named outright wins over a broker, a broker over the demo.
+    // The order the other connection flags already keep: a node named outright wins over a broker,
+    // a broker over the demo.
     @Test
     fun `serial and tcp win over mqtt and mqtt wins over the demo`() {
         assertEquals(LinkChoice.Tcp("node.local", 4403), parseLaunchArgs(arrayOf("--mqtt", "--tcp", "node.local")).link)

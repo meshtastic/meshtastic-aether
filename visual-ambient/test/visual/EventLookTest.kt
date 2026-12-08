@@ -7,7 +7,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Bounds and neutrals of the per-event visual attributes; expected values are hand computed from the design's ranges. */
+/**
+ * Bounds and neutrals of the per-event visual attributes;
+ * expected values are hand computed from the design's ranges.
+ */
 class EventLookTest {
     private val eps = 1e-9
 
@@ -27,7 +30,19 @@ class EventLookTest {
     fun `the hardware tint is stable within eight degrees and absent when unknown`() {
         assertEquals(0, EventLook.hardwareHueDegrees(null))
         assertEquals(0, EventLook.hardwareHueDegrees(""))
-        val names = listOf("HELTEC_V3", "TBEAM", "RAK4631", "T_ECHO", "STATION_G2", "TLORA_V2_1_1P6", "HELTEC_V2_1", "NANO_G1", "T_DECK", "SEEED_XIAO_S3")
+        val names =
+            listOf(
+                "HELTEC_V3",
+                "TBEAM",
+                "RAK4631",
+                "T_ECHO",
+                "STATION_G2",
+                "TLORA_V2_1_1P6",
+                "HELTEC_V2_1",
+                "NANO_G1",
+                "T_DECK",
+                "SEEED_XIAO_S3",
+            )
         val degrees = names.map { EventLook.hardwareHueDegrees(it) }
         assertTrue(degrees.all { it in -8..8 })
         assertEquals(degrees, names.map { EventLook.hardwareHueDegrees(it) })
@@ -93,7 +108,8 @@ class EventLookTest {
         }
     }
 
-    // One hour is the small end and thirty days the large end of the log scale, so one day sits at 0.9 + 0.2 * log(24)/log(720).
+    // One hour is the small end and thirty days the large end of the log scale,
+    // so one day sits at 0.9 + 0.2 * log(24)/log(720).
     @Test
     fun `halo size follows uptime within ten percent`() {
         assertEquals(1.0, EventLook.haloScale(null), eps)
@@ -119,13 +135,23 @@ class EventLookTest {
         assertEquals(0.85, RippleLook.payloadWidthTrim(0), eps)
         assertEquals(1.2, RippleLook.payloadWidthTrim(233), eps)
         assertEquals(1.2, RippleLook.payloadWidthTrim(5000), eps)
-        assertEquals(0.85 + 0.35 * 0.5, RippleLook.payloadWidthTrim(116) , 0.002)
+        assertEquals(0.85 + 0.35 * 0.5, RippleLook.payloadWidthTrim(116), 0.002)
     }
 
     @Test
     fun `path packets draw a dashed ring and the rest a solid one`() {
-        for (k in listOf(PacketKind.Routing, PacketKind.Traceroute, PacketKind.NeighborInfo)) assertEquals(RingStyle.Dashed, RippleLook.ringStyle(k))
-        for (k in listOf(PacketKind.Text, PacketKind.Position, PacketKind.Telemetry, PacketKind.NodeInfo, PacketKind.Other)) {
+        for (k in listOf(
+            PacketKind.Routing,
+            PacketKind.Traceroute,
+            PacketKind.NeighborInfo
+        )) assertEquals(RingStyle.Dashed, RippleLook.ringStyle(k))
+        for (k in listOf(
+            PacketKind.Text,
+            PacketKind.Position,
+            PacketKind.Telemetry,
+            PacketKind.NodeInfo,
+            PacketKind.Other
+        )) {
             assertEquals(RingStyle.Solid, RippleLook.ringStyle(k))
         }
     }

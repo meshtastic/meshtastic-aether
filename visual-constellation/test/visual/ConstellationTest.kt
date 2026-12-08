@@ -130,16 +130,8 @@ class ConstellationTest {
     fun `stars pulses rings and the anchor wear their nodes own colors`() {
         val bg = 0xFF0F1017.toInt()
         val testLight = light.copy(backgroundTop = bg, anchor = 0xFF67EA94.toInt())
-        val anchorless = scene(1L to GeoPoint(0.01, 0.0))
         val flat = DisplayList()
-        FlatScene().emit(anchorless, testLight, 0.0, 800f, 480f, 2f, flat)
-        val g = Group()
-        for (gi in 0 until flat.groupCount) {
-            flat.group(gi, g)
-            if (g.pass == ScenePasses.ANCHOR) {
-                assertRingRgb(flat, g.ringStart, testLight.anchor)
-            }
-        }
+        assertAnchorlessAnchorRing(testLight, flat)
 
         val selfNode = 0x0A40C8F0L
         val brightNode = 0x0AE06040L
@@ -155,45 +147,67 @@ class ConstellationTest {
         FlatScene().emit(s, testLight, 0.2, 800f, 480f, 2f, flat)
 
         val bgRgb = rgbOf(bg)
-        val selfColor = nodeRgb(selfNode, bgRgb)
-        val brightColor = nodeRgb(brightNode, bgRgb)
-        val darkColor = nodeRgb(darkNode, bgRgb)
-        assertTrue(contrastRatio(darkColor, bgRgb) >= MIN_NODE_CONTRAST)
+        val colors = NodeColors(nodeRgb(selfNode, bgRgb), nodeRgb(brightNode, bgRgb), nodeRgb(darkNode, bgRgb))
+        assertTrue(contrastRatio(colors.dark, bgRgb) >= MIN_NODE_CONTRAST)
 
+        val g = Group()
         for (gi in 0 until flat.groupCount) {
             flat.group(gi, g)
             when (g.pass) {
                 ScenePasses.ANCHOR -> {
                     assertEquals(1, g.ringEnd - g.ringStart)
-                    assertRingRgb(flat, g.ringStart, selfColor)
+                    assertRingRgb(flat, g.ringStart, colors.self)
                 }
-                ScenePasses.CORES -> {
-                    assertTrue(g.lowResSoft, "star halos draw on the low-res soft layer")
-                    assertEquals(4, g.spriteEnd - g.spriteStart)
-                    var brightCount = 0
-                    var darkCount = 0
-                    for (si in g.spriteStart until g.spriteEnd) {
-                        val at = si * DisplayList.SPRITE_STRIDE
-                        val rgb = Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
-                        if (rgb == brightColor) brightCount++
-                        if (rgb == darkColor) darkCount++
-                    }
-                    assertEquals(2, brightCount, "halo and core for bright star")
-                    assertEquals(2, darkCount, "halo and core for dark star")
-                }
-                ScenePasses.PULSES -> {
-                    assertEquals(1, g.spriteEnd - g.spriteStart)
-                    val at = g.spriteStart * DisplayList.SPRITE_STRIDE
-                    assertEquals(brightColor.r / 255f, flat.sprites[at + 4], 1e-5f)
-                    assertEquals(brightColor.g / 255f, flat.sprites[at + 5], 1e-5f)
-                    assertEquals(brightColor.b / 255f, flat.sprites[at + 6], 1e-5f)
-                }
+                ScenePasses.CORES -> assertCoreColors(flat, g, colors)
+                ScenePasses.PULSES -> assertPulseColor(flat, g, colors.bright)
                 ScenePasses.RIPPLES -> {
                     assertTrue(g.ringEnd > g.ringStart)
-                    for (ri in g.ringStart until g.ringEnd) assertRingRgb(flat, ri, brightColor)
+                    for (ri in g.ringStart until g.ringEnd) assertRingRgb(flat, ri, colors.bright)
                 }
             }
         }
+    }
+
+    private class NodeColors(val self: Rgb, val bright: Rgb, val dark: Rgb)
+
+    private fun assertAnchorlessAnchorRing(testLight: SceneLight, flat: DisplayList) {
+        val anchorless = scene(1L to GeoPoint(0.01, 0.0))
+        FlatScene().emit(anchorless, testLight, 0.0, 800f, 480f, 2f, flat)
+        val g = Group()
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            if (g.pass == ScenePasses.ANCHOR) {
+                assertRingRgb(flat, g.ringStart, testLight.anchor)
+            }
+        }
+    }
+
+    private fun assertCoreColors(flat: DisplayList, g: Group, colors: NodeColors) {
+        assertTrue(g.lowResSoft, "star halos draw on the low-res soft layer")
+        assertEquals(4, g.spriteEnd - g.spriteStart)
+        var brightCount = 0
+        var darkCount = 0
+        for (si in g.spriteStart until g.spriteEnd) {
+            val at = si * DisplayList.SPRITE_STRIDE
+            val rgb =
+                Rgb(
+                    (flat.sprites[at + 4] * 255).toInt(),
+                    (flat.sprites[at + 5] * 255).toInt(),
+                    (flat.sprites[at + 6] * 255).toInt()
+                )
+            if (rgb == colors.bright) brightCount++
+            if (rgb == colors.dark) darkCount++
+        }
+        assertEquals(2, brightCount, "halo and core for bright star")
+        assertEquals(2, darkCount, "halo and core for dark star")
+    }
+
+    private fun assertPulseColor(flat: DisplayList, g: Group, bright: Rgb) {
+        assertEquals(1, g.spriteEnd - g.spriteStart)
+        val at = g.spriteStart * DisplayList.SPRITE_STRIDE
+        assertEquals(bright.r / 255f, flat.sprites[at + 4], 1e-5f)
+        assertEquals(bright.g / 255f, flat.sprites[at + 5], 1e-5f)
+        assertEquals(bright.b / 255f, flat.sprites[at + 6], 1e-5f)
     }
 
     private fun assertRingRgb(list: DisplayList, index: Int, expected: Rgb) {
@@ -230,12 +244,28 @@ class ConstellationTest {
         assertTrue(abs(star.y - star.shownY) < abs(star.y - beforeY))
 
         // Role, battery flicker, texture, mood params, packet flare, encrypted haze and routing MQTT ripple traits.
-        s.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(0.01, 0.0), true, 0, role = "ROUTER", hardware = "HELTEC_V3"), sr.toLong())
-        s.onEvent(MeshEvent.Health(1L, batteryPct = 8, voltage = 3.4f, uptimeSeconds = 864000L, atMillis = 0), sr.toLong())
+        s.onEvent(
+            MeshEvent.NodeSeen(1L, null, GeoPoint(0.01, 0.0), true, 0, role = "ROUTER", hardware = "HELTEC_V3"),
+            sr.toLong()
+        )
+        s.onEvent(
+            MeshEvent.Health(1L, batteryPct = 8, voltage = 3.4f, uptimeSeconds = 864000L, atMillis = 0),
+            sr.toLong()
+        )
         s.onTexture(Texture(440.0, 0.8f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.7f)))
         s.onParams(ParamValues(breathPeriodScale = 0.5, gravity = 0.9, anchorPeriodScale = 0.5))
         s.onEvent(
-            MeshEvent.PacketHeard(1L, PacketKind.Routing, 5f, -70, 0, viaMqtt = true, atMillis = 0, payloadBytes = 120, channel = 2),
+            MeshEvent.PacketHeard(
+                1L,
+                PacketKind.Routing,
+                5f,
+                -70,
+                0,
+                viaMqtt = true,
+                atMillis = 0,
+                payloadBytes = 120,
+                channel = 2,
+            ),
             sr.toLong() + 100,
         )
         s.onEvent(MeshEvent.PacketHeard(2L, PacketKind.Encrypted, 5f, -80, 0, false, 0), sr.toLong() + 100)

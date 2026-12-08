@@ -30,8 +30,6 @@ class HolidayComposerTest {
         composer: HolidayComposer,
         ticks: Int,
         from: Long = 0L,
-        day: Int = 3,
-        minute: Int = 720,
         before: (Long) -> Unit = {},
     ): Pair<List<NoteEvent>, List<ControlEvent>> {
         val notes = ArrayList<NoteEvent>()
@@ -39,7 +37,7 @@ class HolidayComposerTest {
         var frame = from
         repeat(ticks) {
             before(frame)
-            val out = composer.advance(frame, lookahead, moment(frame, day, minute))
+            val out = composer.advance(frame, lookahead, moment(frame))
             notes += out.notes
             controls += out.controls
             frame += tick
@@ -81,7 +79,15 @@ class HolidayComposerTest {
             val c = HolidayComposer(seed = 7L, sampleRate = sr)
             return run(c, ticks = 30) { frame ->
                 if (frame % (3 * tick) == 0L) {
-                    val p = MeshEvent.PacketHeard(frame / tick + 1L, PacketKind.Text, 4f, -85, 1, false, frame * 1000L / sr)
+                    val p = MeshEvent.PacketHeard(
+                        frame / tick + 1L,
+                        PacketKind.Text,
+                        4f,
+                        -85,
+                        1,
+                        false,
+                        frame * 1000L / sr
+                    )
                     c.onEvent(p)
                 }
             }.first
@@ -150,7 +156,9 @@ class HolidayComposerTest {
     fun `warmup suppresses packets and welcome chimes`() {
         val composer = HolidayComposer(seed = 17L, sampleRate = sr)
         composer.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, atMillis = 0L))
-        composer.onEvent(MeshEvent.NodeSeen(10L, "Tree", GeoPoint(45.0, -93.0), firstThisSession = true, atMillis = 100L))
+        composer.onEvent(
+            MeshEvent.NodeSeen(10L, "Tree", GeoPoint(45.0, -93.0), firstThisSession = true, atMillis = 100L)
+        )
         composer.onEvent(MeshEvent.PacketHeard(10L, PacketKind.Text, 5f, -80, 0, false, atMillis = 200L))
         val notes = composer.advance(0L, lookahead, moment(0L)).notes
         assertTrue(notes.none { it.node == 10L })
@@ -197,7 +205,10 @@ class HolidayComposerTest {
         }
         val nodeNotes = notes.filter { it.node != null }
         assertTrue(nodeNotes.size > 20, "only ${nodeNotes.size} node notes")
-        assertTrue(nodeNotes.none { it.voice in band }, "${nodeNotes.filter { it.voice in band }.map { it.voice }.toSet()}")
+        assertTrue(
+            nodeNotes.none { it.voice in band },
+            "${nodeNotes.filter { it.voice in band }.map { it.voice }.toSet()}"
+        )
     }
 
     @Test
@@ -249,7 +260,10 @@ class HolidayComposerTest {
         val onsets = notes.filter { it.node == null && it.voice in timekeepers }.map { it.atFrame }.distinct().sorted()
         // Two beats at the slowest tempo, 84 BPM, is 1.43 s; a bar at the fastest, 104 BPM, is 2.31 s.
         val gaps = onsets.zipWithNext().filter { (a, b) -> b - a > 2L * sr && held.none { a in it } }
-        assertTrue(gaps.isEmpty(), "pulse lost for ${gaps.map { (a, b) -> "${(b - a) * 1000 / sr} ms at ${a / sr} s" }}")
+        assertTrue(
+            gaps.isEmpty(),
+            "pulse lost for ${gaps.map { (a, b) -> "${(b - a) * 1000 / sr} ms at ${a / sr} s" }}"
+        )
     }
 
     @Test
@@ -269,6 +283,9 @@ class HolidayComposerTest {
         val over = notes.filter { n ->
             (n.node != null || n.voice == Voice.Mallet) && held.any { n.atFrame in it && n.atFrame != it.first }
         }
-        assertTrue(over.isEmpty(), "${over.size} notes over a fermata, at ${over.map { "${it.voice} ${it.atFrame / sr}" }}")
+        assertTrue(
+            over.isEmpty(),
+            "${over.size} notes over a fermata, at ${over.map { "${it.voice} ${it.atFrame / sr}" }}"
+        )
     }
 }

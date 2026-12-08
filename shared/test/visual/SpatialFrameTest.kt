@@ -34,7 +34,13 @@ class SpatialFrameTest {
 
     private fun frame(scene: SceneModel, playbackFrame: Long = 0): SpatialFrame {
         scene.update(playbackFrame)
-        return SpatialFrame().also { it.fill(scene, Brightness.light(Brightness.DEFAULT), playbackFrame.toDouble() / sr) }
+        return SpatialFrame().also {
+            it.fill(
+                scene,
+                Brightness.light(Brightness.DEFAULT),
+                playbackFrame.toDouble() / sr
+            )
+        }
     }
 
     @Test

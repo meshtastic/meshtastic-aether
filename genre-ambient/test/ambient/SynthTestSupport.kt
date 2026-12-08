@@ -18,23 +18,20 @@ internal fun note(
     hz: Double = 220.0,
     velocity: Float = 0.8f,
     seconds: Double = 2.0,
-    pan: Float = 0f,
-    send: Float = 0f,
-    brightness: Float = 0.5f,
-    rate: Int = TEST_RATE,
-) = NoteEvent(frame, voice, hz, velocity, pan, send, (seconds * rate).toLong(), brightness)
+) = NoteEvent(frame, voice, hz, velocity, 0f, 0f, (seconds * TEST_RATE).toLong(), 0.5f)
 
 internal fun texture(
     brightness: Float = 0.5f,
     size: Float = 0.5f,
     wet: Float = 0f,
     detune: Float = 0.2f,
-    shimmer: Float = 0f,
-    noise: Float = 0f,
     layers: Map<Voice, Float> = emptyMap(),
-) = Texture(110.0, brightness, size, wet, detune, shimmer, noise, layers)
+) = Texture(110.0, brightness, size, wet, detune, 0f, 0f, layers)
 
-internal fun controls(atFrame: Long, t: Texture) = ComposerOutput(emptyList(), listOf(ControlEvent.SetTexture(atFrame, t)))
+internal fun controls(atFrame: Long, t: Texture) = ComposerOutput(
+    emptyList(),
+    listOf(ControlEvent.SetTexture(atFrame, t))
+)
 
 internal fun notes(vararg n: NoteEvent) = ComposerOutput(n.toList(), emptyList())
 

@@ -8,7 +8,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class DriversWiringTest {
-    // Regression: the coverage line could not say how many batteries moved, so the battery-trend driver's support was invisible.
+    // Regression: the coverage line could not say how many batteries moved,
+    // so the battery-trend driver's support was invisible.
     @Test
     fun `the coverage line ends with the count the engine supplies`() {
         val lines = mutableListOf<String>()
