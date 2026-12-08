@@ -17,7 +17,11 @@ class FormTest {
         }
     }
 
-    private fun visible(l: Map<Voice, Float>) = maxOf(l.getValue(Voice.Drone), l.getValue(Voice.Pad), l.getValue(Voice.Shimmer))
+    private fun visible(l: Map<Voice, Float>) = maxOf(
+        l.getValue(Voice.Drone),
+        l.getValue(Voice.Pad),
+        l.getValue(Voice.Shimmer)
+    )
 
     @Test
     fun `some passage within four hours thins to near silence`() {

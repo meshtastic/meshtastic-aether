@@ -55,7 +55,12 @@ class VisualFadeTest {
 
             override fun flatView() = FlatView { scene, _, _, _, _, _, out -> emit(scene, out) }
 
-            override fun spatialView() = SpatialView { scene: SceneModel, _: SceneLight, _: Double, out -> emit(scene, out) }
+            override fun spatialView() = SpatialView { scene: SceneModel, _: SceneLight, _: Double, out ->
+                emit(
+                    scene,
+                    out
+                )
+            }
         }
     }
 
@@ -91,7 +96,10 @@ class VisualFadeTest {
         }
         assertTrue(handedAt.size > 190, "nearly every node has handed over before the last tenth: ${handedAt.size}")
         assertNull(s.leaving, "the fade ends after its four seconds")
-        assertTrue(s.orbs.all { it.visualState(a) == null && it.visualState(b) == it.node }, "the old states are dropped")
+        assertTrue(
+            s.orbs.all { it.visualState(a) == null && it.visualState(b) == it.node },
+            "the old states are dropped"
+        )
     }
 
     @Test

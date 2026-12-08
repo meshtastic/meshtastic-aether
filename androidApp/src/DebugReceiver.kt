@@ -33,7 +33,12 @@ class DebugReceiver : BroadcastReceiver() {
             "CHECK_UPDATE" -> Diagnostics.checkForUpdate()
             "LOG_LEVEL" -> {
                 val level = intent.getStringExtra("level").orEmpty()
-                if (!Diagnostics.setLogLevel(level)) Log.w(TAG, "not a log level: \"$level\"; use debug, info, warn or error")
+                if (!Diagnostics.setLogLevel(
+                        level
+                    )
+                ) {
+                    Log.w(TAG, "not a log level: \"$level\"; use debug, info, warn or error")
+                }
             }
             "PASSES" -> {
                 val off = intent.getStringExtra("off").orEmpty()

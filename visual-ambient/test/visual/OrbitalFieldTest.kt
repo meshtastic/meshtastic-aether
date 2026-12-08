@@ -26,7 +26,16 @@ class OrbitalFieldTest {
         OrbitalField.advance(dtSeconds, orbs, AmbientLook(), dir, gravity)
     }
 
-    private fun run(orbs: List<Orb>, seconds: Double, edges: List<Edge> = emptyList(), fade: Double = 1.0, dir: Int = 1, gravity: Double = 0.5, each: () -> Unit = {}) {
+    private fun run(
+        orbs: List<Orb>,
+        seconds: Double,
+        edges: List<Edge> = emptyList(),
+        fade: Double = 1.0,
+        dir: Int = 1,
+        gravity: Double = 0.5,
+        each: () -> Unit = {
+        }
+    ) {
         repeat((seconds / dt).toInt()) {
             step(orbs, edges, fade, dir, gravity)
             each()
@@ -165,7 +174,15 @@ class OrbitalFieldTest {
         val b = orb(20, 0.5, 0.0, -40.0)
         var maxOffset = 0.0
         run(listOf(a, b), 30.0, listOf(Edge(10, 20, 0)), gravity = 1.0)
-        run(listOf(a, b), 30.0, listOf(Edge(10, 20, 0)), gravity = 1.0) { maxOffset = maxOf(maxOffset, offset(a), offset(b)) }
-        assertTrue(maxOffset < OrbitalField.MAX_OFFSET * 0.95, "an orb reached $maxOffset of the ${OrbitalField.MAX_OFFSET} limit")
+        run(
+            listOf(a, b),
+            30.0,
+            listOf(Edge(10, 20, 0)),
+            gravity = 1.0
+        ) { maxOffset = maxOf(maxOffset, offset(a), offset(b)) }
+        assertTrue(
+            maxOffset < OrbitalField.MAX_OFFSET * 0.95,
+            "an orb reached $maxOffset of the ${OrbitalField.MAX_OFFSET} limit"
+        )
     }
 }

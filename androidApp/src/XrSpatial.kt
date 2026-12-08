@@ -9,8 +9,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import kotlin.math.atan2
-import kotlin.math.hypot
 import androidx.xr.arcore.ArDevice
 import androidx.xr.arcore.TrackingState
 import androidx.xr.runtime.Config
@@ -32,8 +30,8 @@ import androidx.xr.scenecore.MeshBuffer
 import androidx.xr.scenecore.MeshEntity
 import androidx.xr.scenecore.MeshSubsetTopology
 import androidx.xr.scenecore.PanelEntity
-import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.SoundFieldAttributes
+import androidx.xr.scenecore.Space
 import androidx.xr.scenecore.SpatialAudioTrackBuilder
 import androidx.xr.scenecore.SpatialCapability
 import androidx.xr.scenecore.SpatialEnvironment
@@ -55,6 +53,8 @@ import org.meshtastic.aether.visual.SpatialMesh
 import org.meshtastic.aether.visual.SpatialSource
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.atan2
+import kotlin.math.hypot
 
 private const val TAG = "xr"
 private const val XR_SPATIAL_FEATURE = "android.software.xr.api.spatial"

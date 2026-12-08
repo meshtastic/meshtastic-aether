@@ -1,13 +1,13 @@
 package org.meshtastic.aether.visual
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import org.meshtastic.aether.HINT_ALPHA
 import org.meshtastic.aether.STATUS_ALPHA
 import org.meshtastic.aether.theme.Brightness
-import org.meshtastic.aether.ui.PANE_OPACITY_MIN
 import org.meshtastic.aether.theme.ambientColorScheme
+import org.meshtastic.aether.ui.PANE_OPACITY_MIN
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -73,7 +73,9 @@ class ThemeTest {
     fun `the top never dims below eighty percent and the true-black level dims deepest`() {
         for (m in 0 until 1440) {
             assertTrue(Brightness.light(1f).dim(m) >= 0.8 - 1e-9)
-            assertTrue(Brightness.light(Brightness.BLACK_UNTIL).dim(m) <= Brightness.light(Brightness.DEFAULT).dim(m) + 1e-9)
+            assertTrue(
+                Brightness.light(Brightness.BLACK_UNTIL).dim(m) <= Brightness.light(Brightness.DEFAULT).dim(m) + 1e-9
+            )
             assertTrue(Brightness.light(Brightness.DEFAULT).dim(m) <= Brightness.light(1f).dim(m) + 1e-9)
         }
         assertEquals(0.8, Brightness.light(1f).dim(2 * 60), 1e-9)
@@ -83,7 +85,9 @@ class ThemeTest {
     @Test
     fun `the true-black level has a black bottom and the top a brighter field than the default`() {
         assertEquals(Color(0xFF000000), Color(Brightness.light(Brightness.BLACK_UNTIL).backgroundBottom))
-        assertTrue(Color(Brightness.light(1f).backgroundTop).toRgb().relativeLuminance > Color(Brightness.light(Brightness.DEFAULT).backgroundTop).toRgb().relativeLuminance)
+        assertTrue(
+            Color(Brightness.light(1f).backgroundTop).toRgb().relativeLuminance > Color(Brightness.light(Brightness.DEFAULT).backgroundTop).toRgb().relativeLuminance
+        )
     }
 
     // Design standards 9: text and the accent must reach 4.5:1 on the background they sit on.
@@ -174,6 +178,7 @@ class ThemeTest {
         assertTrue(orbHaloAlpha(SceneModel.IDLE_FLOOR) > 0f)
         assertTrue(orbHaloAlpha(1.0) < orbCoreAlpha(1.0))
     }
+
     // Regression: the dither tile was random grey at alpha 0.03, which lifted pixels by up to 7.6 of 255.
     @Test
     fun `the dither lifts a dark pixel by at most two code values`() {

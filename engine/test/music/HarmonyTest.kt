@@ -129,7 +129,9 @@ class HarmonyTest {
     @Test
     fun `every voice either holds or moves exactly one scale step`() {
         for (mode in Mode.entries) for (seed in 1L..2L) run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
-            a.voicing.zip(b.voicing).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
+            a.voicing.zip(
+                b.voicing
+            ).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
         }
     }
 
@@ -176,7 +178,9 @@ class HarmonyTest {
         for (mode in listOf(Mode.MajorPentatonic, Mode.MinorPentatonic)) for (seed in 1L..5L) {
             run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
                 assertTrue(a.rootStep != b.rootStep)
-                a.voicing.zip(b.voicing).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
+                a.voicing.zip(
+                    b.voicing
+                ).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
                 b.voiceSemitones.forEach { assertTrue(it.mod(12) in mode.semitones, "${mode.name} has no $it") }
             }
         }
@@ -186,7 +190,15 @@ class HarmonyTest {
     @Test
     fun `switching between a mode and a pentatonic keeps the voicing within three octaves`() {
         val h = Harmony(9L, Mode.Dorian)
-        val sequence = listOf(Mode.Dorian, Mode.MinorPentatonic, Mode.Dorian, Mode.Aeolian, Mode.MinorPentatonic, Mode.Ionian, Mode.MajorPentatonic)
+        val sequence = listOf(
+            Mode.Dorian,
+            Mode.MinorPentatonic,
+            Mode.Dorian,
+            Mode.Aeolian,
+            Mode.MinorPentatonic,
+            Mode.Ionian,
+            Mode.MajorPentatonic
+        )
         repeat(700) { i ->
             val mode = sequence[(i / 5) % sequence.size]
             val chord = h.next(mode)

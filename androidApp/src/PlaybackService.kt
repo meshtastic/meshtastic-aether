@@ -199,7 +199,11 @@ class PlaybackService : Service() {
                 .setActions(actions)
                 .addCustomAction(visual)
                 .addCustomAction(stop)
-                .setState(if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING, PlaybackState.PLAYBACK_POSITION_UNKNOWN, 1f)
+                .setState(
+                    if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
+                    PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+                    1f
+                )
                 .build(),
         )
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification(paused))

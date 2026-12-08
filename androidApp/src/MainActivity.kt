@@ -12,7 +12,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
-
 import androidx.compose.runtime.snapshotFlow
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,8 +29,8 @@ import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.ui.DeepLink
 import org.meshtastic.aether.ui.IncomingLinks
 import org.meshtastic.aether.ui.launchLogLevel
-import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.launchPrompt
+import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.parseLaunchArgs
 import org.meshtastic.aether.visual.ReducedMotion
 
@@ -125,7 +124,13 @@ class MainActivity : ComponentActivity() {
                     } else {
                         {
                             immersive = !immersive
-                            if (immersive) controller.hide(WindowInsetsCompat.Type.systemBars()) else controller.show(WindowInsetsCompat.Type.systemBars())
+                            if (immersive) {
+                                controller.hide(
+                                    WindowInsetsCompat.Type.systemBars()
+                                )
+                            } else {
+                                controller.show(WindowInsetsCompat.Type.systemBars())
+                            }
                         }
                     },
                     screenReaderActive = screenReader.value,
@@ -167,21 +172,49 @@ class MainActivity : ComponentActivity() {
  */
 internal fun launchArgsFrom(intent: android.content.Intent?): Array<String> = buildList {
     intent?.takeIf { it.action == Intent.ACTION_VIEW }?.dataString?.let { add(it) }
-    intent?.getStringExtra("tcp")?.let { add("--tcp"); add(it) }
-    intent?.getStringExtra("serial")?.let { add("--serial"); add(it) }
+    intent?.getStringExtra("tcp")?.let {
+        add("--tcp")
+        add(it)
+    }
+    intent?.getStringExtra("serial")?.let {
+        add("--serial")
+        add(it)
+    }
     val mqtt = intent?.getStringExtra("mqtt")
     if (mqtt != null) {
-        add("--mqtt"); add(mqtt)
+        add("--mqtt")
+        add(mqtt)
     } else if (intent?.getBooleanExtra("mqtt", false) == true) {
         add("--mqtt")
     }
-    intent?.getStringExtra("mqtt_topic")?.let { add("--mqtt-topic"); add(it) }
-    intent?.getStringExtra("brightness")?.let { add("--brightness"); add(it) }
-    intent?.getStringExtra("log_level")?.let { add("--log-level"); add(it) }
-    intent?.getStringExtra("genre")?.let { add("--genre"); add(it) }
-    intent?.getStringExtra("channels")?.let { add("--channels"); add(it) }
-    intent?.getStringExtra("visual")?.let { add("--visual"); add(it) }
-    intent?.getStringExtra("tune")?.let { add("--tune"); add(it) }
+    intent?.getStringExtra("mqtt_topic")?.let {
+        add("--mqtt-topic")
+        add(it)
+    }
+    intent?.getStringExtra("brightness")?.let {
+        add("--brightness")
+        add(it)
+    }
+    intent?.getStringExtra("log_level")?.let {
+        add("--log-level")
+        add(it)
+    }
+    intent?.getStringExtra("genre")?.let {
+        add("--genre")
+        add(it)
+    }
+    intent?.getStringExtra("channels")?.let {
+        add("--channels")
+        add(it)
+    }
+    intent?.getStringExtra("visual")?.let {
+        add("--visual")
+        add(it)
+    }
+    intent?.getStringExtra("tune")?.let {
+        add("--tune")
+        add(it)
+    }
     if (intent?.getBooleanExtra("demo", false) == true) add("--demo")
     if (intent?.getBooleanExtra("replay", false) == true) add("--replay")
     if (intent?.getBooleanExtra("ask", false) == true) add("--ask")

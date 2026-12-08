@@ -1,11 +1,5 @@
 package org.meshtastic.aether
 
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
-import kotlin.test.assertSame
-import kotlin.test.assertTrue
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
@@ -24,6 +18,12 @@ import org.meshtastic.aether.visual.ScenePasses
 import org.meshtastic.aether.visual.SpatialFrame
 import org.meshtastic.aether.visual.SpatialScene
 import org.meshtastic.aether.visual.StrandsVisual
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 class VisualsTest {
     @Test
@@ -66,7 +66,19 @@ class VisualsTest {
 
     @Test
     fun `the picker offers every finished visual and keeps each as a pin`() {
-        assertEquals(listOf("ambient", "constellation", "contour", "strands", "holiday", "fireplace"), Visuals.listed.map { it.id })
+        assertEquals(
+            listOf(
+                "ambient",
+                "constellation",
+                "contour",
+                "strands",
+                "holiday",
+                "fireplace"
+            ),
+            Visuals.listed.map {
+                it.id
+            }
+        )
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
         assertSame(ContourVisual, Visuals.pinned("contour"))
         assertSame(StrandsVisual, Visuals.pinned("strands"))
@@ -108,7 +120,15 @@ class VisualsTest {
 
     @Test
     fun `every registered visual draws the anchor and distinct nodes in their own colors`() {
-        val testLight = SceneLight(0xFF0F1017.toInt(), 0xFF0F1017.toInt(), 0, -1, 0xFFFFFFFF.toInt(), -1, dimFloor = 1.0)
+        val testLight = SceneLight(
+            0xFF0F1017.toInt(),
+            0xFF0F1017.toInt(),
+            0,
+            -1,
+            0xFFFFFFFF.toInt(),
+            -1,
+            dimFloor = 1.0
+        )
         val selfNode = 0x0AE050B0L
         val redNode = 0x0AF05060L
         val greenNode = 0x0A40F060L
@@ -197,7 +217,10 @@ class VisualsTest {
             FlatScene().emit(mqtt, bright, 0.5, 800f, 600f, 2f, flat)
             SpatialScene().emit(mqtt, bright, 0.5, spatial)
             assertTrue(flat.spriteCount + flat.ringCount > 0, "${v.id} flat draws without Self")
-            assertTrue(spatial.spriteCount + spatial.ringCount + spatial.lineVertexCount > 0, "${v.id} spatial draws without Self")
+            assertTrue(
+                spatial.spriteCount + spatial.ringCount + spatial.lineVertexCount > 0,
+                "${v.id} spatial draws without Self"
+            )
             if (v !== Visuals.default) assertEquals(0f, flat.sway, "${v.id} clears previous sway")
 
             // 2. Blackout turns backdrop pure black and zeroes all primitive alphas in both views.
@@ -207,13 +230,25 @@ class VisualsTest {
                 assertEquals(DisplayList.BLACK, list.top, "${v.id} blackout top")
                 assertEquals(DisplayList.BLACK, list.bottom, "${v.id} blackout bottom")
                 for (i in 0 until list.spriteCount) {
-                    assertEquals(0f, list.sprites[i * DisplayList.SPRITE_STRIDE + SpatialFrame.SPRITE_ALPHA], "${v.id} sprite alpha")
+                    assertEquals(
+                        0f,
+                        list.sprites[i * DisplayList.SPRITE_STRIDE + SpatialFrame.SPRITE_ALPHA],
+                        "${v.id} sprite alpha"
+                    )
                 }
                 for (i in 0 until list.lineVertexCount) {
-                    assertEquals(0f, list.lines[i * DisplayList.LINE_STRIDE + SpatialFrame.LINE_ALPHA], "${v.id} line alpha")
+                    assertEquals(
+                        0f,
+                        list.lines[i * DisplayList.LINE_STRIDE + SpatialFrame.LINE_ALPHA],
+                        "${v.id} line alpha"
+                    )
                 }
                 for (i in 0 until list.ringCount) {
-                    assertEquals(0f, list.rings[i * DisplayList.RING_STRIDE + SpatialFrame.RING_ALPHA], "${v.id} ring alpha")
+                    assertEquals(
+                        0f,
+                        list.rings[i * DisplayList.RING_STRIDE + SpatialFrame.RING_ALPHA],
+                        "${v.id} ring alpha"
+                    )
                 }
             }
 

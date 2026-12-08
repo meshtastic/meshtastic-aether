@@ -45,7 +45,10 @@ class AmbisonicEncoderTest {
     @Test
     fun `every frame of a block is encoded in order`() {
         val encoder = AmbisonicEncoder(ChannelLayout.Surround51)
-        val input = FloatArray(2 * 6).also { it[2] = 1f; it[6 + 2] = 0.5f }
+        val input = FloatArray(2 * 6).also {
+            it[2] = 1f
+            it[6 + 2] = 0.5f
+        }
         val out = FloatArray(2 * AmbisonicEncoder.CHANNELS)
         encoder.encode(input, out, 2)
         assertEquals(half, out[0], 1e-6f)

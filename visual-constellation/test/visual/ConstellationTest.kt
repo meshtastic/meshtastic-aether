@@ -174,7 +174,12 @@ class ConstellationTest {
                     var darkCount = 0
                     for (si in g.spriteStart until g.spriteEnd) {
                         val at = si * DisplayList.SPRITE_STRIDE
-                        val rgb = Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
+                        val rgb =
+                            Rgb(
+                                (flat.sprites[at + 4] * 255).toInt(),
+                                (flat.sprites[at + 5] * 255).toInt(),
+                                (flat.sprites[at + 6] * 255).toInt()
+                            )
                         if (rgb == brightColor) brightCount++
                         if (rgb == darkColor) darkCount++
                     }
@@ -230,8 +235,14 @@ class ConstellationTest {
         assertTrue(abs(star.y - star.shownY) < abs(star.y - beforeY))
 
         // Role, battery flicker, texture, mood params, packet flare, encrypted haze and routing MQTT ripple traits.
-        s.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(0.01, 0.0), true, 0, role = "ROUTER", hardware = "HELTEC_V3"), sr.toLong())
-        s.onEvent(MeshEvent.Health(1L, batteryPct = 8, voltage = 3.4f, uptimeSeconds = 864000L, atMillis = 0), sr.toLong())
+        s.onEvent(
+            MeshEvent.NodeSeen(1L, null, GeoPoint(0.01, 0.0), true, 0, role = "ROUTER", hardware = "HELTEC_V3"),
+            sr.toLong()
+        )
+        s.onEvent(
+            MeshEvent.Health(1L, batteryPct = 8, voltage = 3.4f, uptimeSeconds = 864000L, atMillis = 0),
+            sr.toLong()
+        )
         s.onTexture(Texture(440.0, 0.8f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.7f)))
         s.onParams(ParamValues(breathPeriodScale = 0.5, gravity = 0.9, anchorPeriodScale = 0.5))
         s.onEvent(

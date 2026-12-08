@@ -1,6 +1,6 @@
 package org.meshtastic.aether.ambient
-import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.ComposerOutput
+import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Voice
 import java.lang.management.ManagementFactory
 import kotlin.test.Test
@@ -16,7 +16,9 @@ class SynthAllocationTest {
         val voices = Voice.entries
         for (i in 0 until 60) list += note(voices[i % voices.size], 1000L + i * rate / 6, 110.0 * (1 + i % 6), 0.6f, 1.5, send = 0.5f)
         synth.schedule(ComposerOutput(list, emptyList()))
-        for (i in 0 until 5) synth.schedule(controls(i * 2L * rate, texture(wet = 0.3f + 0.1f * i, size = 0.2f * i, noise = 0.2f)))
+        for (i in 0 until 5) synth.schedule(
+            controls(i * 2L * rate, texture(wet = 0.3f + 0.1f * i, size = 0.2f * i, noise = 0.2f))
+        )
         val out = FloatArray(1024)
         synth.render(out, 512)
         val bean = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean

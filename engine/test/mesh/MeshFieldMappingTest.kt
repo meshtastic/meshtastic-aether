@@ -71,16 +71,20 @@ class MeshFieldMappingTest {
 
     @Test
     fun `position altitude lands in the GeoPoint`() {
-        val withAlt = node(position = Position.Builder().also {
-            it.latitude_i = 450_000_000
-            it.longitude_i = -1_220_000_000
-            it.altitude = 123
-        }.build()).toNodeSeen(true, 0L)
+        val withAlt = node(
+            position = Position.Builder().also {
+                it.latitude_i = 450_000_000
+                it.longitude_i = -1_220_000_000
+                it.altitude = 123
+            }.build()
+        ).toNodeSeen(true, 0L)
         assertEquals(GeoPoint(45.0, -122.0, 123), withAlt.position)
-        val without = node(position = Position.Builder().also {
-            it.latitude_i = 450_000_000
-            it.longitude_i = -1_220_000_000
-        }.build()).toNodeSeen(true, 0L)
+        val without = node(
+            position = Position.Builder().also {
+                it.latitude_i = 450_000_000
+                it.longitude_i = -1_220_000_000
+            }.build()
+        ).toNodeSeen(true, 0L)
         assertNull(without.position?.altitudeM)
     }
 
@@ -118,10 +122,13 @@ class MeshFieldMappingTest {
         assertEquals(MeshEvent.Health(9L, 101, 4.1f, 2_147_483_648L, 5L), h)
     }
 
-    @Test
     // Channel use is on nearly every node's device metrics, so a packet carrying only it still counts toward the mesh's channel use.
+    @Test
     fun `a device packet with only channel utilization is Health carrying it and environment alone is none`() {
-        val h = device { it.channel_utilization = 12f; it.air_util_tx = 1.5f }.toHealth(9L, 0L)
+        val h = device {
+            it.channel_utilization = 12f
+            it.air_util_tx = 1.5f
+        }.toHealth(9L, 0L)
         assertEquals(12f, h?.channelUtilPct)
         assertEquals(1.5f, h?.airUtilTxPct)
         assertNull(h?.batteryPct)
@@ -142,7 +149,9 @@ class MeshFieldMappingTest {
             }.build()
         }.build()
         assertEquals(MeshEvent.Stats(12, 203, 1000L, 300L, 20L, -108, 7200L, 3L), full.toStats(3L))
-        val sparse = Telemetry.Builder().also { it.local_stats = LocalStats.Builder().also { s -> s.uptime_seconds = 60 }.build() }.build()
+        val sparse = Telemetry.Builder().also {
+            it.local_stats = LocalStats.Builder().also { s -> s.uptime_seconds = 60 }.build()
+        }.build()
         val s = assertNotNull(sparse.toStats(0L))
         assertNull(s.numOnline)
         assertNull(s.numTotal)

@@ -1,11 +1,10 @@
 package org.meshtastic.aether.mood
 
-import kotlin.math.abs
-import kotlin.math.exp
-import kotlin.math.ln
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
+import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -330,7 +329,11 @@ class MeshMoodTest {
     @Test
     fun `with no pressure a warming mesh turns the cloud clockwise and a cooling one counter clockwise`() {
         val warm = MeshMood()
-        trendingSeries(warm, listOf(1, 2, 3), 2.5 / 3) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
+        trendingSeries(
+            warm,
+            listOf(1, 2, 3),
+            2.5 / 3
+        ) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
         val w = warm.advance(3 * HOUR + MINUTE)
         assertEquals(0.5, w.temperatureTrend, 1e-6)
         assertEquals(1.0, w.temperatureTrendConfidence, 1e-9)
@@ -338,7 +341,11 @@ class MeshMoodTest {
         assertEquals(0.5, w.params.directionStrength, 1e-6)
         assertEquals("temperature trend", w.params.drivers.rotationDirection)
         val cool = MeshMood()
-        trendingSeries(cool, listOf(1, 2, 3), -2.5 / 3) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
+        trendingSeries(
+            cool,
+            listOf(1, 2, 3),
+            -2.5 / 3
+        ) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
         val c = cool.advance(3 * HOUR + MINUTE)
         assertEquals(-1, c.params.rotationDirection)
         assertEquals("temperature trend", c.params.drivers.rotationDirection)
@@ -382,7 +389,11 @@ class MeshMoodTest {
     fun `temperature outranks battery for the direction`() {
         val m = MeshMood()
         trendingSeries(m, listOf(1, 2, 3), 2.0) { n, at, d -> health(n, at, (50 + d).toInt()) }
-        trendingSeries(m, listOf(1, 2, 3), -2.5 / 3) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
+        trendingSeries(
+            m,
+            listOf(1, 2, 3),
+            -2.5 / 3
+        ) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
         val s = m.advance(3 * HOUR + MINUTE)
         assertEquals(-1, s.params.rotationDirection)
         assertEquals("temperature trend", s.params.drivers.rotationDirection)

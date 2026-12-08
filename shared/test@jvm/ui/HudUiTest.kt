@@ -3,28 +3,28 @@ package org.meshtastic.aether.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.test.requestFocus
-import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
+import androidx.compose.ui.test.performKeyInput
+import androidx.compose.ui.test.pressKey
+import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
 import androidx.compose.ui.unit.dp
-import org.meshtastic.aether.theme.AmbientTheme
-import org.meshtastic.aether.theme.Brightness
-import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.performCustomAccessibilityActionWithLabel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import org.meshtastic.aether.theme.AmbientTheme
+import org.meshtastic.aether.theme.Brightness
 import org.meshtastic.aether.update.Asset
 import org.meshtastic.aether.update.InstallMode
 import org.meshtastic.aether.update.InstallState
@@ -39,7 +39,12 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalTestApi::class)
 class HudUiTest {
     private val toolbarLabels = listOf(
-        "Volume", "Brightness", "Headphones", "Fullscreen", "Settings", "Disconnect",
+        "Volume",
+        "Brightness",
+        "Headphones",
+        "Fullscreen",
+        "Settings",
+        "Disconnect",
     )
 
     private fun androidx.compose.ui.test.ComposeUiTest.hud(
@@ -109,11 +114,19 @@ class HudUiTest {
         hud(controls)
         waitForIdle()
         val button = onNodeWithContentDescription("Headphones")
-        assertEquals(ToggleableState.Off, button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
+        assertEquals(
+            ToggleableState.Off,
+            button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+        )
         button.performClick()
         waitForIdle()
         assertTrue(controls.headphones)
-        assertEquals(ToggleableState.On, onNodeWithContentDescription("Headphones").fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState))
+        assertEquals(
+            ToggleableState.On,
+            onNodeWithContentDescription(
+                "Headphones"
+            ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+        )
     }
 
     private fun androidx.compose.ui.test.ComposeUiTest.slider() =
@@ -359,7 +372,10 @@ class HudUiTest {
         waitForIdle()
         assertTrue(controls.focusWithin)
         assertTrue(controls.held)
-        assertEquals(true, onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused))
+        assertEquals(
+            true,
+            onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused)
+        )
     }
 
     @Test
@@ -368,7 +384,12 @@ class HudUiTest {
         setContent {
             AmbientTheme {
                 Box(Modifier.size(1000.dp, 700.dp)) {
-                    StatusOverlay(EngineStatus(), controls, HudHost(BrightnessState(0.65f, Settings(MemoryStore())), {}, null), HudInput(false))
+                    StatusOverlay(
+                        EngineStatus(), controls,
+                        HudHost(BrightnessState(0.65f, Settings(MemoryStore())), {
+                        }, null),
+                        HudInput(false)
+                    )
                 }
             }
         }
@@ -385,7 +406,9 @@ class HudUiTest {
         }
         hud(controls)
         waitForIdle()
-        val state = onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        val state = onNodeWithContentDescription(
+            "Volume"
+        ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("50 percent, muted", state)
     }
 
@@ -394,7 +417,9 @@ class HudUiTest {
         val controls = Controls().also { it.overlayOpen = true }
         hud(controls, updater = ReadyUpdater())
         waitForIdle()
-        val state = onNodeWithContentDescription("Settings").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        val state = onNodeWithContentDescription(
+            "Settings"
+        ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("Update available", state)
     }
 

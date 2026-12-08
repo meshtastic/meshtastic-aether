@@ -1,13 +1,13 @@
 package org.meshtastic.aether.ambient
+import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.PacketKind
+import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.Mode
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Voice
-import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.MeshEvent
-import org.meshtastic.aether.mesh.PacketKind
-import org.meshtastic.aether.mood.ParamValues
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,7 +46,10 @@ class ComposerTraitsTest {
     private fun fresh(seed: Long = 1L): Composer = Composer(seed, sr).also { it.advance(0, lookahead, moment(0)) }
 
     /** Notes the packet from [node] sounded, excluding the MQTT shimmer layer. */
-    private fun ornaments(notes: List<NoteEvent>, node: Long) = notes.filter { it.node == node && it.voice != Voice.Shimmer }.sortedBy { it.atFrame }
+    private fun ornaments(
+        notes: List<NoteEvent>,
+        node: Long
+    ) = notes.filter { it.node == node && it.voice != Voice.Shimmer }.sortedBy { it.atFrame }
 
     private fun first(setup: Composer.() -> Unit = {}, event: MeshEvent.PacketHeard): NoteEvent {
         val c = fresh()
@@ -148,7 +151,11 @@ class ComposerTraitsTest {
     private fun pitchOf(node: Long, altitude: Int?, referenceAltitude: Int?): Double {
         val c = fresh()
         if (altitude != null) c.onEvent(MeshEvent.NodeSeen(node, null, GeoPoint(45.0, 10.0, altitude), false, t0))
-        if (referenceAltitude != null) c.onEvent(MeshEvent.NodeSeen(9999L, null, GeoPoint(45.0, 10.0, referenceAltitude), false, t0))
+        if (referenceAltitude != null) {
+            c.onEvent(
+                MeshEvent.NodeSeen(9999L, null, GeoPoint(45.0, 10.0, referenceAltitude), false, t0)
+            )
+        }
         c.onEvent(heard(node))
         return ornaments(c.drive(step, 3), node).first().pitchHz
     }
@@ -220,11 +227,21 @@ class ComposerTraitsTest {
 
     @Test
     fun `a packet plays a voice from its role's family and an unknown node one from the client family`() {
-        val hardware = listOf("HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3", "LILYGO_TBEAM_S3_CORE", "NANO_G1")
+        val hardware =
+            listOf("HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3", "LILYGO_TBEAM_S3_CORE", "NANO_G1")
         val router = hardware.flatMap { voicesFor("ROUTER", it) }.toSet()
-        assertTrue(router.isNotEmpty() && router.all { it in setOf(Voice.Sub, Voice.Drone, Voice.Gong) }, "router played $router")
-        assertTrue(hardware.flatMap { voicesFor("SENSOR", it) }.all { it in setOf(Voice.Glass, Voice.Kalimba, Voice.Bell) })
-        assertTrue(hardware.flatMap { voicesFor("TRACKER", it) }.all { it in setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba) })
+        assertTrue(
+            router.isNotEmpty() && router.all {
+                it in setOf(Voice.Sub, Voice.Drone, Voice.Gong)
+            },
+            "router played $router"
+        )
+        assertTrue(
+            hardware.flatMap { voicesFor("SENSOR", it) }.all { it in setOf(Voice.Glass, Voice.Kalimba, Voice.Bell) }
+        )
+        assertTrue(
+            hardware.flatMap { voicesFor("TRACKER", it) }.all { it in setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba) }
+        )
         assertTrue(hardware.flatMap { voicesFor("REPEATER", it) }.all { it in setOf(Voice.Vibes, Voice.Glass) })
         val client = setOf(Voice.Marimba, Voice.Bell, Voice.Mallet, Voice.Bowed)
         assertTrue(hardware.flatMap { voicesFor(null, it) }.all { it in client })
@@ -235,7 +252,16 @@ class ComposerTraitsTest {
 
     @Test
     fun `the hardware model changes the voice inside the family`() {
-        val played = listOf("HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3")
+        val played = listOf(
+            "HELTEC_V3",
+            "TBEAM",
+            "TLORA_V2",
+            "RAK4631",
+            "T_ECHO",
+            "STATION_G2",
+            "HELTEC_V4",
+            "TLORA_T3_S3"
+        )
             .map { voicesFor("ROUTER", it).single() }.toSet()
         assertTrue(played.size >= 2, "all hardware sounded as $played")
     }
@@ -255,7 +281,9 @@ class ComposerTraitsTest {
         }
         val notes = c.drive(step, 12).filter { it.node != null && it.node in 100L..299L }
         assertTrue(notes.isNotEmpty())
-        val edges = notes.flatMap { listOf(it.atFrame to 1, it.atFrame + it.durationFrames to -1) }.sortedWith(compareBy({ it.first }, { it.second }))
+        val edges = notes.flatMap {
+            listOf(it.atFrame to 1, it.atFrame + it.durationFrames to -1)
+        }.sortedWith(compareBy({ it.first }, { it.second }))
         var n = 0
         var best = 0
         for ((_, d) in edges) {
@@ -277,7 +305,10 @@ class ComposerTraitsTest {
         }
         val gap = Motifs.of(21L).gaps[1]
         for (speed in listOf(0.5, 0.75, 1.0, 1.5)) {
-            assertTrue(abs(gapFrames(speed) - gap / speed * sr) <= 1.0, "speed $speed gap $gap gave ${gapFrames(speed)}")
+            assertTrue(
+                abs(gapFrames(speed) - gap / speed * sr) <= 1.0,
+                "speed $speed gap $gap gave ${gapFrames(speed)}"
+            )
         }
     }
 

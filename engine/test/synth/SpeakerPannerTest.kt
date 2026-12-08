@@ -52,7 +52,12 @@ class SpeakerPannerTest {
             for ((i, s) in layout.speakers.withIndex()) {
                 val az = s.azimuthDegrees ?: continue
                 val g = gains(layout, az)
-                for (c in g.indices) assertEquals(if (c == i) 1f else 0f, g[c], 1e-5f, "${layout.label} ${s.name} ch $c")
+                for (c in g.indices) assertEquals(
+                    if (c == i) 1f else 0f,
+                    g[c],
+                    1e-5f,
+                    "${layout.label} ${s.name} ch $c"
+                )
             }
         }
     }

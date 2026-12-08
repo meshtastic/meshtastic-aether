@@ -44,6 +44,15 @@ import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.UnavailableException
 import com.google.ar.core.exceptions.UnavailableUserDeclinedInstallationException
+import org.meshtastic.aether.log.Log
+import org.meshtastic.aether.synth.Listener
+import org.meshtastic.aether.ui.SpatialHud
+import org.meshtastic.aether.ui.ViewLight
+import org.meshtastic.aether.visual.DisplayRefresh
+import org.meshtastic.aether.visual.OrientationHold
+import org.meshtastic.aether.visual.SpatialFrame
+import org.meshtastic.aether.visual.SpatialLayout
+import org.meshtastic.aether.visual.SpatialSource
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -54,15 +63,6 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
-import org.meshtastic.aether.log.Log
-import org.meshtastic.aether.synth.Listener
-import org.meshtastic.aether.ui.SpatialHud
-import org.meshtastic.aether.ui.ViewLight
-import org.meshtastic.aether.visual.DisplayRefresh
-import org.meshtastic.aether.visual.OrientationHold
-import org.meshtastic.aether.visual.SpatialFrame
-import org.meshtastic.aether.visual.SpatialLayout
-import org.meshtastic.aether.visual.SpatialSource
 
 private const val TAG = "phonear"
 
@@ -111,7 +111,13 @@ private const val TEXT_PAD_DP = 16
  * Services for AR, then draws the cloud over the camera image until the source closes or the person presses Back.
  */
 internal fun phoneArSpatialHost(activity: ComponentActivity, isTelevision: Boolean): PhoneArHost? =
-    if (isTelevision || !activity.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) null else PhoneArHost(activity)
+    if (isTelevision || !activity.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) {
+        null
+    } else {
+        PhoneArHost(
+            activity
+        )
+    }
 
 internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLifecycleObserver {
     private val handler = Handler(Looper.getMainLooper())
@@ -121,7 +127,9 @@ internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLif
     private var installAsked = false
     private var awaitingInstall = false
 
-    private val cameraLauncher = activity.registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    private val cameraLauncher = activity.registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
         if (granted) proceed() else fail(R.string.ar_no_camera, "camera permission denied")
     }
 
@@ -169,7 +177,12 @@ internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLif
         }
         val availability = ArCoreApk.getInstance().checkAvailability(activity)
         if (availability.isTransient) {
-            if (++availabilityTries > AVAILABILITY_RETRIES) return fail(R.string.ar_unsupported, "availability $availability")
+            if (++availabilityTries > AVAILABILITY_RETRIES) {
+                return fail(
+                    R.string.ar_unsupported,
+                    "availability $availability"
+                )
+            }
             handler.postDelayed(::proceed, AVAILABILITY_RETRY_MS)
             return
         }
@@ -242,7 +255,9 @@ internal class PhoneArView(
             controlsShown = false
             for (view in controls) {
                 view.animate().cancel()
-                view.animate().alpha(0f).setDuration(CONTROLS_FADE_OUT_MS).withEndAction { view.visibility = View.INVISIBLE }.start()
+                view.animate().alpha(
+                    0f
+                ).setDuration(CONTROLS_FADE_OUT_MS).withEndAction { view.visibility = View.INVISIBLE }.start()
             }
         }
     }
@@ -326,15 +341,38 @@ internal class PhoneArView(
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(0, pad, 0, 0)
-            addView(bar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-            addView(disclosure, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(
+                bar,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
+            addView(
+                disclosure,
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            )
         }
         controls = listOf(hint, bottom)
         // Like the HUD: a tap shows the controls or hides them, and they hide themselves after a while untouched.
         surface.setOnClickListener { if (controlsShown) hideControls.run() else showControls() }
-        root.addView(surface, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        root.addView(hint, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
-        root.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+        root.addView(
+            surface,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
+        root.addView(
+            hint,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            )
+        )
+        root.addView(
+            bottom,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM
+            )
+        )
         // The surface fills the screen; the controls keep clear of the camera cutout and the system bars.
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -344,7 +382,10 @@ internal class PhoneArView(
             bottom.requestLayout()
             insets
         }
-        activity.addContentView(root, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        activity.addContentView(
+            root,
+            ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        )
         activity.onBackPressedDispatcher.addCallback(back)
         activity.getSystemService(DisplayManager::class.java)?.registerDisplayListener(displays, handler)
         source.whenClosed(::close)
@@ -462,7 +503,10 @@ internal enum class ArShown { TRACKED, SETTLING, HELD_DARK, HELD, NONE }
  * [OrientationHold] keeps the cloud in view on the phone's rotation sensor, and the anchor is set again where the hold
  * left the cloud once tracking returns.
  */
-internal class PhoneArRenderer(private val session: Session, private val activity: ComponentActivity) : GLSurfaceView.Renderer {
+internal class PhoneArRenderer(
+    private val session: Session,
+    private val activity: ComponentActivity
+) : GLSurfaceView.Renderer {
     private val lock = Any()
     private var stagedSprites = FloatArray(0)
     private var stagedLines = FloatArray(0)
@@ -714,7 +758,12 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         if (frame.hasDisplayGeometryChanged()) {
             quad.rewind()
             quadUv.rewind()
-            frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad, Coordinates2d.TEXTURE_NORMALIZED, quadUv)
+            frame.transformCoordinates2d(
+                Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES,
+                quad,
+                Coordinates2d.TEXTURE_NORMALIZED,
+                quadUv
+            )
             quad.rewind()
             quadUv.rewind()
         }
@@ -835,7 +884,10 @@ internal class PhoneArRenderer(private val session: Session, private val activit
         Matrix.multiplyMM(scratchC, 0, scratchB, 0, shownModel, 0)
         Matrix.multiplyMM(scratchB, 0, camera, 0, scratchC, 0)
         val half = Math.toRadians(SpatialLayout.facingYawDegrees(-scratchB[8], -scratchB[10]).toDouble()) / 2
-        return Pose(floatArrayOf(scratchB[12], scratchB[13], scratchB[14]), floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat()))
+        return Pose(
+            floatArrayOf(scratchB[12], scratchB[13], scratchB[14]),
+            floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat())
+        )
     }
 
     /** How far the sensor's idea of up strays from ARCore's in the camera's axes, as tracking starts: a check on the hold. */
@@ -863,7 +915,10 @@ internal class PhoneArRenderer(private val session: Session, private val activit
             fz = if (down) camera[6] else -camera[6]
         }
         val half = Math.toRadians(SpatialLayout.facingYawDegrees(fx, fz).toDouble()) / 2
-        return Pose(floatArrayOf(camera[12], floorY, camera[14]), floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat()))
+        return Pose(
+            floatArrayOf(camera[12], floorY, camera[14]),
+            floatArrayOf(0f, sin(half).toFloat(), 0f, cos(half).toFloat())
+        )
     }
 
     /** Moves the cloud onto the first tracked floor under the phone, once; gives up after [FLOOR_SEARCH_FRAMES]. */
@@ -959,7 +1014,9 @@ internal class PhoneArRenderer(private val session: Session, private val activit
     private companion object {
         val QUAD = floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)
 
-        fun floats(count: Int): FloatBuffer = ByteBuffer.allocateDirect(count * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        fun floats(count: Int): FloatBuffer = ByteBuffer.allocateDirect(
+            count * 4
+        ).order(ByteOrder.nativeOrder()).asFloatBuffer()
 
         /** Writes the first [count] of [from] into [into], or into a bigger buffer when it is too small. */
         fun fill(into: FloatBuffer, from: FloatArray, count: Int): FloatBuffer {

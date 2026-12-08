@@ -39,7 +39,9 @@ class PacketMapperTest {
 
     @Test
     fun `hop_start zero gives unknown hops rather than zero`() {
-        val e = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, hopStart = 0, hopLimit = 0), 0L))
+        val e = assertNotNull(
+            PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, hopStart = 0, hopLimit = 0), 0L)
+        )
         assertNull(e.hopsTaken)
         val raw = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1, hopStart = 0, hopLimit = 3)), 0L))
         assertNull(raw.hopsTaken)
@@ -107,7 +109,9 @@ class PacketMapperTest {
 
     @Test
     fun `to and relay_node are carried and a zero relay_node means no relay`() {
-        val e = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = broadcast, relayNode = 0x1F), 0L))
+        val e = assertNotNull(
+            PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = broadcast, relayNode = 0x1F), 0L)
+        )
         assertEquals(0xFFFFFFFFL, e.to)
         assertEquals(0x1F, e.relayByte)
         val direct = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x42), 0L))
@@ -173,13 +177,23 @@ class PacketMapperTest {
     // snr_towards is in quarter dB with INT8_MIN for a leg the firmware did not measure (mesh.proto RouteDiscovery).
     @Test
     fun `a traceroute carries each leg's snr in dB and unknown legs as null`() {
-        val p = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(listOf(0x11), listOf(26, -128)))
+        val p = decodedPacket(
+            0x10,
+            PortNum.TRACEROUTE_APP,
+            to = 0x20,
+            payload = routePayload(listOf(0x11), listOf(26, -128))
+        )
         assertEquals(MeshEvent.Route(listOf(0x10L, 0x11L, 0x20L), 3L, listOf(6.5f, null)), p.toRoute(3L))
     }
 
     @Test
     fun `a dropped broadcast hop leaves the legs around it unknown and no snr list stays empty`() {
-        val p = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(listOf(-1, 0x12), listOf(4, 8, 12)))
+        val p = decodedPacket(
+            0x10,
+            PortNum.TRACEROUTE_APP,
+            to = 0x20,
+            payload = routePayload(listOf(-1, 0x12), listOf(4, 8, 12))
+        )
         assertEquals(MeshEvent.Route(listOf(0x10L, 0x12L, 0x20L), 3L, listOf(null, 3f)), p.toRoute(3L))
         val none = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(0x11))
         assertEquals(emptyList(), none.toRoute(3L)?.snrDb)

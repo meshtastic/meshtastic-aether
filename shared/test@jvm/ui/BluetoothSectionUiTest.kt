@@ -9,11 +9,11 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runComposeUiTest
-import kotlin.test.Test
-import kotlin.test.assertEquals
 import org.meshtastic.aether.ble.BleChooserException
 import org.meshtastic.aether.ble.BleRadio
 import org.meshtastic.aether.theme.AmbientTheme
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 /** The browser path of the Bluetooth pane: no scan, one button that opens the platform's chooser. */
 @OptIn(ExperimentalTestApi::class)

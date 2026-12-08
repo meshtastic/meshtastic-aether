@@ -9,7 +9,6 @@ import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Voice
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
-import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
@@ -238,7 +237,11 @@ class ContourVisualTest {
                     assertEquals(2, g.ringEnd - g.ringStart)
                     val markRgbs = (g.ringStart until g.ringEnd).map { ri ->
                         val at = ri * DisplayList.RING_STRIDE
-                        Rgb((flat.rings[at + 5] * 255).toInt(), (flat.rings[at + 6] * 255).toInt(), (flat.rings[at + 7] * 255).toInt())
+                        Rgb(
+                            (flat.rings[at + 5] * 255).toInt(),
+                            (flat.rings[at + 6] * 255).toInt(),
+                            (flat.rings[at + 7] * 255).toInt()
+                        )
                     }.toSet()
                     assertEquals(setOf(brightColor, darkColor), markRgbs)
                 }
@@ -269,7 +272,11 @@ class ContourVisualTest {
                 assertEquals(2, g.segmentEnd - g.segmentStart)
                 val stakeRgbs = (g.segmentStart until g.segmentEnd).map { seg ->
                     val at = 2 * seg * DisplayList.LINE_STRIDE
-                    Rgb((spatial.lines[at + 3] * 255).toInt(), (spatial.lines[at + 4] * 255).toInt(), (spatial.lines[at + 5] * 255).toInt())
+                    Rgb(
+                        (spatial.lines[at + 3] * 255).toInt(),
+                        (spatial.lines[at + 4] * 255).toInt(),
+                        (spatial.lines[at + 5] * 255).toInt()
+                    )
                 }.toSet()
                 assertEquals(setOf(brightColor, darkColor), stakeRgbs)
             }
@@ -302,7 +309,21 @@ class ContourVisualTest {
             val flat = FlatScene()
             val spatial = SpatialScene()
             val out = DisplayList()
-            val frame = { if (view == "flat") flat.emit(s, light, 0.0, 1920f, 1080f, 2f, out) else spatial.emit(s, light, 0.0, out) }
+            val frame = {
+                if (view == "flat") {
+                    flat.emit(
+                        s,
+                        light,
+                        0.0,
+                        1920f,
+                        1080f,
+                        2f,
+                        out
+                    )
+                } else {
+                    spatial.emit(s, light, 0.0, out)
+                }
+            }
             repeat(20) { frame() }
             // The best of three batches, so a busy CI runner's stall in one batch does not count against the visual.
             val perFrame = (1..3).minOf {

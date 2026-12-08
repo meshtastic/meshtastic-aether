@@ -120,13 +120,19 @@ class SynthTest {
         // The pad's detuned saws beat on their own, so the tick is held to the dips of an equal stretch of steady pad.
         val ownBeat = deepestDip(out, steady, 12.0, 18.5)
         val atTick = deepestDip(out, steady, 19.5, 26.0)
-        assertTrue(atTick < ownBeat + 1.0, "the bed dipped $atTick dB at the tick against $ownBeat dB of its own beating")
+        assertTrue(
+            atTick < ownBeat + 1.0,
+            "the bed dipped $atTick dB at the tick against $ownBeat dB of its own beating"
+        )
     }
 
     @Test
     fun `a quieter or shorter pad at the same pitch and pan leaves the sounding one as it was`() {
         // Carrying a voice on must not step its level to a quieter note's or cut a longer note short.
-        for (second in listOf(note(Voice.Pad, 10L * rate, 220.0, 0.1f, 5.0), note(Voice.Pad, 10L * rate, 220.0, 0.5f, 5.0))) {
+        for (second in listOf(
+            note(Voice.Pad, 10L * rate, 220.0, 0.1f, 5.0),
+            note(Voice.Pad, 10L * rate, 220.0, 0.5f, 5.0)
+        )) {
             val synth = Synth(rate)
             synth.schedule(controls(0, texture()))
             synth.schedule(notes(note(Voice.Pad, 0, 220.0, 0.5f, 40.0), second))
@@ -301,7 +307,12 @@ class SynthTest {
     @Test
     fun `stealing skips voices that are still attacking`() {
         val breaths = List(23) { note(Voice.Breath, 0, 1000.0 + it, 0.5f, 10.0) }
-        val synth = fullSynth(*breaths.toTypedArray(), note(Voice.Pluck, 0, 500.0, 1f, 40.0), note(Voice.Bell, rate.toLong(), 880.0, 1f, 2.0))
+        val synth =
+            fullSynth(
+                *breaths.toTypedArray(),
+                note(Voice.Pluck, 0, 500.0, 1f, 40.0),
+                note(Voice.Bell, rate.toLong(), 880.0, 1f, 2.0)
+            )
         synth.renderAll(rate + 2000)
         val pitches = synth.soundingPitches()
         assertTrue(!pitches.has(500.0), "the sounding pluck was not the victim: ${pitches.toList()}")

@@ -4,10 +4,10 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.DemoCapture
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.mesh.ReplayMeshSource
-import org.meshtastic.aether.mesh.DemoCapture
 import org.meshtastic.aether.ui.LoopingReplaySource
 import org.meshtastic.aether.ui.localMoment
 import org.meshtastic.aether.ui.shifted

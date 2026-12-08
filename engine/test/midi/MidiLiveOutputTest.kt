@@ -23,7 +23,13 @@ private fun bell(at: Double, hz: Double, seconds: Double) =
 
 class MidiLiveOutputTest {
     /** Ticks every 100 ms of rendering up to [until] seconds, anchoring on the frame the sink plays. */
-    private fun pumpTo(live: MidiLiveOutput, from: Double, until: Double, port: FakeMidiOutput, deliver: Boolean = true) {
+    private fun pumpTo(
+        live: MidiLiveOutput,
+        from: Double,
+        until: Double,
+        port: FakeMidiOutput,
+        deliver: Boolean = true
+    ) {
         var rendered = (from * SR).toLong()
         while (rendered <= (until * SR).toLong()) {
             val played = rendered - BUFFER
@@ -61,7 +67,12 @@ class MidiLiveOutputTest {
         var k = 0
         while (rendered < 30L * SR) {
             val now = rendered.toDouble() / SR
-            live.schedule(ComposerOutput(listOf(bell(now, 261.6255653005986 * (1 + k % 5 * 0.25), 0.3), bell(now + 0.35, 392.0, 0.3)), emptyList()))
+            live.schedule(
+                ComposerOutput(
+                    listOf(bell(now, 261.6255653005986 * (1 + k % 5 * 0.25), 0.3), bell(now + 0.35, 392.0, 0.3)),
+                    emptyList()
+                )
+            )
             live.pump(rendered, FrameTime(rendered - BUFFER, playsAt(rendered - BUFFER)))
             rendered += SR / 40 + (k % 3) * SR / 40
             k++
@@ -83,7 +94,9 @@ class MidiLiveOutputTest {
         fun tick(gain: Float) {
             live.gain = gain
             val now = rendered.toDouble() / SR
-            live.schedule(ComposerOutput(listOf(bell(now + 0.05, 261.6255653005986 * (1 + k % 4 * 0.25), 3.0)), emptyList()))
+            live.schedule(
+                ComposerOutput(listOf(bell(now + 0.05, 261.6255653005986 * (1 + k % 4 * 0.25), 3.0)), emptyList())
+            )
             live.pump(rendered, FrameTime(rendered - BUFFER, playsAt(rendered - BUFFER)))
             port.now = playsAt(rendered - BUFFER)
             port.deliver()
@@ -96,9 +109,15 @@ class MidiLiveOutputTest {
         assertTrue(port.sounding.isEmpty(), "still sounding while muted: ${port.sounding}")
         val onsBefore = port.sent.count { (it.second[0].toInt() and 0xF0) == 0x90 }
         repeat(20) { tick(0f) }
-        assertEquals(onsBefore, port.sent.count { (it.second[0].toInt() and 0xF0) == 0x90 }, "a note went out while muted")
+        assertEquals(
+            onsBefore,
+            port.sent.count { (it.second[0].toInt() and 0xF0) == 0x90 },
+            "a note went out while muted"
+        )
         repeat(30) { tick(0.5f) }
-        val velocities = port.sent.filter { (it.second[0].toInt() and 0xF0) == 0x90 }.drop(onsBefore).map { it.second[2].toInt() }
+        val velocities = port.sent.filter {
+            (it.second[0].toInt() and 0xF0) == 0x90
+        }.drop(onsBefore).map { it.second[2].toInt() }
         assertTrue(velocities.isNotEmpty(), "nothing played after unmuting")
         assertTrue(velocities.all { it == 32 }, "velocities after unmuting at half volume: $velocities")
     }
@@ -108,7 +127,8 @@ class MidiLiveOutputTest {
     @Test
     fun `a texture sent while muted sets the velocity after unmuting`() {
         fun texture(at: Double, bell: Float) = ControlEvent.SetTexture(
-            (at * SR).toLong(), Texture(130.8, 0.5f, 0.5f, 0.3f, 0.2f, 0.2f, 0.1f, mapOf(Voice.Bell to bell)),
+            (at * SR).toLong(),
+            Texture(130.8, 0.5f, 0.5f, 0.3f, 0.2f, 0.2f, 0.1f, mapOf(Voice.Bell to bell)),
         )
         val port = FakeMidiOutput()
         val live = MidiLiveOutput(port, SR)
@@ -129,7 +149,9 @@ class MidiLiveOutputTest {
         repeat(5) { tick(0f) }
         val before = port.sent.count { (it.second[0].toInt() and 0xF0) == 0x90 }
         repeat(10) { tick(1f) }
-        val after = port.sent.filter { (it.second[0].toInt() and 0xF0) == 0x90 }.drop(before).map { it.second[2].toInt() }
+        val after = port.sent.filter { (it.second[0].toInt() and 0xF0) == 0x90 }.drop(
+            before
+        ).map { it.second[2].toInt() }
         assertTrue(after.isNotEmpty(), "nothing played after unmuting")
         assertTrue(after.all { it == 32 }, "velocities after unmuting: $after")
     }
@@ -157,7 +179,9 @@ class MidiLiveOutputTest {
     fun `a live port gets timing clock and no tempo meta event`() {
         val port = FakeMidiOutput()
         val live = MidiLiveOutput(port, SR)
-        live.schedule(ComposerOutput(listOf(bell(1.0, 261.6255653005986, 0.5)), listOf(ControlEvent.SetTempo(SR.toLong(), 120.0))))
+        live.schedule(
+            ComposerOutput(listOf(bell(1.0, 261.6255653005986, 0.5)), listOf(ControlEvent.SetTempo(SR.toLong(), 120.0)))
+        )
         pumpTo(live, 0.0, 2.5, port, deliver = false)
         assertTrue(port.stamped.none { it.second[0] == 0xFF.toByte() })
         val clocks = port.stamped.filter { it.second.size == 1 && it.second[0] == 0xF8.toByte() }.map { it.first }

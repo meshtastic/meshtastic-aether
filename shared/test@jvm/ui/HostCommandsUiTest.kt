@@ -21,7 +21,10 @@ class HostCommandsUiTest {
         var session by mutableStateOf(true)
         setContent {
             if (session) {
-                val perform = rememberUpdatedState<(KeyAction) -> Boolean> { received += it; true }
+                val perform = rememberUpdatedState<(KeyAction) -> Boolean> {
+                    received += it
+                    true
+                }
                 HostCommands(commands, muted = false, perform = perform)
             }
         }

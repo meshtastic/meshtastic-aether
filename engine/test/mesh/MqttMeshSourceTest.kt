@@ -27,7 +27,14 @@ class MqttMeshSourceTest {
     fun `a broker that has not connected yet is Connecting and only a drop after a connection is Lost`() = runTest {
         val feed = FakeBroker()
         val got = mutableListOf<MeshEvent>()
-        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT), { 0L }, EmptyCoroutineContext).events.collect { got += it } }
+        backgroundScope.launch {
+            MqttMeshSource(
+                feed,
+                listOf(ChannelKeys.DEFAULT),
+                { 0L },
+                EmptyCoroutineContext
+            ).events.collect { got += it }
+        }
         runCurrent()
         feed.state.value = BrokerState.Connecting
         runCurrent()
@@ -36,7 +43,15 @@ class MqttMeshSourceTest {
         feed.state.value = BrokerState.Disconnected
         runCurrent()
         val states = got.filterIsInstance<MeshEvent.Connection>().map { it.state }
-        assertEquals(listOf(ConnectionState.Connecting, ConnectionState.Connecting, ConnectionState.Connected, ConnectionState.Lost), states)
+        assertEquals(
+            listOf(
+                ConnectionState.Connecting,
+                ConnectionState.Connecting,
+                ConnectionState.Connected,
+                ConnectionState.Lost
+            ),
+            states
+        )
     }
 
     // The link reports a drop after the subscribe as Lost, so a Connected the collector missed still leads to a reopen.
@@ -44,7 +59,14 @@ class MqttMeshSourceTest {
     fun `a drop after a subscribe is Lost even when Connected was not seen`() = runTest {
         val feed = FakeBroker()
         val got = mutableListOf<MeshEvent>()
-        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT), { 0L }, EmptyCoroutineContext).events.collect { got += it } }
+        backgroundScope.launch {
+            MqttMeshSource(
+                feed,
+                listOf(ChannelKeys.DEFAULT),
+                { 0L },
+                EmptyCoroutineContext
+            ).events.collect { got += it }
+        }
         runCurrent()
         feed.state.value = BrokerState.Lost
         runCurrent()
@@ -55,12 +77,21 @@ class MqttMeshSourceTest {
     fun `a frame from the broker reaches the engine as a heard packet`() = runTest {
         val feed = FakeBroker()
         val got = mutableListOf<MeshEvent>()
-        backgroundScope.launch { MqttMeshSource(feed, listOf(ChannelKeys.DEFAULT), { 42L }, EmptyCoroutineContext).events.collect { got += it } }
+        backgroundScope.launch {
+            MqttMeshSource(
+                feed,
+                listOf(ChannelKeys.DEFAULT),
+                { 42L },
+                EmptyCoroutineContext
+            ).events.collect { got += it }
+        }
         runCurrent()
         val packet = MeshPacket.Builder().from(0x10).id(1)
             .decoded(Data.Builder().portnum(PortNum.TEXT_MESSAGE_APP).payload(ByteArray(2).toByteString()).build())
             .build()
-        val bytes = ServiceEnvelope.ADAPTER.encode(ServiceEnvelope.Builder().packet(packet).channel_id("LongFast").build())
+        val bytes = ServiceEnvelope.ADAPTER.encode(
+            ServiceEnvelope.Builder().packet(packet).channel_id("LongFast").build()
+        )
         feed.frames.emit(MqttFrame("msh/US/2/e/LongFast/!00000001", bytes))
         runCurrent()
         val heard = got.filterIsInstance<MeshEvent.PacketHeard>().single()

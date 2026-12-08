@@ -15,7 +15,10 @@ class ReplayMeshSourceTest {
 
     private val capture = listOf(
         line(1_000, frame(encryptedPacket(0x11, hopStart = 3, hopLimit = 3, snr = 5.5f, rssi = -90))),
-        line(3_000, frame(decodedPacket(0x22, PortNum.TEXT_MESSAGE_APP, hopStart = 3, hopLimit = 1, snr = -2f, rssi = -110))),
+        line(
+            3_000,
+            frame(decodedPacket(0x22, PortNum.TEXT_MESSAGE_APP, hopStart = 3, hopLimit = 1, snr = -2f, rssi = -110))
+        ),
         line(
             7_000,
             frame(

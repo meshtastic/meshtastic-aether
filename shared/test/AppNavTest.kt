@@ -8,16 +8,20 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun session() = Session(object : MeshSource {
-    override val events = emptyFlow<MeshEvent>()
-}, seed = 1L)
+private fun session() = Session(
+    object : MeshSource {
+        override val events = emptyFlow<MeshEvent>()
+    },
+    seed = 1L
+)
 
 class AppNavTest {
     // A link that connects while settings is open must show the scene, and Back from the scene must not land in
     // settings or the connect screen behind it, where the scene's own Back would never run.
     @Test
     fun `a session starting from settings leaves the scene alone on the stack and its end returns to connect`() {
-        val stack = mutableListOf<Screen>(Screen.Connect, Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi))
+        val stack =
+            mutableListOf<Screen>(Screen.Connect, Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi))
         val s = session()
         stack.follow(s)
         assertEquals(listOf<Screen>(Screen.Playing(s)), stack)
@@ -66,7 +70,8 @@ class AppNavTest {
     @Test
     fun `settings opened over a running session stays until closed and the session ending returns to connect`() {
         val s = session()
-        val stack = mutableListOf<Screen>(Screen.Playing(s), Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi))
+        val stack =
+            mutableListOf<Screen>(Screen.Playing(s), Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi))
         stack.follow(s)
         assertEquals(listOf(Screen.Playing(s), Screen.SettingsHome, Screen.SettingsDetail(SettingsTopic.Midi)), stack)
         stack.closeSettings()

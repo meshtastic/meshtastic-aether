@@ -150,14 +150,22 @@ class MqttMapperTest {
         val mapper = MqttMapper()
         val user = User.Builder().long_name("Hilltop").short_name("HILL").hw_model(HardwareModel.RAK4631)
             .role(Config.DeviceConfig.Role.ROUTER).build()
-        val named = mapper.map(TOPIC, envelope(sealed(0x42, 1, data(PortNum.NODEINFO_APP, User.ADAPTER.encode(user)))), 0L)
+        val named = mapper.map(
+            TOPIC,
+            envelope(sealed(0x42, 1, data(PortNum.NODEINFO_APP, User.ADAPTER.encode(user)))),
+            0L
+        )
         val seen = named.filterIsInstance<MeshEvent.NodeSeen>().single()
         assertEquals("Hilltop", seen.name)
         assertEquals("ROUTER", seen.role)
         assertEquals("RAK4631", seen.hardware)
         assertTrue(seen.firstThisSession)
         val pos = Position.Builder().latitude_i(415_000_000).longitude_i(-876_000_000).build()
-        val placed = mapper.map(TOPIC, envelope(sealed(0x42, 2, data(PortNum.POSITION_APP, Position.ADAPTER.encode(pos)))), 1L)
+        val placed = mapper.map(
+            TOPIC,
+            envelope(sealed(0x42, 2, data(PortNum.POSITION_APP, Position.ADAPTER.encode(pos)))),
+            1L
+        )
         val moved = placed.filterIsInstance<MeshEvent.NodeSeen>().single()
         assertEquals("Hilltop", moved.name, "a position keeps the name already known")
         assertEquals(41.5, moved.position!!.lat, 1e-9)
@@ -181,7 +189,11 @@ class MqttMapperTest {
     @Test
     fun `device telemetry reports the node's health`() {
         val t = Telemetry.Builder().device_metrics(DeviceMetrics.Builder().battery_level(80).build()).build()
-        val events = MqttMapper().map(TOPIC, envelope(sealed(0x42, 1, data(PortNum.TELEMETRY_APP, Telemetry.ADAPTER.encode(t)))), 0L)
+        val events = MqttMapper().map(
+            TOPIC,
+            envelope(sealed(0x42, 1, data(PortNum.TELEMETRY_APP, Telemetry.ADAPTER.encode(t)))),
+            0L
+        )
         assertEquals(80, events.filterIsInstance<MeshEvent.Health>().single().batteryPct)
     }
 
@@ -211,7 +223,10 @@ class MqttMapperTest {
         val seen = assertIs<MeshEvent.NodeSeen>(MqttMapper().map("lab/2/e/test/2/map/", envelope(p), 0L).single())
         assertEquals("Lakeside", seen.name)
         val q = sealed(0x1234, 9, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()))
-        assertEquals(PacketKind.Text, MqttMapper().map("lab/2/map/x/2/e/LongFast/!0000beef", envelope(q), 0L).heard().kind)
+        assertEquals(
+            PacketKind.Text,
+            MqttMapper().map("lab/2/map/x/2/e/LongFast/!0000beef", envelope(q), 0L).heard().kind
+        )
     }
 
     // One gateway may lack the key while another publishes the same packet decoded.
@@ -238,7 +253,11 @@ class MqttMapperTest {
     // A gateway that heard a packet at hop 0 heard its origin directly: that is a real edge, the topic's gateway end.
     @Test
     fun `a packet a gateway heard at hop 0 is a hearing of its origin by the gateway`() {
-        val p = overAir(sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3), snr = 6.25f, rssi = -90)
+        val p = overAir(
+            sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3),
+            snr = 6.25f,
+            rssi = -90
+        )
         val events = MqttMapper().map(TOPIC, envelope(p), 5L)
         assertEquals(listOf(MeshEvent.Hearing(0x1234L, 0xbeefL, 6.25f, 5L)), events.hearings())
         assertEquals(1, events.filterIsInstance<MeshEvent.PacketHeard>().size)
@@ -259,16 +278,33 @@ class MqttMapperTest {
     fun `a relayed packet is a hearing of the relay its byte names and nothing when no known node matches`() {
         val mapper = MqttMapper()
         mapper.map(TOPIC, envelope(sealed(0x5501, 1, data(PortNum.POSITION_APP, ByteArray(0)))), 0L)
-        val relayed = overAir(sealed(0x1234, 2, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2), snr = -4f, relay = 0x01)
-        assertEquals(listOf(MeshEvent.Hearing(0x5501L, 0xbeefL, -4f, 2L)), mapper.map(TOPIC, envelope(relayed), 2L).hearings())
-        val unknown = overAir(sealed(0x1234, 3, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2), relay = 0x77)
+        val relayed = overAir(
+            sealed(0x1234, 2, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2),
+            snr = -4f,
+            relay = 0x01
+        )
+        assertEquals(
+            listOf(MeshEvent.Hearing(0x5501L, 0xbeefL, -4f, 2L)),
+            mapper.map(TOPIC, envelope(relayed), 2L).hearings()
+        )
+        val unknown = overAir(
+            sealed(0x1234, 3, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2),
+            relay = 0x77
+        )
         assertTrue(mapper.map(TOPIC, envelope(unknown), 3L).hearings().isEmpty())
     }
 
     // via_mqtt means the gateway's node took the packet from MQTT, not the air; a gateway's own packet is no hearing.
     @Test
     fun `a packet that reached the gateway over MQTT or that the gateway sent itself is no hearing`() {
-        val viaMqtt = sealed(0x1234, 4, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3, viaMqtt = true)
+        val viaMqtt = sealed(
+            0x1234,
+            4,
+            data(PortNum.POSITION_APP, ByteArray(0)),
+            hopStart = 3,
+            hopLimit = 3,
+            viaMqtt = true
+        )
         assertTrue(MqttMapper().map(TOPIC, envelope(viaMqtt), 0L).hearings().isEmpty())
         val own = sealed(0xbeef, 5, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3)
         assertTrue(MqttMapper().map(TOPIC, envelope(own), 0L).hearings().isEmpty())

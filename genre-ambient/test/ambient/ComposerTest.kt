@@ -1,4 +1,8 @@
 package org.meshtastic.aether.ambient
+import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.GeoPoint
+import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.Day
 import org.meshtastic.aether.music.LocalMoment
@@ -7,10 +11,6 @@ import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Texture
 import org.meshtastic.aether.music.Theory
 import org.meshtastic.aether.music.Voice
-import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mesh.ConnectionState
-import org.meshtastic.aether.mesh.MeshEvent
-import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -76,7 +76,14 @@ class ComposerTest {
         }
         for (c in run.controls.filterIsInstance<ControlEvent.SetTexture>()) {
             val t = c.texture
-            listOf(t.brightness, t.reverbSize, t.reverbWet, t.detune, t.shimmer, t.noise).forEach { assertTrue(it in 0f..1f) }
+            listOf(
+                t.brightness,
+                t.reverbSize,
+                t.reverbWet,
+                t.detune,
+                t.shimmer,
+                t.noise
+            ).forEach { assertTrue(it in 0f..1f) }
             assertTrue(t.layerLevels.values.all { it in 0f..1f })
             assertTrue(t.rootHz.isFinite() && t.rootHz > 0.0)
         }
@@ -141,7 +148,10 @@ class ComposerTest {
         val second = orn.filter { it.atFrame >= 5L * sr / 2 }
         assertTrue(first.isNotEmpty() && second.isNotEmpty())
         assertTrue(first.all { it.atFrame <= 2L * sr }, "a first burst note started at ${first.maxOf { it.atFrame }}")
-        assertTrue(second.all { it.atFrame <= 5L * sr }, "a second burst note started at ${second.maxOf { it.atFrame }}")
+        assertTrue(
+            second.all { it.atFrame <= 5L * sr },
+            "a second burst note started at ${second.maxOf { it.atFrame }}"
+        )
     }
 
     /** Ornament notes of a steady stream, and how long after the call that scheduled it each one starts. */
@@ -201,7 +211,10 @@ class ComposerTest {
             assertTrue(inSecond >= 2, "second $second sounded $inSecond notes")
         }
         assertTrue(notes.size < 450, "nothing was thinned: ${notes.size} notes for 1000 packets")
-        assertTrue(stream.waits.average() < 1.0, "notes waited ${stream.waits.average()} s: the slot queue is pinned at its TTL")
+        assertTrue(
+            stream.waits.average() < 1.0,
+            "notes waited ${stream.waits.average()} s: the slot queue is pinned at its TTL"
+        )
     }
 
     @Test
@@ -269,7 +282,11 @@ class ComposerTest {
         val chordBefore = c.chord
         c.onEvent(heard(9L, PacketKind.Text, atMs = t0 + 20_000))
         val phrase = c.drive(20L * sr, 6)
-        assertEquals(chordBefore.rootStep, c.chord.rootStep, "the chord changed inside forty five seconds of the last one")
+        assertEquals(
+            chordBefore.rootStep,
+            c.chord.rootStep,
+            "the chord changed inside forty five seconds of the last one"
+        )
         assertTrue(phrase.notes.count { it.node == 9L && it.voice == Voice.Mallet } >= 3)
         assertTrue(before.notes.none { it.node == 9L })
         val after = c.drive(26L * sr, 44)
@@ -319,9 +336,19 @@ class ComposerTest {
         val (_, changes) = malletComposer(22L, sr).driveTexts(300, 1000)
         // The opening chord, then the first text's change once forty five seconds have passed.
         assertEquals(0L, changes[0])
-        assertTrue(changes[1] in 45L * sr..80L * sr, "the first text moved the chord at ${changes[1] / sr.toDouble()} s")
+        assertTrue(
+            changes[1] in 45L * sr..80L * sr,
+            "the first text moved the chord at ${changes[1] / sr.toDouble()} s"
+        )
         // A chord's own duration is two to eight minutes.
-        changes.drop(1).zipWithNext().forEach { (a, b) -> assertTrue(b - a >= 120L * sr, "changes ${(b - a) / sr.toDouble()} s apart") }
+        changes.drop(
+            1
+        ).zipWithNext().forEach { (a, b) ->
+            assertTrue(
+                b - a >= 120L * sr,
+                "changes ${(b - a) / sr.toDouble()} s apart"
+            )
+        }
     }
 
     @Test
@@ -395,16 +422,35 @@ class ComposerTest {
         fun at(f: Long): LocalMoment {
             val minutes = 1435 + (f / sr) / 60
             val epoch = t0 + f * 1000 / sr
-            return if (minutes < 1440) LocalMoment(7, minutes.toInt(), epoch) else LocalMoment(1, (minutes - 1440).toInt(), epoch)
+            return if (minutes < 1440) {
+                LocalMoment(
+                    7,
+                    minutes.toInt(),
+                    epoch
+                )
+            } else {
+                LocalMoment(1, (minutes - 1440).toInt(), epoch)
+            }
         }
         val (run, changes) = malletComposer(23L, sr).driveTexts(15 * 60, Long.MAX_VALUE / 4, ::at)
         val textures = run.controls.filterIsInstance<ControlEvent.SetTexture>()
-        assertTrue(textures.all { it.texture.rootHz == sunday || it.texture.rootHz == monday }, "a glide value reached the synth")
+        assertTrue(
+            textures.all { it.texture.rootHz == sunday || it.texture.rootHz == monday },
+            "a glide value reached the synth"
+        )
         val firstMonday = textures.first { it.texture.rootHz == monday }.atFrame
-        assertTrue(textures.filter { it.atFrame >= firstMonday }.all { it.texture.rootHz == monday }, "the key went back")
-        assertTrue(firstMonday in 300L * sr..321L * sr, "key changed at ${firstMonday / sr.toDouble()} s, midnight is 300 s")
+        assertTrue(
+            textures.filter { it.atFrame >= firstMonday }.all { it.texture.rootHz == monday },
+            "the key went back"
+        )
+        assertTrue(
+            firstMonday in 300L * sr..321L * sr,
+            "key changed at ${firstMonday / sr.toDouble()} s, midnight is 300 s"
+        )
         assertTrue(firstMonday in changes, "the key changed away from a chord change")
-        val spanning = run.notes.filter { it.voice in bedVoices && it.atFrame < firstMonday && it.atFrame + it.durationFrames > firstMonday }
+        val spanning = run.notes.filter {
+            it.voice in bedVoices && it.atFrame < firstMonday && it.atFrame + it.durationFrames > firstMonday
+        }
         assertTrue(spanning.isEmpty(), "${spanning.size} Sunday notes sound into Monday")
     }
 
@@ -509,13 +555,24 @@ class ComposerTest {
         val texture = c.drive(2L * step, 30, minute = 0).controls.filterIsInstance<ControlEvent.SetTexture>() + all
         assertTrue(texture.isNotEmpty())
         texture.forEach { t ->
-            listOf(t.texture.brightness, t.texture.reverbSize, t.texture.reverbWet, t.texture.detune, t.texture.shimmer, t.texture.noise)
+            listOf(
+                t.texture.brightness,
+                t.texture.reverbSize,
+                t.texture.reverbWet,
+                t.texture.detune,
+                t.texture.shimmer,
+                t.texture.noise
+            )
                 .forEach { assertTrue(!it.isNaN() && it in 0f..1f) }
         }
     }
 
     private fun firstTexture(c: Composer, epoch: Long): Texture =
-        c.advance(0, lookahead, LocalMoment(3, 600, epoch)).controls.filterIsInstance<ControlEvent.SetTexture>().first().texture
+        c.advance(
+            0,
+            lookahead,
+            LocalMoment(3, 600, epoch)
+        ).controls.filterIsInstance<ControlEvent.SetTexture>().first().texture
 
     private fun temp(node: Long, c: Float, at: Long) = MeshEvent.Environment(node, c, null, null, null, null, at)
 
@@ -566,12 +623,21 @@ class ComposerTest {
         c.onEvent(heard(77L, atMs = moment(f).epochMillis))
         val mallet = c.drive(f + step, 3).notes.first { it.voice == Voice.Mallet }
         assertEquals(0.425f, mallet.velocity, 1e-6f)
-        assertTrue(c.drive(f + 4L * sr, 20).controls.filterIsInstance<ControlEvent.SetTexture>().all { it.texture.layerLevels.keys == bedVoices })
+        assertTrue(
+            c.drive(
+                f + 4L * sr,
+                20
+            ).controls.filterIsInstance<ControlEvent.SetTexture>().all { it.texture.layerLevels.keys == bedVoices }
+        )
     }
 
     @Test
     fun `the shimmer plays in the pad's register not two octaves above it`() {
-        val seed = (1L..30L).first { s -> Form(s).let { form -> (0 until 4 * 3600 step 10).any { form.levels(it.toDouble()).getValue(Voice.Shimmer) > 0.3f } } }
+        val seed = (1L..30L).first { s ->
+            Form(
+                s
+            ).let { form -> (0 until 4 * 3600 step 10).any { form.levels(it.toDouble()).getValue(Voice.Shimmer) > 0.3f } }
+        }
         val form = Form(seed)
         val tSec = (0 until 4 * 3600 step 10).first { form.levels(it.toDouble()).getValue(Voice.Shimmer) > 0.3f }
         val f = tSec.toLong() * sr
@@ -580,7 +646,10 @@ class ComposerTest {
         val shimmer = run.notes.filter { it.voice == Voice.Shimmer }
         assertTrue(shimmer.isNotEmpty(), "no shimmer note near second $tSec for seed $seed")
         val padPitches = run.notes.filter { it.voice == Voice.Pad }.map { it.pitchHz }.toSet()
-        assertTrue(shimmer.all { it.pitchHz in padPitches }, "shimmer ${shimmer.map { it.pitchHz }} vs pads $padPitches")
+        assertTrue(
+            shimmer.all { it.pitchHz in padPitches },
+            "shimmer ${shimmer.map { it.pitchHz }} vs pads $padPitches"
+        )
     }
 
     private fun link(
@@ -646,7 +715,9 @@ class ComposerTest {
     @Test
     fun `an echo after a resolved relay plays the relay's pitch and the later echo the source's`() {
         val source = 1000L
-        val relay = (2000L..2255L).first { hzOf(it, malletComposer(24L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) != hzOf(source, malletComposer(24L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) }
+        val relay = (2000L..2255L).first {
+            hzOf(it, malletComposer(24L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) != hzOf(source, malletComposer(24L, sr).also { c -> c.advance(0, lookahead, moment(0)) })
+        }
         // The relay sings, so its answer stays out of the Mallet echoes.
         val c = voicedComposer(24L, sr, mapOf(relay to Voice.Choir))
         c.advance(0, lookahead, moment(0))
@@ -682,7 +753,9 @@ class ComposerTest {
     @Test
     fun `a relay byte matching only our own node is not resolved`() {
         val source = 1000L
-        val me = (2000L..2255L).first { hzOf(it, malletComposer(27L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) != hzOf(source, malletComposer(27L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) }
+        val me = (2000L..2255L).first {
+            hzOf(it, malletComposer(27L, sr).also { c -> c.advance(0, lookahead, moment(0)) }) != hzOf(source, malletComposer(27L, sr).also { c -> c.advance(0, lookahead, moment(0)) })
+        }
         val c = malletComposer(27L, sr)
         c.onEvent(MeshEvent.Self(me, null, null, t0))
         c.advance(0, lookahead, moment(0))

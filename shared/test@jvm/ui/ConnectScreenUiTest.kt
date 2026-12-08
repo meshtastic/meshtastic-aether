@@ -7,10 +7,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotFocused
@@ -21,33 +23,31 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isPopup
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.v2.runComposeUiTest
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import org.meshtastic.aether.theme.AmbientTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
-import org.meshtastic.aether.theme.AmbientTheme
 
 @OptIn(ExperimentalTestApi::class)
 class ConnectScreenUiTest {
@@ -208,9 +208,14 @@ class ConnectScreenUiTest {
         }
         onNode(hasText("Scan for USB devices") and hasClickAction()).performClick()
         waitForIdle()
-        val rows = onAllNodes(hasClickAction() and (hasText("RAK4631") or hasText("CP2102 bridge"))).fetchSemanticsNodes()
+        val rows = onAllNodes(
+            hasClickAction() and (hasText("RAK4631") or hasText("CP2102 bridge"))
+        ).fetchSemanticsNodes()
         assertEquals(2, rows.size)
-        assertTrue(rows[0].boundsInRoot.top < rows[1].boundsInRoot.top && rows[0].config.toString().contains("RAK4631"), "the likely radio is listed first")
+        assertTrue(
+            rows[0].boundsInRoot.top < rows[1].boundsInRoot.top && rows[0].config.toString().contains("RAK4631"),
+            "the likely radio is listed first"
+        )
         onNode(hasText("RAK4631") and hasClickAction()).performClick()
         assertEquals(listOf<LinkChoice>(LinkChoice.Serial("/dev/serial/by-id/usb-RAK-if00", "RAK4631")), chosen)
     }
@@ -242,7 +247,9 @@ class ConnectScreenUiTest {
         show()
         onNode(hasSetTextAction() and hasText("Address")).performTextClearance()
         waitForIdle()
-        onNode(hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.Error, HOST_ERROR)).assertExists()
+        onNode(
+            hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.Error, HOST_ERROR)
+        ).assertExists()
     }
 
     @Test
@@ -286,7 +293,10 @@ class ConnectScreenUiTest {
         show(chosen = chosen)
         onNodeWithContentDescription("MQTT").performClick()
         onNodeWithText("Connect").performClick()
-        assertEquals(listOf<LinkChoice>(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats")), chosen)
+        assertEquals(
+            listOf<LinkChoice>(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats")),
+            chosen
+        )
     }
 
     // A deep link asks before connecting, like meshtastic-android, and Connect uses the link it named.
@@ -322,7 +332,9 @@ class ConnectScreenUiTest {
     @Test
     fun `the error is a polite live region`() = runComposeUiTest {
         show(failure = "Could not reach the node")
-        onNode(hasText("Could not reach the node") and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        onNode(
+            hasText("Could not reach the node") and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+        )
             .assertExists()
     }
 
@@ -333,8 +345,14 @@ class ConnectScreenUiTest {
         for (label in listOf("Demo", "Network", "MQTT")) {
             onNodeWithContentDescription(label).performClick()
             waitForIdle()
-            onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).fetchSemanticsNodes().forEach {
-                assertEquals(0f, it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(), "$label pane scrolls")
+            onAllNodes(
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+            ).fetchSemanticsNodes().forEach {
+                assertEquals(
+                    0f,
+                    it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(),
+                    "$label pane scrolls"
+                )
             }
         }
     }

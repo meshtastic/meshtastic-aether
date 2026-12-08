@@ -12,7 +12,14 @@ class SceneLayoutTest {
     private fun crowd(n: Int, seed: Int): List<Orb> {
         val rnd = Random(seed)
         return List(n) { i ->
-            val p = if (i % 5 == 0) null else GeoPoint(41.8 + rnd.nextDouble(-1.0, 1.0), -87.6 + rnd.nextDouble(-1.0, 1.0))
+            val p = if (i % 5 == 0) {
+                null
+            } else {
+                GeoPoint(
+                    41.8 + rnd.nextDouble(-1.0, 1.0),
+                    -87.6 + rnd.nextDouble(-1.0, 1.0)
+                )
+            }
             Orb(rnd.nextLong(1, 1L shl 32), null, p)
         }
     }

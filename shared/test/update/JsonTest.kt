@@ -11,7 +11,11 @@ class JsonTest {
     fun `objects arrays strings numbers and literals read as their Kotlin values`() {
         val value = parseJson(""" { "a" : [1, -2.5e1, true, false, null], "s": "q\"\\\/\b\f\n\r\tæ", "o": {} } """)
         assertEquals(
-            mapOf("a" to listOf(1.0, -25.0, true, false, null), "s" to "q\"\\/\b\u000C\n\r\tæ", "o" to emptyMap<String, Any?>()),
+            mapOf(
+                "a" to listOf(1.0, -25.0, true, false, null),
+                "s" to "q\"\\/\b\u000C\n\r\tæ",
+                "o" to emptyMap<String, Any?>()
+            ),
             value,
         )
         assertNull(parseJson("null"))

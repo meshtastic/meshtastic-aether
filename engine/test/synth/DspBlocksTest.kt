@@ -110,6 +110,7 @@ class DspBlocksTest {
             if (phase >= 1.0) phase -= 1.0
             (2.0 * phase - 1.0).toFloat()
         }
+
         // Alias components of the naive saw fold below 22 kHz; the polyblep one suppresses them.
         fun band(x: FloatArray): Double {
             var e = 0.0

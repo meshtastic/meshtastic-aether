@@ -185,10 +185,18 @@ class RotationTest {
     @Test
     fun `odd step sizes and non finite targets never give NaN`() {
         val r = RotationIntegrator()
-        val nan = target(period = Double.NaN, tilt = Double.NaN, wobble = Double.NaN, impulse = Double.NaN, strength = Double.NaN)
+        val nan = target(
+            period = Double.NaN,
+            tilt = Double.NaN,
+            wobble = Double.NaN,
+            impulse = Double.NaN,
+            strength = Double.NaN
+        )
         for (dt in listOf(0.0, -3.0, Double.NaN, Double.POSITIVE_INFINITY, 1e12, 0.016)) {
             val s = r.step(dt, nan)
-            assertTrue(s.yawRadians.isFinite() && s.angularVelocity.isFinite() && s.tiltRadians.isFinite() && s.wobbleRadians.isFinite())
+            assertTrue(
+                s.yawRadians.isFinite() && s.angularVelocity.isFinite() && s.tiltRadians.isFinite() && s.wobbleRadians.isFinite()
+            )
         }
         assertEquals(RotationState(0.0, 0.0, 0.0, 0.0, 1).direction, r.step(0.0, nan).direction)
     }

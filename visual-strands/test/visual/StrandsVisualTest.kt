@@ -27,7 +27,10 @@ class StrandsVisualTest {
     /** A point [km] from our node at [bearingDeg] clockwise from north. */
     private fun at(km: Double, bearingDeg: Double): GeoPoint {
         val b = bearingDeg * PI / 180
-        return GeoPoint(origin.lat + km * cos(b) / 111.32, origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180)))
+        return GeoPoint(
+            origin.lat + km * cos(b) / 111.32,
+            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180))
+        )
     }
 
     /** Our node at the origin and [nodes] nodes in a spiral round it, each farther out than the last. */
@@ -287,7 +290,11 @@ class StrandsVisualTest {
                     assertEquals(2, g.segmentEnd - g.segmentStart)
                     val strandRgbs = (g.segmentStart until g.segmentEnd).map { seg ->
                         val at = 2 * seg * DisplayList.LINE_STRIDE
-                        Rgb((flat.lines[at + 3] * 255).toInt(), (flat.lines[at + 4] * 255).toInt(), (flat.lines[at + 5] * 255).toInt())
+                        Rgb(
+                            (flat.lines[at + 3] * 255).toInt(),
+                            (flat.lines[at + 4] * 255).toInt(),
+                            (flat.lines[at + 5] * 255).toInt()
+                        )
                     }.toSet()
                     assertEquals(setOf(brightColor, darkColor), strandRgbs)
                 }
@@ -295,7 +302,11 @@ class StrandsVisualTest {
                     assertEquals(2, g.spriteEnd - g.spriteStart)
                     val beadRgbs = (g.spriteStart until g.spriteEnd).map { si ->
                         val at = si * DisplayList.SPRITE_STRIDE
-                        Rgb((flat.sprites[at + 4] * 255).toInt(), (flat.sprites[at + 5] * 255).toInt(), (flat.sprites[at + 6] * 255).toInt())
+                        Rgb(
+                            (flat.sprites[at + 4] * 255).toInt(),
+                            (flat.sprites[at + 5] * 255).toInt(),
+                            (flat.sprites[at + 6] * 255).toInt()
+                        )
                     }.toSet()
                     assertEquals(setOf(brightColor, darkColor), beadRgbs)
                 }
@@ -377,14 +388,24 @@ class StrandsVisualTest {
         assertTrue(abs(strand.reach - strand.shownReach) < abs(strand.reach - beforeReach))
 
         // Packet triggers velocity kick with zero instant position jump and stays bounded under 6 degrees.
-        val swingBeforeKick = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        val swingBeforeKick = strand.swing(
+            inst.seconds,
+            inst.breezePhase,
+            inst.atmosphere.gravity,
+            inst.atmosphere.wobble
+        )
         s.onEvent(
             MeshEvent.PacketHeard(5L, PacketKind.Routing, 5f, -75, 0, viaMqtt = true, atMillis = 0, payloadBytes = 150, channel = 2),
             sr.toLong() + 10,
         )
         s.onEvent(MeshEvent.PacketHeard(1L, PacketKind.Encrypted, 5f, -80, 0, false, 0), sr.toLong() + 10)
         s.update(sr.toLong() + 100)
-        val swingAfterKick = strand.swing(inst.seconds, inst.breezePhase, inst.atmosphere.gravity, inst.atmosphere.wobble)
+        val swingAfterKick = strand.swing(
+            inst.seconds,
+            inst.breezePhase,
+            inst.atmosphere.gravity,
+            inst.atmosphere.wobble
+        )
         assertTrue(abs(swingAfterKick - swingBeforeKick) < 0.015)
 
         val flatNow = DisplayList()

@@ -38,9 +38,15 @@ class HolidayBandTest {
                 for (shell in listOf(false, true)) {
                     val v = HolidayComp.voicing(chord, keyPc = 3, prev = intArrayOf(4, 7, 11, 14), shell = shell)
                     val pcs = v.map { it.mod(12) }.toSet()
-                    assertTrue(chord.pc(3, Quality.THIRD) in pcs, "$q on $root shell=$shell lost its third: ${v.toList()}")
+                    assertTrue(
+                        chord.pc(3, Quality.THIRD) in pcs,
+                        "$q on $root shell=$shell lost its third: ${v.toList()}"
+                    )
                     assertTrue(chord.pc(3, Quality.SEVENTH) in pcs, "$q on $root shell=$shell lost its seventh")
-                    assertTrue(v.toList().zipWithNext().all { (a, b) -> b > a }, "voicing not stacked upward: ${v.toList()}")
+                    assertTrue(
+                        v.toList().zipWithNext().all { (a, b) -> b > a },
+                        "voicing not stacked upward: ${v.toList()}"
+                    )
                 }
             }
         }
@@ -87,8 +93,12 @@ class HolidayBandTest {
         val played = bars(seed = 5L, pinned = false, count = 300)
         val kinds = played.map { it.kind }.toSet()
         val expected = setOf(
-            SectionKind.Intro, SectionKind.Head, SectionKind.Solo,
-            SectionKind.HeadOut, SectionKind.Tag, SectionKind.Fermata,
+            SectionKind.Intro,
+            SectionKind.Head,
+            SectionKind.Solo,
+            SectionKind.HeadOut,
+            SectionKind.Tag,
+            SectionKind.Fermata,
         )
         assertTrue(kinds.containsAll(expected), "visited only $kinds")
         val headParts = played.filter { it.kind == SectionKind.Head }.map { it.part }.distinct().take(4)
@@ -120,7 +130,10 @@ class HolidayBandTest {
     fun `different sessions open with different music`() {
         for (pinned in listOf(false, true)) {
             val openings = (1L..6L).map { seed -> bars(seed, pinned, count = 8).flatMap { it.beats } }
-            assertTrue(openings.toSet().size >= 3, "pinned=$pinned: six sessions share ${openings.toSet().size} openings")
+            assertTrue(
+                openings.toSet().size >= 3,
+                "pinned=$pinned: six sessions share ${openings.toSet().size} openings"
+            )
         }
     }
 

@@ -95,7 +95,9 @@ private fun cents(a: Double, b: Double) = abs(1200 * ln(a / b) / ln(2.0))
 class RenderMidiTest {
     @Test
     fun `the midi command reads its flags`() {
-        val c = parseArgs(listOf("midi", "3600", "out.mid", "--nodes", "150", "--speed", "30", "--range", "2", "--layout", "two"))
+        val c = parseArgs(
+            listOf("midi", "3600", "out.mid", "--nodes", "150", "--speed", "30", "--range", "2", "--layout", "two")
+        )
         c as Command.Midi
         assertEquals(3600.0, c.spec.seconds)
         assertEquals(150, c.spec.nodes)
@@ -119,7 +121,12 @@ class RenderMidiTest {
     @Test
     fun `a day on a 150 node mesh decodes to the composer's pitches except the counted fallbacks`() {
         val notes = ArrayList<NoteEvent>()
-        val spec = MidiSpec(seconds = 12 * 3600.0, nodes = 150, speed = 1.0, startEpochMs = START_EPOCH_MS - 12 * 3_600_000L)
+        val spec = MidiSpec(
+            seconds = 12 * 3600.0,
+            nodes = 150,
+            speed = 1.0,
+            startEpochMs = START_EPOCH_MS - 12 * 3_600_000L
+        )
         val r = renderMidi(spec) { notes += it.notes }
         val rx = SmfReader(r.bytes, 48).read()
         assertEquals(0, rx.format)
@@ -127,7 +134,10 @@ class RenderMidiTest {
         assertTrue(rx.problems.isEmpty(), rx.problems.take(5).joinToString("; "))
         assertEquals(0, rx.unclosed)
         assertEquals(0, r.stats.late)
-        assertEquals(listOf(listOf(0xB0, 0x65, 0), listOf(0xB0, 0x64, 6), listOf(0xB0, 0x06, 14)), rx.firstMessages.take(3))
+        assertEquals(
+            listOf(listOf(0xB0, 0x65, 0), listOf(0xB0, 0x64, 6), listOf(0xB0, 0x06, 14)),
+            rx.firstMessages.take(3)
+        )
         // A tick is 25 frames at 48 kHz, so a note-on is within half a tick of its note.
         val byTick = notes.filter { it.voice != Voice.Breath }.groupBy { (it.atFrame + 12) / 25 }
         val off = rx.onsets.count { o ->
@@ -140,7 +150,14 @@ class RenderMidiTest {
 
     @Test
     fun `two parts write a format 1 file whose second track holds the ornaments`() {
-        val r = renderMidi(MidiSpec(seconds = 300.0, nodes = 40, speed = 10.0, config = MidiConfig(layout = MidiLayout.BedAndOrnaments)))
+        val r = renderMidi(
+            MidiSpec(
+                seconds = 300.0,
+                nodes = 40,
+                speed = 10.0,
+                config = MidiConfig(layout = MidiLayout.BedAndOrnaments)
+            )
+        )
         val rx = SmfReader(r.bytes, 48).read()
         assertEquals(1, rx.format)
         assertTrue(rx.problems.isEmpty(), rx.problems.take(5).joinToString("; "))

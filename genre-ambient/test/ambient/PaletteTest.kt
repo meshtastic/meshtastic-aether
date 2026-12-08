@@ -15,7 +15,10 @@ class PaletteTest {
     // The family lists below are the design's Palettes section; a role mapped to the wrong family shows here.
     @Test
     fun `router and router late play only the low voices`() {
-        for (role in listOf("ROUTER", "ROUTER_LATE")) assertEquals(setOf(Voice.Sub, Voice.Drone, Voice.Gong), voices(role), role)
+        for (role in listOf(
+            "ROUTER",
+            "ROUTER_LATE"
+        )) assertEquals(setOf(Voice.Sub, Voice.Drone, Voice.Gong), voices(role), role)
     }
 
     @Test
@@ -25,7 +28,11 @@ class PaletteTest {
 
     @Test
     fun `trackers and TAK nodes play harp pluck or kalimba`() {
-        for (role in listOf("TRACKER", "TAK", "TAK_TRACKER")) assertEquals(setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba), voices(role), role)
+        for (role in listOf(
+            "TRACKER",
+            "TAK",
+            "TAK_TRACKER"
+        )) assertEquals(setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba), voices(role), role)
     }
 
     @Test
@@ -58,7 +65,12 @@ class PaletteTest {
     fun `the same role and hardware always give the same voice whatever the node`() {
         for (hw in hardware) for (role in listOf("ROUTER", "SENSOR", null)) {
             val first = Palette.voiceFor(role, hw, 1L)
-            for (node in listOf(2L, 99L, 0xFFFFFFFFL, 123456789L)) assertEquals(first, Palette.voiceFor(role, hw, node), "$role $hw")
+            for (node in listOf(
+                2L,
+                99L,
+                0xFFFFFFFFL,
+                123456789L
+            )) assertEquals(first, Palette.voiceFor(role, hw, node), "$role $hw")
         }
     }
 

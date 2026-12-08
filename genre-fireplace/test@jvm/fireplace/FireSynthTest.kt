@@ -125,7 +125,8 @@ class FireSynthTest {
     fun `ten seconds of rendering with every voice allocates almost nothing`() {
         val synth = FireSynth(rate)
         val notes = ArrayList<NoteEvent>()
-        val kinds = listOf(Voice.Clap, Voice.HiHatClosed, Voice.Snare, Voice.Perc, Voice.Kick, Voice.HiHatOpen, Voice.Breath)
+        val kinds =
+            listOf(Voice.Clap, Voice.HiHatClosed, Voice.Snare, Voice.Perc, Voice.Kick, Voice.HiHatOpen, Voice.Breath)
         for (i in 0 until 80) {
             notes += NoteEvent(1000L + i * rate / 8L, kinds[i % kinds.size], 400.0 + 60 * i, 0.7f, 0.3f, 0.4f, 9600L, 0.5f)
         }

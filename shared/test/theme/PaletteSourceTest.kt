@@ -38,7 +38,11 @@ class PaletteSourceTest {
     // levels carry colors; every level between blends two of them, so it stays on the neutral ramp they sit on.
     @Test
     fun `every key brightness level draws its colors from the standards palette`() {
-        for ((name, p) in listOf("dark" to Brightness.DARK, "default" to Brightness.MID, "bright" to Brightness.BRIGHT)) {
+        for ((name, p) in listOf(
+            "dark" to Brightness.DARK,
+            "default" to Brightness.MID,
+            "bright" to Brightness.BRIGHT
+        )) {
             val allowBlack = p == Brightness.DARK
             assertOnPalette("$name backgroundTop", Color(p.backgroundTop), allowBlack)
             assertOnPalette("$name backgroundBottom", Color(p.backgroundBottom), allowBlack)

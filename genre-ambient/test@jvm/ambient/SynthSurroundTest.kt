@@ -101,7 +101,13 @@ class SynthSurroundTest {
         val stereoPower = power(stereo, 2, 0) + power(stereo, 2, 1)
         for (layout in listOf(ChannelLayout.Surround51, ChannelLayout.Surround71)) {
             val x = scene(layout)
-            val total = (0 until layout.channels).filter { it != layout.lfeIndex }.sumOf { power(x, layout.channels, it) }
+            val total = (0 until layout.channels).filter { it != layout.lfeIndex }.sumOf {
+                power(
+                    x,
+                    layout.channels,
+                    it
+                )
+            }
             val diff = db(total) - db(stereoPower)
             assertTrue(kotlin.math.abs(diff) < 1.0, "${layout.label} is $diff dB from stereo")
         }

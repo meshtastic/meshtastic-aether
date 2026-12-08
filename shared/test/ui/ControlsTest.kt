@@ -28,7 +28,13 @@ class ControlsTest {
             Key.V to KeyAction.ChooseVisual,
         )
         for ((key, action) in table) assertEquals(action, keyActionFor(key), "key $key")
-        for (other in listOf(Key.A, Key.Spacebar, Key.Enter, Key.DirectionLeft, Key.Zero)) assertNull(keyActionFor(other), "key $other")
+        for (other in listOf(
+            Key.A,
+            Key.Spacebar,
+            Key.Enter,
+            Key.DirectionLeft,
+            Key.Zero
+        )) assertNull(keyActionFor(other), "key $other")
     }
 
     @Test

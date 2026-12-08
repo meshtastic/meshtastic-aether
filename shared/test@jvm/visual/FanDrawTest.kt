@@ -19,7 +19,13 @@ import kotlin.test.assertTrue
 class FanDrawTest {
     private fun render(content: DrawScope.() -> Unit): ImageBitmap {
         val image = ImageBitmap(SIDE, SIDE)
-        CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(image), Size(SIDE.toFloat(), SIDE.toFloat()), content)
+        CanvasDrawScope().draw(
+            Density(1f),
+            LayoutDirection.Ltr,
+            Canvas(image),
+            Size(SIDE.toFloat(), SIDE.toFloat()),
+            content
+        )
         return image
     }
 

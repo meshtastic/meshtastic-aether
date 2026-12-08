@@ -10,8 +10,10 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class SceneColorsTest {
-    private val darkLight = SceneLight(0xFF0F1017.toInt(), 0xFF0F1017.toInt(), 0, -1, 0xFF67EA94.toInt(), -1, dimFloor = 1.0)
-    private val brightLight = SceneLight(0xFF2C2D3C.toInt(), 0xFF0F1017.toInt(), 0, -1, 0xFF67EA94.toInt(), -1, dimFloor = 1.0)
+    private val darkLight =
+        SceneLight(0xFF0F1017.toInt(), 0xFF0F1017.toInt(), 0, -1, 0xFF67EA94.toInt(), -1, dimFloor = 1.0)
+    private val brightLight =
+        SceneLight(0xFF2C2D3C.toInt(), 0xFF0F1017.toInt(), 0, -1, 0xFF67EA94.toInt(), -1, dimFloor = 1.0)
 
     private object StubVisual : SceneVisual {
         override val id = "stub"

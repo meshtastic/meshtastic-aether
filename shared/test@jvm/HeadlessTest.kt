@@ -105,7 +105,10 @@ class HeadlessTest {
     // Regression: a stream serving stereo when 7.1 was asked for gives a receiver nothing behind the listener.
     @Test
     fun `the channels flag reaches the plan and stereo is the default`() {
-        assertEquals(org.meshtastic.aether.audio.ChannelLayout.Surround71, ready("--demo", "--stream", "--channels", "7.1").channels)
+        assertEquals(
+            org.meshtastic.aether.audio.ChannelLayout.Surround71,
+            ready("--demo", "--stream", "--channels", "7.1").channels
+        )
         assertEquals(org.meshtastic.aether.audio.ChannelLayout.Stereo, ready("--demo", "--stream").channels)
     }
 
@@ -172,7 +175,13 @@ class HeadlessTest {
         ).plan
         assertEquals(0.4f, plan.video!!.brightness, 0.001f)
         val saved = assertIs<HeadlessResolution.Ready>(
-            headlessPlan(arrayOf("--headless", "--demo", "--stream", "--video"), null, MidiChoice(), outputs, saved = SavedLook(brightness = 0.9f)),
+            headlessPlan(
+                arrayOf("--headless", "--demo", "--stream", "--video"),
+                null,
+                MidiChoice(),
+                outputs,
+                saved = SavedLook(brightness = 0.9f)
+            ),
         ).plan
         assertEquals(0.9f, saved.video!!.brightness)
     }

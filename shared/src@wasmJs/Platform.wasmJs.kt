@@ -3,10 +3,10 @@
 package org.meshtastic.aether
 
 import androidx.compose.ui.graphics.ImageBitmap
-import kotlin.js.ExperimentalWasmJsInterop
 import org.meshtastic.aether.audio.resumeAudioFromGesture
 import org.meshtastic.aether.ui.KeyValueStore
 import org.meshtastic.sdk.RadioTransport
+import kotlin.js.ExperimentalWasmJsInterop
 
 internal class WasmPlatform : Platform {
     override val name: String = "Web with Kotlin/Wasm"

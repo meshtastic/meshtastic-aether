@@ -34,7 +34,10 @@ internal fun texture(
     layers: Map<Voice, Float> = emptyMap(),
 ) = Texture(110.0, brightness, size, wet, detune, shimmer, noise, layers)
 
-internal fun controls(atFrame: Long, t: Texture) = ComposerOutput(emptyList(), listOf(ControlEvent.SetTexture(atFrame, t)))
+internal fun controls(atFrame: Long, t: Texture) = ComposerOutput(
+    emptyList(),
+    listOf(ControlEvent.SetTexture(atFrame, t))
+)
 
 internal fun notes(vararg n: NoteEvent) = ComposerOutput(n.toList(), emptyList())
 

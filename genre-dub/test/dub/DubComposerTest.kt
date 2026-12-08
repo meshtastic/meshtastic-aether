@@ -145,7 +145,11 @@ class DubComposerTest {
     @Test
     fun `the genre registers as dub with a tempo headline`() {
         assertEquals("dub", DubGenre.id)
-        val composer = DubGenre.createComposer(seed = 3L, sampleRate = sr, options = ComposerOptions(pinFormFull = true))
+        val composer = DubGenre.createComposer(
+            seed = 3L,
+            sampleRate = sr,
+            options = ComposerOptions(pinFormFull = true)
+        )
         composer.advance(0L, lookahead, moment(0L))
         val status = composer.statusAt(0L, moment(0L))
         assertTrue("BPM" in status.headline, status.headline)

@@ -11,13 +11,15 @@ import org.meshtastic.aether.debug.Diagnostics
 import org.meshtastic.aether.theme.aetherFontsReady
 import org.meshtastic.aether.ui.DEEP_LINK_HOST
 import org.meshtastic.aether.ui.DEEP_LINK_SCHEME
-import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.launchPrompt
+import org.meshtastic.aether.ui.parseDeepLink
 import org.meshtastic.aether.ui.parseLaunchArgs
 import org.meshtastic.aether.visual.ReducedMotion
 import kotlin.js.ExperimentalWasmJsInterop
 
-@JsFun("() => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }")
+@JsFun(
+    "() => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }"
+)
 private external fun toggleBrowserFullscreen()
 
 @JsFun(

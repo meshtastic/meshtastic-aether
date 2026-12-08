@@ -1,7 +1,7 @@
 package org.meshtastic.aether.visual
 
-import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.math.PI
@@ -204,7 +204,14 @@ class SceneModelTest {
     }
 
     private fun texture(rootHz: Double, pad: Float) = org.meshtastic.aether.music.Texture(
-        rootHz, 0.5f, 0.5f, 0.5f, 0.2f, 0.2f, 0.1f, mapOf(org.meshtastic.aether.music.Voice.Pad to pad),
+        rootHz,
+        0.5f,
+        0.5f,
+        0.5f,
+        0.2f,
+        0.2f,
+        0.1f,
+        mapOf(org.meshtastic.aether.music.Voice.Pad to pad),
     )
 
     // Regression: chords and pads had no visual; the background hue must follow the key slowly.
@@ -449,7 +456,9 @@ class SceneModelTest {
     private fun relayed(from: Long, relay: Int?, hops: Int? = 1, viaMqtt: Boolean = false, snr: Float? = 5f) =
         MeshEvent.PacketHeard(from, PacketKind.Position, snr, -80, hops, viaMqtt, 0, relayByte = relay)
 
-    private fun SceneModel.edgeBetween(a: Long, b: Long): Edge? = edges.firstOrNull { (it.a == a && it.b == b) || (it.a == b && it.b == a) }
+    private fun SceneModel.edgeBetween(a: Long, b: Long): Edge? = edges.firstOrNull {
+        (it.a == a && it.b == b) || (it.a == b && it.b == a)
+    }
 
     // Our node heard a hop-0 packet straight from its origin: that hearing is a line to the anchor.
     @Test
@@ -603,7 +612,6 @@ class SceneModelTest {
         assertEquals(first.x, first.shownX, 1e-3, "it arrives")
     }
 
-
     @Test
     fun `a packet from a node kicks its orb off the place the layout gave it`() {
         fun offsetAfter(packet: Boolean): Double {
@@ -617,13 +625,21 @@ class SceneModelTest {
         }
         assertTrue(offsetAfter(true) > offsetAfter(false) + 0.01, "the packet adds a visible kick")
     }
+
     // Regression: the sway was sin(t * rate * move) with move stepping on each texture update, so after hours of
     // playback one texture change jumped the gradient across the screen.
     @Test
     fun `a texture change after hours bends the background sway without a jump`() {
         val s = scene()
         fun tex(rough: Float) = org.meshtastic.aether.music.Texture(
-            220.0, 0.5f, 0.5f, 0.5f, rough, 0.2f, rough, mapOf(org.meshtastic.aether.music.Voice.Pad to 0.5f),
+            220.0,
+            0.5f,
+            0.5f,
+            0.5f,
+            rough,
+            0.2f,
+            rough,
+            mapOf(org.meshtastic.aether.music.Voice.Pad to 0.5f),
         )
         s.onTexture(tex(0.1f))
         val second = sr

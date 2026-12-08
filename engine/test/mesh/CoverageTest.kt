@@ -5,7 +5,15 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class CoverageTest {
-    private fun seen(n: Long, role: String?, hw: String?) = MeshEvent.NodeSeen(n, null, null, true, 0L, role = role, hardware = hw)
+    private fun seen(n: Long, role: String?, hw: String?) = MeshEvent.NodeSeen(
+        n,
+        null,
+        null,
+        true,
+        0L,
+        role = role,
+        hardware = hw
+    )
 
     private fun env(n: Long, temp: Float? = null, wind: Float? = null, gust: Float? = null) =
         MeshEvent.Environment(n, temp, null, null, wind, null, 0L, windGustMps = gust)
@@ -25,7 +33,15 @@ class CoverageTest {
             seen(1, "CLIENT", "HELTEC_V3"), seen(2, "ROUTER", "RAK4631"), seen(3, "CLIENT", "HELTEC_V3"),
             env(1, temp = 20f), env(1, temp = 21f), env(2, temp = 5f), env(3, temp = null),
             env(2, wind = 3f), env(3, gust = 7f),
-            MeshEvent.Health(1, 80, 4.0f, 10, 0L, 10f), MeshEvent.Health(1, 79, 3.9f, 20, 0L, 11f), MeshEvent.Health(2, 101, null, 5, 0L, 20f),
+            MeshEvent.Health(
+                1,
+                80,
+                4.0f,
+                10,
+                0L,
+                10f
+            ),
+            MeshEvent.Health(1, 79, 3.9f, 20, 0L, 11f), MeshEvent.Health(2, 101, null, 5, 0L, 20f),
             MeshEvent.Health(3, null, null, 5, 0L),
         ).forEach(c::add)
         assertEquals(

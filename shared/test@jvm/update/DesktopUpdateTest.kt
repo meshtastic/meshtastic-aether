@@ -127,13 +127,19 @@ class DesktopUpdateTest {
     @Test
     fun `an offered build carries the changes after the running one and missing notes cost only the list`() {
         serve("/with/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0", notes = true))
-        serve("/with/update-notes.tsv", 200, "61\tadded\tNot in the offered build.\n60\tadded\tNew.\n58\tfixed\tInstalled already.\n".encodeToByteArray())
+        serve(
+            "/with/update-notes.tsv",
+            200,
+            "61\tadded\tNot in the offered build.\n60\tadded\tNew.\n58\tfixed\tInstalled already.\n".encodeToByteArray()
+        )
         serve("/without/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0", notes = true))
         serve("/without/update-notes.tsv", 404, ByteArray(0))
         server.start()
-        val with = assertIs<UpdateState.Available>(answer(TestUpdater("$base/with/release.json", 58, besideRelease = true)))
+        val with =
+            assertIs<UpdateState.Available>(answer(TestUpdater("$base/with/release.json", 58, besideRelease = true)))
         assertEquals(listOf(Change(60, ChangeSection.ADDED, "New.")), with.changes)
-        val without = assertIs<UpdateState.Available>(answer(TestUpdater("$base/without/release.json", 58, besideRelease = true)))
+        val without =
+            assertIs<UpdateState.Available>(answer(TestUpdater("$base/without/release.json", 58, besideRelease = true)))
         assertEquals(emptyList(), without.changes)
     }
 

@@ -96,7 +96,9 @@ private fun takesLayout(layout: ChannelLayout, rate: Int): Boolean {
 }
 
 class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink {
-    override val sampleRate: Int = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf { it > 0 } ?: 48_000
+    override val sampleRate: Int = AudioTrack.getNativeOutputSampleRate(AudioManager.STREAM_MUSIC).takeIf {
+        it > 0
+    } ?: 48_000
 
     override val layout: ChannelLayout =
         negotiateLayout(requested, sampleRate) { rate, _ -> takesLayout(requested, rate) }.also {
@@ -110,6 +112,7 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
 
     @Volatile private var track: AudioTrack? = null
     private var thread: Thread? = null
+
     @Volatile private var running = false
     private var counter = WrapSafeFrameCounter()
     private var baseFrames = 0L
@@ -166,7 +169,10 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
                     }
                 }
             }
-        }, "aether-audio").apply { isDaemon = true; start() }
+        }, "aether-audio").apply {
+            isDaemon = true
+            start()
+        }
     }
 
     /**

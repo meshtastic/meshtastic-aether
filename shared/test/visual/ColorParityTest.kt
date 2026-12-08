@@ -123,6 +123,5 @@ class ColorParityTest {
                 c.alpha,
             )
         }
-
     }
 }

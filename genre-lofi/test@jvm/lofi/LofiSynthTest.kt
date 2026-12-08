@@ -91,9 +91,31 @@ class LofiSynthTest {
     fun `full lofi composer through synth renders finite non clipping audible audio`() {
         val composer = LofiComposer(seed = 7L, sampleRate = rate, pinFormFull = true)
         val synth = StepSynth(rate, LofiTuning)
-        composer.onEvent(MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L))
-        composer.onEvent(MeshEvent.PacketHeard(1L, PacketKind.Text, snr = 7f, rssi = -80, hopsTaken = 1, viaMqtt = false, atMillis = 500L))
-        composer.onEvent(MeshEvent.PacketHeard(2L, PacketKind.Position, snr = 2f, rssi = -92, hopsTaken = 2, viaMqtt = false, atMillis = 1500L))
+        composer.onEvent(
+            MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L)
+        )
+        composer.onEvent(
+            MeshEvent.PacketHeard(
+                1L,
+                PacketKind.Text,
+                snr = 7f,
+                rssi = -80,
+                hopsTaken = 1,
+                viaMqtt = false,
+                atMillis = 500L
+            )
+        )
+        composer.onEvent(
+            MeshEvent.PacketHeard(
+                2L,
+                PacketKind.Position,
+                snr = 2f,
+                rssi = -92,
+                hopsTaken = 2,
+                viaMqtt = false,
+                atMillis = 1500L
+            )
+        )
 
         val totalSeconds = 8
         val block = 512
@@ -152,6 +174,9 @@ class LofiSynthTest {
         }
         mapper.close(total) { events += it }
         assertTrue(events.any { (it.data[0].toInt() and 0xFF) == 0x99 }, "expected GM channel 10 drum note-ons")
-        assertTrue(events.any { (it.data[0].toInt() and 0xF0) == 0x90 && (it.data[0].toInt() and 0x0F) != 9 }, "expected melodic note-ons")
+        assertTrue(
+            events.any { (it.data[0].toInt() and 0xF0) == 0x90 && (it.data[0].toInt() and 0x0F) != 9 },
+            "expected melodic note-ons"
+        )
     }
 }

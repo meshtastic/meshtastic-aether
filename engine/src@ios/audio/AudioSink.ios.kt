@@ -18,8 +18,8 @@ import platform.AVFAudio.AVAudioPlayerNodeCompletionDataPlayedBack
 import platform.AVFAudio.AVAudioSession
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionInterruptionNotification
-import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
+import platform.AVFAudio.AVAudioSessionInterruptionOptionShouldResume
 import platform.AVFAudio.AVAudioSessionInterruptionTypeBegan
 import platform.AVFAudio.AVAudioSessionInterruptionTypeEnded
 import platform.AVFAudio.AVAudioSessionInterruptionTypeKey
@@ -35,8 +35,8 @@ import platform.CoreAudioTypes.AudioChannelLayoutTag
 import platform.CoreAudioTypes.kAudioChannelLayoutTag_Stereo
 import platform.CoreAudioTypes.kAudioChannelLayoutTag_WAVE_5_1_A
 import platform.CoreAudioTypes.kAudioChannelLayoutTag_WAVE_7_1
-import platform.Foundation.NSDate
 import platform.Foundation.NSCondition
+import platform.Foundation.NSDate
 import platform.Foundation.NSNotification
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSNumber
@@ -98,7 +98,9 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
     private val channelCount = layout.channels
 
     @Volatile private var running = false
+
     @Volatile private var feederAlive = false
+
     @Volatile private var interrupted = false
     private val generation = AtomicInt(0)
     private val outstanding = AtomicInt(0)
@@ -134,7 +136,9 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
             val interleaved = FloatArray(BLOCK_FRAMES * channelCount)
             // Pooled so the loop allocates nothing; one more than the in-flight cap so a free buffer always exists.
             val pool = Array(POOL_SIZE) {
-                AVAudioPCMBuffer(pCMFormat = format, frameCapacity = BLOCK_FRAMES.toUInt()).also { it.frameLength = BLOCK_FRAMES.toUInt() }
+                AVAudioPCMBuffer(pCMFormat = format, frameCapacity = BLOCK_FRAMES.toUInt()).also {
+                    it.frameLength = BLOCK_FRAMES.toUInt()
+                }
             }
             NSThread.detachNewThreadWithBlock {
                 NSThread.setThreadPriority(1.0)

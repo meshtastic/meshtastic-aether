@@ -96,6 +96,9 @@ class UpdateNotesTest {
     @Test
     fun `a build's notes sit beside its own files`() {
         val build = PublishedBuild("0.2.0", 80, "v0.2.0", emptyMap())
-        assertEquals("https://github.com/meshtastic/meshtastic-aether/releases/download/v0.2.0/update-notes.tsv", build.notesUrl)
+        assertEquals(
+            "https://github.com/meshtastic/meshtastic-aether/releases/download/v0.2.0/update-notes.tsv",
+            build.notesUrl
+        )
     }
 }

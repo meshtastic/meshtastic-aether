@@ -49,7 +49,9 @@ private fun installerOf(context: Context): String? = try {
  */
 private class AndroidUpdater(private val app: Context, release: String) :
     HttpUpdater(release, BuildInfo.CODE, assetsBesideRelease = releaseOverride() != null) {
-    override fun modeFor(latest: PublishedBuild): InstallMode = if (assetFor(latest) != null) InstallMode.INSTALL else InstallMode.OPEN_PAGE
+    override fun modeFor(
+        latest: PublishedBuild
+    ): InstallMode = if (assetFor(latest) != null) InstallMode.INSTALL else InstallMode.OPEN_PAGE
 
     override fun assetFor(latest: PublishedBuild): Asset? = latest.assets["android"]
 
@@ -113,7 +115,13 @@ private class AndroidUpdater(private val app: Context, release: String) :
         }
         val incoming = archive.signingInfo ?: return null
         val ours = digests(installed?.signingInfo?.apkContentsSigners) ?: return null
-        val history = if (incoming.hasMultipleSigners()) emptySet() else digests(incoming.signingCertificateHistory).orEmpty()
+        val history = if (incoming.hasMultipleSigners()) {
+            emptySet()
+        } else {
+            digests(
+                incoming.signingCertificateHistory
+            ).orEmpty()
+        }
         val theirs = (digests(incoming.apkContentsSigners) ?: return null) + history
         return theirs.containsAll(ours)
     }
@@ -124,7 +132,12 @@ private class AndroidUpdater(private val app: Context, release: String) :
         }?.toSet()
 
     private fun PackageManager.archiveInfo(path: String): PackageInfo? {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             getPackageArchiveInfo(path, PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
@@ -134,7 +147,12 @@ private class AndroidUpdater(private val app: Context, release: String) :
     }
 
     private fun PackageManager.installedInfo(packageName: String): PackageInfo? {
-        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else @Suppress("DEPRECATION") PackageManager.GET_SIGNATURES
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        }
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(flags.toLong()))
@@ -152,7 +170,11 @@ private class AndroidUpdater(private val app: Context, release: String) :
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(app.packageName)
             setSize(file.length())
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                setRequireUserAction(
+                    PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                )
+            }
         }
         val id = installer.createSession(params)
         installer.openSession(id).use { session ->
@@ -208,7 +230,9 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                 }
             }
             // Installing this app ends its process first, so success is seldom heard.
-            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> updater?.onStatus(InstallState.Idle)
+            PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> updater?.onStatus(
+                InstallState.Idle
+            )
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "install failed with status $status: $message")

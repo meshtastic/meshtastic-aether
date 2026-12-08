@@ -122,7 +122,10 @@ class FireRealismTest {
             val x = voice(note(Voice.Clap, hz, hold))
             val first = x.take(rate / 1000).sumOf { it.toDouble() * it }
             val ten = x.take(rate / 100).sumOf { it.toDouble() * it }
-            assertTrue(first > 0.15 * ten, "class at $hz Hz holds ${first / ten} of its energy in the first millisecond")
+            assertTrue(
+                first > 0.15 * ten,
+                "class at $hz Hz holds ${first / ten} of its energy in the first millisecond"
+            )
         }
     }
 
@@ -170,7 +173,12 @@ class FireRealismTest {
             frames += body.size
             var run = 0
             for (e in env) {
-                if (e > 0.25 * top) run++ else if (run > 0) { lengths += run; run = 0 }
+                if (e > 0.25 * top) {
+                    run++
+                } else if (run > 0) {
+                    lengths += run
+                    run = 0
+                }
             }
         }
         val mean = lengths.average()

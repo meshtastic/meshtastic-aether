@@ -70,7 +70,11 @@ class DebugPanelUiTest {
         assertEquals(listOf(SettingsTopic.About), SettingsContent(updates = null, midi = null).topics)
     }
 
-    private fun content(status: () -> EngineStatus) = SettingsContent(updates = null, midi = null, debug = DebugContent(status))
+    private fun content(status: () -> EngineStatus) = SettingsContent(
+        updates = null,
+        midi = null,
+        debug = DebugContent(status)
+    )
 
     // The pins: Pin holds a row at its live value, Lower steps it within its range, and pressing Pin again lets go.
     @Test

@@ -50,7 +50,10 @@ class StandardMidiFileTest {
         assertContentEquals(hex(0, 1, 0, 2), bytes.copyOfRange(8, 12))
         val first = 14 + 8 + (7 + 5 + 4)
         assertContentEquals("MTrk".encodeToByteArray(), bytes.copyOfRange(first, first + 4))
-        assertContentEquals(hex(0, 0, 0, 8, 0x00, 0x92, 70, 90, 0x00, 0xFF, 0x2F, 0x00), bytes.copyOfRange(first + 4, bytes.size))
+        assertContentEquals(
+            hex(0, 0, 0, 8, 0x00, 0x92, 70, 90, 0x00, 0xFF, 0x2F, 0x00),
+            bytes.copyOfRange(first + 4, bytes.size)
+        )
         assertEquals(first + 16, bytes.size)
     }
 

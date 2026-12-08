@@ -21,7 +21,13 @@ class DiagnosticsTest {
 
     @Test
     fun `a report names the build the update and the session with every parameter`() {
-        val status = EngineStatus(link = ConnectionState.Connected, nodes = 12, key = "D", mode = "Dorian", section = "2 - gathering")
+        val status = EngineStatus(
+            link = ConnectionState.Connected,
+            nodes = 12,
+            key = "D",
+            mode = "Dorian",
+            section = "2 - gathering"
+        )
         val update = UpdateState.Available(PublishedBuild("0.2.0-SNAPSHOT-abc1234", 60, "snapshot", emptyMap()))
         val text = report(update, status, "Tcp", paused = false)
         assertTrue("update available 0.2.0-SNAPSHOT-abc1234 (60)" in text)

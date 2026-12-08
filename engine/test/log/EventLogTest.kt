@@ -1,7 +1,7 @@
 package org.meshtastic.aether.log
 
-import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import kotlin.test.AfterTest

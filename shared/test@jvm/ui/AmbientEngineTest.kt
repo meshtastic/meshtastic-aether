@@ -1,6 +1,5 @@
 package org.meshtastic.aether.ui
 
-import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
@@ -18,16 +17,16 @@ import kotlinx.coroutines.test.runTest
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.audio.FrameTime
-import org.meshtastic.aether.midi.FakeMidiOutput
-import org.meshtastic.aether.midi.MidiLiveOutput
-import org.meshtastic.aether.mesh.GeoPoint
-import org.meshtastic.aether.mood.ParamKey
-import org.meshtastic.aether.mood.ParamPins
-import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.MeshSource
 import org.meshtastic.aether.mesh.PacketKind
+import org.meshtastic.aether.midi.FakeMidiOutput
+import org.meshtastic.aether.midi.MidiLiveOutput
+import org.meshtastic.aether.mood.ParamKey
+import org.meshtastic.aether.mood.ParamPins
+import org.meshtastic.aether.mood.ParamValues
 import org.meshtastic.sdk.MeshtasticException
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -77,7 +76,9 @@ class AmbientEngineTest {
     private val base = 1_700_000_000_000L
 
     private fun TestScope.engine(sink: FakeSink, source: Flow<MeshEvent>) = AmbientEngine(
-        FlowSource(source), sink, seed = 11L,
+        FlowSource(source),
+        sink,
+        seed = 11L,
         timing = EngineTiming(
             lookaheadMillis = 400,
             now = { base + currentTime },
@@ -92,8 +93,19 @@ class AmbientEngineTest {
         val sink = FakeSink()
         val port = FakeMidiOutput()
         val e = AmbientEngine(
-            FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
-            timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
+            FlowSource(
+                flow {
+                    emit(MeshEvent.Connection(ConnectionState.Simulated, base))
+                    awaitCancellation()
+                }
+            ),
+            sink,
+            seed = 11L,
+            timing = EngineTiming(
+                400,
+                now = { base + currentTime },
+                composerContext = StandardTestDispatcher(testScheduler)
+            ),
             EngineOptions(midi = { MidiLiveOutput(port, it) }),
         )
         e.volume = 1f
@@ -122,7 +134,9 @@ class AmbientEngineTest {
         val port = FakeMidiOutput()
         val composer = HeldDispatcher()
         val e = AmbientEngine(
-            FlowSource(flow { awaitCancellation() }), FakeSink(), 11L,
+            FlowSource(flow { awaitCancellation() }),
+            FakeSink(),
+            11L,
             EngineTiming(400, now = { base + currentTime }, composerContext = composer),
             EngineOptions(midi = { MidiLiveOutput(port, it) }),
         )
@@ -138,8 +152,19 @@ class AmbientEngineTest {
     private fun TestScope.peakWith(opener: ((Int) -> MidiLiveOutput?)?): Float {
         val sink = FakeSink()
         val e = AmbientEngine(
-            FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
-            timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
+            FlowSource(
+                flow {
+                    emit(MeshEvent.Connection(ConnectionState.Simulated, base))
+                    awaitCancellation()
+                }
+            ),
+            sink,
+            seed = 11L,
+            timing = EngineTiming(
+                400,
+                now = { base + currentTime },
+                composerContext = StandardTestDispatcher(testScheduler)
+            ),
             EngineOptions(midi = opener),
         )
         e.volume = 1f
@@ -173,8 +198,19 @@ class AmbientEngineTest {
         val sink = FakeSink()
         val port = FakeMidiOutput()
         val e = AmbientEngine(
-            FlowSource(flow { emit(MeshEvent.Connection(ConnectionState.Simulated, base)); awaitCancellation() }), sink, seed = 11L,
-            timing = EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
+            FlowSource(
+                flow {
+                    emit(MeshEvent.Connection(ConnectionState.Simulated, base))
+                    awaitCancellation()
+                }
+            ),
+            sink,
+            seed = 11L,
+            timing = EngineTiming(
+                400,
+                now = { base + currentTime },
+                composerContext = StandardTestDispatcher(testScheduler)
+            ),
             EngineOptions(midi = { MidiLiveOutput(port, it) }, builtInSynth = builtInSynth),
         )
         e.volume = 1f
@@ -240,7 +276,11 @@ class AmbientEngineTest {
             emit(MeshEvent.Connection(ConnectionState.Connected, base))
             for (t in 0L until 600_000L step 100L) {
                 if (t % 4_200L == 0L) emit(MeshEvent.PacketHeard(spammer, PacketKind.Text, 3f, -90, 3, true, base + t))
-                if (t % 30_000L == 0L) emit(MeshEvent.PacketHeard(quiet, PacketKind.Position, 3f, -90, 1, false, base + t))
+                if (t % 30_000L == 0L) {
+                    emit(
+                        MeshEvent.PacketHeard(quiet, PacketKind.Position, 3f, -90, 1, false, base + t)
+                    )
+                }
                 delay(100)
             }
             awaitCancellation()
@@ -303,7 +343,10 @@ class AmbientEngineTest {
         assertTrue(pulsed.isNotEmpty(), "some orb pulsed from a note")
         assertTrue(pulsed.all { it.node in nodes })
         assertEquals(3, e.status.nodes)
-        assertTrue(e.status.section.isNotEmpty() && e.status.key.isNotEmpty(), "status carries the composer's section and key")
+        assertTrue(
+            e.status.section.isNotEmpty() && e.status.key.isNotEmpty(),
+            "status carries the composer's section and key"
+        )
         assertTrue(sink.stopped)
     }
 
@@ -311,7 +354,9 @@ class AmbientEngineTest {
     @Test
     fun `a pinned form reports a full section`() = runTest {
         val e = AmbientEngine(
-            FlowSource(flow { awaitCancellation() }), FakeSink(), 11L,
+            FlowSource(flow { awaitCancellation() }),
+            FakeSink(),
+            11L,
             EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
             EngineOptions(pinFormFull = true),
         )
@@ -352,12 +397,15 @@ class AmbientEngineTest {
     @Test
     fun `a failing open shows the sessions own text and not the exception message`() = runTest {
         val e = AmbientEngine(
-            FlowSource(flow { awaitCancellation() }), FakeSink(), 11L,
+            FlowSource(flow { awaitCancellation() }),
+            FakeSink(),
+            11L,
             EngineTiming(400, now = { base + currentTime }, composerContext = StandardTestDispatcher(testScheduler)),
             EngineOptions(failureText = { unreachableText("node.local:4403") }),
         )
         val refused = java.net.ConnectException("Connection refused: no route")
-        val job = launch { e.run { throw MeshtasticException.Transport("TCP connect failed: ${refused.message}", refused) } }
+        val job =
+            launch { e.run { throw MeshtasticException.Transport("TCP connect failed: ${refused.message}", refused) } }
         runCurrent()
         assertEquals("Couldn't reach node.local:4403. Retrying.", e.status.error)
         job.cancel()
@@ -450,7 +498,9 @@ class AmbientEngineTest {
         val sink = FakeSink()
         var stalledAt: Long? = null
         val e = AmbientEngine(
-            FlowSource(flow { awaitCancellation() }), sink, seed = 11L,
+            FlowSource(flow { awaitCancellation() }),
+            sink,
+            seed = 11L,
             timing = EngineTiming(
                 400,
                 now = { base + currentTime },
@@ -486,7 +536,14 @@ class AmbientEngineTest {
     // The Debug Panel's pins and --tune: the scene and every genre's composer see the pinned value from the next tick.
     @Test
     fun `pins set on a playing engine reach the scene and the overlay`() = runTest {
-        val e = engine(FakeSink(), flow { emit(MeshEvent.Connection(ConnectionState.Connected, base)); awaitCancellation() })
+        val e =
+            engine(
+                FakeSink(),
+                flow {
+                    emit(MeshEvent.Connection(ConnectionState.Connected, base))
+                    awaitCancellation()
+                }
+            )
         val job = launch { e.run() }
         runCurrent()
         advanceTimeBy(300)
@@ -498,7 +555,11 @@ class AmbientEngineTest {
         e.pins = ParamPins.NONE
         advanceTimeBy(300)
         job.cancel()
-        assertEquals(ParamValues.NEUTRAL.tiltDegrees, e.status.params.tiltDegrees, "unpinning hands it back to the mesh")
+        assertEquals(
+            ParamValues.NEUTRAL.tiltDegrees,
+            e.status.params.tiltDegrees,
+            "unpinning hands it back to the mesh"
+        )
     }
 
     @Test
