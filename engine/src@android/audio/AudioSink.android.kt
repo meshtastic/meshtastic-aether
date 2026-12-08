@@ -123,11 +123,12 @@ private class TrackOpener(private val sampleRate: Int, private val layout: Chann
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .also(field.configure)
                 .build()
-        } catch (e: UnsupportedOperationException) {
-            Log.w(TAG, "sound field track refused; playing ${layout.label}: $e")
-            null
-        } catch (e: IllegalArgumentException) {
-            Log.w(TAG, "sound field track refused; playing ${layout.label}: $e")
+        } catch (
+            // The headset's XR audio extension is system code with no documented exceptions; a refusal plays the
+            // speakers.
+            @Suppress("TooGenericExceptionCaught") e: RuntimeException,
+        ) {
+            Log.w(TAG, "sound field track refused; playing ${layout.label}: $e", e)
             null
         }
         if (t != null && t.state != AudioTrack.STATE_INITIALIZED) {

@@ -144,13 +144,11 @@ internal class XrSpatialHost(private val activity: ComponentActivity) : DefaultL
                 }
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: IllegalStateException) {
-                abandon(e)
-            } catch (e: IllegalArgumentException) {
-                abandon(e)
-            } catch (e: UnsupportedOperationException) {
-                abandon(e)
-            } catch (e: SecurityException) {
+            } catch (
+                // SceneCore alpha documents no exception types and throws checked ones; a failed start leaves the
+                // flat view.
+                @Suppress("TooGenericExceptionCaught") e: Exception,
+            ) {
                 abandon(e)
             } finally {
                 pending = null
@@ -160,7 +158,7 @@ internal class XrSpatialHost(private val activity: ComponentActivity) : DefaultL
     }
 
     private fun abandon(e: Exception) {
-        Log.w(TAG, "spatial view failed to start: $e")
+        Log.w(TAG, "spatial view failed to start: $e", e)
         pending?.close()
     }
 
