@@ -26,7 +26,10 @@ class DubComposerTest {
     private fun text(from: Long, frame: Long, hops: Int = 0, kind: PacketKind = PacketKind.Text) =
         MeshEvent.PacketHeard(from, kind, 5f, -85, hopsTaken = hops, viaMqtt = false, atMillis = frame * 1000L / sr)
 
-    /** Ticks [composer] every 100 ms from [from] for [ticks] ticks, calling [before] ahead of each; returns its notes. */
+    /**
+     * Ticks [composer] every 100 ms from [from] for [ticks] ticks, calling [before] ahead of each;
+     * returns its notes.
+     */
     private fun run(
         composer: DubComposer,
         ticks: Int,

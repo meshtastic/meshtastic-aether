@@ -48,7 +48,8 @@ class BluetoothSectionUiTest {
         onNodeWithText("Choose a Bluetooth device").assertIsEnabled()
     }
 
-    // Regression: a chooser that throws, as on a page without Bluetooth access, left the pane silent and its button dead.
+    // Regression: a chooser that throws, as on a page without Bluetooth access,
+    // left the pane silent and its button dead.
     @Test
     fun `a chooser that fails says why and can be opened again`() = runComposeUiTest {
         show { throw BleChooserException("Bluetooth adapter not available", IllegalStateException()) }

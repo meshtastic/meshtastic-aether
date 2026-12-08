@@ -17,8 +17,8 @@ private const val C4_HZ = 261.6255653005986
 
 private fun sec(s: Double): Long = (s * SR).toLong()
 
-private fun note(at: Double, hz: Double, seconds: Double, voice: Voice = Voice.Bell, velocity: Float = 0.5f, pan: Float = 0f, node: Long? = 1L) =
-    NoteEvent(sec(at), voice, hz, velocity, pan, 0.3f, sec(seconds), 0.5f, node)
+private fun note(at: Double, hz: Double, seconds: Double, voice: Voice = Voice.Bell, node: Long? = 1L) =
+    NoteEvent(sec(at), voice, hz, 0.5f, 0f, 0.3f, sec(seconds), 0.5f, node)
 
 private fun texture(at: Double, pad: Float) = ControlEvent.SetTexture(
     sec(at),
@@ -64,36 +64,42 @@ private class Receiver(private val range: Int, private val allowance: Long = sec
         val d1 = e.data.getOrNull(1)?.toInt() ?: 0
         val d2 = e.data.getOrNull(2)?.toInt() ?: 0
         when (status) {
-            0xE0 -> {
-                if (sounding.keys.any { it.first == ch }) problems += "channel $ch re-bent while sounding at ${e.frame}"
-                val value = d1 or (d2 shl 7)
-                if (value != 8192 && e.frame < lastOffAt[ch] + allowance) problems += "channel $ch re-bent in its release at ${e.frame}"
-                bend[ch] = value
-                bent[ch] = true
-                lastBendAt[ch] = e.frame
-            }
-            0x90 -> {
-                if (sounding.containsKey(
-                        ch to d1
-                    )
-                ) {
-                    problems += "second note-on for key $d1 on channel $ch at ${e.frame}"
-                }
-                if (!bent[ch] && ch != (if (range == MidiConfig.PLAIN_BEND_RANGE) 9 else 15)) {
-                    problems += "note-on on channel $ch whose bend was never set"
-                }
-                val semis = d1 - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
-                val h = Heard(ch, d1, d2, e.frame, -1, 440.0 * 2.0.pow(semis / 12))
-                if (e.frame - lastBendAt[ch] in 0 until sec(0.05) && lastBendAt[ch] > 0) problems += "bend only ${e.frame - lastBendAt[ch]} frames before note-on"
-                heard += h
-                sounding[ch to d1] = h
-            }
-            0x80 -> {
-                val h = sounding.remove(ch to d1)
-                if (h == null) problems += "note-off for silent key $d1 on channel $ch" else h.off = e.frame
-                lastOffAt[ch] = e.frame
-            }
+            0xE0 -> takeBend(ch, d1 or (d2 shl 7), e.frame)
+            0x90 -> takeNoteOn(ch, d1, d2, e.frame)
+            0x80 -> takeNoteOff(ch, d1, e.frame)
         }
+    }
+
+    private fun takeBend(ch: Int, value: Int, frame: Long) {
+        if (sounding.keys.any { it.first == ch }) problems += "channel $ch re-bent while sounding at $frame"
+        if (value != 8192 && frame < lastOffAt[ch] + allowance) {
+            problems += "channel $ch re-bent in its release at $frame"
+        }
+        bend[ch] = value
+        bent[ch] = true
+        lastBendAt[ch] = frame
+    }
+
+    private fun takeNoteOn(ch: Int, key: Int, velocity: Int, frame: Long) {
+        if (sounding.containsKey(ch to key)) {
+            problems += "second note-on for key $key on channel $ch at $frame"
+        }
+        if (!bent[ch] && ch != (if (range == MidiConfig.PLAIN_BEND_RANGE) 9 else 15)) {
+            problems += "note-on on channel $ch whose bend was never set"
+        }
+        val semis = key - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
+        val h = Heard(ch, key, velocity, frame, -1, 440.0 * 2.0.pow(semis / 12))
+        if (frame - lastBendAt[ch] in 0 until sec(0.05) && lastBendAt[ch] > 0) {
+            problems += "bend only ${frame - lastBendAt[ch]} frames before note-on"
+        }
+        heard += h
+        sounding[ch to key] = h
+    }
+
+    private fun takeNoteOff(ch: Int, key: Int, frame: Long) {
+        val h = sounding.remove(ch to key)
+        if (h == null) problems += "note-off for silent key $key on channel $ch" else h.off = frame
+        lastOffAt[ch] = frame
     }
 
     val stillSounding: Int get() = sounding.size
@@ -255,8 +261,8 @@ class MidiMapperTest {
     @Test
     fun `a bed note at a key the bed already holds extends it to its own end`() {
         val notes = listOf(
-            note(0.0, C4_HZ, 20.0, Voice.Pad, velocity = 0.5f, pan = -0.5f, node = null),
-            note(5.0, C4_HZ, 20.0, Voice.Pad, velocity = 0.4f, pan = 0.2f, node = null),
+            note(0.0, C4_HZ, 20.0, Voice.Pad, node = null).copy(velocity = 0.5f, pan = -0.5f),
+            note(5.0, C4_HZ, 20.0, Voice.Pad, node = null).copy(velocity = 0.4f, pan = 0.2f),
         )
         val (mapper, rx) = run(notes, until = 40.0)
         assertTrue(rx.problems.isEmpty(), rx.problems.joinToString())
@@ -335,8 +341,8 @@ class MidiMapperTest {
         assertEquals(1, mapper.stats.restruck)
     }
 
-    // RP-053: the MPE Configuration Message is RPN 6 on the master channel, here 14 members in the lower zone (channel 16 is for drums); each
-    // member's bend range is RPN 0, then the null RPN.
+    // RP-053: the MPE Configuration Message is RPN 6 on the master channel, here 14 members in the lower zone
+    // (channel 16 is for drums); each member's bend range is RPN 0, then the null RPN.
     @Test
     fun `an MPE output opens with the configuration and the bend range of each member`() {
         val (_, rx) = run(listOf(note(1.0, C4_HZ, 1.0)), until = 3.0)
@@ -416,7 +422,8 @@ class MidiMapperTest {
         assertEquals(
             14,
             rx.events.count {
-                (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 && it.frame == f
+                (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 &&
+                    it.frame == f
             }
         )
     }

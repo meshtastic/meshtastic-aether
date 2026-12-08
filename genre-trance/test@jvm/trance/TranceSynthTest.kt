@@ -124,7 +124,8 @@ class TranceSynthTest {
         }
         val dry = renderPad(withKick = false)
         val ducked = renderPad(withKick = true)
-        // Right after kick hits, sidechain envelope is active while kick's own 48 Hz decays; check overall finite & distinct.
+        // Right after kick hits, sidechain envelope is active while kick's own 48 Hz decays;
+        // check overall finite & distinct.
         assertTrue(dry.all { it.isFinite() } && ducked.all { it.isFinite() })
         val diff = (0 until dry.size).maxOf { abs(dry[it] - ducked[it]) }
         assertTrue(diff > 0.1f, "kick had no audible effect")

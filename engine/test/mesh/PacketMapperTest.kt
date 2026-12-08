@@ -39,25 +39,43 @@ class PacketMapperTest {
 
     @Test
     fun `hop_start zero gives unknown hops rather than zero`() {
-        val e = assertNotNull(
-            PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, hopStart = 0, hopLimit = 0), 0L)
-        )
+        val packet = decodedPacket(1, PortNum.TEXT_MESSAGE_APP) {
+            hop_start = 0
+            hop_limit = 0
+        }
+        val e = assertNotNull(PacketMapper.map(packet, 0L))
         assertNull(e.hopsTaken)
-        val raw = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1, hopStart = 0, hopLimit = 3)), 0L))
+        val encrypted = encryptedPacket(1) {
+            hop_start = 0
+            hop_limit = 3
+        }
+        val raw = assertNotNull(RawFrameMapper.map(frame(encrypted), 0L))
         assertNull(raw.hopsTaken)
     }
 
     @Test
     fun `hop_start 3 with hop_limit 1 is two hops taken`() {
-        val e = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.POSITION_APP, hopStart = 3, hopLimit = 1), 0L))
+        val packet = decodedPacket(1, PortNum.POSITION_APP) {
+            hop_start = 3
+            hop_limit = 1
+        }
+        val e = assertNotNull(PacketMapper.map(packet, 0L))
         assertEquals(2, e.hopsTaken)
-        val raw = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1, hopStart = 3, hopLimit = 1)), 0L))
+        val encrypted = encryptedPacket(1) {
+            hop_start = 3
+            hop_limit = 1
+        }
+        val raw = assertNotNull(RawFrameMapper.map(frame(encrypted), 0L))
         assertEquals(2, raw.hopsTaken)
     }
 
     @Test
     fun `a packet that arrived directly has zero hops when hop_start is known`() {
-        val e = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.POSITION_APP, hopStart = 3, hopLimit = 3), 0L))
+        val packet = decodedPacket(1, PortNum.POSITION_APP) {
+            hop_start = 3
+            hop_limit = 3
+        }
+        val e = assertNotNull(PacketMapper.map(packet, 0L))
         assertEquals(0, e.hopsTaken)
     }
 
@@ -83,9 +101,12 @@ class PacketMapperTest {
 
     @Test
     fun `snr rssi and via_mqtt are carried through`() {
-        val e = assertNotNull(
-            PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, snr = -7.25f, rssi = -103, viaMqtt = true), 0L),
-        )
+        val packet = decodedPacket(1, PortNum.TEXT_MESSAGE_APP) {
+            rx_snr = -7.25f
+            rx_rssi = -103
+            via_mqtt = true
+        }
+        val e = assertNotNull(PacketMapper.map(packet, 0L))
         assertEquals(-7.25f, e.snr)
         assertEquals(-103, e.rssi)
         assertEquals(true, e.viaMqtt)
@@ -110,14 +131,24 @@ class PacketMapperTest {
     @Test
     fun `to and relay_node are carried and a zero relay_node means no relay`() {
         val e = assertNotNull(
-            PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = broadcast, relayNode = 0x1F), 0L)
+            PacketMapper.map(
+                decodedPacket(1, PortNum.TEXT_MESSAGE_APP) {
+                    to = broadcast
+                    relay_node = 0x1F
+                },
+                0L,
+            )
         )
         assertEquals(0xFFFFFFFFL, e.to)
         assertEquals(0x1F, e.relayByte)
-        val direct = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x42), 0L))
+        val direct = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP) { to = 0x42 }, 0L))
         assertEquals(0x42L, direct.to)
         assertNull(direct.relayByte)
-        val raw = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1, to = broadcast, relayNode = 0xA5)), 0L))
+        val encrypted = encryptedPacket(1) {
+            to = broadcast
+            relay_node = 0xA5
+        }
+        val raw = assertNotNull(RawFrameMapper.map(frame(encrypted), 0L))
         assertEquals(0xFFFFFFFFL, raw.to)
         assertEquals(0xA5, raw.relayByte)
     }
@@ -131,15 +162,17 @@ class PacketMapperTest {
     @Test
     fun `toUs is true only when the destination is our own node`() {
         val own = 0x42L
-        val dm = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x42), 0L, own))
+        val dm = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP) { to = 0x42 }, 0L, own))
         assertEquals(true, dm.toUs)
-        val other = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x43), 0L, own))
+        val other = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP) { to = 0x43 }, 0L, own))
         assertEquals(false, other.toUs)
-        val bcast = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = broadcast), 0L, own))
+        val bcast = assertNotNull(
+            PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP) { to = broadcast }, 0L, own),
+        )
         assertEquals(false, bcast.toUs)
-        val unknownOwn = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP, to = 0x42), 0L))
+        val unknownOwn = assertNotNull(PacketMapper.map(decodedPacket(1, PortNum.TEXT_MESSAGE_APP) { to = 0x42 }, 0L))
         assertEquals(false, unknownOwn.toUs)
-        val raw = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1, to = 0x42)), 0L, own))
+        val raw = assertNotNull(RawFrameMapper.map(frame(encryptedPacket(1) { to = 0x42 }), 0L, own))
         assertEquals(true, raw.toUs)
     }
 
@@ -148,7 +181,8 @@ class PacketMapperTest {
         b.neighbors = heard.map { id -> Neighbor.Builder().also { it.node_id = id }.build() }
     }.build().encode()
 
-    private fun routePayload(vararg hops: Int) = RouteDiscovery.Builder().also { it.route = hops.toList() }.build().encode()
+    private fun routePayload(vararg hops: Int) =
+        RouteDiscovery.Builder().also { it.route = hops.toList() }.build().encode()
 
     private fun routePayload(hops: List<Int>, snrTowards: List<Int>) =
         RouteDiscovery.Builder().also {
@@ -180,9 +214,8 @@ class PacketMapperTest {
         val p = decodedPacket(
             0x10,
             PortNum.TRACEROUTE_APP,
-            to = 0x20,
-            payload = routePayload(listOf(0x11), listOf(26, -128))
-        )
+            payload = routePayload(listOf(0x11), listOf(26, -128)),
+        ) { to = 0x20 }
         assertEquals(MeshEvent.Route(listOf(0x10L, 0x11L, 0x20L), 3L, listOf(6.5f, null)), p.toRoute(3L))
     }
 
@@ -191,11 +224,10 @@ class PacketMapperTest {
         val p = decodedPacket(
             0x10,
             PortNum.TRACEROUTE_APP,
-            to = 0x20,
-            payload = routePayload(listOf(-1, 0x12), listOf(4, 8, 12))
-        )
+            payload = routePayload(listOf(-1, 0x12), listOf(4, 8, 12)),
+        ) { to = 0x20 }
         assertEquals(MeshEvent.Route(listOf(0x10L, 0x12L, 0x20L), 3L, listOf(null, 3f)), p.toRoute(3L))
-        val none = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(0x11))
+        val none = decodedPacket(0x10, PortNum.TRACEROUTE_APP, payload = routePayload(0x11)) { to = 0x20 }
         assertEquals(emptyList(), none.toRoute(3L)?.snrDb)
     }
 
@@ -214,19 +246,19 @@ class PacketMapperTest {
 
     @Test
     fun `a traceroute request path runs from the sender through its route to us`() {
-        val p = decodedPacket(0x10, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(0x11, 0x12))
+        val p = decodedPacket(0x10, PortNum.TRACEROUTE_APP, payload = routePayload(0x11, 0x12)) { to = 0x20 }
         assertEquals(MeshEvent.Route(listOf(0x10L, 0x11L, 0x12L, 0x20L), 3L), p.toRoute(3L))
     }
 
     @Test
     fun `a traceroute reply path starts at the requester who is the destination`() {
-        val p = decodedPacket(0x30, PortNum.TRACEROUTE_APP, to = 0x20, payload = routePayload(0x11), requestId = 99)
+        val p = decodedPacket(0x30, PortNum.TRACEROUTE_APP, payload = routePayload(0x11), requestId = 99) { to = 0x20 }
         assertEquals(MeshEvent.Route(listOf(0x20L, 0x11L, 0x30L), 3L), p.toRoute(3L))
     }
 
     @Test
     fun `an undecodable traceroute payload gives no route`() {
-        assertNull(decodedPacket(1, PortNum.TRACEROUTE_APP, to = 2, payload = byteArrayOf(0x0A, 0x7F)).toRoute(0L))
+        assertNull(decodedPacket(1, PortNum.TRACEROUTE_APP, payload = byteArrayOf(0x0A, 0x7F)) { to = 2 }.toRoute(0L))
     }
 
     private fun routing(error: Routing.Error) =

@@ -8,7 +8,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Expected values come from Woodworth's delay formula and the Brown and Duda (1998) head-shadow model, not from a run of the code. */
+/**
+ * Expected values come from Woodworth's delay formula and the Brown and Duda (1998) head-shadow model, not from a
+ * run of the code.
+ */
 class BinauralPannerTest {
     private val rate = 48_000
     private val deg = PI / 180.0
@@ -104,7 +107,8 @@ class BinauralPannerTest {
         )
     }
 
-    // Regression: a new note's far ear started at no delay and ramped up across its first chunk, so its onset reached both ears together.
+    // Regression: a new note's far ear started at no delay and ramped up across its first chunk, so its onset
+    // reached both ears together.
     @Test
     fun `a new note is delayed in the far ear from its first sample`() {
         val impulse = FloatArray(256).also { it[0] = 1f }

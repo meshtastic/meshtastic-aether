@@ -93,7 +93,8 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
         if (it != requested) Log.i(TAG, "${requested.label} not available on this route; playing stereo")
     }
 
-    override val sampleRate: Int = engine.outputNode.outputFormatForBus(0u).sampleRate.toInt().takeIf { it > 0 } ?: 48_000
+    override val sampleRate: Int =
+        engine.outputNode.outputFormatForBus(0u).sampleRate.toInt().takeIf { it > 0 } ?: 48_000
 
     private val channelCount = layout.channels
 
@@ -140,45 +141,48 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
                     it.frameLength = BLOCK_FRAMES.toUInt()
                 }
             }
-            NSThread.detachNewThreadWithBlock {
-                NSThread.setThreadPriority(1.0)
-                var next = 0
-                try {
-                    while (running) {
-                        if (interrupted || outstanding.load() >= BUFFERS_IN_FLIGHT) {
-                            NSThread.sleepForTimeInterval(WAIT_SECONDS)
-                            continue
-                        }
-                        autoreleasepool {
-                            pump.renderFloat(interleaved, BLOCK_FRAMES)
-                            val buffer = pool[next]
-                            next = (next + 1) % POOL_SIZE
-                            val planes = buffer.floatChannelData!!
-                            for (c in 0 until channelCount) {
-                                val plane = planes[c]!!
-                                for (i in 0 until BLOCK_FRAMES) plane[i] = interleaved[i * channelCount + c]
-                            }
-                            outstanding += 1
-                            player.scheduleBuffer(
-                                buffer,
-                                completionCallbackType = AVAudioPlayerNodeCompletionDataPlayedBack,
-                                completionHandler = { _ ->
-                                    if (running && generation.load() == gen && !interrupted) {
-                                        playedFrames += BLOCK_FRAMES.toLong()
-                                    }
-                                    outstanding -= 1
-                                },
-                            )
-                        }
+            NSThread.detachNewThreadWithBlock { feed(pump, interleaved, pool, gen) }
+        } finally {
+            condition.unlock()
+        }
+    }
+
+    /** The feeder thread: renders blocks into the pooled buffers and schedules them until [running] ends. */
+    private fun feed(pump: BlockPump, interleaved: FloatArray, pool: Array<AVAudioPCMBuffer>, gen: Int) {
+        NSThread.setThreadPriority(1.0)
+        var next = 0
+        try {
+            while (running) {
+                if (interrupted || outstanding.load() >= BUFFERS_IN_FLIGHT) {
+                    NSThread.sleepForTimeInterval(WAIT_SECONDS)
+                    continue
+                }
+                autoreleasepool {
+                    pump.renderFloat(interleaved, BLOCK_FRAMES)
+                    val buffer = pool[next]
+                    next = (next + 1) % POOL_SIZE
+                    val planes = buffer.floatChannelData!!
+                    for (c in 0 until channelCount) {
+                        val plane = planes[c]!!
+                        for (i in 0 until BLOCK_FRAMES) plane[i] = interleaved[i * channelCount + c]
                     }
-                } finally {
-                    condition.lock()
-                    feederAlive = false
-                    condition.broadcast()
-                    condition.unlock()
+                    outstanding += 1
+                    player.scheduleBuffer(
+                        buffer,
+                        completionCallbackType = AVAudioPlayerNodeCompletionDataPlayedBack,
+                        completionHandler = { _ ->
+                            if (running && generation.load() == gen && !interrupted) {
+                                playedFrames += BLOCK_FRAMES.toLong()
+                            }
+                            outstanding -= 1
+                        },
+                    )
                 }
             }
         } finally {
+            condition.lock()
+            feederAlive = false
+            condition.broadcast()
             condition.unlock()
         }
     }
@@ -217,7 +221,8 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
                 }
             }
             AVAudioSessionInterruptionTypeEnded -> {
-                val options = (note.userInfo?.get(AVAudioSessionInterruptionOptionKey) as? NSNumber)?.unsignedLongValue ?: 0uL
+                val optionsKey = note.userInfo?.get(AVAudioSessionInterruptionOptionKey)
+                val options = (optionsKey as? NSNumber)?.unsignedLongValue ?: 0uL
                 interrupted = false
                 if ((options and AVAudioSessionInterruptionOptionShouldResume) != 0uL) {
                     restartEngine()

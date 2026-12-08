@@ -13,7 +13,8 @@ class AudioStreamTest {
 
     private fun ByteArray.text(at: Int) = String(copyOfRange(at, at + 4), Charsets.US_ASCII)
 
-    // The canonical 44-byte PCM WAV layout, with the RIFF and data sizes at their no-end value so a player keeps reading.
+    // The canonical 44-byte PCM WAV layout, with the RIFF and data sizes at their no-end value
+    // so a player keeps reading.
     @Test
     fun `the stream header is a 16-bit stereo pcm wav with no length`() {
         val h = wavStreamHeader(48_000)

@@ -312,7 +312,8 @@ class FireplaceVisualTest {
             val x = flat.sprites[si * DisplayList.SPRITE_STRIDE]
             val y = flat.sprites[si * DisplayList.SPRITE_STRIDE + 1]
             assertTrue(abs(x - 320f) <= 0.85f * u + cell, "fire at x $x")
-            // The glows under the coals reach 0.025u in front of the floor line, where the bed spills toward the viewer.
+            // The glows under the coals reach 0.025u in front of the floor line,
+            // where the bed spills toward the viewer.
             assertTrue(y <= floor + 0.025f * u && y >= foot - 1.25f * u - 2 * cell, "fire at y $y")
         }
     }

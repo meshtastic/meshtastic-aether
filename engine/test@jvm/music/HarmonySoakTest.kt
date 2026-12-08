@@ -15,19 +15,27 @@ class HarmonySoakTest {
         return List(n + 1) { h.next(mode) }
     }
 
+    private fun assertWithinThreeOctaves(mode: Mode, seed: Long, chord: Chord) {
+        chord.voiceSemitones.forEach { assertTrue(it in -5..40, "${mode.name} seed $seed drifted to $it") }
+    }
+
+    private fun assertStepsWithinOne(mode: Mode, seed: Long, a: Chord, b: Chord) {
+        a.voicing.zip(b.voicing).forEach { (x, y) ->
+            assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y")
+        }
+    }
+
     @Test
     fun `voicing stays within three octaves over a long progression in every mode`() {
         for (mode in Mode.entries) for (seed in 1L..4L) run(mode, seed, 1500).forEach { chord ->
-            chord.voiceSemitones.forEach { assertTrue(it in -5..40, "${mode.name} seed $seed drifted to $it") }
+            assertWithinThreeOctaves(mode, seed, chord)
         }
     }
 
     @Test
     fun `every voice either holds or moves exactly one scale step over many seeds`() {
         for (mode in Mode.entries) for (seed in 1L..5L) run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
-            a.voicing.zip(
-                b.voicing
-            ).forEach { (x, y) -> assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y") }
+            assertStepsWithinOne(mode, seed, a, b)
         }
     }
 

@@ -122,8 +122,8 @@ class DesktopUpdateTest {
         assertEquals(UpdateState.Failed, answer(TestUpdater("$base/limited", 57)))
     }
 
-    // Regression: notes for the running build's own changes or for a build newer than the offered one, or a notes failure
-    // that failed the check, all mislead.
+    // Regression: notes for the running build's own changes or for a build newer than the offered one,
+    // or a notes failure that failed the check, all mislead.
     @Test
     fun `an offered build carries the changes after the running one and missing notes cost only the list`() {
         serve("/with/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0", notes = true))

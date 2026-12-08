@@ -45,7 +45,8 @@ class ReverbTest {
         return 2.0 * (timeAt(-35.0) - timeAt(-5.0))
     }
 
-    // Regression: a feedback gain that is wrong by a constant (or a loop that gains) shows up as a tail outside the spec's 10-30 s.
+    // Regression: a feedback gain that is wrong by a constant (or a loop that gains) shows up as a tail outside the
+    // spec's 10-30 s.
     @Test
     fun `the largest reverb size rings for between 10 and 30 seconds`() {
         val t = measuredRt60(impulseResponse(26.0, 70), TEST_RATE)
@@ -79,7 +80,8 @@ class ReverbTest {
         assertTrue(long > short * 1.3, "short $short long $long")
     }
 
-    // Regression: without the injected floor decaying feedback reaches subnormal floats, which stall the CPU on real hardware.
+    // Regression: without the injected floor decaying feedback reaches subnormal floats, which stall the CPU on real
+    // hardware.
     @Test
     fun `five silent minutes after an impulse leave no subnormal floats and a live floor`() {
         val rate = 16000
@@ -115,10 +117,10 @@ class ReverbTest {
         return -1
     }
 
-    // Regression: a different network (Freeverb combs or a swapped tank) still passes the tail-length tests. With the loop
-    // feedback effectively off the two channels share the four input allpasses and split only at the first tank allpass:
-    // 1653 samples at 32 kHz on the left against 1913 on the right in the Clouds source (reverb.h), one sample less
-    // because the tail read is len - 1 behind the write.
+    // Regression: a different network (Freeverb combs or a swapped tank) still passes the tail-length tests. With
+    // the loop feedback effectively off the two channels share the four input allpasses and split only at the
+    // first tank allpass: 1653 samples at 32 kHz on the left against 1913 on the right in the Clouds source
+    // (reverb.h), one sample less because the tail read is len - 1 behind the write.
     @Test
     fun `left and right outputs part at the first Clouds tank allpass of 1653 samples`() {
         val at32 = firstChannelDifference(32000)

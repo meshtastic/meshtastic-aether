@@ -14,13 +14,14 @@ private const val TAG = "audio"
 private const val LOOKAHEAD_MS = 250
 private const val RECOVER_WAIT_MS = 200L
 private const val STOP_JOIN_MS = 1000L
+private const val MS_PER_SECOND = 1000
 
 actual fun createAudioSink(requested: ChannelLayout): AudioSink = AndroidAudioSink(requested)
 
 /**
- * A world-locked sound field for the sink to play in place of its speakers: [configure] marks an AudioTrack builder as
- * a first-order ambisonic field (Android XR's SceneCore does this), and [yaw] turns the field, radians counter-clockwise
- * seen from above, so its front lines up with the scene's north.
+ * A world-locked sound field for the sink to play in place of its speakers: [configure] marks an AudioTrack builder
+ * as a first-order ambisonic field (Android XR's SceneCore does this), and [yaw] turns the field, radians
+ * counter-clockwise seen from above, so its front lines up with the scene's north.
  */
 class SoundField(val yaw: Double, val configure: (AudioTrack.Builder) -> Unit)
 
@@ -81,18 +82,102 @@ private val PCM_ENCODINGS = setOf(
  * takes any count. Older versions, and a sink with no context to ask, play stereo.
  */
 private fun takesLayout(layout: ChannelLayout, rate: Int): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-    val manager = AndroidAudioRoute.context?.getSystemService(AudioManager::class.java) ?: return false
+    val manager = AndroidAudioRoute.context?.getSystemService(AudioManager::class.java)
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || manager == null) return false
     val spatializer = manager.spatializer
     val spatial = spatializer.isAvailable && spatializer.isEnabled
-    if (spatial && spatializer.canBeSpatialized(MEDIA_ATTRIBUTES, floatFormat(rate, channelMask(layout)))) return true
+    val spatialized = spatial && spatializer.canBeSpatialized(MEDIA_ATTRIBUTES, floatFormat(rate, channelMask(layout)))
     // A PCM profile, not only a compressed one such as AC3 over ARC, since the track sends PCM.
-    return manager.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES).any { d ->
+    return spatialized || manager.getAudioDevicesForAttributes(MEDIA_ATTRIBUTES).any { d ->
         d.type in MULTICHANNEL_TYPES && d.audioProfiles.any { p ->
             p.format in PCM_ENCODINGS &&
                 (p.channelMasks.isEmpty() || p.channelMasks.any { Integer.bitCount(it) >= layout.channels })
         }
     }
+}
+
+/** Bytes for [LOOKAHEAD_MS] of float frames across [channels]. */
+private fun lookaheadBytes(rate: Int, channels: Int): Int =
+    rate * LOOKAHEAD_MS / MS_PER_SECOND * channels * Float.SIZE_BYTES
+
+/** Opens the AudioTracks of one sink: its speakers, or a world-locked sound field. */
+private class TrackOpener(private val sampleRate: Int, private val layout: ChannelLayout) {
+    private val mask = channelMask(layout)
+
+    /** A track for [field], or for the speakers when it is null; null, logged, when the platform refuses it. */
+    fun open(field: SoundField?): AudioTrack? = if (field != null) openField(field) else openSpeakers()
+
+    /** A first-order ambisonic track for [field]. */
+    private fun openField(field: SoundField): AudioTrack? {
+        val format = AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
+            .setSampleRate(sampleRate)
+            .setChannelIndexMask(AMBISONIC_INDEX_MASK)
+            .build()
+        val bytes = lookaheadBytes(sampleRate, AmbisonicEncoder.CHANNELS)
+        val t = try {
+            AudioTrack.Builder()
+                .setAudioAttributes(MEDIA_ATTRIBUTES)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bytes)
+                .setTransferMode(AudioTrack.MODE_STREAM)
+                .also(field.configure)
+                .build()
+        } catch (e: UnsupportedOperationException) {
+            Log.w(TAG, "sound field track refused; playing ${layout.label}: $e")
+            null
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "sound field track refused; playing ${layout.label}: $e")
+            null
+        }
+        if (t != null && t.state != AudioTrack.STATE_INITIALIZED) {
+            Log.w(TAG, "sound field track failed to initialize (state=${t.state}); playing ${layout.label}")
+            t.release()
+        }
+        return t?.takeIf { it.state == AudioTrack.STATE_INITIALIZED }
+    }
+
+    private fun openSpeakers(): AudioTrack? {
+        val minBytes = AudioTrack.getMinBufferSize(sampleRate, mask, AudioFormat.ENCODING_PCM_FLOAT)
+        if (minBytes <= 0) {
+            Log.e(TAG, "AudioTrack.getMinBufferSize failed ($minBytes) for $sampleRate Hz")
+            return null
+        }
+        val wantBytes = lookaheadBytes(sampleRate, layout.channels)
+        val t = AudioTrack.Builder()
+            .setAudioAttributes(MEDIA_ATTRIBUTES)
+            .setAudioFormat(floatFormat(sampleRate, mask))
+            .setBufferSizeInBytes(maxOf(minBytes, wantBytes))
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build()
+        if (t.state != AudioTrack.STATE_INITIALIZED) {
+            Log.e(TAG, "AudioTrack failed to initialize (state=${t.state})")
+            t.release()
+        }
+        return t.takeIf { it.state == AudioTrack.STATE_INITIALIZED }
+    }
+}
+
+/** What the audio thread holds between blocks: its track, the sound field it plays and the buffers it fills. */
+private class PumpState(
+    var track: AudioTrack,
+    val pump: BlockPump,
+    val encoder: AmbisonicEncoder,
+    val buf: FloatArray,
+    val fieldBuf: FloatArray,
+) {
+    var field: SoundField? = null
+
+    /** A field whose track would not open plays the speakers instead, and is not asked again. */
+    var refused: SoundField? = null
+}
+
+/** Waits before reopening a dead track; false when the thread was interrupted. */
+private fun waitToRecover(): Boolean = try {
+    Thread.sleep(RECOVER_WAIT_MS)
+    true
+} catch (_: InterruptedException) {
+    false
 }
 
 class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink {
@@ -105,7 +190,7 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
             if (it != requested) Log.i(TAG, "${requested.label} not available on this output; playing stereo")
         }
 
-    private val mask = channelMask(layout)
+    private val opener = TrackOpener(sampleRate, layout)
 
     private val lifecycleLock = Any()
     private val clockLock = Any()
@@ -119,7 +204,7 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
 
     override fun start(renderer: BlockRenderer) = synchronized(lifecycleLock) {
         if (running) return@synchronized
-        val t = openTrack() ?: return@synchronized
+        val t = opener.open(null) ?: return@synchronized
         synchronized(clockLock) {
             counter = WrapSafeFrameCounter()
             baseFrames = 0L
@@ -127,51 +212,69 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
         track = t
         running = true
         t.play()
-        val pump = BlockPump(renderer, channels = layout.channels)
-        val buf = FloatArray(PUMP_BLOCK_FRAMES * layout.channels)
-        val encoder = AmbisonicEncoder(layout)
-        val fieldBuf = FloatArray(PUMP_BLOCK_FRAMES * AmbisonicEncoder.CHANNELS)
-        thread = Thread({
-            Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-            var current = t
-            var field: SoundField? = null
-            // A field whose track would not open plays the speakers instead, and is not asked again.
-            var refused: SoundField? = null
-            while (running) {
-                val wanted = AndroidAudioRoute.soundField?.takeUnless { it === refused }
-                if (wanted !== field) {
-                    current = switchTrack(current, wanted) ?: run {
-                        refused = wanted
-                        switchTrack(null, null)
-                    } ?: run {
-                        running = false
-                        return@Thread
-                    }
-                    field = wanted.takeIf { refused !== it }
-                    wanted?.let { encoder.yaw = it.yaw }
-                }
-                pump.renderFloat(buf, PUMP_BLOCK_FRAMES)
-                val out = if (field != null) fieldBuf.also { encoder.encode(buf, it, PUMP_BLOCK_FRAMES) } else buf
-                var offset = 0
-                while (running && offset < out.size) {
-                    val wrote = current.write(out, offset, out.size - offset, AudioTrack.WRITE_BLOCKING)
-                    offset = advanceWrite(offset, out.size, wrote)
-                    if (offset == WRITE_FAILED) {
-                        if (wrote == AudioTrack.ERROR_DEAD_OBJECT && running) {
-                            current = recoverTrack(current, field) ?: run {
-                                running = false
-                                return@Thread
-                            }
-                            break
-                        }
-                        running = false
-                        return@Thread
-                    }
-                }
-            }
-        }, "aether-audio").apply {
+        val state = PumpState(
+            track = t,
+            pump = BlockPump(renderer, channels = layout.channels),
+            encoder = AmbisonicEncoder(layout),
+            buf = FloatArray(PUMP_BLOCK_FRAMES * layout.channels),
+            fieldBuf = FloatArray(PUMP_BLOCK_FRAMES * AmbisonicEncoder.CHANNELS),
+        )
+        thread = Thread({ runPump(state) }, "aether-audio").apply {
             isDaemon = true
             start()
+        }
+    }
+
+    private fun runPump(s: PumpState) {
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
+        while (running) {
+            if (!followRoute(s)) {
+                running = false
+                break
+            }
+            s.pump.renderFloat(s.buf, PUMP_BLOCK_FRAMES)
+            val out = if (s.field != null) s.fieldBuf.also { s.encoder.encode(s.buf, it, PUMP_BLOCK_FRAMES) } else s.buf
+            if (!writeBlock(s, out)) running = false
+        }
+    }
+
+    /** Moves [s] to the track the host's sound field wants; false when no track would open at all. */
+    private fun followRoute(s: PumpState): Boolean {
+        val wanted = AndroidAudioRoute.soundField?.takeUnless { it === s.refused }
+        if (wanted !== s.field) {
+            val next = switchTrack(s.track, wanted) ?: run {
+                s.refused = wanted
+                switchTrack(null, null)
+            }
+            if (next == null) return false
+            s.track = next
+            s.field = wanted.takeIf { s.refused !== it }
+            wanted?.let { s.encoder.yaw = it.yaw }
+        }
+        return true
+    }
+
+    /** Writes [out] whole; false when the track failed for good, true when it finished or was rebuilt mid-block. */
+    private fun writeBlock(s: PumpState, out: FloatArray): Boolean {
+        var offset = 0
+        while (running && offset < out.size) {
+            val wrote = s.track.write(out, offset, out.size - offset, AudioTrack.WRITE_BLOCKING)
+            offset = advanceWrite(offset, out.size, wrote)
+            if (offset == WRITE_FAILED) {
+                val dead = wrote == AudioTrack.ERROR_DEAD_OBJECT && running
+                val fresh = if (dead) recoverTrack(s.track, s.field) else null
+                if (fresh != null) s.track = fresh
+                return fresh != null
+            }
+        }
+        return true
+    }
+
+    /** Adds [old]'s frames to the clock, so a new track carries on from where it stopped. */
+    private fun carryClock(old: AudioTrack) {
+        synchronized(clockLock) {
+            baseFrames += counter.update(old.playbackHeadPosition)
+            counter = WrapSafeFrameCounter()
         }
     }
 
@@ -181,10 +284,7 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
      */
     private fun switchTrack(old: AudioTrack?, field: SoundField?): AudioTrack? {
         if (old != null) {
-            synchronized(clockLock) {
-                baseFrames += counter.update(old.playbackHeadPosition)
-                counter = WrapSafeFrameCounter()
-            }
+            carryClock(old)
             track = null
             try {
                 old.stop()
@@ -193,88 +293,31 @@ class AndroidAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioS
                 // Already stopped or dead.
             }
         }
-        val fresh = (if (field != null) openFieldTrack(field) else openTrack()) ?: return null
-        fresh.play()
-        track = fresh
-        Log.i(TAG, if (field != null) "playing a world-locked sound field" else "playing ${layout.label}")
-        return fresh
-    }
-
-    /** A first-order ambisonic track for [field]; null, logged, when the platform refuses it. */
-    private fun openFieldTrack(field: SoundField): AudioTrack? {
-        val format = AudioFormat.Builder()
-            .setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
-            .setSampleRate(sampleRate)
-            .setChannelIndexMask(AMBISONIC_INDEX_MASK)
-            .build()
-        val bytes = sampleRate * LOOKAHEAD_MS / 1000 * AmbisonicEncoder.CHANNELS * Float.SIZE_BYTES
-        val t = try {
-            AudioTrack.Builder()
-                .setAudioAttributes(MEDIA_ATTRIBUTES)
-                .setAudioFormat(format)
-                .setBufferSizeInBytes(bytes)
-                .setTransferMode(AudioTrack.MODE_STREAM)
-                .also(field.configure)
-                .build()
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "sound field track refused; playing ${layout.label}: $e")
-            return null
+        return opener.open(field)?.also {
+            it.play()
+            track = it
+            Log.i(TAG, if (field != null) "playing a world-locked sound field" else "playing ${layout.label}")
         }
-        if (t.state != AudioTrack.STATE_INITIALIZED) {
-            Log.w(TAG, "sound field track failed to initialize (state=${t.state}); playing ${layout.label}")
-            t.release()
-            return null
-        }
-        return t
-    }
-
-    private fun openTrack(): AudioTrack? {
-        val minBytes = AudioTrack.getMinBufferSize(sampleRate, mask, AudioFormat.ENCODING_PCM_FLOAT)
-        if (minBytes <= 0) {
-            Log.e(TAG, "AudioTrack.getMinBufferSize failed ($minBytes) for $sampleRate Hz")
-            return null
-        }
-        val wantBytes = sampleRate * LOOKAHEAD_MS / 1000 * layout.channels * Float.SIZE_BYTES
-        val t = AudioTrack.Builder()
-            .setAudioAttributes(MEDIA_ATTRIBUTES)
-            .setAudioFormat(floatFormat(sampleRate, mask))
-            .setBufferSizeInBytes(maxOf(minBytes, wantBytes))
-            .setTransferMode(AudioTrack.MODE_STREAM)
-            .build()
-        if (t.state != AudioTrack.STATE_INITIALIZED) {
-            Log.e(TAG, "AudioTrack failed to initialize (state=${t.state})")
-            t.release()
-            return null
-        }
-        return t
     }
 
     /** Rebuilds a dead AudioTrack after a route change or audioserver restart while preserving frame continuity. */
     private fun recoverTrack(dead: AudioTrack, field: SoundField?): AudioTrack? {
         Log.w(TAG, "AudioTrack dead; reopening")
-        synchronized(clockLock) {
-            baseFrames += counter.update(dead.playbackHeadPosition)
-            counter = WrapSafeFrameCounter()
-        }
+        carryClock(dead)
         track = null
         try {
             dead.release()
         } catch (_: RuntimeException) {
             // Already dead.
         }
-        while (running) {
-            try {
-                Thread.sleep(RECOVER_WAIT_MS)
-            } catch (_: InterruptedException) {
-                return null
-            }
-            if (!running) return null
-            val fresh = (if (field != null) openFieldTrack(field) else openTrack()) ?: continue
-            fresh.play()
-            track = fresh
-            return fresh
+        var fresh: AudioTrack? = null
+        while (fresh == null && running && waitToRecover()) {
+            if (running) fresh = opener.open(field)
         }
-        return null
+        return fresh?.also {
+            it.play()
+            track = it
+        }
     }
 
     override fun stop() = synchronized(lifecycleLock) {

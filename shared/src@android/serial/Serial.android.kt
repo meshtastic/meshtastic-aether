@@ -54,7 +54,7 @@ private suspend fun requestPermission(context: Context, manager: UsbManager, dev
             }
         }
         val filter = IntentFilter(ACTION_USB_PERMISSION)
-        if (Build.VERSION.SDK_INT >= 33) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
@@ -63,7 +63,7 @@ private suspend fun requestPermission(context: Context, manager: UsbManager, dev
         cont.invokeOnCancellation { val _ = runCatching { context.unregisterReceiver(receiver) } }
         // The system fills in the grant extras, so the intent must be mutable; naming the package makes it explicit.
         val intent = Intent(ACTION_USB_PERMISSION).setPackage(context.packageName)
-        val flags = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         manager.requestPermission(device, PendingIntent.getBroadcast(context, device.deviceId, intent, flags))
     }
 

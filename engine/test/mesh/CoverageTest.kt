@@ -45,7 +45,8 @@ class CoverageTest {
             MeshEvent.Health(3, null, null, 5, 0L),
         ).forEach(c::add)
         assertEquals(
-            "coverage nodes=3 temp=2 hum=0 press=0 lux=0 wind=2 batt=2 volt=1 chutil=2 stats=no roles=CLIENT:2,ROUTER:1 hw=HELTEC_V3:2,RAK4631:1",
+            "coverage nodes=3 temp=2 hum=0 press=0 lux=0 wind=2 batt=2 volt=1 chutil=2 stats=no " +
+                "roles=CLIENT:2,ROUTER:1 hw=HELTEC_V3:2,RAK4631:1",
             c.describe(),
         )
     }

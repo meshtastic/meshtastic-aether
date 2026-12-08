@@ -70,7 +70,8 @@ class FireSynthTest {
         assertTrue(worst < 0.3, "autocorrelation peaks at $worst")
     }
 
-    // Design: 200 pops a second stay finite and under the limiter's -1.9 dBFS; a missing limiter or a NaN in a voice fails.
+    // Design: 200 pops a second stay finite and under the limiter's -1.9 dBFS;
+    // a missing limiter or a NaN in a voice fails.
     @Test
     fun `two hundred pops a second stay finite and under the limiter ceiling`() {
         val synth = FireSynth(rate)
@@ -128,7 +129,9 @@ class FireSynthTest {
         val kinds =
             listOf(Voice.Clap, Voice.HiHatClosed, Voice.Snare, Voice.Perc, Voice.Kick, Voice.HiHatOpen, Voice.Breath)
         for (i in 0 until 80) {
-            notes += NoteEvent(1000L + i * rate / 8L, kinds[i % kinds.size], 400.0 + 60 * i, 0.7f, 0.3f, 0.4f, 9600L, 0.5f)
+            notes += NoteEvent(
+                1000L + i * rate / 8L, kinds[i % kinds.size], 400.0 + 60 * i, 0.7f, 0.3f, 0.4f, 9600L, 0.5f,
+            )
         }
         synth.schedule(ComposerOutput(notes, emptyList()))
         val out = FloatArray(1024)

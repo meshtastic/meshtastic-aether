@@ -5,7 +5,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The review render's headset eye: a 90 degree pinhole on the anchor at eye height, x right and y down on the picture. */
+/**
+ * The review render's headset eye: a 90 degree pinhole on the anchor at eye height,
+ * x right and y down on the picture.
+ */
 class PinholeViewTest {
     private val eye = SpatialLayout.EYE_METERS.toFloat()
     private val red = -0x10000
@@ -15,8 +18,11 @@ class PinholeViewTest {
     }
 
     /** x, y, z, radius, alpha, crisp. */
-    private fun sprite(x: Float, y: Float, z: Float, radius: Float = 0.05f, alpha: Float = 1f, crisp: Boolean = true) =
-        floatArrayOf(x, y, z, radius, alpha, if (crisp) 1f else 0f)
+    private fun sprite(x: Float, y: Float, z: Float, radius: Float = 0.05f, alpha: Float = 1f) =
+        floatArrayOf(x, y, z, radius, alpha, 1f)
+
+    /** The same sprite drawn soft instead of crisp. */
+    private fun soft(sprite: FloatArray): FloatArray = sprite.also { it[5] = 0f }
 
     private fun look(f: SpatialFrame, yaw: Double = 0.0): PinholeView =
         PinholeView(WIDTH, HEIGHT).also { it.look(f, SpatialMesh(8, 0), yaw) }
@@ -58,7 +64,7 @@ class PinholeViewTest {
     @Test
     fun `a halo beside the viewer that reaches behind them is cut at the near plane and still draws`() {
         // Facing the eye from the right, its disc stands across the viewer's line of sight, from ahead to behind.
-        val v = look(frame(sprite(1.5f, eye, 0f, radius = 2f, crisp = false)))
+        val v = look(frame(soft(sprite(1.5f, eye, 0f, radius = 2f))))
         assertTrue(v.vertexCount > 0, "the halo around the eye vanished")
         assertEquals(0, v.vertexCount % 3)
         for (i in 0 until v.vertexCount * 2) assertTrue(v.positions[i].isFinite(), "vertex coordinate $i")

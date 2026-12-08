@@ -89,7 +89,8 @@ class SettingsUpdateUiTest {
         onNodeWithText("Open download page").assertDoesNotExist()
     }
 
-    // Regression: a snapshot and a release are separate apps now, so a channel switch would follow builds it cannot install.
+    // Regression: a snapshot and a release are separate apps now,
+    // so a channel switch would follow builds it cannot install.
     @Test
     fun `About offers no channel switch`() = runComposeUiTest {
         settings(FakeUpdater(), canBrowse = true)

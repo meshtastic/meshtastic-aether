@@ -160,7 +160,8 @@ class AnalyzerTest {
 class StartInstantTest {
     @Test
     fun `the at flag sets the render start and may sit anywhere after the density`() {
-        // 2026-11-29T23:00:00Z is the Wednesday 20:00 epoch 1_795_636_800_000 plus 4 d 3 h: a Sunday night, the Phrygian hours before the Monday key.
+        // 2026-11-29T23:00:00Z is the Wednesday 20:00 epoch 1_795_636_800_000 plus 4 d 3 h:
+        // a Sunday night, the Phrygian hours before the Monday key.
         val c = parseArgs(listOf("sparse", "--at", "2026-11-29T23:00:00Z", "1", "o.wav", "3")) as Command.Render
         assertEquals(1_795_636_800_000L + 4 * 86_400_000L + 3 * 3_600_000L, c.startEpochMs)
         assertEquals(3L, c.seed)

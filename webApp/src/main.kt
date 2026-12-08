@@ -18,7 +18,10 @@ import org.meshtastic.aether.visual.ReducedMotion
 import kotlin.js.ExperimentalWasmJsInterop
 
 @JsFun(
-    "() => { const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); if (p && p.catch) p.catch(() => {}); }"
+    """() => {
+  const p = document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+  if (p && p.catch) p.catch(() => {});
+}""",
 )
 private external fun toggleBrowserFullscreen()
 

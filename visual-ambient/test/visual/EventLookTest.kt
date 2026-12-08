@@ -7,7 +7,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Bounds and neutrals of the per-event visual attributes; expected values are hand computed from the design's ranges. */
+/**
+ * Bounds and neutrals of the per-event visual attributes;
+ * expected values are hand computed from the design's ranges.
+ */
 class EventLookTest {
     private val eps = 1e-9
 
@@ -28,7 +31,18 @@ class EventLookTest {
         assertEquals(0, EventLook.hardwareHueDegrees(null))
         assertEquals(0, EventLook.hardwareHueDegrees(""))
         val names =
-            listOf("HELTEC_V3", "TBEAM", "RAK4631", "T_ECHO", "STATION_G2", "TLORA_V2_1_1P6", "HELTEC_V2_1", "NANO_G1", "T_DECK", "SEEED_XIAO_S3")
+            listOf(
+                "HELTEC_V3",
+                "TBEAM",
+                "RAK4631",
+                "T_ECHO",
+                "STATION_G2",
+                "TLORA_V2_1_1P6",
+                "HELTEC_V2_1",
+                "NANO_G1",
+                "T_DECK",
+                "SEEED_XIAO_S3",
+            )
         val degrees = names.map { EventLook.hardwareHueDegrees(it) }
         assertTrue(degrees.all { it in -8..8 })
         assertEquals(degrees, names.map { EventLook.hardwareHueDegrees(it) })
@@ -94,7 +108,8 @@ class EventLookTest {
         }
     }
 
-    // One hour is the small end and thirty days the large end of the log scale, so one day sits at 0.9 + 0.2 * log(24)/log(720).
+    // One hour is the small end and thirty days the large end of the log scale,
+    // so one day sits at 0.9 + 0.2 * log(24)/log(720).
     @Test
     fun `halo size follows uptime within ten percent`() {
         assertEquals(1.0, EventLook.haloScale(null), eps)

@@ -14,7 +14,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
-/** The composer's per-event layer: each node attribute reaches the note it should, and nothing moves when it is absent. */
+/**
+ * The composer's per-event layer: each node attribute reaches the note it should,
+ * and nothing moves when it is absent.
+ */
 class ComposerTraitsTest {
     private val sr = 48_000
     private val t0 = 1_800_000_000_000L
@@ -26,14 +29,17 @@ class ComposerTraitsTest {
     private fun heard(
         node: Long,
         kind: PacketKind = PacketKind.Position,
-        atMs: Long = t0,
         rssi: Int? = null,
-        mqtt: Boolean = false,
         payload: Int? = null,
         channel: Int? = null,
-    ) = MeshEvent.PacketHeard(node, kind, null, rssi, null, mqtt, atMs, payloadBytes = payload, channel = channel)
+    ) = MeshEvent.PacketHeard(node, kind, null, rssi, null, false, t0, payloadBytes = payload, channel = channel)
 
-    private fun Composer.drive(from: Long, seconds: Int, minute: Int = 600, into: MutableList<NoteEvent> = ArrayList()): MutableList<NoteEvent> {
+    private fun Composer.drive(
+        from: Long,
+        seconds: Int,
+        minute: Int = 600,
+        into: MutableList<NoteEvent> = ArrayList(),
+    ): MutableList<NoteEvent> {
         var f = from
         val end = from + seconds.toLong() * sr
         while (f < end) {
@@ -121,7 +127,8 @@ class ComposerTraitsTest {
         assertEquals(0.21f, first({ onEvent(MeshEvent.Health(5L, null, 3.3f, null, t0)) }, heard(5L)).brightness, 1e-6f)
     }
 
-    // Regression: the wavering twin once played for every battery level, or at the wrong ratio, or the same level as its note.
+    // Regression: the wavering twin once played for every battery level, or at the wrong ratio,
+    // or the same level as its note.
     @Test
     fun `a low battery adds a twin note a few cents sharp that beats against the first`() {
         val c = fresh()
@@ -160,7 +167,8 @@ class ComposerTraitsTest {
         return ornaments(c.drive(step, 3), node).first().pitchHz
     }
 
-    // The mean of the two altitudes is 500 m, so 1000 m is +500 m (an octave up) and 0 m is -500 m (an octave down), clamped to the 0..2 octave band.
+    // The mean of the two altitudes is 500 m, so 1000 m is +500 m (an octave up) and 0 m is -500 m
+    // (an octave down), clamped to the 0..2 octave band.
     @Test
     fun `high ground rings an octave up and low ground an octave down inside the band`() {
         val low = (1L..60L).first { Ornaments.band(it) == 0 }
@@ -177,7 +185,7 @@ class ComposerTraitsTest {
     fun `an MQTT packet carries a shimmer layer half as loud on its first note and a plain packet does not`() {
         fun go(mqtt: Boolean): List<NoteEvent> {
             val c = fresh()
-            c.onEvent(heard(5L, mqtt = mqtt))
+            c.onEvent(heard(5L).copy(viaMqtt = mqtt))
             return c.drive(step, 3).filter { it.node == 5L }
         }
         val with = go(true)
@@ -218,7 +226,12 @@ class ComposerTraitsTest {
         assertTrue(shape(a) != shape(b), "senders $a and $b sent the same phrase")
     }
 
-    private fun voicesFor(role: String?, hardware: String?, node: Long = 40L, kind: PacketKind = PacketKind.Position): Set<Voice> {
+    private fun voicesFor(
+        role: String?,
+        hardware: String?,
+        node: Long = 40L,
+        kind: PacketKind = PacketKind.Position,
+    ): Set<Voice> {
         val c = fresh()
         c.onEvent(MeshEvent.NodeSeen(node, null, null, false, t0, role = role, hardware = hardware))
         c.onEvent(heard(node, kind))
@@ -228,7 +241,10 @@ class ComposerTraitsTest {
     @Test
     fun `a packet plays a voice from its role's family and an unknown node one from the client family`() {
         val hardware =
-            listOf("HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3", "LILYGO_TBEAM_S3_CORE", "NANO_G1")
+            listOf(
+                "HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3",
+                "LILYGO_TBEAM_S3_CORE", "NANO_G1",
+            )
         val router = hardware.flatMap { voicesFor("ROUTER", it) }.toSet()
         assertTrue(
             router.isNotEmpty() && router.all {
@@ -277,7 +293,7 @@ class ComposerTraitsTest {
         val c = fresh(3L)
         for (i in 0 until 200) {
             c.onEvent(MeshEvent.Health(100L + i, 5, null, null, t0))
-            c.onEvent(heard(100L + i, atMs = t0 + i * 5L, mqtt = true))
+            c.onEvent(heard(100L + i).copy(atMillis = t0 + i * 5L, viaMqtt = true))
         }
         val notes = c.drive(step, 12).filter { it.node != null && it.node in 100L..299L }
         assertTrue(notes.isNotEmpty())
@@ -316,7 +332,7 @@ class ComposerTraitsTest {
     fun `the composer's params are neutral before any data and carry the mood's clock after an advance`() {
         val c = Composer(1L, sr)
         assertEquals(ParamValues.NEUTRAL, c.params())
-        for (i in 0 until 30) c.onEvent(heard(1L + i % 3, atMs = t0 + i * 1000L))
+        for (i in 0 until 30) c.onEvent(heard(1L + i % 3).copy(atMillis = t0 + i * 1000L))
         c.advance(30L * sr, lookahead, moment(30L * sr))
         val snap = c.moodSnapshot()
         assertEquals(t0 + 30_000L, snap.nowMillis)
@@ -324,7 +340,8 @@ class ComposerTraitsTest {
         assertEquals(snap.params, c.params())
     }
 
-    // Regression: the scale must change only when a new chord starts, so the notes sounding under a chord keep its mode.
+    // Regression: the scale must change only when a new chord starts,
+    // so the notes sounding under a chord keep its mode.
     @Test
     fun `a lean change takes hold at the next chord and never inside the chord in force`() {
         val c = Composer(4L, sr)

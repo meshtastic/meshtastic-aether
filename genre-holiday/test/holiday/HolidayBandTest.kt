@@ -52,6 +52,12 @@ class HolidayBandTest {
         }
     }
 
+    private fun assertDyadsBelow(q: Quality, pitch: Int, dyads: List<Int>) {
+        for (d in dyads) {
+            if (d != MelNote.NO_DYAD) assertTrue(pitch - d in setOf(3, 4, 8, 9), "$q: dyad ${pitch - d} below")
+        }
+    }
+
     @Test
     fun `a melody dyad is the scale's third below or its sixth below`() {
         for (q in Quality.entries) {
@@ -64,9 +70,7 @@ class HolidayBandTest {
                 val asSixth = HolidayMelody.dyadBelow(chord, 0, pitch, sixth = true)
                 if (pitch - third in 3..4) assertEquals(third, asThird, "$q at $pitch: third below")
                 if (pitch - sixth in 8..9) assertEquals(sixth, asSixth, "$q at $pitch: sixth below")
-                for (d in listOf(asThird, asSixth)) {
-                    if (d != MelNote.NO_DYAD) assertTrue(pitch - d in setOf(3, 4, 8, 9), "$q: dyad ${pitch - d} below")
-                }
+                assertDyadsBelow(q, pitch, listOf(asThird, asSixth))
             }
         }
     }

@@ -7,11 +7,15 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The limiter and reverb pieces surround adds; expected values follow from linked limiting and from the taps only reading the tank. */
+/**
+ * The limiter and reverb pieces surround adds; expected values follow from linked limiting and from the taps only
+ * reading the tank.
+ */
 class SurroundDspTest {
     private val rate = 48_000
 
-    // Regression: a surround frame limited per channel moves the image; a stereo one must match the two-channel path exactly.
+    // Regression: a surround frame limited per channel moves the image; a stereo one must match the two-channel path
+    // exactly.
     @Test
     fun `an eight-channel limiter takes one gain from the loudest channel`() {
         val lim = PeakLimiter(rate, channels = 8)
@@ -101,7 +105,8 @@ class SurroundDspTest {
         assertEquals(without.r.toList(), with.r.toList())
     }
 
-    // Regression: copying the front tail to the rear speakers makes a phantom image in the middle of the room, not a space around it.
+    // Regression: copying the front tail to the rear speakers makes a phantom image in the middle of the room, not a
+    // space around it.
     @Test
     fun `the rear tail is about as loud as the front and decorrelated from it`() {
         val w = renderWet(rear = true, frames = rate * 2)

@@ -27,8 +27,8 @@ class ParamValuesTest {
         val rows = ParamValues.NEUTRAL.describe()
         assertEquals(
             listOf(
-                "turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean", "pentatonic bias", "gravity",
-                "breath period", "drift period", "anchor period"
+                "turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean",
+                "pentatonic bias", "gravity", "breath period", "drift period", "anchor period"
             ),
             rows.map { it.name },
         )

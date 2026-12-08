@@ -18,7 +18,8 @@ private const val ACTION_PREFIX = "org.meshtastic.aether.debug."
  * adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.DUMP
  * adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.CHECK_UPDATE
  * adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.LOG_LEVEL --es level debug
- * adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.PASSES --es off background,halos
+ * adb shell am broadcast -p org.meshtastic.aether.snapshot -a org.meshtastic.aether.debug.PASSES \
+ *     --es off background,halos
  * ```
  *
  * Each logs its answer under the `MeshtasticAether` logcat tag; DUMP also returns the report as the broadcast's data.
@@ -33,10 +34,7 @@ class DebugReceiver : BroadcastReceiver() {
             "CHECK_UPDATE" -> Diagnostics.checkForUpdate()
             "LOG_LEVEL" -> {
                 val level = intent.getStringExtra("level").orEmpty()
-                if (!Diagnostics.setLogLevel(
-                        level
-                    )
-                ) {
+                if (!Diagnostics.setLogLevel(level)) {
                     Log.w(TAG, "not a log level: \"$level\"; use debug, info, warn or error")
                 }
             }

@@ -46,8 +46,8 @@ class SynthSurroundTest {
 
     private fun db(p: Double) = 10 * log10(p)
 
-    private fun at(voice: Voice, seconds: Double, hz: Double, azimuth: Float, pan: Float = 0f, send: Float = 0f) =
-        NoteEvent((seconds * rate).toLong(), voice, hz, 0.6f, pan, send, (2.5 * rate).toLong(), 0.5f, 1L, azimuth)
+    private fun at(voice: Voice, seconds: Double, hz: Double, azimuth: Float) =
+        NoteEvent((seconds * rate).toLong(), voice, hz, 0.6f, 0f, 0f, (2.5 * rate).toLong(), 0.5f, 1L, azimuth)
 
     /** A small scene: placed notes all round the listener, a pad bed and a wet reverb, so every route is in play. */
     private fun scene(layout: ChannelLayout): FloatArray {
@@ -57,10 +57,11 @@ class SynthSurroundTest {
         val voices = listOf(Voice.Bell, Voice.Mallet, Voice.Pluck, Voice.Bowed, Voice.Glass)
         for (i in 0 until 24) {
             val az = (i * 2 * PI / 12 - PI).toFloat()
-            list += at(voices[i % voices.size], 0.4 * i, 220.0 * (1 + i % 4), az, pan = 0.7f * kotlin.math.sin(az), send = 0.5f)
+            list += at(voices[i % voices.size], 0.4 * i, 220.0 * (1 + i % 4), az)
+                .copy(pan = 0.7f * kotlin.math.sin(az), reverbSend = 0.5f)
         }
-        list += note(Voice.Pad, 0, 110.0, 0.5f, 12.0, pan = -0.3f, send = 0.4f)
-        list += note(Voice.Pad, 0, 165.0, 0.5f, 12.0, pan = 0.3f, send = 0.4f)
+        list += note(Voice.Pad, 0, 110.0, 0.5f, 12.0).copy(pan = -0.3f, reverbSend = 0.4f)
+        list += note(Voice.Pad, 0, 165.0, 0.5f, 12.0).copy(pan = 0.3f, reverbSend = 0.4f)
         synth.schedule(ComposerOutput(list, emptyList()))
         return synth.renderChannels(12 * rate)
     }
@@ -71,7 +72,8 @@ class SynthSurroundTest {
         fun render(withAzimuth: Boolean): FloatArray {
             val synth = Synth(rate)
             val az = if (withAzimuth) 2.5f else Float.NaN
-            synth.schedule(ComposerOutput(listOf(at(Voice.Bell, 0.1, 440.0, az, pan = 0.4f, send = 0.5f)), emptyList()))
+            val bell = at(Voice.Bell, 0.1, 440.0, az).copy(pan = 0.4f, reverbSend = 0.5f)
+            synth.schedule(ComposerOutput(listOf(bell), emptyList()))
             return synth.renderChannels(3 * rate)
         }
         assertEquals(render(false).toList(), render(true).toList())
@@ -94,7 +96,8 @@ class SynthSurroundTest {
         }
     }
 
-    // Regression: copying the bed and reverb into the extra speakers on top of the front makes surround louder than stereo.
+    // Regression: copying the bed and reverb into the extra speakers on top of the front
+    // makes surround louder than stereo.
     @Test
     fun `a surround mix carries the same power as stereo`() {
         val stereo = scene(ChannelLayout.Stereo)
@@ -113,6 +116,28 @@ class SynthSurroundTest {
         }
     }
 
+    /** Cross, folded and stereo energy sums of [side]: the surround mix [x] folded by [m] against [stereo]. */
+    private fun foldSums(
+        x: FloatArray,
+        stereo: FloatArray,
+        m: FloatArray,
+        ch: Int,
+        side: Int,
+    ): Triple<Double, Double, Double> {
+        var ab = 0.0
+        var aa = 0.0
+        var bb = 0.0
+        for (f in 0 until x.size / ch) {
+            var folded = 0.0
+            for (c in 0 until ch) folded += x[f * ch + c] * m[c * 2 + side]
+            val s = stereo[f * 2 + side].toDouble()
+            ab += folded * s
+            aa += folded * folded
+            bb += s * s
+        }
+        return Triple(ab, aa, bb)
+    }
+
     // The surround mix folded down per ITU-R BS.775 keeps each side of the stereo picture.
     @Test
     fun `the stereo fold-down of surround tracks the stereo mix`() {
@@ -123,17 +148,7 @@ class SynthSurroundTest {
             val m = layout.stereoFoldDown
             val frames = x.size / ch
             for (side in 0..1) {
-                var ab = 0.0
-                var aa = 0.0
-                var bb = 0.0
-                for (f in 0 until frames) {
-                    var folded = 0.0
-                    for (c in 0 until ch) folded += x[f * ch + c] * m[c * 2 + side]
-                    val s = stereo[f * 2 + side].toDouble()
-                    ab += folded * s
-                    aa += folded * folded
-                    bb += s * s
-                }
+                val (ab, aa, bb) = foldSums(x, stereo, m, ch, side)
                 val corr = ab / sqrt(aa * bb)
                 val diff = db(aa / frames) - db(bb / frames)
                 assertTrue(corr > 0.8, "${layout.label} side $side correlation $corr")
@@ -165,9 +180,12 @@ class SynthSurroundTest {
         val synth = Synth(rate, ChannelLayout.Surround71)
         val list = ArrayList<NoteEvent>()
         val voices = Voice.entries
-        for (i in 0 until 60) list += at(voices[i % voices.size], 0.03 + i / 6.0, 110.0 * (1 + i % 6), (i * 0.5f) - 3f, send = 0.5f)
+        for (i in 0 until 60) {
+            list += at(voices[i % voices.size], 0.03 + i / 6.0, 110.0 * (1 + i % 6), (i * 0.5f) - 3f)
+                .copy(reverbSend = 0.5f)
+        }
         synth.schedule(ComposerOutput(list, emptyList()))
-        synth.schedule(controls(0, texture(wet = 0.5f, noise = 0.2f)))
+        synth.schedule(controls(0, texture(wet = 0.5f).copy(noise = 0.2f)))
         val out = FloatArray(512 * 8)
         synth.render(out, 512)
         val bean = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean

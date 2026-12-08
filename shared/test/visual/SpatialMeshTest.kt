@@ -60,7 +60,10 @@ class SpatialMeshTest {
         )
     }
 
-    /** The first triangle's normal, (v1 - v0) x (v2 - v0), dotted with the way back to the eye: positive is front facing. */
+    /**
+     * The first triangle's normal, (v1 - v0) x (v2 - v0), dotted with the way back to the eye:
+     * positive is front facing.
+     */
     private fun facesEye(m: SpatialMesh, first: Int, ex: Float, ey: Float, ez: Float): Float {
         val (x0, y0, z0) = pos(m, m.indices[first])
         val (x1, y1, z1) = pos(m, m.indices[first + 1])

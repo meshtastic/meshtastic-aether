@@ -94,7 +94,8 @@ class ControlsTest {
         assertFalse(c.headphones)
     }
 
-    // Regression: on a TV the first Back was spent on a HUD button's focus and the HUD stayed open until a second press.
+    // Regression: on a TV the first Back was spent on a HUD button's focus
+    // and the HUD stayed open until a second press.
     @Test
     fun `back closes an open overlay on its release and leaves a closed one to the system`() {
         val c = Controls()
@@ -194,7 +195,8 @@ class ControlsTest {
         assertFalse(c.disconnect.armed)
     }
 
-    // Regression: a Disconnect armed by its button let the Back that dismissed the HUD and the next one end the session.
+    // Regression: a Disconnect armed by its button let the Back that dismissed the HUD
+    // and the next one end the session.
     @Test
     fun `a disconnect armed by its button is not confirmed by back`() {
         val c = Controls()

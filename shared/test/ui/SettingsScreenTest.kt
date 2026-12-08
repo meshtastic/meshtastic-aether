@@ -9,7 +9,8 @@ import kotlin.test.assertEquals
 class SettingsScreenTest {
     private fun latest(code: Long) = PublishedBuild("1.2.0", code, "v1.2.0", emptyMap())
 
-    // Regression: a build ahead of its channel's newest read "Up to date with 1.2.0", an older version than the one running.
+    // Regression: a build ahead of its channel's newest read "Up to date with 1.2.0",
+    // an older version than the one running.
     @Test
     fun `a build ahead of its channel says nothing is newer and not up to date`() {
         assertEquals(

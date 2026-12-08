@@ -41,6 +41,7 @@ import androidx.xr.scenecore.VertexAttribute
 import androidx.xr.scenecore.VertexAttributeType
 import androidx.xr.scenecore.VertexLayout
 import androidx.xr.scenecore.scene
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.meshtastic.aether.audio.AndroidAudioRoute
@@ -80,6 +81,7 @@ private const val TRACKING_WAIT_FRAMES = 216
 
 /** Position then a UBYTE4_NORM color: 12 + 4 bytes. */
 private const val VERTEX_BYTES = 16
+private const val POSITION_FLOATS = 3
 
 /** SceneCore's index format is 32-bit (its MeshBuffer.BYTES_PER_INDEX, internal in 1.1.0-alpha02). */
 private const val INDEX_BYTES = 4
@@ -140,14 +142,26 @@ internal class XrSpatialHost(private val activity: ComponentActivity) : DefaultL
                 } else {
                     waiting?.close()
                 }
-            } catch (e: RuntimeException) {
-                Log.w(TAG, "spatial view failed to start: $e")
-                pending?.close()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: IllegalStateException) {
+                abandon(e)
+            } catch (e: IllegalArgumentException) {
+                abandon(e)
+            } catch (e: UnsupportedOperationException) {
+                abandon(e)
+            } catch (e: SecurityException) {
+                abandon(e)
             } finally {
                 pending = null
                 starting = false
             }
         }
+    }
+
+    private fun abandon(e: Exception) {
+        Log.w(TAG, "spatial view failed to start: $e")
+        pending?.close()
     }
 
     private suspend fun start(): XrSpatial? {
@@ -176,31 +190,24 @@ internal class XrSpatial(
     material: KhronosUnlitMaterial,
 ) : Choreographer.FrameCallback {
     private val mesh = SpatialMesh(SpatialMesh.HEADSET_SPRITES, SpatialMesh.HEADSET_LINES, SpatialMesh.HEADSET_RINGS)
-    private val vertices = ByteBuffer.allocateDirect(mesh.maxVertices * VERTEX_BYTES).order(ByteOrder.nativeOrder())
-    private val indices = ByteBuffer.allocateDirect(mesh.maxIndices * INDEX_BYTES).order(ByteOrder.nativeOrder())
-    private val buffer: MeshBuffer
+    private val upload: MeshUpload
     private val root: Entity
 
-    /** [SpatialMesh.colors] keep red in the low byte, which a little-endian buffer writes first. */
-    private val littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN
-
-    private var source: SpatialSource? = null
-
     /** The shared spatial bar on its own panel while a view shows; the main panel keeps the app. */
-    private var bar: PanelEntity? = null
-    private var barView: ComposeView? = null
+    private val bar: HeadsetBar
+    private var source: SpatialSource? = null
     private var wasFull = false
     private var sawFull = false
     private var waited = 0
     private var paused = false
-    private var uploadedIndices = 0
 
     init {
         val layout = VertexLayout.Builder()
             .addAttribute(VertexAttribute.POSITION, VertexAttributeType.FLOAT3)
             .addAttribute(VertexAttribute.COLOR, VertexAttributeType.UBYTE4_NORM)
             .build()
-        buffer = MeshBuffer.createDynamic(session, layout, mesh.maxVertices, mesh.maxIndices)
+        val buffer = MeshBuffer.createDynamic(session, layout, mesh.maxVertices, mesh.maxIndices)
+        upload = MeshUpload(mesh, buffer)
         val custom = CustomMesh.BuilderFromMeshBuffer(session, buffer)
             .addSubset(MeshSubsetTopology.TRIANGLES, 0, mesh.maxIndices)
             .setBounds(
@@ -213,6 +220,7 @@ internal class XrSpatial(
         root = Entity.create(session, "aether", Pose.Identity, session.scene.activitySpace)
         MeshEntity.create(session, custom, listOf(material), 0, Pose.Identity, root)
         root.setEnabled(false)
+        bar = HeadsetBar(activity, session, root)
     }
 
     fun pause() {
@@ -229,7 +237,7 @@ internal class XrSpatial(
     fun destroy() {
         Choreographer.getInstance().removeFrameCallback(this)
         source?.let { exit(it, backToHome = false) }
-        disposeBar()
+        bar.dispose()
     }
 
     fun enter(next: SpatialSource) {
@@ -239,14 +247,14 @@ internal class XrSpatial(
         wasFull = false
         sawFull = false
         waited = 0
-        uploadedIndices = mesh.maxIndices
+        upload.invalidate()
         session.scene.requestFullSpace()
         if (!showing && !paused) Choreographer.getInstance().postFrameCallback(this)
     }
 
     override fun doFrame(frameTimeNanos: Long) {
-        val current = source ?: return
-        if (paused) return
+        val current = source
+        if (current == null || paused) return
         // Full Space arrives a few frames after the request; leaving it later ends the view, placed or not yet.
         val full = SpatialCapability.SPATIAL_3D_CONTENT in session.scene.spatialCapabilities
         if (full) sawFull = true
@@ -254,40 +262,45 @@ internal class XrSpatial(
             exit(current, backToHome = full)
             return
         }
-        // Placed once the head is tracked, since an untracked pose centres the cloud on the panel rather than the
-        // viewer; after a few seconds without tracking it opens anyway rather than leave the button doing nothing.
-        if (full && !wasFull) waited++
-        val tracked = ArDevice.getInstance(session).state.value.trackingState == TrackingState.TRACKING
-        if (full && !wasFull && (tracked || waited > TRACKING_WAIT_FRAMES)) {
-            if (!tracked) Log.w(TAG, "head not tracked; placing the view at the last pose")
-            wasFull = true
-            session.scene.mainPanelEntity.setEnabled(false)
-            val pose = rootPose()
-            root.setPose(pose)
-            root.setEnabled(true)
-            playSoundField(pose)
-            showBar(current)
-            // No skybox or geometry is a dark void: the glows are alpha blended, so they only read on a dark field.
-            session.scene.spatialEnvironment.preferredSpatialEnvironment = SpatialEnvironmentPreference(null, null)
-            Log.i(TAG, "view open, root at ${root.getPose(Space.ACTIVITY)}")
-        }
+        if (full && !wasFull) place(current)
         if (wasFull) {
             val frame = current.frame(frameTimeNanos)
             val head = ArDevice.getInstance(session).state.value.devicePose
             val eye = session.scene.perceptionSpace.transformPositionTo(head.translation, root)
             mesh.build(frame, eye.x, eye.y, eye.z)
-            upload()
+            upload.send()
         }
         Choreographer.getInstance().postFrameCallback(this)
     }
 
-    /** Hides the cloud and restores the environment; [backToHome] when the view ended with the app still in Full Space. */
+    /**
+     * Placed once the head is tracked, since an untracked pose centres the cloud on the panel rather than the viewer;
+     * after a few seconds without tracking it opens anyway rather than leave the button doing nothing.
+     */
+    private fun place(current: SpatialSource) {
+        waited++
+        val tracked = ArDevice.getInstance(session).state.value.trackingState == TrackingState.TRACKING
+        if (!tracked && waited <= TRACKING_WAIT_FRAMES) return
+        if (!tracked) Log.w(TAG, "head not tracked; placing the view at the last pose")
+        wasFull = true
+        session.scene.mainPanelEntity.setEnabled(false)
+        val pose = rootPose()
+        root.setPose(pose)
+        root.setEnabled(true)
+        playSoundField(pose)
+        bar.show(current)
+        // No skybox or geometry is a dark void: the glows are alpha blended, so they only read on a dark field.
+        session.scene.spatialEnvironment.preferredSpatialEnvironment = SpatialEnvironmentPreference(null, null)
+        Log.i(TAG, "view open, root at ${root.getPose(Space.ACTIVITY)}")
+    }
+
+    /** Hides the cloud and restores the environment; [backToHome] when the app was still in Full Space at the end. */
     private fun exit(ended: SpatialSource, backToHome: Boolean) {
         Choreographer.getInstance().removeFrameCallback(this)
         AndroidAudioRoute.soundField = null
         source = null
         ended.close()
-        disposeBar()
+        bar.dispose()
         root.setEnabled(false)
         session.scene.mainPanelEntity.setEnabled(true)
         val environment = session.scene.spatialEnvironment
@@ -295,40 +308,6 @@ internal class XrSpatial(
         environment.preferredSpatialEnvironment = null
         if (backToHome) session.scene.requestHomeSpace()
         Log.i(TAG, "view closed")
-    }
-
-    private fun disposeBar() {
-        bar?.parent = null
-        bar = null
-        barView?.disposeComposition()
-        barView = null
-    }
-
-    /**
-     * The phone AR view's bar on a panel under the viewer's gaze, its brightness slider on the passthrough's
-     * opacity: at 0 the room is the dark field the glows need, and a blackout hides the room without forgetting it.
-     */
-    private fun showBar(current: SpatialSource) {
-        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val environment = session.scene.spatialEnvironment
-        val light = ViewLight(
-            prefs.getFloat(PREF_PASSTHROUGH, 0f),
-            apply = { environment.preferredPassthroughOpacity = it },
-            save = { prefs.edit().putFloat(PREF_PASSTHROUGH, it).apply() },
-        )
-        environment.preferredPassthroughOpacity = light.level
-        // A panel's view sits outside the activity's window, so it takes the activity's owners itself.
-        val view = ComposeView(activity).apply {
-            setViewTreeLifecycleOwner(activity)
-            setViewTreeSavedStateRegistryOwner(activity)
-            setContent { SpatialHudPanel(current, light, onExit = current::close) }
-        }
-        val density = activity.resources.displayMetrics.density
-        val pixels = IntSize2d((BAR_WIDTH_DP * density).toInt(), (BAR_HEIGHT_DP * density).toInt())
-        val at = Vector3(0f, SpatialLayout.EYE_METERS.toFloat() - BAR_DROP_METERS, -BAR_AHEAD_METERS)
-        disposeBar()
-        barView = view
-        bar = PanelEntity.create(session, view, pixels, "aether-bar", Pose(at), root)
     }
 
     /**
@@ -360,14 +339,74 @@ internal class XrSpatial(
             Quaternion.fromAxisAngle(Vector3.Up, SpatialLayout.facingYawDegrees(heading.x, heading.z)),
         )
     }
+}
 
-    private fun upload() {
+/** The shared spatial bar on a panel under the viewer's gaze, its brightness slider on the passthrough's opacity. */
+private class HeadsetBar(
+    private val activity: ComponentActivity,
+    private val session: Session,
+    private val root: Entity,
+) {
+    private var bar: PanelEntity? = null
+    private var barView: ComposeView? = null
+
+    fun dispose() {
+        bar?.parent = null
+        bar = null
+        barView?.disposeComposition()
+        barView = null
+    }
+
+    /**
+     * Shows the phone AR view's bar, its brightness slider on the passthrough's opacity: at 0 the room is the dark
+     * field the glows need, and a blackout hides the room without forgetting it.
+     */
+    fun show(current: SpatialSource) {
+        val prefs = activity.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val environment = session.scene.spatialEnvironment
+        val light = ViewLight(
+            prefs.getFloat(PREF_PASSTHROUGH, 0f),
+            apply = { environment.preferredPassthroughOpacity = it },
+            save = { prefs.edit().putFloat(PREF_PASSTHROUGH, it).apply() },
+        )
+        environment.preferredPassthroughOpacity = light.level
+        // A panel's view sits outside the activity's window, so it takes the activity's owners itself.
+        val view = ComposeView(activity).apply {
+            setViewTreeLifecycleOwner(activity)
+            setViewTreeSavedStateRegistryOwner(activity)
+            setContent { SpatialHudPanel(current, light, onExit = current::close) }
+        }
+        val density = activity.resources.displayMetrics.density
+        val pixels = IntSize2d((BAR_WIDTH_DP * density).toInt(), (BAR_HEIGHT_DP * density).toInt())
+        val at = Vector3(0f, SpatialLayout.EYE_METERS.toFloat() - BAR_DROP_METERS, -BAR_AHEAD_METERS)
+        dispose()
+        barView = view
+        bar = PanelEntity.create(session, view, pixels, "aether-bar", Pose(at), root)
+    }
+}
+
+/** Streams [SpatialMesh] into the dynamic [MeshBuffer], uploading only the indices that changed. */
+private class MeshUpload(private val mesh: SpatialMesh, private val buffer: MeshBuffer) {
+    private val vertices = ByteBuffer.allocateDirect(mesh.maxVertices * VERTEX_BYTES).order(ByteOrder.nativeOrder())
+    private val indices = ByteBuffer.allocateDirect(mesh.maxIndices * INDEX_BYTES).order(ByteOrder.nativeOrder())
+
+    /** [SpatialMesh.colors] keep red in the low byte, which a little-endian buffer writes first. */
+    private val littleEndian = ByteOrder.nativeOrder() == ByteOrder.LITTLE_ENDIAN
+    private var uploadedIndices = 0
+
+    /** Makes the next [send] rewrite the whole index range, as when a new view starts. */
+    fun invalidate() {
+        uploadedIndices = mesh.maxIndices
+    }
+
+    fun send() {
         val activeVerts = mesh.vertexCount.coerceAtLeast(1)
         vertices.clear()
         val p = mesh.positions
         val c = mesh.colors
         for (v in 0 until activeVerts) {
-            vertices.putFloat(p[v * 3]).putFloat(p[v * 3 + 1]).putFloat(p[v * 3 + 2])
+            val at = v * POSITION_FLOATS
+            vertices.putFloat(p[at]).putFloat(p[at + 1]).putFloat(p[at + 2])
             vertices.putInt(if (littleEndian) c[v] else Integer.reverseBytes(c[v]))
         }
         vertices.flip()

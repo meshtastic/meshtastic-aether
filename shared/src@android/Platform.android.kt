@@ -28,12 +28,17 @@ internal class AndroidPlatform : Platform {
 }
 
 /** The system reports a television UI mode on Android TV, Google TV and Fire TV. */
-private fun isTelevisionUiMode(context: Context?): Boolean =
-    (context?.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+private fun isTelevisionUiMode(context: Context?): Boolean {
+    val uiMode = context?.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+    return uiMode?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION
+}
 
 internal actual fun getPlatform(): Platform = AndroidPlatform()
 
-internal actual fun localOffsetMinutes(epochMillis: Long): Int = java.util.TimeZone.getDefault().getOffset(epochMillis) / 60_000
+private const val MILLIS_PER_MINUTE = 60_000
+
+internal actual fun localOffsetMinutes(epochMillis: Long): Int =
+    java.util.TimeZone.getDefault().getOffset(epochMillis) / MILLIS_PER_MINUTE
 
 internal actual fun createTcpTransport(host: String, port: Int): RadioTransport? = TcpTransport(host, port)
 
@@ -49,10 +54,10 @@ object AndroidLocalNetworkPermission {
 }
 
 internal actual suspend fun ensureLocalNetworkPermission(ask: Boolean): Boolean {
-    if (Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK) return true
-    val context = AndroidAppContext.context ?: return true
-    if (context.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED) return true
-    return ask && AndroidLocalNetworkPermission.request?.invoke() == true
+    val context = AndroidAppContext.context
+    if (Build.VERSION.SDK_INT < LOCAL_NETWORK_SDK || context == null) return true
+    val granted = context.checkSelfPermission(LOCAL_NETWORK_PERMISSION) == PackageManager.PERMISSION_GRANTED
+    return granted || (ask && AndroidLocalNetworkPermission.request?.invoke() == true)
 }
 
 /**

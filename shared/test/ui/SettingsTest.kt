@@ -63,7 +63,8 @@ class SettingsTest {
         assertNull(decodeLink("serial|"))
     }
 
-    // Regression: picking Bluetooth or the replay erased the saved TCP link, so the next launch had nothing to reconnect to.
+    // Regression: picking Bluetooth or the replay erased the saved TCP link,
+    // so the next launch had nothing to reconnect to.
     @Test
     fun `choosing a link that cannot be saved keeps the saved one`() {
         val settings = Settings(MemoryStore())

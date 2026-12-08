@@ -157,10 +157,15 @@ class SimulatedMeshSourceTest {
         val routes = ev.filterIsInstance<MeshEvent.Route>()
         assertTrue(nb.isNotEmpty() && routes.isNotEmpty(), "neighbors ${nb.size} routes ${routes.size}")
         assertTrue(
-            nb.all { it.node in known && it.neighbors.isNotEmpty() && it.node !in it.neighbors && known.containsAll(it.neighbors) }
+            nb.all {
+                it.node in known && it.neighbors.isNotEmpty() && it.node !in it.neighbors &&
+                    known.containsAll(it.neighbors)
+            }
         )
         assertTrue(
-            routes.all { it.nodes.first() == src.self.num && it.nodes.drop(1).all { n -> n in known } && it.nodes.size >= 2 }
+            routes.all {
+                it.nodes.first() == src.self.num && it.nodes.drop(1).all { n -> n in known } && it.nodes.size >= 2
+            }
         )
     }
 
@@ -200,7 +205,9 @@ class SimulatedMeshSourceTest {
         assertTrue(cell.all { it.batteryPct!! in 3..100 && it.voltage!! in 3.29f..4.21f })
         for ((_, list) in health.groupBy { it.node }) {
             assertTrue(
-                list.zipWithNext().all { (a, b) -> b.uptimeSeconds!! > a.uptimeSeconds!! && b.batteryPct!! <= a.batteryPct!! }
+                list.zipWithNext().all { (a, b) ->
+                    b.uptimeSeconds!! > a.uptimeSeconds!! && b.batteryPct!! <= a.batteryPct!!
+                }
             )
         }
         assertTrue(
@@ -241,7 +248,8 @@ class SimulatedMeshSourceTest {
         assertTrue(wind.map { it.node }.toSet().size < env.map { it.node }.toSet().size)
         assertTrue(
             wind.all {
-                it.windDirectionDeg!! in 0f..360f && it.windGustMps!! >= it.windMps!! && it.windMps >= it.windLullMps!! && it.windLullMps >= 0f
+                it.windDirectionDeg!! in 0f..360f && it.windGustMps!! >= it.windMps!! &&
+                    it.windMps >= it.windLullMps!! && it.windLullMps >= 0f
             }
         )
         assertTrue(

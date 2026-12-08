@@ -49,6 +49,18 @@ private class SmfReader(private val b: ByteArray, private val range: Int) {
         return this
     }
 
+    /** Skips a meta event; true when it is the end-of-track. */
+    private fun skipMeta(): Boolean {
+        val type = u8()
+        val skip = varLength().toInt()
+        p += skip
+        return type == 0x2F
+    }
+
+    /** Program and channel-pressure messages carry one data byte; the rest carry two. */
+    private fun secondDataByte(status: Int): Int =
+        if (status and 0xF0 == 0xC0 || status and 0xF0 == 0xD0) 0 else u8()
+
     private fun track(index: Int) {
         check(tag() == "MTrk")
         val length = u32()
@@ -61,15 +73,12 @@ private class SmfReader(private val b: ByteArray, private val range: Int) {
             tick += varLength()
             val status = u8()
             if (status == 0xFF) {
-                val type = u8()
-                val skip = varLength().toInt()
-                p += skip
-                if (type == 0x2F) ended = true
+                ended = skipMeta() || ended
                 continue
             }
             val ch = status and 0x0F
             val d1 = u8()
-            val d2 = if (status and 0xF0 == 0xC0 || status and 0xF0 == 0xD0) 0 else u8()
+            val d2 = secondDataByte(status)
             if (index == 0 && firstMessages.size < 8) firstMessages += listOf(status, d1, d2)
             when (status and 0xF0) {
                 0xE0 -> {

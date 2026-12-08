@@ -30,8 +30,6 @@ class HolidayComposerTest {
         composer: HolidayComposer,
         ticks: Int,
         from: Long = 0L,
-        day: Int = 3,
-        minute: Int = 720,
         before: (Long) -> Unit = {},
     ): Pair<List<NoteEvent>, List<ControlEvent>> {
         val notes = ArrayList<NoteEvent>()
@@ -39,7 +37,7 @@ class HolidayComposerTest {
         var frame = from
         repeat(ticks) {
             before(frame)
-            val out = composer.advance(frame, lookahead, moment(frame, day, minute))
+            val out = composer.advance(frame, lookahead, moment(frame))
             notes += out.notes
             controls += out.controls
             frame += tick

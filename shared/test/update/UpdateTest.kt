@@ -13,8 +13,10 @@ class UpdateTest {
     private val label = "0.2.0-SNAPSHOT-abc1234"
 
     /** An asset of GitHub's release object, trimmed to the fields the check reads plus one it ignores. */
-    private fun asset(name: String, sha: String?) =
-        """{"name":"$name","size":1,"digest":${sha?.let { "\"sha256:$it\"" } ?: "null"},"uploader":{"login":"github-actions[bot]"}}"""
+    private fun asset(name: String, sha: String?): String {
+        val digest = sha?.let { "\"sha256:$it\"" } ?: "null"
+        return """{"name":"$name","size":1,"digest":$digest,"uploader":{"login":"github-actions[bot]"}}"""
+    }
 
     // The shape GitHub's releases API returns for the snapshot.yml snapshot, trimmed.
     private fun release(
@@ -48,7 +50,8 @@ class UpdateTest {
         )
     }
 
-    // Regression: mid-replace the snapshot holds two builds' files; taking the other label's APK installs the wrong build.
+    // Regression: mid-replace the snapshot holds two builds' files;
+    // taking the other label's APK installs the wrong build.
     @Test
     fun `only the files named for the title's label count`() {
         val old = "0.2.0-SNAPSHOT-0ld0000"
@@ -121,7 +124,8 @@ class UpdateTest {
         assertTrue(PublishedBuild.parse(release(assets = listOf(asset(NOTES_NAME, apkSha))))!!.hasNotes)
     }
 
-    // A release build follows releases/latest, which skips prereleases; a snapshot follows its own tag; a local build none.
+    // A release build follows releases/latest, which skips prereleases; a snapshot follows its own tag;
+    // a local build none.
     @Test
     fun `each channel reads its own release and a local build none`() {
         assertEquals(
@@ -144,7 +148,8 @@ class UpdateTest {
         assertIs<UpdateState.Available>(compare(56, build))
     }
 
-    // Regression: checking the version before the key would send a newer package signed by someone else to the installer.
+    // Regression: checking the version before the key would send a newer package signed by someone else
+    // to the installer.
     @Test
     fun `a newer package signed with another key is refused for its key`() {
         val app = "org.meshtastic.aether"

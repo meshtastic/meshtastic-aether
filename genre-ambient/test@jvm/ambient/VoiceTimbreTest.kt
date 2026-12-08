@@ -16,18 +16,28 @@ import kotlin.test.assertTrue
 class VoiceTimbreTest {
     private val rate = TEST_RATE
     private val newVoices =
-        listOf(Voice.Marimba, Voice.Vibes, Voice.Kalimba, Voice.Glass, Voice.Harp, Voice.Gong, Voice.Bowed, Voice.Choir, Voice.Sub)
+        listOf(
+            Voice.Marimba, Voice.Vibes, Voice.Kalimba, Voice.Glass, Voice.Harp,
+            Voice.Gong, Voice.Bowed, Voice.Choir, Voice.Sub,
+        )
 
-    private fun render(v: Voice, hz: Double, seconds: Double = 2.0, brightness: Float = 0.5f, seconds4: Int = 4): FloatArray {
+    private fun render(
+        v: Voice,
+        hz: Double,
+        seconds: Double = 2.0,
+        brightness: Float = 0.5f,
+        seconds4: Int = 4,
+    ): FloatArray {
         val s = Synth(rate)
         s.schedule(controls(0, texture(wet = 0f)))
-        s.schedule(notes(note(v, 0, hz, 0.8f, seconds, brightness = brightness)))
+        s.schedule(notes(note(v, 0, hz, 0.8f, seconds).copy(brightness = brightness)))
         return mono(s.renderAll(seconds4 * rate))
     }
 
     private fun at(t: Double) = (t * rate).toInt()
 
-    private fun db(m: FloatArray, from: Double, to: Double, hz: Double): Double = 20 * log10(goertzel(m, at(from), at(to), hz, rate) + 1e-12)
+    private fun db(m: FloatArray, from: Double, to: Double, hz: Double): Double =
+        20 * log10(goertzel(m, at(from), at(to), hz, rate) + 1e-12)
 
     private fun strongestHz(m: FloatArray, from: Double, to: Double, lo: Double, hi: Double): Double {
         var best = 0.0
@@ -44,7 +54,8 @@ class VoiceTimbreTest {
         return bestHz
     }
 
-    // Regression: a voice built on a wrong ratio, an octave error or a broken tuning put every note of that family off pitch.
+    // Regression: a voice built on a wrong ratio, an octave error or a broken tuning
+    // put every note of that family off pitch.
     @Test
     fun `every new voice sounds its requested pitch as the strongest partial within half a percent`() {
         for (v in newVoices) for (hz in doubleArrayOf(165.0, 330.0, 660.0)) {

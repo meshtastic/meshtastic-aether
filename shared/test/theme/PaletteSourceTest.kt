@@ -6,7 +6,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Hex values are copied from the client design standards v1.6 (`design/standards/meshtastic_design_standards_latest.md`). */
+/**
+ * Hex values are copied from the client design standards v1.6
+ * (`design/standards/meshtastic_design_standards_latest.md`).
+ */
 class PaletteSourceTest {
     /** Section 7.1 to 7.6, as hex without the alpha byte. */
     private val standardsPalette: Set<Int> = setOf(
@@ -110,7 +113,8 @@ class PaletteSourceTest {
         for ((role, pair) in expected) assertEquals(pair.second, pair.first.rgb(), "scheme role $role")
     }
 
-    // 8.3 lists surfaceContainer as 242533, interpolated between Neutral 900 and 800, so it is the one non-palette value.
+    // 8.3 lists surfaceContainer as 242533, interpolated between Neutral 900 and 800,
+    // so it is the one non-palette value.
     @Test
     fun `every M3 scheme color except the interpolated surface container is a palette value`() {
         val s = ambientColorScheme()
@@ -120,12 +124,14 @@ class PaletteSourceTest {
             "secondaryContainer" to s.secondaryContainer, "onSecondaryContainer" to s.onSecondaryContainer,
             "tertiary" to s.tertiary, "onTertiary" to s.onTertiary, "tertiaryContainer" to s.tertiaryContainer,
             "onTertiaryContainer" to s.onTertiaryContainer, "error" to s.error, "onError" to s.onError,
-            "errorContainer" to s.errorContainer, "onErrorContainer" to s.onErrorContainer, "background" to s.background,
-            "onBackground" to s.onBackground, "surface" to s.surface, "onSurface" to s.onSurface,
-            "surfaceVariant" to s.surfaceVariant, "onSurfaceVariant" to s.onSurfaceVariant, "outline" to s.outline,
-            "outlineVariant" to s.outlineVariant, "inverseSurface" to s.inverseSurface, "inverseOnSurface" to s.inverseOnSurface,
-            "inversePrimary" to s.inversePrimary, "surfaceTint" to s.surfaceTint, "surfaceDim" to s.surfaceDim,
-            "surfaceBright" to s.surfaceBright, "surfaceContainerLowest" to s.surfaceContainerLowest,
+            "errorContainer" to s.errorContainer, "onErrorContainer" to s.onErrorContainer,
+            "background" to s.background, "onBackground" to s.onBackground, "surface" to s.surface,
+            "onSurface" to s.onSurface, "surfaceVariant" to s.surfaceVariant,
+            "onSurfaceVariant" to s.onSurfaceVariant, "outline" to s.outline,
+            "outlineVariant" to s.outlineVariant, "inverseSurface" to s.inverseSurface,
+            "inverseOnSurface" to s.inverseOnSurface, "inversePrimary" to s.inversePrimary,
+            "surfaceTint" to s.surfaceTint, "surfaceDim" to s.surfaceDim, "surfaceBright" to s.surfaceBright,
+            "surfaceContainerLowest" to s.surfaceContainerLowest,
             "surfaceContainerLow" to s.surfaceContainerLow, "surfaceContainerHigh" to s.surfaceContainerHigh,
             "surfaceContainerHighest" to s.surfaceContainerHighest,
         )

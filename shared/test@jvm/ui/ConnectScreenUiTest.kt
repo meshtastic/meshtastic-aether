@@ -51,34 +51,37 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalTestApi::class)
 class ConnectScreenUiTest {
+    /** The window and device a screen is shown on; every default is a plain 800 by 600 desktop. */
+    private class ShowEnv(
+        val width: Int = 800,
+        val height: Int = 600,
+        val serial: Boolean = false,
+        val fontScale: Float = 1f,
+        val television: Boolean = false,
+    )
+
     private fun androidx.compose.ui.test.ComposeUiTest.show(
         pending: PendingConnect? = null,
         failure: String? = null,
-        width: Int = 800,
-        height: Int = 600,
         chosen: MutableList<LinkChoice> = mutableListOf(),
-        lastTransport: Transport? = null,
         onKind: (Transport) -> Unit = {},
-        secureWebSocket: Boolean = false,
-        serial: Boolean = false,
-        fontScale: Float = 1f,
-        television: Boolean = false,
+        env: ShowEnv = ShowEnv(),
     ) = setContent {
         val density = LocalDensity.current
         AmbientTheme {
             CompositionLocalProvider(
-                LocalDensity provides Density(density.density, fontScale),
-                LocalTelevision provides television,
+                LocalDensity provides Density(density.density, env.fontScale),
+                LocalTelevision provides env.television,
             ) {
-                Box(Modifier.size(width.dp, height.dp)) {
+                Box(Modifier.size(env.width.dp, env.height.dp)) {
                     ConnectScreen(
                         chosen::add,
-                        ConnectContext(pending, failure, LinkChoice.Tcp("node.local", 4403), lastTransport),
+                        ConnectContext(pending, failure, LinkChoice.Tcp("node.local", 4403), null),
                         target = ConnectTarget(
                             supportsTcp = true,
                             bluetooth = false,
-                            serial = serial,
-                            secureWebSocket = secureWebSocket,
+                            serial = env.serial,
+                            secureWebSocket = false,
                         ),
                         onKind = onKind,
                     )
@@ -91,8 +94,8 @@ class ConnectScreenUiTest {
     // long as its anchor has focus, stayed up on a television from the moment the screen opened. The pane's heading
     // names the selected link type, so the segments carry no tooltip at all.
     @Test
-    fun `nothing takes focus on entry and an icon-only segment shows no tooltip even when focused`() = runComposeUiTest {
-        show(width = 360, height = 720, serial = true)
+    fun `nothing takes focus on entry and an icon-only segment shows no tooltip when focused`() = runComposeUiTest {
+        show(env = ShowEnv(width = 360, height = 720, serial = true))
         waitForIdle()
         onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
         onNode(hasContentDescription("Network") and hasClickAction() and isSelected()).assertIsNotFocused()
@@ -105,7 +108,7 @@ class ConnectScreenUiTest {
     // A remote has no pointer to start with, so a television opens on Connect, which the remembered address enables.
     @Test
     fun `on a television the screen opens with focus on Connect`() = runComposeUiTest {
-        show(television = true)
+        show(env = ShowEnv(television = true))
         waitForIdle()
         onNode(hasClickAction() and hasText("Connect")).assertIsFocused()
     }
@@ -272,7 +275,8 @@ class ConnectScreenUiTest {
         assertEquals(listOf<LinkChoice>(LinkChoice.Tcp("node.local", 4403)), chosen)
     }
 
-    // The public broker's login is the firmware default, so its fields would only crowd the pane; another broker needs them.
+    // The public broker's login is the firmware default, so its fields would only crowd the pane;
+    // another broker needs them.
     @Test
     fun `the MQTT pane asks for a login only for a broker other than the public one`() = runComposeUiTest {
         val chosen = mutableListOf<LinkChoice>()
@@ -333,7 +337,8 @@ class ConnectScreenUiTest {
     fun `the error is a polite live region`() = runComposeUiTest {
         show(failure = "Could not reach the node")
         onNode(
-            hasText("Could not reach the node") and SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+            hasText("Could not reach the node") and
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
         )
             .assertExists()
     }
@@ -357,10 +362,11 @@ class ConnectScreenUiTest {
         }
     }
 
-    // Regression: the chooser clipped its labels mid-word at phone width; its buttons are icons, which must keep their names for a screen reader.
+    // Regression: the chooser clipped its labels mid-word at phone width;
+    // its buttons are icons, which must keep their names for a screen reader.
     @Test
     fun `at phone width every link type is an icon named by its label`() = runComposeUiTest {
-        show(width = 360, height = 720, serial = true)
+        show(env = ShowEnv(width = 360, height = 720, serial = true))
         for (label in listOf("Network", "USB", "MQTT", "Demo")) {
             onNodeWithText(label).assertDoesNotExist()
             onNode(hasContentDescription(label) and hasClickAction()).assertWidthIsAtLeast(44.dp)
@@ -371,7 +377,7 @@ class ConnectScreenUiTest {
     // Regression: the chooser stayed icon-only on a window wide enough for its labels, which M3 connected groups show.
     @Test
     fun `a wide chooser shows each label and names each button once`() = runComposeUiTest {
-        show(width = 800, height = 600)
+        show(env = ShowEnv(width = 800, height = 600))
         onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(3)
         for (label in listOf("Network", "MQTT", "Demo")) {
             val node = onNode(hasContentDescription(label) and hasClickAction()).fetchSemanticsNode()
@@ -384,7 +390,7 @@ class ConnectScreenUiTest {
     @Test
     fun `at double text size a phone width chooser falls back to icons`() = runComposeUiTest {
         // Three short labels fit at 2x on a wide window, so this checks a phone.
-        show(width = 400, height = 800, fontScale = 2f)
+        show(env = ShowEnv(width = 400, height = 800, fontScale = 2f))
         onAllNodesWithTag(LINK_LABEL_TAG, useUnmergedTree = true).assertCountEquals(0)
         onNode(hasContentDescription("MQTT") and hasClickAction()).assertExists()
     }
@@ -392,7 +398,7 @@ class ConnectScreenUiTest {
     // Regression: the heading said only Connect, so with an icon-only chooser nothing on screen named the chosen link.
     @Test
     fun `the pane heading names the chosen link`() = runComposeUiTest {
-        show(width = 360, height = 720)
+        show(env = ShowEnv(width = 360, height = 720))
         onNode(hasText("Connect over Network") and isHeading()).assertExists()
         onNode(hasContentDescription("Demo") and hasClickAction()).performClick()
         onNode(hasText("Demo Mode") and isHeading()).assertExists()
@@ -401,7 +407,7 @@ class ConnectScreenUiTest {
     // The wordmark sets the name as æther, but a screen reader hears it as spelled everywhere else.
     @Test
     fun `the wordmark is a heading read as Aether`() = runComposeUiTest {
-        show(width = 800, height = 600)
+        show(env = ShowEnv(width = 800, height = 600))
         onNode(hasContentDescription(APP_NAME) and isHeading()).assertExists()
         onNodeWithText(WORDMARK).assertDoesNotExist()
         assertEquals(APP_NAME, WORDMARK.replace("\u00E6", "Ae"))

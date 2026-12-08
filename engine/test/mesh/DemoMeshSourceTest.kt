@@ -15,7 +15,8 @@ import kotlin.test.assertTrue
 class DemoMeshSourceTest {
     private val script = DemoScript.events(0L)
 
-    // The design fixes the story order: nodes arrive, a DM, a traceroute, a chord-changing text, a weather shift, a rest.
+    // The design fixes the story order: nodes arrive, a DM, a traceroute, a chord-changing text, a weather shift,
+    // a rest.
     @Test
     fun `the script tells its story in the designed order`() {
         val lastArrival = script.indexOfLast { it is MeshEvent.NodeSeen }
@@ -89,7 +90,8 @@ class DemoMeshSourceTest {
             )
             assertTrue(mine.zipWithNext().all { (a, b) -> b.pressureHpa!! >= a.pressureHpa!! })
         }
-        val after = script.filterIsInstance<MeshEvent.Environment>().filter { it.atMillis >= DemoScript.WEATHER_SHIFT_MS }
+        val after = script.filterIsInstance<MeshEvent.Environment>()
+            .filter { it.atMillis >= DemoScript.WEATHER_SHIFT_MS }
         val fallen = after.filter { it.node in nodes }.map { it.node }.toSet()
         assertTrue(fallen.size >= 3, "the front reaches at least three of the reporting nodes")
         assertTrue(
@@ -102,7 +104,9 @@ class DemoMeshSourceTest {
     fun `a later pass has no history and holds the pressure low`() {
         val later = DemoScript.events(0L, first = false)
         assertTrue(later.all { it.atMillis >= 0L }, "nothing stamped before the pass")
-        val lowest = script.filterIsInstance<MeshEvent.Environment>().filter { it.atMillis <= 0L }.minOf { it.pressureHpa!! }
+        val lowest = script.filterIsInstance<MeshEvent.Environment>()
+            .filter { it.atMillis <= 0L }
+            .minOf { it.pressureHpa!! }
         assertTrue(later.filterIsInstance<MeshEvent.Environment>().all { it.pressureHpa!! < lowest })
     }
 
@@ -144,7 +148,8 @@ class DemoMeshSourceTest {
         assertTrue(high.position!!.altitudeM!! >= 2_000 && others.all { it.position!!.altitudeM!! < 1_000 })
         assertTrue(
             script.filterIsInstance<MeshEvent.PacketHeard>().any {
-                it.viaMqtt && it.atMillis == DemoScript.MQTT_MS && it.from != DemoScript.nodeNum(DemoScript.NODE_COUNT - 1)
+                it.viaMqtt && it.atMillis == DemoScript.MQTT_MS &&
+                    it.from != DemoScript.nodeNum(DemoScript.NODE_COUNT - 1)
             }
         )
         assertTrue(
@@ -154,7 +159,8 @@ class DemoMeshSourceTest {
         )
     }
 
-    // Firmware: Power.h default OCV_ARRAY, 100 percent 4190 mV, 50 percent 3720, 10 percent 3300, 0 percent 3100; 101 means powered.
+    // Firmware: Power.h default OCV_ARRAY, 100 percent 4190 mV, 50 percent 3720, 10 percent 3300, 0 percent 3100;
+    // 101 means powered.
     @Test
     fun `battery voltages follow the firmware LiPo curve and a powered node reports no voltage`() {
         assertEquals(4.19f, DemoScript.lipoVolts(100), 1e-4f)
@@ -218,7 +224,8 @@ class DemoMeshSourceTest {
         assertEquals(DemoScript.LOOP_MS, next.second.atMillis)
     }
 
-    // Design: the pressure fall reverses the rotation. The mood reads the first pass as rising until the front, then falling.
+    // Design: the pressure fall reverses the rotation. The mood reads the first pass as rising until the front,
+    // then falling.
     @Test
     fun `the mood turns the rotation counter-clockwise after the front and not before`() {
         val mood = MeshMood()
@@ -226,7 +233,9 @@ class DemoMeshSourceTest {
         var after: MoodSnapshot? = null
         for (e in script) {
             if (e.atMillis > DemoScript.WEATHER_SHIFT_MS + 60_000L) break
-            if (e.atMillis > DemoScript.WEATHER_SHIFT_MS - 1_000L && before == null) before = mood.advance(DemoScript.WEATHER_SHIFT_MS - 1_000L)
+            if (e.atMillis > DemoScript.WEATHER_SHIFT_MS - 1_000L && before == null) {
+                before = mood.advance(DemoScript.WEATHER_SHIFT_MS - 1_000L)
+            }
             mood.onEvent(e)
         }
         after = mood.advance(DemoScript.WEATHER_SHIFT_MS + 60_000L)

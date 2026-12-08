@@ -19,7 +19,7 @@ class SynthSpatialTest {
     fun `a centred note is the same in headphones as in stereo once the modes have crossed`() {
         fun render(headphones: Boolean): FloatArray {
             val synth = Synth(rate).also { it.headphones = headphones }
-            synth.schedule(notes(note(Voice.Bowed, hz = 220.0, seconds = 9.0, velocity = 0.5f, pan = 0f)))
+            synth.schedule(notes(note(Voice.Bowed, hz = 220.0, seconds = 9.0, velocity = 0.5f).copy(pan = 0f)))
             return synth.renderAll(7 * rate)
         }
         val stereo = render(false)
@@ -34,7 +34,7 @@ class SynthSpatialTest {
     fun `a note panned east sounds different in headphones than in stereo`() {
         fun render(headphones: Boolean): FloatArray {
             val synth = Synth(rate).also { it.headphones = headphones }
-            synth.schedule(notes(note(Voice.Bowed, hz = 330.0, seconds = 9.0, velocity = 0.5f, pan = 0.7f)))
+            synth.schedule(notes(note(Voice.Bowed, hz = 330.0, seconds = 9.0, velocity = 0.5f).copy(pan = 0.7f)))
             return synth.renderAll(7 * rate)
         }
         val stereo = render(false)
@@ -44,13 +44,14 @@ class SynthSpatialTest {
         assertTrue(diff > 0.01f, "the two modes differ by only $diff")
     }
 
-    // Regression: switching without the 0.3 s crossfade steps the far ear by a delay's worth of signal, a click. The step
-    // depends on where in the wave the switch lands, so the switch is tried at many points, on a slow sine whose ordinary steps are tiny.
+    // Regression: switching without the 0.3 s crossfade steps the far ear by a delay's worth of signal, a click.
+    // The step depends on where in the wave the switch lands, so the switch is tried at many points,
+    // on a slow sine whose ordinary steps are tiny.
     @Test
     fun `switching to headphones under a panned note adds no click wherever it lands in the wave`() {
         fun render(switchAt: Int?): FloatArray {
             val synth = Synth(rate)
-            synth.schedule(notes(note(Voice.Sub, hz = 55.0, seconds = 9.0, velocity = 0.5f, pan = 0.7f)))
+            synth.schedule(notes(note(Voice.Sub, hz = 55.0, seconds = 9.0, velocity = 0.5f).copy(pan = 0.7f)))
             val out = FloatArray(6 * rate * 2)
             val buf = FloatArray(64 * 2)
             var done = 0
@@ -81,7 +82,8 @@ class SynthSpatialTest {
         var k = 0
         while (t < 14L * rate) {
             for (v in Voice.entries) {
-                list += org.meshtastic.aether.music.NoteEvent(t, v, 110.0 * (1 + (k % 7)), 1f, if (k % 2 == 0) -0.7f else 0.7f, 0.5f, 3L * rate, 1f)
+                val pan = if (k % 2 == 0) -0.7f else 0.7f
+                list += org.meshtastic.aether.music.NoteEvent(t, v, 110.0 * (1 + (k % 7)), 1f, pan, 0.5f, 3L * rate, 1f)
                 k++
             }
             t += rate / 2

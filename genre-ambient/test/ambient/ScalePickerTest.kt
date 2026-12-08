@@ -8,7 +8,10 @@ import kotlin.test.assertTrue
 class ScalePickerTest {
     private val locrian = listOf(0, 1, 3, 5, 6, 8, 10)
     private val leans =
-        listOf(-1e9, -3.0, -1.0, -0.7, -0.5, -0.2, 0.0, 0.2, 0.5, 0.7, 1.0, 3.0, 1e9, Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY)
+        listOf(
+            -1e9, -3.0, -1.0, -0.7, -0.5, -0.2, 0.0, 0.2, 0.5, 0.7, 1.0, 3.0, 1e9,
+            Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY,
+        )
     private val biases = listOf(-1.0, 0.0, 0.3, 0.5, 0.8, 1.0, 5.0, Double.NaN)
 
     // Regression: a lean that stepped past Phrygian would land on Locrian, whose fifth is diminished.

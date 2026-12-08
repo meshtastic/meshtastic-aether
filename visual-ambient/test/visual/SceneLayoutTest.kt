@@ -8,7 +8,10 @@ import kotlin.test.assertTrue
 import kotlin.time.measureTime
 
 class SceneLayoutTest {
-    /** A crowd heavier than the disc holds at [SceneModel.MIN_SEPARATION], so some spiral walks run their full length. */
+    /**
+     * A crowd heavier than the disc holds at [SceneModel.MIN_SEPARATION],
+     * so some spiral walks run their full length.
+     */
     private fun crowd(n: Int, seed: Int): List<Orb> {
         val rnd = Random(seed)
         return List(n) { i ->

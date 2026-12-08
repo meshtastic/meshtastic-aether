@@ -26,22 +26,27 @@ private const val LONG_FAST_HASH = 8
 private fun data(port: PortNum, payload: ByteArray): Data =
     Data.Builder().portnum(port).payload(payload.toByteString()).build()
 
+private fun MeshPacket.Builder.hops(start: Int, limit: Int) {
+    hop_start = start
+    hop_limit = limit
+}
+
+private class Seal(val key: ByteArray = ChannelKeys.DEFAULT, val hash: Int = LONG_FAST_HASH)
+
 /** A packet as a gateway publishes it: encrypted with [key] on the channel whose hash is [hash]. */
 private fun sealed(
     from: Int,
     id: Int,
     payload: Data,
-    key: ByteArray = ChannelKeys.DEFAULT,
-    hash: Int = LONG_FAST_HASH,
-    hopStart: Int = 3,
-    hopLimit: Int = 1,
-    viaMqtt: Boolean = false,
+    seal: Seal = Seal(),
+    edit: MeshPacket.Builder.() -> Unit = {},
 ): MeshPacket {
-    val cipher = aesCtr(key, packetNonce(id.toNodeNum(), from.toNodeNum()), Data.ADAPTER.encode(payload))
+    val cipher = aesCtr(seal.key, packetNonce(id.toNodeNum(), from.toNodeNum()), Data.ADAPTER.encode(payload))
     return MeshPacket.Builder()
-        .from(from).to(BROADCAST_NUM.toInt()).id(id).channel(hash)
+        .from(from).to(BROADCAST_NUM.toInt()).id(id).channel(seal.hash)
         .encrypted(cipher.toByteString())
-        .hop_start(hopStart).hop_limit(hopLimit).via_mqtt(viaMqtt)
+        .hop_start(3).hop_limit(1).via_mqtt(false)
+        .also(edit)
         .build()
 }
 
@@ -77,7 +82,7 @@ class MqttMapperTest {
     fun `a packet on a channel with no known key is a pitchless Encrypted packet`() {
         val secret = ByteArray(16) { 7 }
         val hash = ChannelKeys.hash("Secret", secret)
-        val p = sealed(0x55, 1, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()), key = secret, hash = hash)
+        val p = sealed(0x55, 1, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()), Seal(secret, hash))
         val e = MqttMapper().map("msh/US/2/e/Secret/!0000beef", envelope(p, "Secret"), 0L).heard()
         assertEquals(PacketKind.Encrypted, e.kind)
     }
@@ -87,7 +92,7 @@ class MqttMapperTest {
     fun `a private channel decrypts with the key given for it`() {
         val secret = ByteArray(32) { (it * 3).toByte() }
         val hash = ChannelKeys.hash("Secret", secret)
-        val p = sealed(0x55, 1, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()), key = secret, hash = hash)
+        val p = sealed(0x55, 1, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()), Seal(secret, hash))
         val mapper = MqttMapper(listOf(ChannelKeys.DEFAULT, secret))
         assertEquals(PacketKind.Text, mapper.map("msh/US/2/e/Secret/!0000beef", envelope(p, "Secret"), 0L).heard().kind)
     }
@@ -126,7 +131,7 @@ class MqttMapperTest {
     @Test
     fun `via MQTT follows the packet's own flag`() {
         val overAir = sealed(1, 1, data(PortNum.TEXT_MESSAGE_APP, ByteArray(0)))
-        val bridged = sealed(2, 2, data(PortNum.TEXT_MESSAGE_APP, ByteArray(0)), viaMqtt = true)
+        val bridged = sealed(2, 2, data(PortNum.TEXT_MESSAGE_APP, ByteArray(0))) { via_mqtt = true }
         val mapper = MqttMapper()
         assertEquals(false, mapper.map(TOPIC, envelope(overAir), 0L).heard().viaMqtt)
         assertEquals(true, mapper.map(TOPIC, envelope(bridged), 0L).heard().viaMqtt)
@@ -236,7 +241,7 @@ class MqttMapperTest {
         val hash = ChannelKeys.hash("Secret", secret)
         val user = User.Builder().long_name("Hilltop").short_name("HILL").build()
         val payload = data(PortNum.NODEINFO_APP, User.ADAPTER.encode(user))
-        val sealedCopy = sealed(0x42, 1, payload, key = secret, hash = hash)
+        val sealedCopy = sealed(0x42, 1, payload, Seal(secret, hash))
         val mapper = MqttMapper()
         mapper.map("msh/US/2/e/Secret/!0000beef", envelope(sealedCopy, "Secret"), 0L)
         val decodedCopy = sealedCopy.newBuilder().encrypted(ByteString.EMPTY).decoded(payload).build()
@@ -254,7 +259,7 @@ class MqttMapperTest {
     @Test
     fun `a packet a gateway heard at hop 0 is a hearing of its origin by the gateway`() {
         val p = overAir(
-            sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3),
+            sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 3) },
             snr = 6.25f,
             rssi = -90
         )
@@ -267,7 +272,7 @@ class MqttMapperTest {
     @Test
     fun `every gateway's copy is a hearing though only the first sounds`() {
         val mapper = MqttMapper()
-        val p = overAir(sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3))
+        val p = overAir(sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 3) })
         mapper.map(TOPIC, envelope(p), 0L)
         val second = mapper.map("msh/US/2/e/LongFast/!0000cafe", envelope(p, gateway = "!0000cafe"), 1L)
         assertEquals(listOf(MeshEvent.Hearing(0x1234L, 0xcafeL, null, 1L)), second.hearings())
@@ -279,7 +284,7 @@ class MqttMapperTest {
         val mapper = MqttMapper()
         mapper.map(TOPIC, envelope(sealed(0x5501, 1, data(PortNum.POSITION_APP, ByteArray(0)))), 0L)
         val relayed = overAir(
-            sealed(0x1234, 2, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2),
+            sealed(0x1234, 2, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 2) },
             snr = -4f,
             relay = 0x01
         )
@@ -288,7 +293,7 @@ class MqttMapperTest {
             mapper.map(TOPIC, envelope(relayed), 2L).hearings()
         )
         val unknown = overAir(
-            sealed(0x1234, 3, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 2),
+            sealed(0x1234, 3, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 2) },
             relay = 0x77
         )
         assertTrue(mapper.map(TOPIC, envelope(unknown), 3L).hearings().isEmpty())
@@ -301,14 +306,15 @@ class MqttMapperTest {
             0x1234,
             4,
             data(PortNum.POSITION_APP, ByteArray(0)),
-            hopStart = 3,
-            hopLimit = 3,
-            viaMqtt = true
-        )
+        ) {
+            hop_start = 3
+            hop_limit = 3
+            via_mqtt = true
+        }
         assertTrue(MqttMapper().map(TOPIC, envelope(viaMqtt), 0L).hearings().isEmpty())
-        val own = sealed(0xbeef, 5, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 3, hopLimit = 3)
+        val own = sealed(0xbeef, 5, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 3) }
         assertTrue(MqttMapper().map(TOPIC, envelope(own), 0L).hearings().isEmpty())
-        val unknownHops = sealed(0x1234, 6, data(PortNum.POSITION_APP, ByteArray(0)), hopStart = 0, hopLimit = 0)
+        val unknownHops = sealed(0x1234, 6, data(PortNum.POSITION_APP, ByteArray(0))) { hops(0, 0) }
         assertTrue(MqttMapper().map(TOPIC, envelope(unknownHops), 0L).hearings().isEmpty())
     }
 

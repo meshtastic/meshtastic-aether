@@ -151,8 +151,9 @@ class FireRealismTest {
         }
     }
 
-    // Checklist: sap hiss is an irregular sputter: it drops to real gaps (under 5% of its loudest 1 ms) for a good share
-    // of its length (a gate left open has none) and its loud segments vary in length (coefficient of variation 0.5 or more).
+    // Checklist: sap hiss is an irregular sputter: it drops to real gaps (under 5% of its loudest 1 ms)
+    // for a good share of its length (a gate left open has none) and its loud segments vary in length
+    // (coefficient of variation 0.5 or more).
     @Test
     fun `sap hiss sputters with real gaps and irregular segment lengths`() {
         val lengths = ArrayList<Int>()

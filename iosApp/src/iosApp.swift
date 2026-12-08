@@ -3,7 +3,7 @@ import SwiftUI
 
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> some UIViewController {
-        ViewControllerKt.ViewController()
+        ViewControllerKt.viewController()
     }
     func updateUIViewController(_ uiViewController: UIViewControllerType, context: Context) {}
 }

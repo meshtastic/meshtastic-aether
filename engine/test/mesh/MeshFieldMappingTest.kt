@@ -122,7 +122,8 @@ class MeshFieldMappingTest {
         assertEquals(MeshEvent.Health(9L, 101, 4.1f, 2_147_483_648L, 5L), h)
     }
 
-    // Channel use is on nearly every node's device metrics, so a packet carrying only it still counts toward the mesh's channel use.
+    // Channel use is on nearly every node's device metrics, so a packet carrying only it still counts toward the
+    // mesh's channel use.
     @Test
     fun `a device packet with only channel utilization is Health carrying it and environment alone is none`() {
         val h = device {

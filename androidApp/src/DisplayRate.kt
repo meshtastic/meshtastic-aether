@@ -52,12 +52,13 @@ internal class DisplayRate(private val activity: Activity, private val isTelevis
         val current = display.mode
         val fastest = display.supportedModes
             .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-            .maxByOrNull { it.refreshRate } ?: return
+            .maxByOrNull { it.refreshRate }
         val attrs = activity.window.attributes
-        if (attrs.preferredDisplayModeId == fastest.modeId) return
-        attrs.preferredDisplayModeId = fastest.modeId
-        activity.window.attributes = attrs
-        Log.i(TAG, "asked for mode ${fastest.modeId} at ${fastest.refreshRate} Hz (was ${current.refreshRate} Hz)")
+        if (fastest != null && attrs.preferredDisplayModeId != fastest.modeId) {
+            attrs.preferredDisplayModeId = fastest.modeId
+            activity.window.attributes = attrs
+            Log.i(TAG, "asked for mode ${fastest.modeId} at ${fastest.refreshRate} Hz (was ${current.refreshRate} Hz)")
+        }
     }
 
     private fun report() {

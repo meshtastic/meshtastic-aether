@@ -72,7 +72,7 @@ class TooltipFocusUiTest {
     // The tooltip follows the mouse itself now, so a hover still names a button and leaving still hides it, though
     // the click left focus on the button.
     @Test
-    fun `a clicked toolbar button names itself on hover and drops the name when the mouse leaves`() = runDesktopComposeUiTest(
+    fun `a clicked toolbar button names itself on hover and drops it when the mouse leaves`() = runDesktopComposeUiTest(
         1000,
         700
     ) {

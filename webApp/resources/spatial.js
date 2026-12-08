@@ -529,10 +529,12 @@ void main() {
     put(array, index, value) {
       (array === 1 ? lines : array === 2 ? rings : sprites)[index] = value;
     },
-    commit(spriteTotal, lineVertexTotal, ringTotal, r, g, b) {
+    commit(spriteTotal, lineVertexTotal, ringTotal) {
       spriteCount = spriteTotal;
       lineVertexCount = lineVertexTotal;
       ringCount = ringTotal;
+    },
+    background(r, g, b) {
       background[0] = r;
       background[1] = g;
       background[2] = b;

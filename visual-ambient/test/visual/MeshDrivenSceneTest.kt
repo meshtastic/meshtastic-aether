@@ -15,7 +15,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
-/** The integrated rotation, the phase accumulators and the per-event looks of [SceneModel]; expected values are hand computed. */
+/**
+ * The integrated rotation, the phase accumulators and the per-event looks of [SceneModel];
+ * expected values are hand computed.
+ */
 class MeshDrivenSceneTest {
     private val sr = 48_000
     private val deg = PI / 180.0
@@ -34,10 +37,23 @@ class MeshDrivenSceneTest {
         }
     }
 
-    private fun heard(node: Long, kind: PacketKind = PacketKind.Text, rssi: Int? = -80, viaMqtt: Boolean = false, payload: Int? = null, channel: Int? = null) =
-        MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload, channel = channel)
+    private fun heard(
+        node: Long,
+        kind: PacketKind = PacketKind.Text,
+        rssi: Int? = -80,
+        viaMqtt: Boolean = false,
+        payload: Int? = null,
+    ) = MeshEvent.PacketHeard(node, kind, 5f, rssi, 0, viaMqtt, 0, payloadBytes = payload)
 
-    private fun driven(period: Double = 600.0, dir: Int = 1, tilt: Double = 0.0, wobble: Double = 8.0, strength: Double = 1.0) = ParamValues(
+    private fun heardOnChannel(node: Long, channel: Int) = heard(node).copy(channel = channel)
+
+    private fun driven(
+        period: Double = 600.0,
+        dir: Int = 1,
+        tilt: Double = 0.0,
+        wobble: Double = 8.0,
+        strength: Double = 1.0,
+    ) = ParamValues(
         rotationPeriodSeconds = period,
         rotationDirection = dir,
         tiltDegrees = tilt,
@@ -46,7 +62,8 @@ class MeshDrivenSceneTest {
         directionStrength = strength,
     )
 
-    // Regression: neutral params must reproduce the neutral closed form: one turn in 600 s, a 3 degree pitch swing every 90 s.
+    // Regression: neutral params must reproduce the neutral closed form:
+    // one turn in 600 s, a 3 degree pitch swing every 90 s.
     @Test
     fun `neutral params turn once in ten minutes and swing the pitch three degrees every ninety seconds`() {
         val s = scene()
@@ -331,7 +348,8 @@ class MeshDrivenSceneTest {
         assertTrue(s.look.cloudBreath.isFinite() && s.look.anchorBreath.isFinite())
     }
 
-    // The cloud breath is 1 plus or minus 0.03 over 60 s and the drift at most 0.012 (the design); neither may leave that.
+    // The cloud breath is 1 plus or minus 0.03 over 60 s and the drift at most 0.012 (the design);
+    // neither may leave that.
     @Test
     fun `neutral breathing repeats every sixty seconds inside three percent and drift stays small`() {
         val s = scene()
@@ -373,7 +391,7 @@ class MeshDrivenSceneTest {
     }
 
     @Test
-    fun `role and hardware from a node announcement shape the core and the halo tint and a later blank one keeps them`() {
+    fun `role and hardware from a node announcement shape the core and halo tint and a later blank one keeps them`() {
         val s = scene()
         s.onEvent(MeshEvent.NodeSeen(1, "r", null, true, 0, role = "ROUTER", hardware = "HELTEC_V3"), 0)
         s.onEvent(MeshEvent.NodeSeen(2, "t", null, true, 0, role = "TRACKER"), 0)
@@ -386,7 +404,8 @@ class MeshDrivenSceneTest {
         assertTrue(s.look.style(s.orb(1)!!).coreSize > 1.0)
     }
 
-    // Regression: a flicker faster than two hertz is a flashing hazard. 15 percent is 1 Hz, empty is 2 Hz: count the dips in ten seconds.
+    // Regression: a flicker faster than two hertz is a flashing hazard.
+    // 15 percent is 1 Hz, empty is 2 Hz: count the dips in ten seconds.
     @Test
     fun `a low battery flickers at its rate and a healthy or powered node does not`() {
         fun dips(pct: Int): Int {
@@ -482,7 +501,7 @@ class MeshDrivenSceneTest {
 
     @Test
     fun `channel index reaches the ripple hue offset`() {
-        assertEquals(6, RippleLook.hueDegrees(ripple(heard(1, channel = 2))))
+        assertEquals(6, RippleLook.hueDegrees(ripple(heardOnChannel(1, 2))))
     }
 
     @Test

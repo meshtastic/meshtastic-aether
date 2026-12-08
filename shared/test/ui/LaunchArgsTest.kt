@@ -175,7 +175,8 @@ class LaunchArgsTest {
         assertNotNull(parseLaunchArgs(arrayOf("--mqtt", "--mqtt-topic")).error)
     }
 
-    // The order the other connection flags already keep: a node named outright wins over a broker, a broker over the demo.
+    // The order the other connection flags already keep: a node named outright wins over a broker,
+    // a broker over the demo.
     @Test
     fun `serial and tcp win over mqtt and mqtt wins over the demo`() {
         assertEquals(LinkChoice.Tcp("node.local", 4403), parseLaunchArgs(arrayOf("--mqtt", "--tcp", "node.local")).link)

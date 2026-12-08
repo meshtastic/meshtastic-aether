@@ -6,8 +6,9 @@ import kotlin.test.assertTrue
 
 class PaletteTest {
     private val hardware = listOf(
-        "HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3", "LILYGO_TBEAM_S3_CORE",
-        "NANO_G1", "WIO_TRACKER_L1", "SEEED_XIAO_S3", "RP2040_LORA", "HELTEC_WIRELESS_PAPER", "T_DECK",
+        "HELTEC_V3", "TBEAM", "TLORA_V2", "RAK4631", "T_ECHO", "STATION_G2", "HELTEC_V4", "TLORA_T3_S3",
+        "LILYGO_TBEAM_S3_CORE", "NANO_G1", "WIO_TRACKER_L1", "SEEED_XIAO_S3", "RP2040_LORA", "HELTEC_WIRELESS_PAPER",
+        "T_DECK",
     )
 
     private fun voices(role: String?, node: Long = 1L) = hardware.map { Palette.voiceFor(role, it, node) }.toSet()
@@ -99,8 +100,8 @@ class PaletteTest {
     @Test
     fun `the voice enum holds every instrument the design names`() {
         val named = listOf(
-            "Bell", "Marimba", "Vibes", "Kalimba", "Glass", "Harp", "Pluck", "Mallet", "Gong", "Bowed", "Choir", "Pad", "Drone", "Sub",
-            "Shimmer", "Breath",
+            "Bell", "Marimba", "Vibes", "Kalimba", "Glass", "Harp", "Pluck", "Mallet", "Gong", "Bowed", "Choir", "Pad",
+            "Drone", "Sub", "Shimmer", "Breath",
         )
         val allNames = Voice.entries.map { it.name }.toSet()
         assertTrue(named.all { it in allNames }, "missing ambient voices: ${named.filter { it !in allNames }}")

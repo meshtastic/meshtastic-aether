@@ -176,24 +176,12 @@ class ContourVisualTest {
     }
 
     @Test
-    fun `node marks pulses rings and the anchor wear their nodes own colors while terrain lines stay terrain colored`() {
+    fun `node marks pulses rings and anchor wear their nodes own colors while terrain lines stay terrain colored`() {
         val bg = 0xFF0F1017.toInt()
         val testLight = light.copy(backgroundTop = bg, anchor = 0xFF67EA94.toInt())
-        val anchorless = SceneModel(sr, ContourVisual)
-        anchorless.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(45.01, -93.0, 400), true, 0), 0)
-        anchorless.update(0)
         val flat = DisplayList()
-        FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
         val g = Group()
-        for (gi in 0 until flat.groupCount) {
-            flat.group(gi, g)
-            if (g.pass == ScenePasses.ANCHOR) {
-                val at = g.ringStart * DisplayList.RING_STRIDE
-                assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
-                assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
-                assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
-            }
-        }
+        assertAnchorlessAnchorColor(testLight, flat, g)
 
         val selfNode = 0x0A40C8F0L
         val brightNode = 0x0AE06040L
@@ -209,61 +197,89 @@ class ContourVisualTest {
         FlatScene().emit(s, testLight, 0.2, 640f, 360f, 2f, flat)
 
         val bgRgb = rgbOf(bg)
-        val selfColor = nodeRgb(selfNode, bgRgb)
-        val brightColor = nodeRgb(brightNode, bgRgb)
-        val darkColor = nodeRgb(darkNode, bgRgb)
+        val colors = NodeColors(nodeRgb(selfNode, bgRgb), nodeRgb(brightNode, bgRgb), nodeRgb(darkNode, bgRgb))
 
         for (gi in 0 until flat.groupCount) {
             flat.group(gi, g)
             when (g.pass) {
-                ScenePasses.EDGES -> {
-                    assertTrue(g.segmentEnd > g.segmentStart)
-                    for (seg in g.segmentStart until g.segmentEnd) {
-                        val at = 2 * seg * DisplayList.LINE_STRIDE
-                        assertFalse(
-                            flat.lines[at + 3] > 0.8f && flat.lines[at + 4] < 0.45f,
-                            "contour lines keep terrain colors instead of node red",
-                        )
-                    }
-                }
-                ScenePasses.PULSES -> {
-                    assertEquals(1, g.segmentEnd - g.segmentStart)
-                    val at = 2 * g.segmentStart * DisplayList.LINE_STRIDE
-                    assertEquals(brightColor.r / 255f, flat.lines[at + 3], 1e-5f)
-                    assertEquals(brightColor.g / 255f, flat.lines[at + 4], 1e-5f)
-                    assertEquals(brightColor.b / 255f, flat.lines[at + 5], 1e-5f)
-                }
-                ScenePasses.CORES -> {
-                    assertEquals(2, g.ringEnd - g.ringStart)
-                    val markRgbs = (g.ringStart until g.ringEnd).map { ri ->
-                        val at = ri * DisplayList.RING_STRIDE
-                        Rgb(
-                            (flat.rings[at + 5] * 255).toInt(),
-                            (flat.rings[at + 6] * 255).toInt(),
-                            (flat.rings[at + 7] * 255).toInt()
-                        )
-                    }.toSet()
-                    assertEquals(setOf(brightColor, darkColor), markRgbs)
-                }
-                ScenePasses.RIPPLES -> {
-                    assertTrue(g.ringEnd > g.ringStart)
-                    for (ri in g.ringStart until g.ringEnd) {
-                        val at = ri * DisplayList.RING_STRIDE
-                        assertEquals(brightColor.r / 255f, flat.rings[at + 5], 1e-5f)
-                        assertEquals(brightColor.g / 255f, flat.rings[at + 6], 1e-5f)
-                        assertEquals(brightColor.b / 255f, flat.rings[at + 7], 1e-5f)
-                    }
-                }
+                ScenePasses.EDGES -> assertTerrainLines(flat, g)
+                ScenePasses.PULSES -> assertLineColor(flat, g, colors.bright)
+                ScenePasses.CORES -> assertMarkColors(flat, g, colors)
+                ScenePasses.RIPPLES -> assertRippleColor(flat, g, colors.bright)
                 ScenePasses.ANCHOR -> {
                     assertEquals(1, g.ringEnd - g.ringStart)
                     val at = g.ringStart * DisplayList.RING_STRIDE
-                    assertEquals(selfColor.r / 255f, flat.rings[at + 5], 1e-5f)
-                    assertEquals(selfColor.g / 255f, flat.rings[at + 6], 1e-5f)
-                    assertEquals(selfColor.b / 255f, flat.rings[at + 7], 1e-5f)
+                    assertEquals(colors.self.r / 255f, flat.rings[at + 5], 1e-5f)
+                    assertEquals(colors.self.g / 255f, flat.rings[at + 6], 1e-5f)
+                    assertEquals(colors.self.b / 255f, flat.rings[at + 7], 1e-5f)
                 }
             }
         }
 
+        assertStakeColors(s, testLight, g, colors)
+    }
+
+    private class NodeColors(val self: Rgb, val bright: Rgb, val dark: Rgb)
+
+    private fun assertAnchorlessAnchorColor(testLight: SceneLight, flat: DisplayList, g: Group) {
+        val anchorless = SceneModel(sr, ContourVisual)
+        anchorless.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(45.01, -93.0, 400), true, 0), 0)
+        anchorless.update(0)
+        FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
+        for (gi in 0 until flat.groupCount) {
+            flat.group(gi, g)
+            if (g.pass == ScenePasses.ANCHOR) {
+                val at = g.ringStart * DisplayList.RING_STRIDE
+                assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
+                assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
+                assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
+            }
+        }
+    }
+
+    private fun assertTerrainLines(flat: DisplayList, g: Group) {
+        assertTrue(g.segmentEnd > g.segmentStart)
+        for (seg in g.segmentStart until g.segmentEnd) {
+            val at = 2 * seg * DisplayList.LINE_STRIDE
+            assertFalse(
+                flat.lines[at + 3] > 0.8f && flat.lines[at + 4] < 0.45f,
+                "contour lines keep terrain colors instead of node red",
+            )
+        }
+    }
+
+    private fun assertLineColor(flat: DisplayList, g: Group, bright: Rgb) {
+        assertEquals(1, g.segmentEnd - g.segmentStart)
+        val at = 2 * g.segmentStart * DisplayList.LINE_STRIDE
+        assertEquals(bright.r / 255f, flat.lines[at + 3], 1e-5f)
+        assertEquals(bright.g / 255f, flat.lines[at + 4], 1e-5f)
+        assertEquals(bright.b / 255f, flat.lines[at + 5], 1e-5f)
+    }
+
+    private fun assertMarkColors(flat: DisplayList, g: Group, colors: NodeColors) {
+        assertEquals(2, g.ringEnd - g.ringStart)
+        val markRgbs = (g.ringStart until g.ringEnd).map { ri ->
+            val at = ri * DisplayList.RING_STRIDE
+            Rgb(
+                (flat.rings[at + 5] * 255).toInt(),
+                (flat.rings[at + 6] * 255).toInt(),
+                (flat.rings[at + 7] * 255).toInt()
+            )
+        }.toSet()
+        assertEquals(setOf(colors.bright, colors.dark), markRgbs)
+    }
+
+    private fun assertRippleColor(flat: DisplayList, g: Group, bright: Rgb) {
+        assertTrue(g.ringEnd > g.ringStart)
+        for (ri in g.ringStart until g.ringEnd) {
+            val at = ri * DisplayList.RING_STRIDE
+            assertEquals(bright.r / 255f, flat.rings[at + 5], 1e-5f)
+            assertEquals(bright.g / 255f, flat.rings[at + 6], 1e-5f)
+            assertEquals(bright.b / 255f, flat.rings[at + 7], 1e-5f)
+        }
+    }
+
+    private fun assertStakeColors(s: SceneModel, testLight: SceneLight, g: Group, colors: NodeColors) {
         val spatial = DisplayList()
         SpatialScene().emit(s, testLight, 0.2, spatial)
         for (gi in 0 until spatial.groupCount) {
@@ -278,7 +294,7 @@ class ContourVisualTest {
                         (spatial.lines[at + 5] * 255).toInt()
                     )
                 }.toSet()
-                assertEquals(setOf(brightColor, darkColor), stakeRgbs)
+                assertEquals(setOf(colors.bright, colors.dark), stakeRgbs)
             }
         }
     }
@@ -363,7 +379,17 @@ class ContourVisualTest {
         s.onTexture(Texture(392.0, 0.85f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.7f)))
         s.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(45.002, -93.0, 400), true, 0, role = "ROUTER"), sr.toLong())
         s.onEvent(
-            MeshEvent.PacketHeard(1L, PacketKind.Traceroute, 5f, -75, 0, viaMqtt = true, atMillis = 0, payloadBytes = 100, channel = 1),
+            MeshEvent.PacketHeard(
+                1L,
+                PacketKind.Traceroute,
+                5f,
+                -75,
+                0,
+                viaMqtt = true,
+                atMillis = 0,
+                payloadBytes = 100,
+                channel = 1,
+            ),
             sr.toLong() + 50,
         )
         s.update(sr.toLong() + 200)

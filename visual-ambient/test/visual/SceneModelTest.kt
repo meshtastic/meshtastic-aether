@@ -169,7 +169,17 @@ class SceneModelTest {
     }
 
     private fun note(node: Long?, at: Long = 0L, velocity: Float = 0.8f) =
-        org.meshtastic.aether.music.NoteEvent(at, org.meshtastic.aether.music.Voice.Bell, 440.0, velocity, 0f, 0f, 1000, 0.5f, node)
+        org.meshtastic.aether.music.NoteEvent(
+            at,
+            org.meshtastic.aether.music.Voice.Bell,
+            440.0,
+            velocity,
+            0f,
+            0f,
+            1000,
+            0.5f,
+            node,
+        )
 
     // Regression: memory and motif notes sounded with no visual (review: only packets drew).
     @Test

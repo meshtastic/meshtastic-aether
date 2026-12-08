@@ -4,7 +4,10 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The by-id names have the form udev gives real boards; three of these boards report the same USB product, "TinyUSB Serial". */
+/**
+ * The by-id names have the form udev gives real boards; three of these boards report the same USB product,
+ * "TinyUSB Serial".
+ */
 class SerialLabelTest {
     @Test
     fun `a by-id path reads as the vendor and product without the serial number or interface`() {

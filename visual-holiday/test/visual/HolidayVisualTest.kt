@@ -150,7 +150,8 @@ class HolidayVisualTest {
         assertTrue(covered > 0.02 * tree.area, "cores vanished: ${covered / tree.area}")
     }
 
-    // Regression: snow depth must stay a share 0..1 however long it falls, and gather at a rate scaled by the turn scale.
+    // Regression: snow depth must stay a share 0..1 however long it falls,
+    // and gather at a rate scaled by the turn scale.
     @Test
     fun `snow gathers within bounds and at half rate under reduced motion`() {
         val normal = scene(12)

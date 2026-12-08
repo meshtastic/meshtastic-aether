@@ -149,39 +149,11 @@ class VisualsTest {
             for (gi in 0 until flat.groupCount) {
                 flat.group(gi, g)
                 when (g.pass) {
-                    ScenePasses.ANCHOR -> {
-                        for (ri in g.ringStart until g.ringEnd) {
-                            val at = ri * DisplayList.RING_STRIDE
-                            assertEquals(224 / 255f, flat.rings[at + 5], 1e-5f, "${v.id} anchor r")
-                            assertEquals(80 / 255f, flat.rings[at + 6], 1e-5f, "${v.id} anchor g")
-                            assertEquals(176 / 255f, flat.rings[at + 7], 1e-5f, "${v.id} anchor b")
-                            anchorChecked = true
-                        }
-                        for (si in g.segmentStart until g.segmentEnd) {
-                            val at = 2 * si * DisplayList.LINE_STRIDE
-                            assertEquals(224 / 255f, flat.lines[at + 3], 1e-5f, "${v.id} anchor line r")
-                            assertEquals(80 / 255f, flat.lines[at + 4], 1e-5f, "${v.id} anchor line g")
-                            assertEquals(176 / 255f, flat.lines[at + 5], 1e-5f, "${v.id} anchor line b")
-                            anchorChecked = true
-                        }
-                    }
+                    ScenePasses.ANCHOR -> anchorChecked = assertAnchorColors(flat, g, v.id) || anchorChecked
                     ScenePasses.CORES -> {
-                        for (si in g.spriteStart until g.spriteEnd) {
-                            val at = si * DisplayList.SPRITE_STRIDE
-                            val r = flat.sprites[at + 4]
-                            val gr = flat.sprites[at + 5]
-                            val b = flat.sprites[at + 6]
-                            if (r > gr + 0.3f && r > b + 0.2f) sawRed = true
-                            if (gr > r + 0.3f && gr > b + 0.2f) sawGreen = true
-                        }
-                        for (ri in g.ringStart until g.ringEnd) {
-                            val at = ri * DisplayList.RING_STRIDE
-                            val r = flat.rings[at + 5]
-                            val gr = flat.rings[at + 6]
-                            val b = flat.rings[at + 7]
-                            if (r > gr + 0.3f && r > b + 0.2f) sawRed = true
-                            if (gr > r + 0.3f && gr > b + 0.2f) sawGreen = true
-                        }
+                        val cores = coreColors(flat, g, 4, 5)
+                        sawRed = sawRed || cores.any { it.isRed() }
+                        sawGreen = sawGreen || cores.any { it.isGreen() }
                     }
                 }
             }
@@ -227,62 +199,81 @@ class VisualsTest {
             FlatScene().emit(mqtt, blackout, 0.5, 800f, 600f, 2f, flat)
             SpatialScene().emit(mqtt, blackout, 0.5, spatial)
             for (list in listOf(flat, spatial)) {
-                assertEquals(DisplayList.BLACK, list.top, "${v.id} blackout top")
-                assertEquals(DisplayList.BLACK, list.bottom, "${v.id} blackout bottom")
-                for (i in 0 until list.spriteCount) {
-                    assertEquals(
-                        0f,
-                        list.sprites[i * DisplayList.SPRITE_STRIDE + SpatialFrame.SPRITE_ALPHA],
-                        "${v.id} sprite alpha"
-                    )
-                }
-                for (i in 0 until list.lineVertexCount) {
-                    assertEquals(
-                        0f,
-                        list.lines[i * DisplayList.LINE_STRIDE + SpatialFrame.LINE_ALPHA],
-                        "${v.id} line alpha"
-                    )
-                }
-                for (i in 0 until list.ringCount) {
-                    assertEquals(
-                        0f,
-                        list.rings[i * DisplayList.RING_STRIDE + SpatialFrame.RING_ALPHA],
-                        "${v.id} ring alpha"
-                    )
-                }
+                assertBlackedOut(list, v.id)
             }
 
             // 3. Disconnected scene desaturates node colors once eased.
-            fun maxCoreChroma(scene: SceneModel): Float {
-                val out = DisplayList()
-                FlatScene().emit(scene, bright, scene.lastFrame / 1000.0, 800f, 600f, 2f, out)
-                var maxChroma = 0f
-                for (gi in 0 until out.groupCount) {
-                    out.group(gi, g)
-                    if (g.pass != ScenePasses.CORES) continue
-                    for (si in g.spriteStart until g.spriteEnd) {
-                        val at = si * DisplayList.SPRITE_STRIDE + SpatialFrame.SPRITE_RED
-                        val r = out.sprites[at]
-                        val gr = out.sprites[at + 1]
-                        val b = out.sprites[at + 2]
-                        maxChroma = maxOf(maxChroma, maxOf(r, gr, b) - minOf(r, gr, b))
-                    }
-                    for (ri in g.ringStart until g.ringEnd) {
-                        val at = ri * DisplayList.RING_STRIDE + SpatialFrame.RING_RED
-                        val r = out.rings[at]
-                        val gr = out.rings[at + 1]
-                        val b = out.rings[at + 2]
-                        maxChroma = maxOf(maxChroma, maxOf(r, gr, b) - minOf(r, gr, b))
-                    }
-                }
-                return maxChroma
-            }
-
-            val linkedChroma = maxCoreChroma(mqtt)
+            val linkedChroma = maxCoreChroma(mqtt, bright, g)
             mqtt.linked = false
             mqtt.update(60_500)
-            val unlinkedChroma = maxCoreChroma(mqtt)
+            val unlinkedChroma = maxCoreChroma(mqtt, bright, g)
             assertTrue(unlinkedChroma < linkedChroma * 0.5f, "${v.id} unlinked chroma $unlinkedChroma vs $linkedChroma")
         }
     }
+
+    private fun assertBlackedOut(list: DisplayList, id: String) {
+        assertEquals(DisplayList.BLACK, list.top, "$id blackout top")
+        assertEquals(DisplayList.BLACK, list.bottom, "$id blackout bottom")
+        for (i in 0 until list.spriteCount) {
+            val alpha = list.sprites[i * DisplayList.SPRITE_STRIDE + SpatialFrame.SPRITE_ALPHA]
+            assertEquals(0f, alpha, "$id sprite alpha")
+        }
+        for (i in 0 until list.lineVertexCount) {
+            assertEquals(0f, list.lines[i * DisplayList.LINE_STRIDE + SpatialFrame.LINE_ALPHA], "$id line alpha")
+        }
+        for (i in 0 until list.ringCount) {
+            assertEquals(0f, list.rings[i * DisplayList.RING_STRIDE + SpatialFrame.RING_ALPHA], "$id ring alpha")
+        }
+    }
+
+    private fun maxCoreChroma(scene: SceneModel, light: SceneLight, g: Group): Float {
+        val out = DisplayList()
+        FlatScene().emit(scene, light, scene.lastFrame / 1000.0, 800f, 600f, 2f, out)
+        var maxChroma = 0f
+        for (gi in 0 until out.groupCount) {
+            out.group(gi, g)
+            if (g.pass != ScenePasses.CORES) continue
+            for (c in coreColors(out, g, SpatialFrame.SPRITE_RED, SpatialFrame.RING_RED)) {
+                maxChroma = maxOf(maxChroma, maxOf(c[0], c[1], c[2]) - minOf(c[0], c[1], c[2]))
+            }
+        }
+        return maxChroma
+    }
+
+    /** Checks the anchor group's rings and lines are the anchor color; true when it held any. */
+    private fun assertAnchorColors(flat: DisplayList, g: Group, id: String): Boolean {
+        var checked = false
+        for (ri in g.ringStart until g.ringEnd) {
+            val at = ri * DisplayList.RING_STRIDE
+            assertEquals(224 / 255f, flat.rings[at + 5], 1e-5f, "$id anchor r")
+            assertEquals(80 / 255f, flat.rings[at + 6], 1e-5f, "$id anchor g")
+            assertEquals(176 / 255f, flat.rings[at + 7], 1e-5f, "$id anchor b")
+            checked = true
+        }
+        for (si in g.segmentStart until g.segmentEnd) {
+            val at = 2 * si * DisplayList.LINE_STRIDE
+            assertEquals(224 / 255f, flat.lines[at + 3], 1e-5f, "$id anchor line r")
+            assertEquals(80 / 255f, flat.lines[at + 4], 1e-5f, "$id anchor line g")
+            assertEquals(176 / 255f, flat.lines[at + 5], 1e-5f, "$id anchor line b")
+            checked = true
+        }
+        return checked
+    }
+
+    /** The r, g, b of every sprite then ring in the group, read from the given float offsets. */
+    private fun coreColors(list: DisplayList, g: Group, spriteRed: Int, ringRed: Int): List<FloatArray> {
+        val sprites = (g.spriteStart until g.spriteEnd).map { si ->
+            val at = si * DisplayList.SPRITE_STRIDE + spriteRed
+            floatArrayOf(list.sprites[at], list.sprites[at + 1], list.sprites[at + 2])
+        }
+        val rings = (g.ringStart until g.ringEnd).map { ri ->
+            val at = ri * DisplayList.RING_STRIDE + ringRed
+            floatArrayOf(list.rings[at], list.rings[at + 1], list.rings[at + 2])
+        }
+        return sprites + rings
+    }
+
+    private fun FloatArray.isRed() = this[0] > this[1] + 0.3f && this[0] > this[2] + 0.2f
+
+    private fun FloatArray.isGreen() = this[1] > this[0] + 0.3f && this[1] > this[2] + 0.2f
 }

@@ -40,12 +40,13 @@ class FireplaceComposerTest {
 
     private class Run(val notes: List<NoteEvent>, val controls: List<ControlEvent>)
 
+    private class Clock(val day: Int = 3, val startMinute: Int = 1320)
+
     private fun run(
         composer: FireplaceComposer,
         ticks: Int,
         from: Long = 0L,
-        day: Int = 3,
-        startMinute: Int = 1320,
+        clock: Clock = Clock(),
         before: (Long) -> Unit = {},
     ): Run {
         val notes = ArrayList<NoteEvent>()
@@ -53,7 +54,7 @@ class FireplaceComposerTest {
         var frame = from
         repeat(ticks) {
             before(frame)
-            val out = composer.advance(frame, lookahead, moment(frame, day, startMinute))
+            val out = composer.advance(frame, lookahead, moment(frame, clock.day, clock.startMinute))
             notes += out.notes
             controls += out.controls
             frame += tick
@@ -95,12 +96,14 @@ class FireplaceComposerTest {
         assertEquals(frames.sorted(), frames)
     }
 
-    // Design: the hour settles the fire once. A settle kept by window instead of by a next-frame field repeats per tick.
+    // Design: the hour settles the fire once.
+    // A settle kept by window instead of by a next-frame field repeats per tick.
     @Test
     fun `the hour settle plays once however the lookahead windows overlap`() {
         // The clock reads 22:59 at frame 0, so the hour falls at 60 s.
         val composer = FireplaceComposer(seed = 11L, sampleRate = sr)
-        val kicks = run(composer, ticks = 1300, startMinute = 1319).notes.filter { it.voice == Voice.Kick }
+        val kicks = run(composer, ticks = 1300, clock = Clock(startMinute = 1319)).notes
+            .filter { it.voice == Voice.Kick }
         assertEquals(listOf(60L * sr), kicks.map { it.atFrame }, "settles at ${kicks.map { it.atFrame }}")
     }
 
@@ -111,7 +114,7 @@ class FireplaceComposerTest {
             run(
                 FireplaceComposer(seed = 12L, sampleRate = sr),
                 ticks = 6000,
-                day = day
+                clock = Clock(day = day),
             ).notes.filter { it.voice == Voice.Perc }
         val days = (1..7).associateWith { knocks(it) }
         for ((day, list) in days) {
@@ -121,8 +124,8 @@ class FireplaceComposerTest {
         }
         assertTrue(days.values.map { it.first().pitchHz / it.first().pitchHz }.isNotEmpty())
         val switching = FireplaceComposer(seed = 12L, sampleRate = sr)
-        val first = run(switching, ticks = 3000, day = 1).notes
-        val second = run(switching, ticks = 3000, from = 3000 * tick, day = 5).notes
+        val first = run(switching, ticks = 3000, clock = Clock(day = 1)).notes
+        val second = run(switching, ticks = 3000, from = 3000 * tick, clock = Clock(day = 5)).notes
         val frames = (first + second).filter { it.voice == Voice.Perc }.map { it.atFrame }
         assertEquals(frames.size, frames.toSet().size)
     }
@@ -139,7 +142,8 @@ class FireplaceComposerTest {
         assertEquals(due, out.notes.filter { it.node == 7L }.minOf { it.atFrame })
     }
 
-    // Design: 3 packets to a grid point, the rest spill to the next, and none sounds more than the TTL after it arrived.
+    // Design: 3 packets to a grid point, the rest spill to the next,
+    // and none sounds more than the TTL after it arrived.
     @Test
     fun `a flood of packets gives at most three to a grid point and none later than the ttl`() {
         val composer = FireplaceComposer(seed = 5L, sampleRate = sr)

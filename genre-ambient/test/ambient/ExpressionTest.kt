@@ -44,7 +44,12 @@ class ExpressionTest {
 
     private fun Composer.connected() = onEvent(MeshEvent.Connection(ConnectionState.Connected, t0))
 
-    private fun Composer.drive(fromFrame: Long, seconds: Int, minute: Int = 600, epochOffsetMs: Long = 0L): List<NoteEvent> {
+    private fun Composer.drive(
+        fromFrame: Long,
+        seconds: Int,
+        minute: Int = 600,
+        epochOffsetMs: Long = 0L,
+    ): List<NoteEvent> {
         val out = ArrayList<NoteEvent>()
         var f = fromFrame
         val end = fromFrame + seconds.toLong() * sr
@@ -56,7 +61,10 @@ class ExpressionTest {
     }
 
     /** True when [hz] sits a whole number of octaves from the just ratio of [semitone] above [keyHz]. */
-    /** [hz] is [semitone]'s just ratio over the key, or a syntonic comma either side (a chord's tuning), in some octave. */
+    /**
+     * [hz] is [semitone]'s just ratio over the key, or a syntonic comma either side (a chord's tuning),
+     * in some octave.
+     */
     private fun isJust(
         hz: Double,
         keyHz: Double,
@@ -68,7 +76,8 @@ class ExpressionTest {
 
     private fun tones(chord: Chord) = chord.voiceSemitones.map { it.mod(12) }
 
-    // Regression: pads were transposed by a fractional octave while drone and bells were not, so pads sat out of tune with them.
+    // Regression: pads were transposed by a fractional octave while drone and bells were not,
+    // so pads sat out of tune with them.
     @Test
     fun `every pad pitch is a chord tone of the key at every minute of the day`() {
         val c = malletComposer(7L, sr)
@@ -264,7 +273,8 @@ class ExpressionTest {
     }
 
     private fun chimes(notes: List<NoteEvent>, key: Double) = notes.filter {
-        it.voice == Voice.Bell && it.node == null && (abs(it.pitchHz - 2 * key) < 1e-6 || abs(it.pitchHz - 3 * key) < 1e-6)
+        it.voice == Voice.Bell && it.node == null &&
+            (abs(it.pitchHz - 2 * key) < 1e-6 || abs(it.pitchHz - 3 * key) < 1e-6)
     }.sortedBy { it.atFrame }
 
     private fun crossing(seed: Long, fromMinute: Int, toMinute: Int, frame: Long = 10L * sr): List<NoteEvent> {
@@ -301,7 +311,8 @@ class ExpressionTest {
     @Test
     fun `dawn swells the shimmer root then fifth and dusk fifth then root`() {
         fun swell(from: Int, to: Int) = crossing(6L, from, to).filter {
-            it.voice == Voice.Shimmer && it.node == null && (abs(it.pitchHz - 2 * key()) < 1e-6 || abs(it.pitchHz - 3 * key()) < 1e-6)
+            it.voice == Voice.Shimmer && it.node == null &&
+                (abs(it.pitchHz - 2 * key()) < 1e-6 || abs(it.pitchHz - 3 * key()) < 1e-6)
         }.sortedBy { it.atFrame }.map { it.pitchHz / key() }
         assertEquals(listOf(2.0, 3.0), swell(419, 420))
         assertEquals(listOf(3.0, 2.0), swell(1139, 1140))
