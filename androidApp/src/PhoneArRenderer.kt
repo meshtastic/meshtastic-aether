@@ -8,6 +8,7 @@ import com.google.ar.core.Camera
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
 import com.google.ar.core.exceptions.CameraNotAvailableException
+import com.google.ar.core.exceptions.FatalException
 import org.meshtastic.aether.log.Log
 import org.meshtastic.aether.synth.Listener
 import javax.microedition.khronos.egl.EGLConfig
@@ -94,6 +95,8 @@ internal class PhoneArRenderer(
         lose("camera lost: $e")
     } catch (e: IllegalStateException) {
         // SessionPausedException, MissingGlContextException and TextureNotSetException.
+        lose("AR update failed: $e")
+    } catch (e: FatalException) {
         lose("AR update failed: $e")
     }
 

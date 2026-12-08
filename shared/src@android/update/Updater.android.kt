@@ -56,7 +56,10 @@ private class AndroidUpdater(private val app: Context, release: String) :
 
     override fun downloadTarget(asset: Asset): File = File(app.cacheDir, "update.apk")
 
-    /** The package manager and installer document IOException, SecurityException and IllegalArgumentException. */
+    /**
+     * The package manager and installer document IOException, SecurityException and IllegalArgumentException; the
+     * installer also throws IllegalStateException, undocumented, when it rejects the APK at commit.
+     */
     override suspend fun installFile(file: File, latest: PublishedBuild): InstallState? = try {
         verifyAndCommit(file)
     } catch (e: IOException) {
@@ -64,6 +67,8 @@ private class AndroidUpdater(private val app: Context, release: String) :
     } catch (e: SecurityException) {
         installFailed(e)
     } catch (e: IllegalArgumentException) {
+        installFailed(e)
+    } catch (e: IllegalStateException) {
         installFailed(e)
     } finally {
         file.delete()

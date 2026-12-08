@@ -242,7 +242,7 @@ internal class PhoneArView(
 
     /** False, with the view closed, when ARCore refuses the configuration. */
     private fun configureSession(): Boolean {
-        try {
+        val failure = try {
             session.configure(
                 Config(session).apply {
                     planeFindingMode = Config.PlaneFindingMode.HORIZONTAL
@@ -250,16 +250,20 @@ internal class PhoneArView(
                     focusMode = Config.FocusMode.AUTO
                 },
             )
+            null
         } catch (e: UnsupportedConfigurationException) {
-            Log.w(TAG, "session not configured: $e")
-            Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
-            closed = true
-            session.close()
-            source.close()
-            onClosed(this)
-            return false
+            e
+        } catch (e: FatalException) {
+            e
         }
-        return true
+        if (failure == null) return true
+        Log.w(TAG, "session not configured: $failure")
+        Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
+        closed = true
+        session.close()
+        source.close()
+        onClosed(this)
+        return false
     }
 
     override fun doFrame(frameTimeNanos: Long) {
@@ -312,6 +316,8 @@ internal class PhoneArView(
             // SessionNotPausedException, or an image still open.
             e
         } catch (e: UnsupportedConfigurationException) {
+            e
+        } catch (e: FatalException) {
             e
         }
         if (failure != null) {
