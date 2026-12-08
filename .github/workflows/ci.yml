@@ -77,6 +77,10 @@ jobs:
       - name: Build info plugin tests
         run: ./kotlin test -m build-info
 
+      # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
+      - name: Vendored plugins match the lock and upstream
+        run: scripts/sync-toolchain-plugins.sh --verify
+
       - name: detekt
         run: ./kotlin check detekt
 
