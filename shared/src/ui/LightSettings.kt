@@ -60,7 +60,7 @@ internal fun lightsIntro(launchTarget: LightTarget?, launchLeds: Int?): String {
     )
     val launch = if (overrides.isEmpty()) "" else " For this launch, ${overrides.joinToString(" and ")}."
     return "Paints the scene on a WLED light strip on your network, each node in its own color. It starts with the " +
-        "next connection.$launch"
+        "next session.$launch"
 }
 
 /** The address field's note for a readable [address]: the UDP port it sends to. */

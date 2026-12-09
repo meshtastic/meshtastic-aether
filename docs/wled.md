@@ -1,12 +1,12 @@
 # WLED lights
 
-The desktop and Android apps, and a headless run, can paint the scene on a [WLED](https://kno.wled.ge/) light strip on your network. Enter the controller's address under Settings > Lights, or name it at launch with `--wled host[:port]`, and set how many LEDs the strip has (`--wled-leds N`, 60 by default). On Android the same flags are the intent extras `wled` and `wled_leds`. The lights start with the next connection and stop when the session ends. A launch flag stands in for the saved value for that launch only.
+The desktop and Android apps, and a headless run, can paint the scene on a [WLED](https://kno.wled.ge/) light strip on your network. Enter the controller's address under Settings > Lights, or name it at launch with `--wled host[:port]`, and set how many LEDs the strip has (`--wled-leds N`, 60 by default). On Android the same flags are the intent extras `wled` and `wled_leds`. The lights start with the next session, Demo Mode included, and stop when it ends. A launch flag stands in for the saved value for that launch only.
 
 Android 17 asks for the local network permission when the lights start, in Demo Mode and over MQTT too. The music plays whether or not it is allowed.
 
 - Each node holds its own run of the strip in its node color, the one the scene draws it in. They hang by their bearing from your node, as the Strands visual hangs them: north in the middle, south at both ends, and your own node in the middle too. A node with no position takes a place of its own.
 - A node rests dim, flares when its note plays and flashes when it is heard. The music's own notes lift the whole strip a little as they sound, and the strip dims at night with the scene.
-- With more nodes than LEDs, nodes share an LED and the brightest shows. Until your own node or another is known, the strip stays dark.
+- With more nodes than LEDs, nodes share an LED and their colors mix, each of red, green and blue at the brightest of them, so a red and a green node show yellow. Until your own node or another is known, the strip stays dark.
 
 Aether sends DDP over UDP to port 4048, the realtime protocol WLED listens for by default, about 30 frames a second. Give a port only when the controller listens elsewhere. A strip can have up to 1920 LEDs, the four packets a frame WLED takes before it shows one. When Aether stops sending, WLED waits out its realtime timeout (2.5 s by default) and goes back to its own effect, so nothing needs switching off. Use the controller's IP address if its `.local` name doesn't resolve on your network.
 
