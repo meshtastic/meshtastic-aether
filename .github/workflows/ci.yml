@@ -49,9 +49,6 @@ jobs:
             exit 1
           fi
 
-      - name: Changelog fragments are valid
-        run: scripts/changelog.sh check
-
       - name: Build every module
         run: ./kotlin build
 
@@ -178,6 +175,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check the changelog tooling
+        uses: meshtastic/.github/actions/changelog@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # changelog
 
       # Both from PyPI at pinned versions, each wheel carrying the upstream binary. actionlint also runs shellcheck over
       # every run: block it finds.
