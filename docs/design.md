@@ -37,7 +37,7 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
 ## Constraints
 
 - Toolchain: Kotlin and Compose Multiplatform at the versions in `common.module-template.yaml`, with Kotlin no older than the SDK's so its klibs link, and the SDK from Maven Central at the `meshtastic-sdk` version in `libs.versions.toml` (0.2.0 had no JS or Wasm klibs, no `transport-websocket` and no `fromRadio`). `core`, `testing`, `transport-websocket` and `transport-ble` publish `js` and `wasmJs` klibs. SDK modules may need `-Xskip-prerelease-check`, as the SDK's `samples/parity-app` does.
-- Build: the JetBrains Kotlin Toolchain (alpha), not Gradle. The `./kotlin` and `kotlin.bat` wrappers pin the toolchain version (0.14.1). `project.yaml` lists the modules, `common.module-template.yaml` holds the Kotlin version, the Compose version and warnings as errors for every module, and versions live in a root `libs.versions.toml`.
+- Build: the JetBrains Kotlin Toolchain (alpha), not Gradle. The `./kotlin` and `kotlin.bat` wrappers pin the toolchain version (`kotlin_cli_version`). `project.yaml` lists the modules, `common.module-template.yaml` holds the Kotlin version, the Compose version and warnings as errors for every module, and versions live in a root `libs.versions.toml`.
   - Compose Multiplatform builds for jvm, android and wasmJs and links the SDK on each. The shared module and its tests also compile and run on the iOS simulator when built on a Mac.
   - A Linux `build` skips Apple targets silently, so iOS builds on a Mac only. Tests cannot read files on the iOS simulator, so fixtures are Kotlin constants.
   - Commands: `./kotlin build`, `./kotlin test -m <module> -p <platform>`, `./kotlin check`, `./kotlin run -m <module>`.
