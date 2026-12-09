@@ -41,7 +41,6 @@ permissions:
   contents: read
 
 env:
-  KOTLIN_CLI_NO_WELCOME_BANNER: 1
   AETHER_BUILD_LABEL: ${{ inputs.label }}
   AETHER_BUILD_CODE: ${{ inputs.code }}
   AETHER_BUILD_CHANNEL: ${{ inputs.channel }}
@@ -61,18 +60,12 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      - name: Point the toolchain caches at one directory
-        run: |
-          echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
-          echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
-
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves.
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'common.module-template.yaml', '**/module.yaml') }}
-          restore-keys: |
-            kotlin-${{ runner.os }}-
+          konan: false
+          save: true
 
       # After the cache step: its key hashes module.yaml, which the stamp changes on every commit.
       - name: Stamp the Android version, code and application id
@@ -155,18 +148,12 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      - name: Point the toolchain caches at one directory
-        run: |
-          echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
-          echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
-
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves.
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'common.module-template.yaml', '**/module.yaml') }}
-          restore-keys: |
-            kotlin-${{ runner.os }}-
+          konan: false
+          save: true
 
       # The jar bundles the Compose native libraries for the OS it is built on, so each OS gets its own.
       - name: Package the executable jar
@@ -200,18 +187,12 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      - name: Point the toolchain caches at one directory
-        run: |
-          echo "KOTLIN_CLI_BOOTSTRAP_CACHE_DIR=$HOME/kotlin-cache/cli" >> "$GITHUB_ENV"
-          echo "KOTLIN_SHARED_CACHE_DIR=$HOME/kotlin-cache/shared" >> "$GITHUB_ENV"
-
-      - name: Cache the Kotlin Toolchain and dependencies
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves.
+      - name: Kotlin Toolchain setup
+        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
-          path: ~/kotlin-cache
-          key: kotlin-${{ runner.os }}-${{ hashFiles('kotlin', 'libs.versions.toml', 'common.module-template.yaml', '**/module.yaml') }}
-          restore-keys: |
-            kotlin-${{ runner.os }}-
+          konan: false
+          save: true
 
       - name: Build the static site
         run: ./kotlin build -m webApp -v release
