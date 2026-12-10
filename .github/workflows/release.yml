@@ -168,6 +168,10 @@ jobs:
     if: >-
       ${{ !cancelled() && needs.prepare.result == 'success' &&
       (inputs.dry_run || (needs.ci-passed.result == 'success' && needs.ci-passed.outputs.verified == 'false')) }}
+    # ci.yml's iOS scope job asks for checks: read, and a called workflow gets no more than its caller grants.
+    permissions:
+      contents: read
+      checks: read
     uses: ./.github/workflows/ci.yml
 
   # Builds alongside the CI check: only the tag and the release wait for both.
