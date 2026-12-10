@@ -168,6 +168,14 @@ jobs:
           if [ "${{ matrix.jar }}" = true ]; then cp "$jar" "out/aether-$VERSION-desktop-${{ matrix.id }}.jar"; fi
           echo "JAR=$jar" >> "$GITHUB_ENV"
 
+      # jpackage names the deb's dependencies from the libraries the runtime links that dpkg finds on this host.
+      - name: Install the runtime's libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libasound2t64 libfreetype6 libpng16-16t64 libx11-6 libxext6 \
+            libxi6 libxrender1 libxtst6 libxkbcommon0 libwayland-client0 libwayland-cursor0
+
       # Wraps that jar and a jlinked JetBrains Runtime, which the step above made the Toolchain download.
       - name: Package the installer
         run: scripts/package-desktop.sh "$VERSION" "${{ matrix.id }}" "$JAR" out
