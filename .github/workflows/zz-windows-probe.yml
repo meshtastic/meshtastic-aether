@@ -1,0 +1,24 @@
+name: Windows setup probe
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        setup: ['jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-setup@c493f5c1c8d3be1b377ed8cf97b82af175b9901b']
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jamesarich/meshtastic-dotgithub/actions/kotlin-toolchain-setup@c493f5c1c8d3be1b377ed8cf97b82af175b9901b
+        with:
+          cache: false
+      - run: |
+          echo "bootstrap=$KOTLIN_CLI_BOOTSTRAP_CACHE_DIR shared=$KOTLIN_SHARED_CACHE_DIR"
+          ./kotlin show modules
