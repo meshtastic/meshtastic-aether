@@ -127,6 +127,10 @@ jobs:
           - os: ubuntu-latest
             id: linux-x64
             jar: true
+          # The deb and AppImage only: the desktop updater swaps in a jar on linux-x64 and macos-arm64 alone.
+          - os: ubuntu-24.04-arm
+            id: linux-arm64
+            jar: false
           - os: macos-latest
             id: macos-arm64
             jar: true

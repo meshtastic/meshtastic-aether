@@ -248,7 +248,7 @@ Not built:
 Planned for 0.3.0, each still open to change:
 
 - A projector window and a Studio window on desktop, behind one `PaneHost` interface that Android, iPad and an XR settings panel can follow. The desktop session moves out of window composition first: `desktopApp/src/main.kt` builds `HostWindow` without `sessions`, so `App.kt` keeps the session in the window (`rememberWindowSessions`).
-- A Linux arm64 build, an arm64 suite in the apt repository, and a headless and `--video` run on a Raspberry Pi. CI builds linux-x64, macos-arm64 and windows-x64 today.
+- A headless and `--video` run on a Raspberry Pi. CI builds linux-x64, linux-arm64 (deb and AppImage), macos-arm64 and windows-x64.
 - A Loops pane on the desktop Studio window only: rows by voice in the node's scene color, no node names or IDs, read-only with mute and solo.
 - A shared voice core the genres draw from. `SynthVoice` (Ambient) and `StepVoice` implement their voices separately, so this rewrites both synths. Macros, patch files and imports follow it, not with it.
 - A sixth genre, after the five have been heard.
