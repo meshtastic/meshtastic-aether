@@ -19,7 +19,7 @@ concurrency:
 permissions:
   contents: read
 
-# meshtastic/.github's kotlin-toolchain-setup points the Toolchain's caches at ~/kotlin-cache and restores them; the
+# meshtastic/kmp-toolchain's kotlin-toolchain-setup points the Toolchain's caches at ~/kotlin-cache and restores them; the
 # ./kotlin wrapper provisions its own JDK, so there is no setup-java step. The toolchain installs no browser: the Wasm
 # tests use the runner's Chrome, and iOS needs the runner's Xcode.
 jobs:
@@ -35,7 +35,7 @@ jobs:
       # Restored everywhere, saved only from main: a pull request's 1.7 GB caches would otherwise evict main's under
       # the repository's 10 GB limit, and pull requests and the merge queue can always read main's.
       - name: Kotlin Toolchain setup
-        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           konan: false # no Kotlin/Native target builds on Linux
           save: ${{ github.ref == 'refs/heads/main' }}
@@ -57,18 +57,18 @@ jobs:
         run: scripts/coverage.sh
 
       - name: Engine, genre and shared tests (Android and Wasm)
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "Linux: Android, Wasm"
           args: -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p android -p wasmJs
 
       - name: Build info plugin tests
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "Build info plugin"
           args: -m build-info
 
-      # plugins/ is vendored from meshtastic/toolchain-plugins: change a plugin there, then re-run the sync.
+      # plugins/ is vendored from meshtastic/kmp-toolchain: change a plugin there, then re-run the sync.
       - name: Vendored plugins match the lock and upstream
         run: scripts/sync-toolchain-plugins.sh --verify
 
@@ -135,12 +135,12 @@ jobs:
       # Also ~/.konan, where Kotlin/Native downloads LLVM and the sysroot on its first compile. Saved only from main, as
       # in the linux job, and only by the shared shard, whose dependencies cover the other's.
       - name: Kotlin Toolchain setup
-        uses: meshtastic/.github/actions/kotlin-toolchain-setup@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           save: ${{ matrix.shard == 'shared' && github.ref == 'refs/heads/main' }}
 
       - name: Tests on the iOS simulator
-        uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@e5ce25edc9420159673b72b1eb754615dda74501 # main
         with:
           title: "iOS simulator (${{ matrix.shard }})"
           args: ${{ matrix.shard == 'shared' && '-m shared' || env.MODULES }} -p iosSimulatorArm64
@@ -181,7 +181,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Check the changelog tooling
-        uses: meshtastic/.github/actions/changelog@09a16d4a4a6d887ffd755201429bfb948ed3f6f5 # changelog
+        uses: meshtastic/kmp-toolchain/actions/changelog@e5ce25edc9420159673b72b1eb754615dda74501 # main
 
       # Both from PyPI at pinned versions, each wheel carrying the upstream binary. actionlint also runs shellcheck over
       # every run: block it finds.
