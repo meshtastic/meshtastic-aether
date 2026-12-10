@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Decide whether CI's iOS simulator job runs, and print run=true or run=false (CI appends it to $GITHUB_OUTPUT).
+# Decide whether CI's iOS simulator shards run, and print run=true or run=false, then modules=true or modules=false for
+# the modules shard (CI appends both to $GITHUB_OUTPUT). The shared shard runs whenever run is true.
 #
 #   scripts/ios-ci-scope.sh <event> <ref> <base-sha>
 #
@@ -10,6 +11,8 @@
 #                 it changes files iOS builds but the shards have not passed on this commit, as for one that bypassed
 #                 the merge queue
 #   anything else (a tag push from release.yml, a manual run) always runs
+# The modules shard (engine, genres, visuals) depends on nothing in shared/ or iosApp/, so a run whose iOS-read changes
+# are all under those two skips it.
 # A base that cannot be diffed (a new branch, a fetch failure) runs the job, and so does a check-run lookup that fails.
 # Reads the changed files from git, so HEAD must be checked out and <base-sha> fetched. The push rule reads
 # GITHUB_REPOSITORY, GITHUB_SHA and GH_TOKEN.
@@ -28,9 +31,15 @@ cache_key='^(kotlin|libs\.versions\.toml|common\.module-template\.yaml|([^/]+/)*
 # Code only iOS compiles, plus the toolchain and dependency pins, which break Kotlin/Native on their own.
 ios_specific='^(iosApp/|[^/]+/(src|test)@(ios|ble|skiko)/)'
 
+# Files only the shared shard builds.
+shared_only='^(shared/|iosApp/)'
+
+modules=true
 emit() {
+  [ "$1" = true ] || modules=false
   echo "run=$1"
-  echo "iOS simulator job: run=$1 ($2)" >&2
+  echo "modules=$modules"
+  echo "iOS simulator shards: run=$1 modules=$modules ($2)" >&2
   exit 0
 }
 
@@ -56,10 +65,20 @@ ios_reads() {
   [ -n "$read" ] || has "$gating"
 }
 
-# A passed run of both shards on this exact commit. The gate job does not count: it passes when they are skipped.
+# Whether the change can reach the modules shard: it touches an iOS-read file outside shared/ and iosApp/, the toolchain
+# or its pins, or the gating.
+modules_read() {
+  local read
+  read="$(grep -Ev "$not_ios" <<<"$changed" | grep -Ev "$not_ios_ci" | grep -Ev "$shared_only" || true)"
+  [ -n "$read" ] || has "$gating" || has "$cache_key"
+}
+modules_read || modules=false
+
+# A passed run of the needed shards on this exact commit. The gate job does not count: it passes when they are skipped.
 tested() {
   local shard name passed
   for shard in shared modules; do
+    [ "$shard" = shared ] || [ "$modules" = true ] || continue
     name=$(jq -rn --arg n "iOS simulator tests ($shard)" '$n | @uri') || return 1
     passed=$(gh api "repos/${GITHUB_REPOSITORY:?}/commits/${GITHUB_SHA:?}/check-runs?check_name=$name&status=completed&per_page=100" \
       --jq '[.check_runs[] | select(.conclusion == "success" and .app.slug == "github-actions")] | length' 2>/dev/null) || return 1

@@ -98,6 +98,7 @@ jobs:
       checks: read
     outputs:
       run: ${{ steps.scope.outputs.run }}
+      modules: ${{ steps.scope.outputs.modules }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,7 +114,8 @@ jobs:
           scripts/ios-ci-scope.sh "$EVENT" "$GITHUB_REF" "$BASE" >> "$GITHUB_OUTPUT"
 
   # Two shards so the Kotlin/Native links run side by side: shared (the slowest compile) with the app build, and the
-  # engine, genre and visual modules, which do not depend on shared. A failed scope job runs them rather than skip them.
+  # engine, genre and visual modules, which do not depend on shared, so a change under shared/ or iosApp/ alone skips
+  # the modules shard. A failed scope job runs both rather than skip them.
   ios-shard:
     name: iOS simulator tests (${{ matrix.shard }})
     needs: ios-scope
@@ -123,11 +125,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - shard: shared
-            modules: -m shared
-          - shard: modules
-            modules: -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands
+        shard: ${{ fromJSON(needs.ios-scope.outputs.modules == 'false' && '["shared"]' || '["shared","modules"]') }}
+    env:
+      MODULES: -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -143,7 +143,7 @@ jobs:
         uses: meshtastic/.github/actions/kotlin-toolchain-test@7f368d62b3d89ec78718d46c3fac8ebcf9fc3fd7 # master
         with:
           title: "iOS simulator (${{ matrix.shard }})"
-          args: ${{ matrix.modules }} -p iosSimulatorArm64
+          args: ${{ matrix.shard == 'shared' && '-m shared' || env.MODULES }} -p iosSimulatorArm64
 
       # Links the KotlinModules framework and builds the Xcode project, which no other job compiles.
       - name: Build the iOS app
