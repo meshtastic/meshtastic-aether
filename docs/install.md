@@ -12,7 +12,7 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 ## Linux updates through apt
 
-The Linux `.deb` updates with apt once its repository is added, on amd64 and arm64 (a 64-bit Raspberry Pi OS). Each release from 0.2.0 onward is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
+The Linux `.deb` updates with apt once its repository is added, on amd64 and arm64 (a 64-bit Raspberry Pi OS). The arm64 deb starts with the first release after 0.2.1; until then only the `snapshot` repository has it. Each release from 0.2.0 onward is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
 
 ```sh
 # a release ("aether")
