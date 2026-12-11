@@ -18,7 +18,7 @@ The music turns with the phone: each new note from a node with a position sounds
 
 Tap to show the bar at the bottom: volume, the genre picker, the visual picker, and headphones (the same controls as the HUD), a brightness slider for the camera image, and Leave spatial view. The slider is remembered, and the sun inset at the bottom of its track blacks the camera out, leaving only the glows. Back also leaves. The cloud follows the HUD's brightness and blackout while the view is open.
 
-A phone's web AR session has the same brightness slider and blackout, without volume and headphones.
+A phone's web AR session has the same brightness slider and blackout over the camera, without volume and headphones.
 
 ## On a headset
 

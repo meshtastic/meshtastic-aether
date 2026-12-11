@@ -45,14 +45,14 @@ jobs:
         run: |
           # shellcheck disable=SC2016 # the backticks are literal: they delimit Kotlin test names
           if grep -rn 'fun `[^`]*[,()][^`]*`' engine/test/ genre-ambient/test/ genre-dub/test/ genre-trance/test/ genre-house/test/ genre-lofi/test/ genre-holiday/test/ genre-fireplace/test/ visual-api/test/ visual-ambient/test/ visual-constellation/test/ visual-template/test/ visual-holiday/test/ visual-fireplace/test/ visual-strands/test/ visual-contour/test/ shared/test/; then
-            echo "::error::Test names in engine/test, genre-*/test and shared/test must not contain commas or parentheses"
+            echo "::error::Test names in engine/test, genre-*/test, visual-*/test and shared/test must not contain commas or parentheses"
             exit 1
           fi
 
       - name: Build every module
         run: ./kotlin build
 
-      # The JVM tests of engine, shared and tools run once, under the coverage agent; the job summary carries the table.
+      # The JVM tests of engine, the genre and visual modules, shared and tools run once, under the coverage agent; the job summary carries the table.
       - name: JVM tests with coverage
         run: scripts/coverage.sh
 

@@ -34,7 +34,7 @@ always matches `visual-api`.
   `SceneReadouts.kt` (`glow`, `progress`, `spread`, `edgeStrength`, `turnScale`) read them at the current frame, and
   `reducedMotion` says the viewer asked for less motion.
 - **`DisplayList`**: what a view fills. A backdrop gradient with an optional haze, then sprites (soft or crisp), lines
-  and rings, closed into groups with `endGroup`. A flat view works in pixels, a spatial view in metres around a viewer
+  and rings, closed into groups with `endGroup`. A flat view works in pixels, a spatial view in meters around a viewer
   standing on the anchor (`SpatialLayout`: x east, y up, north at -z).
 - **`SceneColors`**: derives and caches each node's Meshtastic RGB color lifted for contrast against `SceneLight`.
 
