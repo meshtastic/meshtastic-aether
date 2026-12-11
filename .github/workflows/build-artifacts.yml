@@ -1,9 +1,8 @@
 name: Build artifacts
 
 # The release and snapshot builds share these jobs: the Android APK and AAB (signed when the keystore secrets exist),
-# the desktop installers (a deb and an AppImage on Linux, a dmg on macOS, an msi on Windows) with the executable jar the
-# desktop updater
-# swaps in on Linux and macOS, and the zipped web build, each uploaded as a workflow artifact. The build writes the
+# the desktop installers (a deb and an AppImage on Linux x64 and arm64, a dmg on macOS, an msi on Windows) with the
+# executable jar the desktop updater swaps in on linux-x64 and macos-arm64, and the zipped web build, each uploaded as a workflow artifact. The build writes the
 # label, build code and update channel into BuildInfo from the AETHER_BUILD_* variables (plugins/build-info); the
 # Android job also stamps its manifest version and its channel's application id and label (scripts/stamp-build.sh), and
 # a snapshot's desktop installers carry their own identity (scripts/package-desktop.sh).
@@ -127,6 +126,10 @@ jobs:
           - os: ubuntu-latest
             id: linux-x64
             jar: true
+          # The deb and AppImage only: the desktop updater swaps in a jar on linux-x64 and macos-arm64 alone.
+          - os: ubuntu-24.04-arm
+            id: linux-arm64
+            jar: false
           - os: macos-latest
             id: macos-arm64
             jar: true
@@ -155,7 +158,7 @@ jobs:
           konan: false
           save: true
 
-      # The jar bundles the Compose native libraries for the OS it is built on, so each OS gets its own.
+      # Each OS packages the jar its installer wraps; Compose's Skia runtime in it carries every OS's native library.
       - name: Package the executable jar
         run: |
           ./kotlin package -m desktopApp -f executable-jar
@@ -163,6 +166,14 @@ jobs:
           jar=build/tasks/_desktopApp_executableJarJvm/desktopApp-jvm-executable.jar
           if [ "${{ matrix.jar }}" = true ]; then cp "$jar" "out/aether-$VERSION-desktop-${{ matrix.id }}.jar"; fi
           echo "JAR=$jar" >> "$GITHUB_ENV"
+
+      # jpackage names the deb's dependencies from the libraries the runtime links that dpkg finds on this host.
+      - name: Install the runtime's libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libasound2t64 libfreetype6 libpng16-16t64 libx11-6 libxext6 \
+            libxi6 libxrender1 libxtst6 libxkbcommon0 libwayland-client0 libwayland-cursor0
 
       # Wraps that jar and a jlinked JetBrains Runtime, which the step above made the Toolchain download.
       - name: Package the installer

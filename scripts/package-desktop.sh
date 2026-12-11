@@ -4,8 +4,9 @@
 #
 #   scripts/package-desktop.sh <label> <platform-id> <executable-jar> <out-dir>
 #
-# <label> is the version shown to people (0.1.0 or 0.1.0-SNAPSHOT-abc1234) and <platform-id> the suffix the jar
-# carries (linux-x64, macos-arm64, windows-x64). The installer is out-dir/aether-<label>-desktop-<platform-id>.<ext>.
+# <label> is the version shown to people (0.1.0 or 0.1.0-SNAPSHOT-abc1234) and <platform-id> the suffix the files
+# carry (linux-x64, linux-arm64, macos-arm64, windows-x64). The installer is
+# out-dir/aether-<label>-desktop-<platform-id>.<ext>.
 # It bundles a jlinked JetBrains Runtime, found in the Kotlin Toolchain's cache (run `./kotlin package` first, so the
 # Toolchain has downloaded it) or at $AETHER_JDK, which must be a JBR SDK with jlink and jpackage.
 # The AppImage downloads appimagetool and its runtime, pinned by SHA-256, and needs no FUSE to build. A release or
@@ -85,6 +86,14 @@ fix_deb_control() {
   sed -i -E "s/^Version: .*/Version: $deb_version/" "$tree/DEBIAN/control"
   sed -i -E '/^(Depends|Pre-Depends|Recommends):/ s/(lib[a-z0-9.+-]*)t64([,( ]|$)/\1\2/g' "$tree/DEBIAN/control"
   ! grep -E '^(Depends|Pre-Depends|Recommends):.*t64' "$tree/DEBIAN/control" || { echo "a t64 dependency survived" >&2; return 1; }
+  # jpackage finds the runtime's libraries with dpkg -S, so a build host without them yields a deb that installs and
+  # cannot play.
+  grep -qE '^Depends:.*\blibasound2\b' "$tree/DEBIAN/control" || { echo "the deb does not depend on libasound2" >&2; return 1; }
+  # A headless system (Raspberry Pi OS Lite, a server) has no menu directory, where xdg-desktop-menu exits 3 and fails
+  # the install or removal.
+  sed -i -E '/xdg-desktop-menu (install|uninstall) / s/$/ || true/' "$tree/DEBIAN/postinst" "$tree/DEBIAN/prerm"
+  grep -q 'xdg-desktop-menu install .* || true$' "$tree/DEBIAN/postinst" || { echo "postinst menu call not guarded" >&2; return 1; }
+  grep -q 'xdg-desktop-menu uninstall .* || true$' "$tree/DEBIAN/prerm" || { echo "prerm menu call not guarded" >&2; return 1; }
   dpkg-deb -b --root-owner-group "$tree" "$deb" >/dev/null
 }
 

@@ -8,21 +8,28 @@ Each release's web build is served at [aether.meshtastic.org](https://aether.mes
 
 ## Download
 
-[Releases](https://github.com/meshtastic/meshtastic-aether/releases) carry the Android APK and AAB, the desktop installers (a `.deb` and an `.AppImage` for Linux x64, a `.dmg` for Apple silicon macOS, an `.msi` for Windows x64, each with its own runtime; the macOS app is ad hoc signed, not notarized: try to open it, then allow it under System Settings > Privacy & Security > Open Anyway) and, for Linux and macOS, the desktop jar (run it with Java 25: `java -jar aether-X.Y.Z-desktop-linux-x64.jar`; build any other desktop from source) and a zipped web build to serve from any static host. The `snapshot` prerelease carries the same files built from the latest `main` that passed CI, and its web build is served at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org).
+[Releases](https://github.com/meshtastic/meshtastic-aether/releases) carry:
+
+- The Android APK and AAB.
+- Desktop installers, each with its own runtime: a `.deb` for Linux x64, a `.dmg` for Apple silicon macOS and an `.msi` for Windows x64. The macOS app is ad hoc signed, not notarized: try to open it, then allow it under System Settings > Privacy & Security > Open Anyway.
+- The desktop jar for Linux and macOS, which runs with Java 25: `java -jar aether-X.Y.Z-desktop-linux-x64.jar`.
+- A zipped web build to serve from any static host.
+
+The `snapshot` prerelease carries the same files built from the latest `main` that passed CI, plus what the next release adds: an `.AppImage` for Linux x64 and a `.deb` and `.AppImage` for Linux arm64. Its web build is served at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org).
 
 ## Linux updates through apt
 
-The Linux `.deb` updates with apt once its repository is added. Each release from 0.2.0 onward is a signed apt repository, and so is the `snapshot` prerelease, so `apt upgrade` (or Software Updater) installs each new build. Add it once, after or instead of installing the downloaded deb:
+Each release from 0.2.0 on, and the `snapshot` prerelease, is a signed apt repository, so `apt upgrade` (or Software Updater) installs each new build. It serves amd64 and, from the first release after 0.2.1, arm64 (a 64-bit Raspberry Pi OS); until then only the `snapshot` repository has arm64. Add it once, after or instead of installing the downloaded deb:
 
 ```sh
 # a release ("aether")
 sudo curl -fsSLo /usr/share/keyrings/aether-archive-keyring.gpg https://github.com/meshtastic/meshtastic-aether/releases/latest/download/aether-archive-keyring.gpg
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/latest/download/ ./" | sudo tee /etc/apt/sources.list.d/aether.list
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/latest/download/ ./" | sudo tee /etc/apt/sources.list.d/aether.list
 sudo apt update && sudo apt install aether
 
 # a snapshot ("aether-snapshot"), which installs beside a release
 sudo curl -fsSLo /usr/share/keyrings/aether-archive-keyring.gpg https://github.com/meshtastic/meshtastic-aether/releases/download/snapshot/aether-archive-keyring.gpg
-echo "deb [arch=amd64 signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/download/snapshot/ ./" | sudo tee /etc/apt/sources.list.d/aether-snapshot.list
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/aether-archive-keyring.gpg] https://github.com/meshtastic/meshtastic-aether/releases/download/snapshot/ ./" | sudo tee /etc/apt/sources.list.d/aether-snapshot.list
 sudo apt update && sudo apt install aether-snapshot
 ```
 
@@ -30,7 +37,7 @@ The app's own update check only points a deb install at the release page, since 
 
 ## Linux AppImage
 
-The `.AppImage` is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage`, then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise); without FUSE, run it with `--appimage-extract-and-run`. [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate), or an AppImage manager such as Gear Lever, updates it from its own channel's release (a snapshot from the `snapshot` prerelease), downloading only what changed; the app's own update check points it at the release page.
+The `.AppImage` (on the `snapshot` prerelease until the next release) is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage` (`linux-arm64` on arm64), then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise); without FUSE, run it with `--appimage-extract-and-run`. [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate), or an AppImage manager such as Gear Lever, updates it from its own channel's release (a snapshot from the `snapshot` prerelease), downloading only what changed; the app's own update check points it at the release page.
 
 ## Android TV and Google TV
 

@@ -39,13 +39,14 @@ What has run on real hardware. "Not run" means nobody has tried it on a device, 
 | Bluetooth | - | Not exercised on a live node |
 | USB serial | - | Port labels tested; not exercised on a live node |
 | MIDI output | - | Covered by tests; not run with a hardware synth |
-| Headless and `--stream` | - | Covered by tests; not run on a Raspberry Pi |
+| Headless and `--stream` | - | Covered by tests. The 0.2.1 snapshot jar played `--headless --demo --stream` and `--wled` in a Debian 13 arm64 container on Apple silicon with Debian's Java 25, loading no Skia classes; not run on a Raspberry Pi |
 | Headless `--video` | - | 540p and 720p at 30 fps on 4 x86 cloud cores; not run on a Raspberry Pi, `--video-to` not run against a media server |
 | Genres (Dub, Trance, Melodic House, Lo-Fi) and the genre picker | - | An hour of each genre rendered offline at a silent, a sparse and a busy mesh for the 0.2.0 listening pass, which graduated all four; not heard on a device |
 | Kiosk mode and the audio output watchdog | - | Covered by tests; not run on a device or left running as an install |
 | Reduced motion from the system setting | - | Covered by tests; not run with the setting on a device |
 | Debug Panel pins and `--tune` | - | Covered by tests and offline renders; not judged by ear on a device |
 | Linux AppImage | - | Built locally from a 0.2.1 jar on Ubuntu 26.04 (x86_64): it starts the window and the demo session under Xvfb (software rendering, no GL), runs `--headless --demo --stream`, and the snapshot one carries its own name. `zsync` rebuilt one snapshot AppImage from an older one over local HTTP, matching its SHA-1. Not run on a desktop with a GPU, on another distribution or from CI, and AppImageUpdate not run against a GitHub release |
+| Linux arm64 deb | - | Built in an arm64 Ubuntu 24.04 container on Apple silicon with the build job's steps, signed into an amd64 and arm64 apt repository with a test key, and installed from it with apt in a Debian 13 arm64 container with no desktop: `--headless --demo --stream` played and `apt remove` succeeded. Not built on CI's arm64 runner or run on a Raspberry Pi |
 | apt repository | - | The snapshot repository's signature and package list check out with apt (`aether-snapshot` 0.1.0+179); not installed or upgraded on a desktop. 0.1.0 shipped before it; 0.2.0 is the first release with the signed apt repository |
 
 The live runs were watched through the log and frame statistics; nobody sat through them to judge the sound or the visuals. The real mesh sent no pressure or wind reports (6 nodes with temperature, 20 with battery), so those paths are proven only by tests and the demo. Android did not resolve a node's `.local` name in testing, so on Android connect by IP address.
