@@ -4,6 +4,7 @@ import org.meshtastic.aether.audio.ChannelLayout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class VideoEncoderTest {
@@ -18,6 +19,24 @@ class VideoEncoderTest {
         assertEquals("60", after(args, "-g"), "a keyframe every two seconds")
         assertEquals("zerolatency", after(args, "-tune"))
         assertEquals(listOf("-f", "mpegts", "pipe:1"), args.takeLast(3))
+    }
+
+    // The lines `ffmpeg -h full` prints: 7.1 queues per input, 9 only per output and exits 234 on an input's queue.
+    @Test
+    fun `only an ffmpeg whose help lists the demuxer queue gets an input queue size`() {
+        val seven = "-thread_queue_size  set the maximum number of queued packets from the demuxer"
+        val nine = "-thread_queue_size  set the maximum number of queued packets per stream on the muxer"
+        assertTrue(takesInputQueueSize("Per-file main options:\n$seven\n"))
+        assertFalse(takesInputQueueSize("Per-file main options:\n$nine\n"))
+        val format = VideoFormat(960, 540, 30)
+        val stereo = PcmInput(1, 48_000, ChannelLayout.Stereo)
+        val full = ffmpegArgs(format, stereo)
+        assertEquals(2, full.count { it == "-thread_queue_size" })
+        val bare = withoutInputQueues(full)
+        assertFalse("-thread_queue_size" in bare)
+        assertEquals(full.size - 4, bare.size, "only the two flags and their values go")
+        assertEquals("pipe:0", after(bare, "-i"))
+        assertEquals("2", after(bare, "-ac"))
     }
 
     @Test

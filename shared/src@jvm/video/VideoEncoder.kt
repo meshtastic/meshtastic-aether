@@ -142,6 +142,35 @@ fun ffmpegAvailable(): Boolean = try {
 }
 
 /**
+ * Whether `ffmpeg -h full` lists the demuxer's `-thread_queue_size`: ffmpeg 9 keeps only the muxer's and refuses it
+ * on an input.
+ */
+internal fun takesInputQueueSize(help: String): Boolean =
+    help.lineSequence().any { it.trimStart().startsWith("-thread_queue_size") && "demuxer" in it }
+
+/** [args] with each input's `-thread_queue_size` and its value taken out. */
+internal fun withoutInputQueues(args: List<String>): List<String> {
+    val out = ArrayList<String>(args.size)
+    var i = 0
+    while (i < args.size) {
+        if (args[i] == "-thread_queue_size" && args.getOrNull(i + 2) == "-i") i += 2 else out += args[i++]
+    }
+    return out
+}
+
+private val ffmpegInputQueues: Boolean by lazy {
+    try {
+        val p = ProcessBuilder(FFMPEG, "-hide_banner", "-h", "full").redirectErrorStream(true).start()
+        val help = p.inputStream.readAllBytes().decodeToString()
+        p.waitFor(STOP_WAIT_SECONDS * 2, TimeUnit.SECONDS)
+        takesInputQueueSize(help)
+    } catch (e: IOException) {
+        Log.d(TAG, "ffmpeg help: ${e.message}")
+        false
+    }
+}
+
+/**
  * One ffmpeg process that encodes the pictures handed to [writePicture] and the audio handed to [offerAudio] into
  * MPEG-TS, which [onStream] receives in whole 188-byte packets on a thread of its own. Audio goes over a loopback
  * socket, since a process has one stdin, through a queue, so the audio clock never waits on the encoder.
@@ -159,7 +188,8 @@ class VideoEncoder(
         soTimeout = ACCEPT_TIMEOUT_MILLIS
     }
     private val process: Process = ProcessBuilder(
-        ffmpegArgs(format, PcmInput(audioServer.localPort, sampleRate, layout), onStream != null, pushTo, h264),
+        ffmpegArgs(format, PcmInput(audioServer.localPort, sampleRate, layout), onStream != null, pushTo, h264)
+            .let { if (ffmpegInputQueues) it else withoutInputQueues(it) },
     )
         .redirectError(ProcessBuilder.Redirect.INHERIT)
         .start()
