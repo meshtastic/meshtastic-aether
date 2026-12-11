@@ -116,7 +116,7 @@ Angular velocity is integrated state, never a closed-form phase.
 
 ## What real meshes send
 
-Telemetry is uneven, so the mappings lean on what nearly every node reports. Two real event captures (Burning Man 2025, about 1,470 nodes sending telemetry over 10 days, and DEF CON 33, about 1,190 nodes over 8 days) agree with a home node's log and node database:
+Telemetry is uneven, so the mappings lean on what nearly every node reports. Two real event captures (Burning Man 2025: about 1,470 nodes sending telemetry over 10 days; DEF CON 33: about 1,190 nodes over 8 days) agree with a home node's log and node database:
 
 - Device metrics are on about 99.5 percent of telemetry-sending nodes: battery level (101, external power, on 40 to 53 percent of nodes), voltage, channel utilization, transmit airtime and uptime.
 - Environment metrics are on 3 to 4 percent of nodes: temperature 3 to 4 percent, humidity about 2, and lux and pressure under 2 each.
@@ -127,7 +127,7 @@ So the wobble takes wind when a node reports it, else the median channel use of 
 
 ## Layer 4: gravity and orbits
 
-A small physics layer moves each orb within 0.16 unit-disc units of the place the layout gave it, so the map stays readable. It adds no draw calls, and it costs a few thousand pair operations a frame.
+A small physics layer moves each orb within 0.16 unit-disc units of the place the layout gave it, so the map stays readable. It adds no draw calls and costs a few thousand pair operations a frame.
 
 - Orbits: each orb circles its place on a ring. The period follows Kepler's third law with the distance from our node (angular speed `0.35 rad/s` at half the radius, falling as `r^-1.5`, capped at `1 rad/s`), and the ring turns the way the cloud is turning. The ring is `0.07` wide for a node that is unheard and shrinks by up to 70 percent as the node's smoothed RSSI goes from -120 to -40 dBm and gravity rises.
 - Links: an edge is a real hearing. Our node draws one to the origin of a packet it heard at hop 0, or to the last relay when the relay byte names one known node; an MQTT gateway's copy draws one the same way to the gateway, every gateway's copy counting; and neighbor reports and traceroute legs add theirs. Each edge pulls its two nodes toward each other, in proportion to gravity, its freshness (fading over 5 minutes) and its weight: 0.3 to 1 from the hearing's SNR (-20 to 10 dB, 0.65 when unknown), each new reading moving it halfway. The same strength sets its light in the flat scene and the AR and headset views. Our node is fixed at the origin, so a node linked to it leans toward the center.
@@ -145,7 +145,7 @@ Debug Panel: lists each parameter, value, driver or "no data" (metadata over pla
 ```
 
 - `MeshMood` is the one source of truth for rate, SNR and utilization. It runs inside the composer tick off the main thread, `TickResult` carries an immutable `ParamValues` to the UI thread, and the scene eases toward it per frame.
-- Mappings are plain, tested functions. The table in the Debug Panel is metadata describing them, because a generic table cannot express the rotation state machine or the driver fallbacks.
+- Mappings are plain, tested functions. The Debug Panel table is metadata describing them, since a generic table cannot express the rotation state machine or the driver fallbacks.
 - Events: `NodeSeen` carries role and hardware, `Health(node, batteryPct, voltage, uptime)` carries device metrics, `Stats` carries LocalStats with uptime, and `Environment` carries wind direction, gust and lull. RSSI is on `PacketHeard`.
 
 ## Pins

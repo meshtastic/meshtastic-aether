@@ -6,7 +6,7 @@ An ambient music and visuals generator shaped by live Meshtastic mesh traffic, a
 
 The app is inspired by iart's *Sonorous Reception* (190 S LaSalle, Chicago, 2022): a lobby sound sculpture where light and motion sensors locate visitors and 91 speakers play a generative score whose tempo follows the hour, scale follows the weekday, and texture follows the weather (15 instruments, 4 tempos, 7 keys and scales). Its sound designers, Idee und Klang, describe the principle: each local event lands on a fixed musical grid and hands off into an ambient bed, while crowd-level activity drives tension, density and intensity.
 
-Here the mesh is the lobby. The app plays a slow autonomous piece that sounds good with no traffic at all, and the mesh perturbs it: packets are ornaments, nodes are voices, mesh activity is the crowd, and environment telemetry is the weather. It runs unattended for hours on a projector or as an installation without becoming a sonified dashboard.
+Here the mesh is the lobby. The app plays a slow autonomous piece that sounds good with no traffic at all, and the mesh perturbs it: packets are ornaments, nodes are voices, mesh activity is the crowd, and environment telemetry is the weather. It runs unattended for hours, on a projector or as an installation, without becoming a sonified dashboard.
 
 ## Goals
 
@@ -43,15 +43,15 @@ Here the mesh is the lobby. The app plays a slow autonomous piece that sounds go
   - Commands: `./kotlin build`, `./kotlin test -m <module> -p <platform>`, `./kotlin check`, `./kotlin run -m <module>`.
 - Browser links: the SDK's WebSocket transport needs a node that serves the phone API over WebSocket (firmware PRs #12412-12414). Bluetooth goes through Web Bluetooth, which only Chrome and Edge have, only on a secure page, and which offers a device chooser opened from a gesture instead of a scan.
 - Browser audio needs a user gesture.
-- Dependencies: only the SDK, MQTTastic (the MQTT client), kotlinx-coroutines and JetBrains Compose (with Navigation 3 and Material 3 adaptive), plus `androidx.activity`, Jetpack XR and ARCore in the Android entry point. Anything else is written in the repository on platform APIs; `AGENTS.md` holds the exact list.
+- Dependencies: only the SDK, MQTTastic (the MQTT client), kotlinx-coroutines and JetBrains Compose (with Navigation 3 and Material 3 adaptive), plus `androidx.activity`, Jetpack XR and ARCore in the Android entry point. Anything else is written here on platform APIs; `AGENTS.md` has the exact list.
 - The SDK's Wasm engine is tested on Node.js only, never in a browser.
 - License GPL-3.0-or-later. Ported code is GPL-3.0-or-later compatible (MIT, BSD, Apache-2.0 or public domain), and its notices live in `NOTICE`. Shadertoy code (non-commercial license) and Faust's `vital_rev` and `kb_rom_rev1` (GPL-3.0-only) are excluded.
 
 ## Decisions
 
 1. Synth in shared Kotlin, with a thin per-platform PCM sink. It is self-contained on every target and testable offline; the sound is limited to what the repository writes.
-2. MIDI out is an addition to the built-in synth, never a replacement: a synth app or DAW can sound better, but it needs setup per install and works only on desktop. On desktop the composer's notes can also go to a MIDI output, each as the nearest key plus a pitch bend on its own MPE channel, with the built-in synth muted by default while it plays.
-3. Synth in shared Kotlin with a note-event seam, which the MIDI output also takes.
+2. MIDI out is an addition to the built-in synth, never a replacement: a synth app or DAW can sound better, but it needs setup per install and works only on desktop. There the composer's notes can also go to a MIDI output, each as the nearest key plus a pitch bend on its own MPE channel, with the built-in synth muted by default while it plays.
+3. The synth takes notes through a note-event seam, which the MIDI output also takes.
 4. Every audio sink is an `expect`/`actual` on platform APIs with no third-party audio library. kc-audio-bridge (Apache-2.0) is reference reading only.
 5. The Kotlin Toolchain is the build tool.
 6. The piece is autonomous with long-form harmonic movement, perturbed by the mesh. A note per packet over a static drone is one drone for hours at a few packets a minute.
@@ -110,9 +110,7 @@ Desktop, Android (including TV) and iOS are the unattended install targets: the 
 
 Each genre pairs a `MusicComposer` with a `MusicSynth` under `MusicGenre`, in its own module. This section and the next describe Ambient, the default genre; Dub, Trance, Melodic House and Lo-Fi are step-sequenced on the shared `StepGrid` and play through the shared tempo-synced `StepSynth`, each with its own tuning; Holiday is step-sequenced on `StepGrid` too, on its own `HolidaySynth`; Fireplace plays no music, only the sound of a fire, on its own `FireSynth`.
 
-The composer is pure and deterministic given (events, clock, seed). This is where the character lives.
-
-The autonomous piece sounds complete with zero packets:
+The composer is pure and deterministic given (events, clock, seed), and it is where the character lives. The autonomous piece sounds complete with zero packets:
 
 - Harmonic field: a slow progression in the day's key, one chord every 2-8 minutes, voice-led (common tones held, others move by step). In seven-note modes about a third of changes try a sus2 or sus4 voicing, kept only when it still leads by step, holds a common tone and has no comma-off interval. On half the changes one moving inner voice holds its old pitch for 5 s as a suspension before it resolves. Chords are built from the current mode. A session opens on the tonic chord, and a pull toward it grows with each change away, so the key is confirmed every few chords rather than only implied.
 - Long form: sections of 20-60 minutes on a roughly 110-minute energy arc. Layers enter and leave: sub drone, pad, slow loop voices, a high shimmer. Some passages thin to near silence. Each bed layer also breathes on its own prime period of 7 to 12 minutes, by 10% (drone) to 45% (shimmer).
@@ -144,7 +142,7 @@ Output is `NoteEvent(voice, pitch, velocity, pan, sends, atFrame)` and `ControlE
 
 ### Synth
 
-The synth is pure Kotlin and renders stereo `FloatArray` blocks at the sink's sample rate (not assumed 48 kHz), with no allocation in the render loop and a tiny noise floor injected into feedback paths against denormal CPU spikes. It has about 24 voices with stealing and a soft limiter on the master. A bed note (Pad, Drone or Shimmer, not a node's) at the pitch and pan of a sounding one carries that voice on from its current level instead of starting another, so the bed's 20 s tick never dips; pads stagger their entries only when the chord changes.
+The synth is pure Kotlin and renders stereo `FloatArray` blocks at the sink's sample rate (not assumed 48 kHz), with no allocation in the render loop and a tiny noise floor in feedback paths against denormal CPU spikes. It has about 24 voices with stealing and a soft limiter on the master. A bed note (Pad, Drone or Shimmer, not a node's) at the pitch and pan of a sounding one carries that voice on from its current level instead of starting another, so the bed's 20 s tick never dips; pads stagger their entries only when the chord changes.
 
 Building blocks, ported (licenses checked against the repositories):
 

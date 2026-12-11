@@ -82,9 +82,15 @@ cd meshtastic-aether
 
 ## CI and dependency updates
 
-`.github/workflows/ci.yml` runs the same gate as above on Linux (build every module, the JVM tests under coverage, engine, genre, visual and shared tests on Android and Wasm, the `BuildInfo` generator tests, the vendored-plugin check, detekt and the Kotlin/Native test-name check), a lint job (the changelog fragment check, actionlint and shellcheck), and the engine, genre, visual and shared tests plus the iOS app build on macOS, where `scripts/ios-ci-scope.sh` decides whether the iOS shards run. The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
+`.github/workflows/ci.yml` runs the same gate as above in three parts:
 
-Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` policy. Non-major updates automerge once the required CI checks pass. Kotlin and Compose in `common.module-template.yaml` are read by regex managers, and Kotlin is held for a person, who checks the meshtastic-sdk's compiler first. The toolchain itself is updated by `./kotlin update`, which rewrites the wrapper's version and checksum together: `.github/workflows/toolchain-update.yml` runs it nightly and opens a pull request for a person to merge. `.github/workflows/toolchain-plugins-update.yml` does the same nightly for the vendored `plugins/detekt` when `meshtastic/kmp-toolchain` has a newer tag.
+- Linux: build every module, the JVM tests under coverage, engine, genre, visual and shared tests on Android and Wasm, the `BuildInfo` generator tests, the vendored-plugin check, detekt and the Kotlin/Native test-name check.
+- A lint job: the changelog fragment check, actionlint and shellcheck.
+- macOS: the engine, genre, visual and shared tests plus the iOS app build, where `scripts/ios-ci-scope.sh` decides whether the iOS shards run.
+
+ The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
+
+Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` policy. Non-major updates automerge once the required CI checks pass. Kotlin and Compose in `common.module-template.yaml` are read by regex managers, and Kotlin is held for a person, who checks the meshtastic-sdk's compiler first. `./kotlin update` updates the toolchain itself, rewriting the wrapper's version and checksum together. `.github/workflows/toolchain-update.yml` runs it nightly and opens a pull request for a person to merge. `.github/workflows/toolchain-plugins-update.yml` does the same nightly for the vendored `plugins/detekt` when `meshtastic/kmp-toolchain` has a newer tag.
 
 ## Changelog
 

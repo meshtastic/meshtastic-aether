@@ -1,10 +1,10 @@
 # Instructions for Coding Agents
 
-This project uses the [Kotlin Toolchain](https://kotlin-toolchain.org/) (a dedicated build tool for Kotlin) through the `./kotlin` wrapper. Run `./kotlin --help` to see the available commands, or `./kotlin <command> --help` to see command-specific options. `AGENTS.md` is the single source of truth for agent instructions (`CLAUDE.md` points here).
+This project uses the [Kotlin Toolchain](https://kotlin-toolchain.org/) (a dedicated build tool for Kotlin) through the `./kotlin` wrapper. Run `./kotlin --help` for the commands, or `./kotlin <command> --help` for a command's options. `AGENTS.md` is the single source of truth for agent instructions (`CLAUDE.md` points here).
 
 ## Global constraints
 
-- No dependency beyond the meshtastic-sdk, MQTTastic (`org.meshtastic:mqtt-client-*`, the MQTT transport's client), kotlinx-coroutines and JetBrains Compose (with its Navigation 3 UI, Material 3 adaptive, and components resources libraries; resources carry the bundled fonts), plus `androidx.activity` and Jetpack XR (`androidx.xr` scenecore, runtime, arcore) with the ARCore SDK (`com.google.ar:core`, which Jetpack XR's arcore already ships) in the Android entry point; anything else is written here on platform APIs, so every audio sink is `expect`/`actual` on platform APIs with no third-party audio library.
+- No dependency beyond the meshtastic-sdk, MQTTastic (`org.meshtastic:mqtt-client-*`, the MQTT transport's client), kotlinx-coroutines and JetBrains Compose (with its Navigation 3 UI, Material 3 adaptive, and components resources libraries; resources carry the bundled fonts), plus `androidx.activity` and Jetpack XR (`androidx.xr` scenecore, runtime, arcore) with the ARCore SDK (`com.google.ar:core`, which Jetpack XR's arcore already ships) in the Android entry point; anything else is written here on platform APIs, and every audio sink is `expect`/`actual` with no third-party audio library.
 - Ported code is MIT, BSD, Apache-2.0 or public domain, with its notice in `NOTICE`. Never port Shadertoy code (non-commercial license), Faust `vital_rev` or `kb_rom_rev1` (GPL-3.0-only).
 - `engine/src` (commonMain) is pure Kotlin with no Compose or UI; `shared/src` (commonMain) holds the Compose Multiplatform UI. Both compile for jvm, android, iosArm64, iosSimulatorArm64 and wasmJs.
 - `allWarningsAsErrors: true` is enforced across all modules (`common.module-template.yaml`). Use `kotlin.concurrent.atomics` (`AtomicInt`, `AtomicLong`, `ExperimentalAtomicApi`) in multiplatform and iOS code instead of legacy `kotlin.concurrent.Atomic*`, `kotlin.time.Clock` instead of `kotlinx-datetime`, and `NavigationBackHandler` (`navigationevent-compose`) instead of deprecated `BackHandler`.
@@ -116,7 +116,7 @@ iOS builds only on a Mac: `./kotlin build -m iosApp`.
 
 ## One build at a time
 
-Run one `./kotlin` build or test at a time per checkout, with `KOTLIN_CLI_NO_WELCOME_BANNER=1` for clean output. Agents that share a checkout serialize on a lock every one of them uses (`flock <lock file> ./kotlin <args>` on Linux, or an atomic `mkdir` lock on macOS where `flock` is not installed by default), edit only the paths they were given, and leave staging and commits to whoever coordinates them.
+Run one `./kotlin` build or test at a time per checkout, with `KOTLIN_CLI_NO_WELCOME_BANNER=1` for clean output. Agents that share a checkout serialize on one shared lock (`flock <lock file> ./kotlin <args>` on Linux, or an atomic `mkdir` lock on macOS where `flock` is not installed by default), edit only the paths they were given, and leave staging and commits to whoever coordinates them.
 
 ## Test rules
 
@@ -127,7 +127,7 @@ Run one `./kotlin` build or test at a time per checkout, with `KOTLIN_CLI_NO_WEL
 
 ## UI Development
 
-Use the Compose Hot Reload MCP server to develop and validate UI changes. It shortens the feedback loop compared with an emulator or simulator, and it provides tools for interacting with the app, capturing screenshots and inspecting the composable semantic tree. Run `./kotlin compose-hot-reload-mcp-server --help` to learn how to configure the MCP server. Prefer headless mode when available. The app must run in `--compose-hot-reload` mode for the MCP server to attach. Use `./kotlin run --help` to learn more.
+Use the Compose Hot Reload MCP server to develop and validate UI changes. It has a shorter feedback loop than an emulator or simulator and provides tools to interact with the app, capture screenshots and inspect the composable semantic tree. Run `./kotlin compose-hot-reload-mcp-server --help` to learn how to configure the MCP server. Prefer headless mode when available. The app must run in `--compose-hot-reload` mode for the MCP server to attach. Use `./kotlin run --help` to learn more.
 
 Before changing UI code, start the app in the background (`./kotlin run -m <compose-hot-reloadable-module> --compose-hot-reload`), then call the MCP `status` tool. Repeat `status` until it reports `connected: true` (the first build can take minutes). `status` is the only readiness signal: do not tail or grep the run log and do not write sleep loops. If startup fails, check `lastError` in `status` and the MCP `get_logs` tool.
 

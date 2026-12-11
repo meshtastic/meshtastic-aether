@@ -83,8 +83,8 @@ contributor docs.
 
 ## Wordmark
 
-The wordmark is the name set in Instrument Serif at `displayMedium`, upright and all lowercase, as **æther**. The
-ligature is the word's historical spelling, and the display face draws it well. It is artwork only:
+The wordmark is the name set in Instrument Serif at `displayMedium`, upright and all lowercase, as **æther** (the
+word's historical spelling, which the display face draws well). It is artwork only:
 
 - One constant, `WORDMARK` in `shared/src/ui/ConnectLayout.kt`, used by the connect screen's wordmark. Its semantics
   are cleared and set to `contentDescription = "Aether"` and `heading()`, so a screen reader says the name as it is
@@ -206,13 +206,13 @@ Brightness in the HUD is `brightness_medium`, and `brightness_empty` while the s
 Genre in the HUD is `genres`, and the genre list marks the chosen genre with `check` in `primary`. The list pops up
 over its button like the sliders, one row per genre with its name in `titleMedium` and one line in `bodyMedium` on
 `onSurfaceVariant` saying how it sounds, never what moves it. Experimental genres sit under a plain "Experimental"
-heading, not a colored badge, and every build lists them. The button is there only while there is a
-choice, and a change of genre cross-fades over eight seconds, never a cut.
+heading, not a colored badge, and every build lists them. The button shows only while there is a choice, and a change
+of genre cross-fades over eight seconds, never a cut.
 
 Visual in the HUD is `palette`, beside Genre, and its list is built the same way. Match genre comes first, its line
 naming the visual it draws now, then a divider and one row per visual saying how it looks, never what moves it. A
 change of visual hands each node over at its own moment within about four seconds, never a cut. Experimental visuals
-are never listed, and the button is there only while there is a choice.
+are never listed, and the button shows only while there is a choice.
 
 Disconnect in the HUD follows the session's transport: `wifi_off` for Network (TCP or WebSocket), `bluetooth_disabled`,
 `usb_off`, `cloud_off` for MQTT, and `stop_circle` for Demo Mode. It keeps the error color and the name "Disconnect"

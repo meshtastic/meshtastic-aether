@@ -4,7 +4,7 @@ Aether runs on desktop (Linux, macOS, and Windows), Android (phones, tablets, An
 
 ## In a browser
 
-Each release's web build is served at [aether.meshtastic.org](https://aether.meshtastic.org), and the latest snapshot's at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). Browsers block audio until a gesture, so tap the start screen. Bluetooth needs a browser with Web Bluetooth (Chrome or Edge); a WebSocket address on the Network pane works everywhere.
+Each release's web build is served at [aether.meshtastic.org](https://aether.meshtastic.org), and the latest snapshot's at [aether-snapshot.meshtastic.org](https://aether-snapshot.meshtastic.org). Browsers block audio until a gesture, so tap the start screen. Bluetooth needs a browser with Web Bluetooth (Chrome or Edge). A WebSocket address on the Network pane works everywhere.
 
 ## Download
 
@@ -19,7 +19,7 @@ The `snapshot` prerelease carries the same files built from the latest `main` th
 
 ## Linux updates through apt
 
-Each release from 0.2.0 on, and the `snapshot` prerelease, is a signed apt repository, so `apt upgrade` (or Software Updater) installs each new build. It serves amd64 and, from the first release after 0.2.1, arm64 (a 64-bit Raspberry Pi OS); until then only the `snapshot` repository has arm64. Add it once, after or instead of installing the downloaded deb:
+Each release from 0.2.0 on, and the `snapshot` prerelease, is a signed apt repository, so `apt upgrade` (or Software Updater) installs each new build. It serves amd64 and, from the first release after 0.2.1, arm64 (a 64-bit Raspberry Pi OS). Until then only the `snapshot` repository has arm64. Add it once, after or instead of installing the downloaded deb:
 
 ```sh
 # a release ("aether")
@@ -37,11 +37,13 @@ The app's own update check only points a deb install at the release page, since 
 
 ## Linux AppImage
 
-The `.AppImage` (on the `snapshot` prerelease until the next release) is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage` (`linux-arm64` on arm64), then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise); without FUSE, run it with `--appimage-extract-and-run`. [AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate), or an AppImage manager such as Gear Lever, updates it from its own channel's release (a snapshot from the `snapshot` prerelease), downloading only what changed; the app's own update check points it at the release page.
+The `.AppImage` (on the `snapshot` prerelease until the next release) is the same app as the deb in one file that runs without installing: `chmod +x aether-X.Y.Z-desktop-linux-x64.AppImage` (`linux-arm64` on arm64), then run it. It mounts itself with `fusermount`, which most desktops have (`sudo apt install fuse3` otherwise). Without FUSE, run it with `--appimage-extract-and-run`.
+
+[AppImageUpdate](https://github.com/AppImageCommunity/AppImageUpdate), or an AppImage manager such as Gear Lever, updates it from its own channel's release (a snapshot from the `snapshot` prerelease), downloading only what changed; the app's own update check points it at the release page.
 
 ## Android TV and Google TV
 
-The Android app installs on Android TV and Google TV with a launcher banner. Use a release build on a TV device: `./kotlin run -m androidApp -v release` (a debug build is debuggable and runs far slower on a weak CPU). A build from source is its own app, "Aether Dev" (`org.meshtastic.aether.dev`), so it installs beside a release or a snapshot instead of replacing it. Typing a host with a remote is slow, so start it over `adb` with the desktop flags as intent extras:
+The Android app installs on Android TV and Google TV with a launcher banner. Use a release build on a TV device: `./kotlin run -m androidApp -v release` (a debug build is debuggable and runs far slower on a weak CPU). A build from source is its own app, "Aether Dev" (`org.meshtastic.aether.dev`), so it installs beside a release or a snapshot instead of replacing it. Typing a host with a remote is slow: start it over `adb` with the desktop flags as intent extras.
 
 ```sh
 # a build from source; a release is org.meshtastic.aether, a snapshot org.meshtastic.aether.snapshot

@@ -26,7 +26,7 @@ An installed deb takes the same flags through its launcher, `/opt/aether/bin/Aet
 
 A headless run doesn't check for updates. It stops with a message and exit status 2 when there is nothing to open, when the MIDI output it names isn't there (the message lists the outputs that are), or with `--ask` or a bad flag value.
 
-It also watches its output. When the speakers, the stream or the MIDI clock take no audio for 10 s (a hung sound card, an output thread that died), it logs `audio output stalled` and exits with status 3, so the service below restarts it.
+It also watches its output: when the speakers, the stream or the MIDI clock take no audio for 10 s (a hung sound card, an output thread that died), it logs `audio output stalled` and exits with status 3, so the service below restarts it.
 
 ## Stream
 

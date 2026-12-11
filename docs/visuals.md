@@ -4,8 +4,8 @@ A visual is a way the scene can look, as a genre is a way it can sound. Ambient,
 default. The others are Constellation (a still night sky), Contour (contour lines of the mesh's terrain), Strands
 (swaying strands around the compass), Holiday (ornaments on a spruce with snow settling on its boughs) and Fireplace
 (a close-up fire over a bed of coals). A new visual is a module of its own that depends only
-on `visual-api`, and every host draws it: desktop, Android and Android TV, iOS, the web, phone AR, Android XR and the
-offline video tool. No host needs code of its own for it.
+on `visual-api`. Every host draws it with no code of its own: desktop, Android and Android TV, iOS, the web, phone AR, Android XR and the
+offline video tool.
 
 ## Start from the template
 
@@ -17,7 +17,7 @@ scripts/new-visual.sh tide Tide
 
 The script copies `visual-template` to `visual-tide`, renames its classes and tests, and registers the copy in
 `project.yaml`, `shared/module.yaml`, `shared/src/Visuals.kt` and the module lists in CI, `scripts/coverage.sh` and
-`AGENTS.md`. The template is the least a visual must do, and it builds and tests with the rest of the repository, so it
+`AGENTS.md`. The template is the least a visual must do. It builds and tests with the rest of the repository, so it
 always matches `visual-api`.
 
 ## The contract
@@ -64,8 +64,10 @@ always matches `visual-api`.
 Copy the template's tests: both views draw one dot a node, the draft flag is set, each dot and ripple wears its node's
 color, 2,000 nodes fill a frame in under 50 ms (a bound that catches a frame walking every pair of nodes on CI's
 slowest test build), and the spatial view stays on or above the floor and within viewer reach.
-`shared/test/VisualsTest.kt` also switches every registered visual to and from Ambient in both views, and `shared/test@jvm/visual/SpatialBoundsTest.kt` checks that every registered visual's spatial view of a busy mesh stays finite, on or above the floor and within `SpatialLayout.REACH_METERS` of the viewer's eyes. Expected
-values come from the design, never from running the code under test.
+
+`shared/test/VisualsTest.kt` also switches every registered visual to and from Ambient in both views. `shared/test@jvm/visual/SpatialBoundsTest.kt` checks that every registered visual's spatial view of a busy mesh stays finite, on or above the floor and within `SpatialLayout.REACH_METERS` of the viewer's eyes.
+
+Expected values come from the design, never from running the code under test.
 
 ## Review clips
 
@@ -74,7 +76,7 @@ scripts/visual-clips.sh tide
 ```
 
 renders a 20 second night clip, a night still and an afternoon still at a bright level, all of the simulated 400 node
-mesh from one seed, into `build/visual-review/tide/` (or a directory given as a second argument), once for each view. The `flat` files are the window's scene. The
+mesh from one seed, once for each view. Output goes to `build/visual-review/tide/` (or a directory given as a second argument). The `flat` files are the window's scene. The
 `spatial` files are the spatial view as a headset's eye sees it from the anchor, turning once round in the 20 seconds:
 the same triangles `SpatialMesh` builds for Android XR, through a 90 degree pinhole camera (`PinholeView`) and added
 onto the field color as the headset and AR views add them. Attach all six to the PR; they are how a reviewer sees the

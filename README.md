@@ -15,7 +15,7 @@ Meshtastic® is a registered trademark of Meshtastic LLC. Aether is a Meshtastic
 
 ## What this is
 
-A Compose Multiplatform app on the [meshtastic-sdk](https://github.com/meshtastic/meshtastic-sdk), built with the [Kotlin Toolchain](https://kotlin-toolchain.org). It connects to a node over Network (TCP or WebSocket), Bluetooth, or USB, listens to a Meshtastic MQTT broker, or plays a scripted mesh in Demo Mode, and the packets it hears shape a generative score and a slowly turning cloud of nodes. The piece sounds complete with no traffic at all.
+A Compose Multiplatform app on the [meshtastic-sdk](https://github.com/meshtastic/meshtastic-sdk), built with the [Kotlin Toolchain](https://kotlin-toolchain.org). It connects to a node over Network (TCP or WebSocket), Bluetooth, or USB, listens to a Meshtastic MQTT broker, or plays a scripted mesh in Demo Mode. The packets it hears shape a generative score and a slowly turning cloud of nodes, and the piece sounds complete with no traffic at all.
 
 The score and the instruments are synthesized in pure Kotlin on every target, with a per-platform audio output. The app has no dashboard, charts or node lists on the scene.
 
