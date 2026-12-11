@@ -43,7 +43,7 @@ git push --force-with-lease
 |---|---|
 | Kotlin Toolchain | pinned by the `./kotlin` wrapper (`kotlin.bat` on Windows), which downloads the toolchain and its JRE on first use; no separate install |
 | Kotlin, Compose Multiplatform | pinned in `common.module-template.yaml` |
-| Dependency versions | `libs.versions.toml`; Material3 is an alpha of the 1.12 line because the Expressive APIs are public only there, so bump it together with Compose |
+| Dependency versions | `libs.versions.toml`; Material3 is pinned to the line that pairs with Compose because the Expressive APIs are public only from 1.12, so bump it together with Compose |
 | Android SDK | only to build or run `androidApp`, with `ANDROID_HOME` set |
 | Xcode | on macOS, only for `iosApp` and the iOS targets |
 | Browser | only to run `webApp`; a gesture starts the audio |
@@ -69,7 +69,7 @@ cd meshtastic-aether
 | The same tests on Wasm, when any of those modules changed (check the output for `ERROR` lines) | `./kotlin test -m engine -m genre-ambient -m genre-dub -m genre-trance -m genre-house -m genre-lofi -m genre-holiday -m genre-fireplace -m visual-api -m visual-ambient -m visual-constellation -m visual-template -m visual-holiday -m visual-fireplace -m visual-strands -m visual-contour -m shared -p wasmJs` |
 | Tools tests | `./kotlin test -m tools -p jvm` |
 | `BuildInfo` generator tests | `./kotlin test -m build-info` |
-| JVM line coverage of engine, the genre and visual modules, shared and tools (report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
+| JVM line coverage of engine, the genre and visual modules, shared and tools (the JVM tests of all of them run under it; report in `build/coverage/html`; CI fails under 85%) | `scripts/coverage.sh` |
 | Build the iOS app (macOS) | `./kotlin build -m iosApp` |
 | Run the desktop app | `./kotlin run -m desktopApp` |
 | Run the web app | `./kotlin run -m webApp` |
@@ -82,9 +82,15 @@ cd meshtastic-aether
 
 ## CI and dependency updates
 
-`.github/workflows/ci.yml` runs the same gate as above on Linux (build every module, engine, genre, visual and shared tests on JVM, Android and Wasm, tools tests, the `BuildInfo` generator tests, detekt, the Kotlin/Native test-name check and the changelog fragment check) and the engine, genre, visual and shared tests on the iOS simulator on macOS. The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
+`.github/workflows/ci.yml` runs the same gate as above in three parts:
 
-Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` policy. Non-major updates automerge once the required CI checks pass. Kotlin and Compose in `common.module-template.yaml` are read by regex managers and grouped with the catalog, and Kotlin stays on the meshtastic-sdk's compiler. The toolchain itself is updated by `./kotlin update`, which rewrites the wrapper's version and checksum together: `.github/workflows/toolchain-update.yml` runs it nightly and opens a pull request for a person to merge.
+- Linux: build every module, the JVM tests under coverage, engine, genre, visual and shared tests on Android and Wasm, the `BuildInfo` generator tests, the vendored-plugin check, detekt and the Kotlin/Native test-name check.
+- A lint job: the changelog fragment check, actionlint and shellcheck.
+- macOS: the engine, genre, visual and shared tests on the iOS simulator plus the iOS app build, where `scripts/ios-ci-scope.sh` decides whether the iOS shards run.
+
+The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
+
+Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` policy. Non-major updates automerge once the required CI checks pass. Kotlin and Compose in `common.module-template.yaml` are read by regex managers, and Kotlin is held for a person, who checks the meshtastic-sdk's compiler first. `./kotlin update` updates the toolchain itself, rewriting the wrapper's version and checksum together. `.github/workflows/toolchain-update.yml` runs it nightly and opens a pull request for a person to merge. `.github/workflows/toolchain-plugins-update.yml` does the same nightly for the vendored `plugins/detekt` when `meshtastic/kmp-toolchain` has a newer tag.
 
 ## Changelog
 
@@ -136,7 +142,7 @@ Aether is GPL-3.0-or-later, so ported code must be MIT, BSD, Apache-2.0, public 
 
 ## Reporting bugs and security issues
 
-Open an issue from the bug template. It asks for the app version, the platform (desktop, Android, iOS or web), the transport (Network, Bluetooth, USB, MQTT, WebSocket or Demo Mode) and the node's firmware version. Attach the relevant lines of the log; [`docs/troubleshooting.md`](docs/troubleshooting.md#logs) says where it is.
+Open an issue from the bug template. It asks for the app version, the platform (desktop, Android, Android TV or Google TV, Android XR, iOS or web), the transport (Network, which covers TCP and WebSocket, Bluetooth, USB, MQTT or Demo Mode) and the node's firmware version. Attach the relevant lines of the log; [`docs/troubleshooting.md`](docs/troubleshooting.md#logs) says where it is.
 
 Don't open a public issue for a security problem. File a private GitHub Security Advisory as [`SECURITY.md`](SECURITY.md) describes.
 

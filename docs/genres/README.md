@@ -11,7 +11,9 @@ Every build lists every genre. Ambient is the default.
 | [Trance](trance.md) | `trance` | 132 to 140 BPM |
 | [Melodic House](house.md) | `house` | 118 to 124 BPM |
 | [Lo-Fi](lofi.md) | `lofi` | 76 to 86 BPM |
+| [Holiday](holiday.md) | `holiday` | 84 to 104 BPM |
+| [Fireplace](fireplace.md) | `fireplace` | none, no music |
 
-Every genre plays in the day's key: the weekday picks the root and the time of day the mode, bright in the morning and darker at night. Each node keeps its own voice, so it sounds like itself from genre to genre. A tempo leans toward the top of its range on a busy mesh and rests in the middle on a quiet one.
+Every genre but Fireplace, which has no music, plays in the day's key: the weekday picks the root and the time of day the mode, bright in the morning and darker at night. Each node keeps its own voice, so it sounds like itself from genre to genre. A beat genre's tempo leans toward the top of its range on a busy mesh and rests near the middle on a quiet one; Holiday's follows the time of day more than the mesh, inside its ballad or swing band.
 
-The samples on these pages are 30 second excerpts rendered offline from the simulated mesh with the [offline tools](../tools.md), on the same Sunday night (F Phrygian), so they compare like for like.
+The samples on these pages are 30 second excerpts rendered offline from the simulated mesh with the [offline tools](../tools.md), on the same Sunday night (F Phrygian), so they compare like for like. Holiday and Fireplace have no sample yet.

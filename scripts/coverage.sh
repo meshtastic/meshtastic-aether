@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run the JVM tests of engine, shared and tools under the JaCoCo agent and report line coverage per package.
+# Run the JVM tests of engine, the genre and visual modules, shared and tools under the JaCoCo agent and report line coverage per package.
 #
 #   scripts/coverage.sh
 #
