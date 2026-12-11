@@ -3,6 +3,7 @@ package org.meshtastic.aether.video
 import org.meshtastic.aether.audio.BlockPump
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Log
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -159,14 +160,24 @@ internal fun withoutInputQueues(args: List<String>): List<String> {
 }
 
 private val ffmpegInputQueues: Boolean by lazy {
+    var file: File? = null
     try {
-        val p = ProcessBuilder(FFMPEG, "-hide_banner", "-h", "full").redirectErrorStream(true).start()
-        val help = p.inputStream.readAllBytes().decodeToString()
-        p.waitFor(STOP_WAIT_SECONDS * 2, TimeUnit.SECONDS)
-        takesInputQueueSize(help)
+        file = File.createTempFile("ffmpeg-help", ".txt")
+        // To a file, so a stalled ffmpeg cannot block a read before the timed wait.
+        val p = ProcessBuilder(FFMPEG, "-hide_banner", "-h", "full").redirectErrorStream(true)
+            .redirectOutput(file).start()
+        if (p.waitFor(STOP_WAIT_SECONDS * 2, TimeUnit.SECONDS)) {
+            takesInputQueueSize(file.readText())
+        } else {
+            p.destroyForcibly()
+            Log.d(TAG, "ffmpeg help timed out")
+            false
+        }
     } catch (e: IOException) {
         Log.d(TAG, "ffmpeg help: ${e.message}")
         false
+    } finally {
+        file?.delete()
     }
 }
 
