@@ -39,8 +39,8 @@ The Android files are signed when these repository secrets exist, and ship unsig
 3. Every manifest carries `X.Y.Z` (`scripts/version.sh check`).
 4. `scripts/changelog.sh notes X.Y.Z` finds a non-empty section. It becomes the GitHub Release body verbatim.
 5. The whole CI workflow has passed on this commit, the iOS simulator tests included. It waits up to 90 minutes for a push or merge queue CI run of the commit and reuses one that passed with its iOS shards. When the passing run skipped the iOS shards, it runs CI itself; when every run failed, it stops. The artifacts build meanwhile. A dry run always runs CI itself, and a manual run with `-f skip_ci_check=true` publishes without the check, for a commit the maintainer vouches for.
-6. It builds the release APK and AAB (and checks the APK's `versionName`), a desktop executable jar on Linux and on macOS (each jar bundles its own OS's native libraries), a desktop installer on each matching runner (a deb and an AppImage on Linux, a dmg on macOS, an msi on Windows, from `scripts/package-desktop.sh`), and the web build.
-7. It tags `vX.Y.Z`, signs the apt repository for the deb, and publishes the GitHub Release with every file. A dry run stops before this step and leaves the files as workflow artifacts.
+6. It builds the release APK and AAB (and checks the APK's `versionName`), a desktop executable jar for linux-x64 and macos-arm64, a desktop installer on each matching runner (a deb and an AppImage on Linux x64 and arm64, a dmg on macOS, an msi on Windows, from `scripts/package-desktop.sh`), and the web build.
+7. It tags `vX.Y.Z`, signs the apt repository for both debs, and publishes the GitHub Release with every file. A dry run stops before this step and leaves the files as workflow artifacts.
 
 The iOS app is not attached: an `.ipa` needs a signing identity and provisioning profile.
 

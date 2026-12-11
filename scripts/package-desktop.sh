@@ -4,8 +4,9 @@
 #
 #   scripts/package-desktop.sh <label> <platform-id> <executable-jar> <out-dir>
 #
-# <label> is the version shown to people (0.1.0 or 0.1.0-SNAPSHOT-abc1234) and <platform-id> the suffix the jar
-# carries (linux-x64, macos-arm64, windows-x64). The installer is out-dir/aether-<label>-desktop-<platform-id>.<ext>.
+# <label> is the version shown to people (0.1.0 or 0.1.0-SNAPSHOT-abc1234) and <platform-id> the suffix the files
+# carry (linux-x64, linux-arm64, macos-arm64, windows-x64). The installer is
+# out-dir/aether-<label>-desktop-<platform-id>.<ext>.
 # It bundles a jlinked JetBrains Runtime, found in the Kotlin Toolchain's cache (run `./kotlin package` first, so the
 # Toolchain has downloaded it) or at $AETHER_JDK, which must be a JBR SDK with jlink and jpackage.
 # The AppImage downloads appimagetool and its runtime, pinned by SHA-256, and needs no FUSE to build. A release or

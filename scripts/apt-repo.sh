@@ -5,7 +5,7 @@
 #   scripts/apt-repo.sh <channel> <dir>
 #
 # <channel> is snapshot or release. Writes Packages, Packages.gz, Release, InRelease, Release.gpg and the public key
-# aether-archive-keyring.gpg into <dir>, all uploaded beside the deb as release files. The armored private key comes
+# aether-archive-keyring.gpg into <dir>, all uploaded beside the debs as release files. The armored private key comes
 # from $APT_SIGNING_KEY. A snapshot's repository is the `snapshot` prerelease (releases/download/snapshot/) and a
 # release's is whichever release is latest (releases/latest/download/), which GitHub moves only once every file of a
 # new release is up. docs/install.md has the sources line.
