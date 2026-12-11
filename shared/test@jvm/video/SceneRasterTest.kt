@@ -1,5 +1,9 @@
+@file:OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+
 package org.meshtastic.aether.video
 
+import androidx.compose.ui.platform.clearSkikoComposeImplementation
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import org.meshtastic.aether.audio.AudioSink
 import org.meshtastic.aether.audio.BlockRenderer
 import org.meshtastic.aether.mesh.SimulatedMeshSource
@@ -16,6 +20,22 @@ class SceneRasterTest {
         override fun start(renderer: BlockRenderer) = Unit
         override fun stop() = Unit
         override fun playbackFrame() = 0L
+    }
+
+    // A headless --video run has no window or ImageComposeScene to register Compose's graphics before the raster draws.
+    @Test
+    fun `a raster draws in a process where nothing registered Compose graphics`() {
+        val engine = AmbientEngine(SimulatedMeshSource(1L, 20, 1.0) { 0L }, Still, 1L, EngineTiming(400))
+        engine.scene.update(0L)
+        clearSkikoComposeImplementation()
+        val raster = SceneRaster(64, 36, strips = 1)
+        try {
+            val frame = raster.play(raster.record(engine, Brightness.light(Brightness.DEFAULT)))
+            assertTrue(frame.any { it != 0.toByte() }, "the background drew")
+        } finally {
+            raster.close()
+            registerSkikoComposeImplementation()
+        }
     }
 
     // Each band plays the same picture shifted up by its top; a seam or an off-by-one row would differ here.

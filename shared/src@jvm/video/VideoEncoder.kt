@@ -3,6 +3,7 @@ package org.meshtastic.aether.video
 import org.meshtastic.aether.audio.BlockPump
 import org.meshtastic.aether.audio.ChannelLayout
 import org.meshtastic.aether.log.Log
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -142,6 +143,45 @@ fun ffmpegAvailable(): Boolean = try {
 }
 
 /**
+ * Whether `ffmpeg -h full` lists the demuxer's `-thread_queue_size`: ffmpeg 9 keeps only the muxer's and refuses it
+ * on an input.
+ */
+internal fun takesInputQueueSize(help: String): Boolean =
+    help.lineSequence().any { it.trimStart().startsWith("-thread_queue_size") && "demuxer" in it }
+
+/** [args] with each input's `-thread_queue_size` and its value taken out. */
+internal fun withoutInputQueues(args: List<String>): List<String> {
+    val out = ArrayList<String>(args.size)
+    var i = 0
+    while (i < args.size) {
+        if (args[i] == "-thread_queue_size" && args.getOrNull(i + 2) == "-i") i += 2 else out += args[i++]
+    }
+    return out
+}
+
+private val ffmpegInputQueues: Boolean by lazy {
+    var file: File? = null
+    try {
+        file = File.createTempFile("ffmpeg-help", ".txt")
+        // To a file, so a stalled ffmpeg cannot block a read before the timed wait.
+        val p = ProcessBuilder(FFMPEG, "-hide_banner", "-h", "full").redirectErrorStream(true)
+            .redirectOutput(file).start()
+        if (p.waitFor(STOP_WAIT_SECONDS * 2, TimeUnit.SECONDS)) {
+            takesInputQueueSize(file.readText())
+        } else {
+            p.destroyForcibly()
+            Log.d(TAG, "ffmpeg help timed out")
+            false
+        }
+    } catch (e: IOException) {
+        Log.d(TAG, "ffmpeg help: ${e.message}")
+        false
+    } finally {
+        file?.delete()
+    }
+}
+
+/**
  * One ffmpeg process that encodes the pictures handed to [writePicture] and the audio handed to [offerAudio] into
  * MPEG-TS, which [onStream] receives in whole 188-byte packets on a thread of its own. Audio goes over a loopback
  * socket, since a process has one stdin, through a queue, so the audio clock never waits on the encoder.
@@ -159,7 +199,8 @@ class VideoEncoder(
         soTimeout = ACCEPT_TIMEOUT_MILLIS
     }
     private val process: Process = ProcessBuilder(
-        ffmpegArgs(format, PcmInput(audioServer.localPort, sampleRate, layout), onStream != null, pushTo, h264),
+        ffmpegArgs(format, PcmInput(audioServer.localPort, sampleRate, layout), onStream != null, pushTo, h264)
+            .let { if (ffmpegInputQueues) it else withoutInputQueues(it) },
     )
         .redirectError(ProcessBuilder.Redirect.INHERIT)
         .start()

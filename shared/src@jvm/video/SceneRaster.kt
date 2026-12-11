@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SkiaGraphicsContext
 import androidx.compose.ui.graphics.asComposeCanvas
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import org.jetbrains.skia.Bitmap
@@ -35,6 +36,11 @@ internal class SceneRaster(
     val height: Int,
     strips: Int = Runtime.getRuntime().availableProcessors(),
 ) : AutoCloseable {
+    init {
+        // Compose draws through the graphics a window or ImageComposeScene registers; a headless run has neither.
+        registerSkikoComposeImplementation()
+    }
+
     private val renderer = SceneRenderer()
     private val graphics = SkiaGraphicsContext()
     private val haloLayers = listOf(graphics.createGraphicsLayer(), graphics.createGraphicsLayer())
