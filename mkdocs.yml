@@ -82,12 +82,16 @@ nav:
           - Trance: docs/genres/trance.md
           - Melodic House: docs/genres/house.md
           - Lo-Fi: docs/genres/lofi.md
+          - Holiday: docs/genres/holiday.md
+          - Fireplace: docs/genres/fireplace.md
       - Visuals:
           - docs/visuals/README.md
           - Ambient: docs/visuals/ambient.md
           - Constellation: docs/visuals/constellation.md
           - Contour: docs/visuals/contour.md
           - Strands: docs/visuals/strands.md
+          - Holiday: docs/visuals/holiday.md
+          - Fireplace: docs/visuals/fireplace.md
       - Spatial view: docs/spatial.md
       - MIDI output: docs/midi.md
       - WLED lights: docs/wled.md

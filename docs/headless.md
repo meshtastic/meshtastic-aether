@@ -10,7 +10,7 @@ java -jar aether-X.Y.Z-desktop-linux-x64.jar --headless --tcp meshtastic.local -
 An installed deb takes the same flags through its launcher, `/opt/aether/bin/Aether` (`/opt/aether-snapshot/bin/Aether Snapshot` for a snapshot), with no Java of its own to install; on a 64-bit Raspberry Pi that is the arm64 deb from the [apt repository](install.md#linux-updates-through-apt).
 
 - The connection comes from `--demo`, `--replay`, `--tcp host[:port]`, `--serial PORT` or `--mqtt [BROKER]` (with `--mqtt-topic ROOT`), else from the saved connection. Bluetooth needs the connect screen's scan, so a headless run uses Network, USB, MQTT or Demo Mode.
-- `--genre <id>` picks the music generator (`ambient`, the default, `dub`, `trance`, `house`, `lofi` or `fireplace`). `--genre-list` prints the available genres.
+- `--genre <id>` picks the music generator (`ambient`, the default, `dub`, `trance`, `house`, `lofi`, `holiday` or `fireplace`). `--genre-list` prints the available genres.
 - With a MIDI output, from `--midi NAME` or saved under Settings > MIDI output, only that output plays. No sound card is opened, and the built-in synth isn't run, so it costs little. `--midi-list` prints the outputs.
 - `--stream [PORT]` serves the built-in synth over the network instead of the speakers, at `http://<this computer>:PORT/` (port 8000 when none is given). No sound card is needed. See [Stream](#stream).
 - `--video [WxH[@FPS]]` adds the scene as video, with the music, at `http://<this computer>:PORT/video` beside the stream, or pushed to a server with `--video-to URL`. It needs ffmpeg. See [Video](#video).

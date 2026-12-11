@@ -11,7 +11,7 @@ A very large parameter space where the mesh turns every dial, so the landscape n
 3. Rotation: the speed, angle and direction of the cloud, driven from both.
 4. Gravity: a small physics layer that moves each orb around its place, from link quality, links and packets.
 
-The signals (`MeshMood`, `ParamValues`, the rotation and `VisualClocks`) live in `engine/src/mood`, and every genre and visual reads the same values. The instruments, scales, tempo bands and per-event sonic mappings below are the Ambient genre's, in `genre-ambient`; the visual columns, gravity and orbits are the Ambient visual's, in `visual-ambient`. The other genres and the Constellation, Contour and Strands visuals map the same signals their own way. The groove genres' node parts (Dub's loops, Trance's arp steps, Melodic House's melody, Lo-Fi's chops) fade at the genre's own pace on a busy mesh and stretch to about three of the mesh's gaps between packets, at most four minutes, on a quiet one (`NodeFade` in `engine/src/music`).
+The signals (`MeshMood`, `ParamValues`, the rotation and `VisualClocks`) live in `engine/src/mood`, and every genre and visual reads the same values. The instruments, scales, tempo bands and per-event sonic mappings below are the Ambient genre's, in `genre-ambient`; the visual columns, gravity and orbits are the Ambient visual's, in `visual-ambient`. The other genres and the Constellation, Contour, Strands, Holiday and Fireplace visuals map the same signals their own way. The groove genres' node parts (Dub's loops, Trance's arp steps, Melodic House's melody, Lo-Fi's chops) fade at the genre's own pace on a busy mesh and stretch to about three of the mesh's gaps between packets, at most four minutes, on a quiet one (`NodeFade` in `engine/src/music`).
 
 ## Goals
 
@@ -27,7 +27,7 @@ The signals (`MeshMood`, `ParamValues`, the rotation and `VisualClocks`) live in
 
 ## Constraints
 
-- Sparse mesh: rates are log-scaled and self-normalized against their own rolling 24 h range (as `WeatherScaler` does for weather), so a quiet hour reads as quiet against its own history.
+- Sparse mesh: rates are log-scaled and self-normalized against their own rolling 24 h range (`WeatherScaler` keeps weather against its own rolling week), so a quiet hour reads as quiet against its own history.
 - A signal with no data holds its neutral value and shows "no data". Confidence decays when a source goes silent.
 - Neutral equals the constant the parameter replaced, row by row, so nothing changes until the mesh says so.
 - Comfort for a projected rotating scene: tilt plus wobble never exceeds 20 degrees off level, angular acceleration is capped, one turn is never faster than 150 s, camera distance is fixed, direction changes decelerate through a stop within 30 s and need hysteresis, and nothing flashes.

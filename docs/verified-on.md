@@ -42,6 +42,7 @@ What has run on real hardware. "Not run" means nobody has tried it on a device, 
 | Headless and `--stream` | - | Covered by tests. The 0.2.1 snapshot jar played `--headless --demo --stream` and `--wled` in a Debian 13 arm64 container on Apple silicon with Debian's Java 25, loading no Skia classes; not run on a Raspberry Pi |
 | Headless `--video` | - | 540p and 720p at 30 fps on 4 x86 cloud cores; not run on a Raspberry Pi, `--video-to` not run against a media server |
 | Genres (Dub, Trance, Melodic House, Lo-Fi) and the genre picker | - | An hour of each genre rendered offline at a silent, a sparse and a busy mesh for the 0.2.0 listening pass, which graduated all four; not heard on a device |
+| Holiday and Fireplace genres and visuals | - | Covered by tests, including the loudness target; not run on a device |
 | Kiosk mode and the audio output watchdog | - | Covered by tests; not run on a device or left running as an install |
 | Reduced motion from the system setting | - | Covered by tests; not run with the setting on a device |
 | Debug Panel pins and `--tune` | - | Covered by tests and offline renders; not judged by ear on a device |

@@ -1,7 +1,9 @@
 # Write a visual
 
 A visual is a way the scene can look, as a genre is a way it can sound. Ambient, the cloud of glowing orbs, is the
-default; Constellation, a still night sky, is the second, Contour, contour lines of the mesh's terrain, the third, Strands, swaying strands around the compass, the fourth, Holiday, ornaments on a spruce with snow settling on its boughs, the fifth, and Fireplace, a close-up fire over a bed of coals that the Fireplace genre draws, the sixth. A new visual is a module of its own that depends only
+default. The others are Constellation (a still night sky), Contour (contour lines of the mesh's terrain), Strands
+(swaying strands around the compass), Holiday (ornaments on a spruce with snow settling on its boughs) and Fireplace
+(a close-up fire over a bed of coals). A new visual is a module of its own that depends only
 on `visual-api`, and every host draws it: desktop, Android and Android TV, iOS, the web, phone AR, Android XR and the
 offline video tool. No host needs code of its own for it.
 
@@ -28,9 +30,9 @@ always matches `visual-api`.
   `onTexture` when the music's texture changes and `step` every frame, all on the audio clock. `flatView()` and
   `spatialView()` each hand back a view that fills a `DisplayList`.
 - **`SceneModel`**: the mesh's facts. Its orbs (one per node, with position, role, hardware, health and signal), edges,
-  pulses and ripples, our own node as `anchor`, the time of day and the music's `params`. `glow`, `progress`,
-  `spread` and `edgeStrength` read them at the current frame, and `reducedMotion` says the viewer asked for less
-  motion.
+  pulses and ripples, our own node as `anchor`, the time of day and the music's `params`. The readouts in
+  `SceneReadouts.kt` (`glow`, `progress`, `spread`, `edgeStrength`, `turnScale`) read them at the current frame, and
+  `reducedMotion` says the viewer asked for less motion.
 - **`DisplayList`**: what a view fills. A backdrop gradient with an optional haze, then sprites (soft or crisp), lines
   and rings, closed into groups with `endGroup`. A flat view works in pixels, a spatial view in metres around a viewer
   standing on the anchor (`SpatialLayout`: x east, y up, north at -z).
@@ -59,8 +61,10 @@ always matches `visual-api`.
 
 ## Tests
 
-Copy the template's three: both views draw, the draft flag is set, and 2,000 nodes fill a frame in under 50 ms, a
-bound that catches a frame walking every pair of nodes on CI's slowest test build. `shared/test/VisualsTest.kt` also switches every registered visual to and from Ambient in both views, and `shared/test@jvm/visual/SpatialBoundsTest.kt` checks that every registered visual's spatial view of a busy mesh stays finite, on or above the floor and within `SpatialLayout.REACH_METERS` of the viewer's eyes. Expected
+Copy the template's tests: both views draw one dot a node, the draft flag is set, each dot and ripple wears its node's
+color, 2,000 nodes fill a frame in under 50 ms (a bound that catches a frame walking every pair of nodes on CI's
+slowest test build), and the spatial view stays on or above the floor and within viewer reach.
+`shared/test/VisualsTest.kt` also switches every registered visual to and from Ambient in both views, and `shared/test@jvm/visual/SpatialBoundsTest.kt` checks that every registered visual's spatial view of a busy mesh stays finite, on or above the floor and within `SpatialLayout.REACH_METERS` of the viewer's eyes. Expected
 values come from the design, never from running the code under test.
 
 ## Review clips
@@ -70,7 +74,7 @@ scripts/visual-clips.sh tide
 ```
 
 renders a 20 second night clip, a night still and an afternoon still at a bright level, all of the simulated 400 node
-mesh from one seed, into `build/visual-review/tide/`, once for each view. The `flat` files are the window's scene. The
+mesh from one seed, into `build/visual-review/tide/` (or a directory given as a second argument), once for each view. The `flat` files are the window's scene. The
 `spatial` files are the spatial view as a headset's eye sees it from the anchor, turning once round in the 20 seconds:
 the same triangles `SpatialMesh` builds for Android XR, through a 90 degree pinhole camera (`PinholeView`) and added
 onto the field color as the headset and AR views add them. Attach all six to the PR; they are how a reviewer sees the

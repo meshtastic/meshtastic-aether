@@ -47,7 +47,7 @@ The Android app installs on Android TV and Google TV with a launcher banner. Use
 # a build from source; a release is org.meshtastic.aether, a snapshot org.meshtastic.aether.snapshot
 adb shell am start -n org.meshtastic.aether.dev/org.meshtastic.aether.MainActivity --es tcp 192.168.1.20:4403
 # also: --es serial <port>, --ez demo true, --ez replay true, --ez mqtt true (or --es mqtt <broker>, --es mqtt_topic <root>),
-#       --es brightness 40, --ez ask true, --es genre ambient|dub|trance|house|lofi|holiday|fireplace, --es visual ambient|constellation|contour|strands|holiday|fireplace, --es channels 5.1, --es tune turn-time=900,
+#       --es brightness 40, --es wled <host[:port]>, --es wled_leds N, --ez ask true, --es genre ambient|dub|trance|house|lofi|holiday|fireplace, --es visual ambient|constellation|contour|strands|holiday|fireplace, --es channels 5.1, --es tune turn-time=900,
 #       --ez kiosk true, --es log_level debug
 ```
 

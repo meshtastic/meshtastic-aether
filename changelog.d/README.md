@@ -11,7 +11,7 @@ The file holds one or more `- ` bullets written exactly as they will appear in `
 lines indented two spaces and no blank lines between them:
 
 ```markdown
-- The connect screen opens on the link type you last chose.
+- The connect screen opens on the transport you last chose.
 ```
 
 `scripts/changelog.sh check` validates the files (CI runs it), `scripts/changelog.sh preview` prints `[Unreleased]`
