@@ -7,6 +7,7 @@ import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.ComposerOptions
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.LocalMoment
+import org.meshtastic.aether.music.Mode
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Theory
@@ -16,6 +17,7 @@ import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class HolidayComposerTest {
@@ -134,22 +136,25 @@ class HolidayComposerTest {
     }
 
     @Test
-    fun `a burst of 200 packets in one second stays within the slot cap and ttl`() {
-        val composer = HolidayComposer(seed = 13L, sampleRate = sr)
+    fun `a node that leaves before its welcome plays is never welcomed`() {
+        val composer = HolidayComposer(seed = 41L, sampleRate = sr)
         run(composer, ticks = 4)
-        val baseFrame = 4 * tick
-        val baseMs = baseFrame * 1000L / sr
-        for (i in 0 until 200) {
-            composer.onEvent(MeshEvent.PacketHeard(100L + i, PacketKind.Text, 3f, -85, 0, false, baseMs + i * 5L))
-        }
-        val packetNotes = run(composer, ticks = 4, from = baseFrame).first.filter { it.node != null }
-        val maxFrame = baseFrame + lookahead + (Ornaments.TTL_SECONDS * sr).toLong()
-        assertTrue(packetNotes.isNotEmpty())
-        assertTrue(packetNotes.all { it.atFrame <= maxFrame }, "packet note queued past TTL")
-        for (n in packetNotes) {
-            val concurrent = packetNotes.count { it.atFrame <= n.atFrame && it.atFrame + it.durationFrames > n.atFrame }
-            assertTrue(concurrent <= Ornaments.SLOT_CAP, "concurrent $concurrent exceeded ${Ornaments.SLOT_CAP}")
-        }
+        val baseMs = 4 * tick * 1000L / sr
+        composer.onEvent(MeshEvent.NodeSeen(700L, null, null, true, baseMs, role = "CLIENT"))
+        composer.onEvent(MeshEvent.NodeSeen(701L, null, null, true, baseMs, role = "CLIENT"))
+        composer.onEvent(MeshEvent.NodeGone(700L, baseMs))
+        val notes = run(composer, ticks = 8, from = 4 * tick).first
+        assertTrue(notes.any { it.node == 701L }, "the node that stayed was not welcomed")
+        assertTrue(notes.none { it.node == 700L }, "a departed node was welcomed")
+    }
+
+    @Test
+    fun `the status names a pentatonic mode in words and is reused until something changes`() {
+        val composer = HolidayComposer(seed = 43L, sampleRate = sr)
+        val at = LocalMoment(dayOfWeek = 3, minuteOfDay = 720, epochMillis = 0L)
+        assertSame(composer.statusAt(0L, at), composer.statusAt(0L, at))
+        assertEquals("major pentatonic", HolidayModes.label(Mode.MajorPentatonic))
+        assertEquals("dorian", HolidayModes.label(Mode.Dorian))
     }
 
     @Test

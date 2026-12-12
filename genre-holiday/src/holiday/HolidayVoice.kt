@@ -232,7 +232,7 @@ internal class HolidayVoice(
     var lateral = 0f
         private set
 
-    val isBed: Boolean get() = kind == Voice.Pad || kind == Voice.Stab || kind == Voice.Sub || kind == Voice.Drone
+    val isBed: Boolean get() = isBedVoice(kind)
     val isReleasing: Boolean get() = env.isReleasing
     val isAttacking: Boolean get() = env.isAttacking
     val isFading: Boolean get() = fadeFramesLeft > 0
@@ -514,3 +514,7 @@ internal class HolidayVoice(
         return filter1.lowPass(fund + h2 + h3 + h4 + hammer + DENORMAL_FLOOR) * PIANO_GAIN
     }
 }
+
+/** Pad, comp, bass and drone voices: the band's body under the piano and kit. */
+internal fun isBedVoice(voice: Voice): Boolean =
+    voice == Voice.Pad || voice == Voice.Stab || voice == Voice.Sub || voice == Voice.Drone

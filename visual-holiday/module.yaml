@@ -1,6 +1,6 @@
-# Holiday: glowing ornaments on a winter tree under a star topper and falling snow, filled into the display list in
-# visual-api with lines, sprites and rings. In the spatial view a three-dimensional tree stands ahead of the viewer
-# surrounded by falling snow. No Compose, so any host draws it.
+# Holiday: glowing ornaments on a winter tree under falling snow, topped by our own node's breathing light, filled into
+# the display list in visual-api with lines, sprites and rings. In the spatial view a three-dimensional tree stands
+# ahead of the viewer surrounded by falling snow. No Compose, so any host draws it.
 product:
   type: kmp/lib
   platforms: [jvm, android, iosArm64, iosSimulatorArm64, wasmJs]

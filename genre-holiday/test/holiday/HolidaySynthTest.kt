@@ -19,7 +19,7 @@ class HolidaySynthTest {
         val voices = listOf(
             Voice.Mallet, Voice.Pad, Voice.Sub, Voice.HiHatOpen, Voice.HiHatClosed,
             Voice.Snare, Voice.Kick, Voice.Vibes, Voice.Bell, Voice.Pluck,
-            Voice.Kalimba, Voice.Shimmer, Voice.Breath,
+            Voice.Kalimba, Voice.Shimmer, Voice.Breath, Voice.Gong, Voice.Harp,
         )
         val notes = voices.mapIndexed { idx, v ->
             NoteEvent(
@@ -73,6 +73,29 @@ class HolidaySynthTest {
         val flooded = pianoLevelAfterNodes(pianoHz, HolidaySynth.VOICE_COUNT)
         val roomy = pianoLevelAfterNodes(pianoHz, HolidaySynth.VOICE_COUNT - 1)
         assertTrue(flooded > roomy * 0.7, "the piano was cut by a node note: $flooded against $roomy")
+    }
+
+    @Test
+    fun `a lead note finding only bed voices sounding is dropped rather than cutting one`() {
+        val over = leadLevelOverBed(bed = true)
+        val alone = leadLevelOverBed(bed = false)
+        assertTrue(over < alone * 0.1, "the lead stole a bed voice: $over against $alone alone")
+    }
+
+    /** The level at the lead's pitch when [bed] fills every voice with a long bass note before it arrives. */
+    private fun leadLevelOverBed(bed: Boolean): Double {
+        val synth = HolidaySynth(sr, ChannelLayout.Stereo)
+        val notes = ArrayList<NoteEvent>()
+        if (bed) {
+            for (i in 0 until HolidaySynth.VOICE_COUNT) {
+                notes += NoteEvent(i * 48L, Voice.Sub, 40.0 + i * 3.0, 0.2f, 0f, 0.1f, sr * 3L, 0.5f)
+            }
+        }
+        notes += NoteEvent(sr / 2L, Voice.Mallet, 1_500.0, 0.7f, 0f, 0.1f, sr / 4L, 0.5f)
+        synth.schedule(ComposerOutput(notes, emptyList()))
+        val buf = FloatArray(sr * 2)
+        synth.render(buf, sr)
+        return goertzel(buf, sr / 2, sr, 1_500.0)
     }
 
     /**
