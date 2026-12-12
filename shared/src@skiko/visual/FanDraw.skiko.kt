@@ -64,6 +64,58 @@ internal actual fun DrawScope.drawFans(batch: FanBatch, paint: Paint) {
     }
 }
 
+/**
+ * Right-sized copies of a mesh chunk's arrays. A chunk only grows, and Skia takes whole arrays, so after a busy spell a
+ * quiet frame would hand it the peak's worth; the used prefix goes into the smallest cached power-of-two multiple of
+ * the chunk's initial size that holds it, allocated once per size. An index past the used ones is zero, a triangle with
+ * no area.
+ */
+private object MeshFit {
+    private const val LEVELS = 8
+    private val positions = arrayOfNulls<FloatArray>(LEVELS)
+    private val colors = arrayOfNulls<IntArray>(LEVELS)
+    private val indices = arrayOfNulls<ShortArray>(LEVELS)
+
+    private fun level(used: Int, base: Int): Int {
+        var level = 0
+        var size = base
+        while (size < used && level < LEVELS - 1) {
+            size *= 2
+            level++
+        }
+        return level
+    }
+
+    fun positions(c: MeshBatch.Chunk): FloatArray {
+        val n = c.vertexCount * 2
+        val level = level(n, MeshBatch.INITIAL_VERTICES * 2)
+        val size = (MeshBatch.INITIAL_VERTICES * 2) shl level
+        if (size >= c.positions.size || size < n) return c.positions
+        val out = positions[level] ?: FloatArray(size).also { positions[level] = it }
+        c.positions.copyInto(out, 0, 0, n)
+        return out
+    }
+
+    fun colors(c: MeshBatch.Chunk): IntArray {
+        val level = level(c.vertexCount, MeshBatch.INITIAL_VERTICES)
+        val size = MeshBatch.INITIAL_VERTICES shl level
+        if (size >= c.colors.size || size < c.vertexCount) return c.colors
+        val out = colors[level] ?: IntArray(size).also { colors[level] = it }
+        c.colors.copyInto(out, 0, 0, c.vertexCount)
+        return out
+    }
+
+    fun indices(c: MeshBatch.Chunk): ShortArray {
+        val level = level(c.indexCount, MeshBatch.INITIAL_INDICES)
+        val size = MeshBatch.INITIAL_INDICES shl level
+        if (size >= c.indices.size || size < c.indexCount) return c.indices
+        val out = indices[level] ?: ShortArray(size).also { indices[level] = it }
+        c.indices.copyInto(out, 0, 0, c.indexCount)
+        out.fill(0, c.indexCount, size)
+        return out
+    }
+}
+
 internal actual fun DrawScope.drawMesh(batch: MeshBatch, paint: Paint) {
     if (batch.isEmpty()) return
     drawIntoCanvas { canvas ->
@@ -74,10 +126,10 @@ internal actual fun DrawScope.drawMesh(batch: MeshBatch, paint: Paint) {
             if (c.indexCount == 0) continue
             native.drawVertices(
                 VertexMode.TRIANGLES,
-                c.positions,
-                c.colors,
+                MeshFit.positions(c),
+                MeshFit.colors(c),
                 null,
-                c.indices,
+                MeshFit.indices(c),
                 BlendMode.MODULATE,
                 skia,
             )
