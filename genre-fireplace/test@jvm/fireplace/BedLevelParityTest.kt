@@ -108,7 +108,8 @@ class BedLevelParityTest {
             val got = bandLevels(rate)
             for (name in bands.keys) {
                 val diff = got.getValue(name) - ref.getValue(name)
-                if (kotlin.math.abs(diff) >= 1.0) off += "$name at $rate Hz is $diff dB from 48000 Hz"
+                val within = diff.isFinite() && kotlin.math.abs(diff) < 1.0
+                if (!within) off += "$name at $rate Hz is $diff dB from 48000 Hz"
             }
         }
         assertTrue(off.isEmpty(), off.joinToString())
