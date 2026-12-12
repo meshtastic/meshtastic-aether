@@ -12,13 +12,16 @@ import kotlin.test.assertTrue
 
 /** Design: a crackle or knock is the same level at any sample rate the sink may negotiate. */
 class SnapRateLevelTest {
-    // A short Clap is a tick, Perc a knock and Kick a thump: the three voices that strike through a noise burst.
+    // A short Clap is a tick, Perc a knock and Kick a thump: the voices that strike through a noise burst;
+    // a Snare is a snap and a long Clap a pop, which filter raw noise.
     private data class Case(val name: String, val voice: Voice, val holdSec: Double)
 
     private val burstCases = listOf(
         Case("tick", Voice.Clap, 0.01),
         Case("knock", Voice.Perc, 0.1),
         Case("thump", Voice.Kick, 0.1),
+        Case("snap", Voice.Snare, 0.05),
+        Case("pop", Voice.Clap, 0.2),
     )
 
     private fun renderSecond(case: Case, rate: Int, seed: Int): FloatArray {
