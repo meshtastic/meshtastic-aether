@@ -71,10 +71,10 @@ class FireplaceVisualTest {
         val spatial = DisplayList()
         SpatialScene().emit(s, light, 30.0, spatial)
         for (list in listOf(flat, spatial)) {
-            // Each node's coal is an ember and its core, ringed in its own color.
+            // Each node's coal is an ember and its core; only a recently heard coal wears a rim, and none was heard.
             val g = group(list, ScenePasses.CORES)
             assertEquals(4, g.spriteEnd - g.spriteStart)
-            assertEquals(2, g.ringEnd - g.ringStart)
+            assertEquals(0, g.ringEnd - g.ringStart)
             assertEquals(1, group(list, ScenePasses.ANCHOR).spriteEnd - group(list, ScenePasses.ANCHOR).spriteStart)
         }
     }
@@ -243,10 +243,11 @@ class FireplaceVisualTest {
         assertTrue(column(1.0) > column(0.1))
     }
 
-    // Regression: blaze not feeding the bed. The bed burns at 0.85 + 0.15 * blaze, eased over about half a second,
-    // so after two seconds held at blaze 1 the bed is 1 / 0.85 times the heat of one at blaze 0 on the same draws.
+    // Regression: blaze not feeding the bed. The bed smolders at 0.5 and blaze adds 0.6 of it, eased over about half a
+    // second, so after two seconds held at blaze 0.5 the bed is 0.8 / 0.5 times the heat of one at blaze 0 on the same
+    // draws.
     @Test
-    fun `blaze feeds the bed by 0 point 85 plus 0 point 15 times blaze`() {
+    fun `blaze feeds the bed by 0 point 5 plus 0 point 6 times blaze`() {
         fun bed(blaze: Double): Double {
             val grid = HeatGrid(7L)
             repeat(60) { grid.advance(1.0 / 30, blaze) }
@@ -254,7 +255,162 @@ class FireplaceVisualTest {
             for (col in 0 until HeatGrid.COLS) sum += grid.heat(col, HeatGrid.ROWS - 1)
             return sum
         }
-        assertEquals(1.0 / 0.85, bed(1.0) / bed(0.0), 0.02)
+        assertEquals(0.8 / 0.5, bed(0.5) / bed(0.0), 0.04)
+    }
+
+    private fun heardMesh(nodes: Int): SceneModel {
+        val s = scene(nodes)
+        for (n in 1L..nodes) s.onEvent(MeshEvent.PacketHeard(n, PacketKind.Text, 5f, -80, 0, false, 0), 0)
+        s.update(100)
+        return s
+    }
+
+    private fun burn(s: SceneModel, seconds: Int): HeatGrid {
+        val fire = s.visual as FireplaceInstance
+        repeat(seconds * 30) { fire.step(s, 1.0 / 30) }
+        return fire.grid
+    }
+
+    // Regression: a fire that goes out on a mesh with no nodes. The design: a low smolder keeps lit cells on the bed
+    // whatever the mesh, so some bed cell stays above the visible heat.
+    @Test
+    fun `the fire stays lit with no nodes`() {
+        val grid = burn(scene(0), 3)
+        var lit = 0
+        for (col in 0 until HeatGrid.COLS) if (grid.heat(col, HeatGrid.ROWS - 1) >= HeatGrid.VISIBLE) lit++
+        assertTrue(lit > 0, "no bed cell is lit")
+    }
+
+    // Regression: the mesh not fuelling the fire, an empty mesh burning like a busy one. The design: heard nodes feed
+    // the bed far past the smolder.
+    @Test
+    fun `an empty mesh burns lower than a mesh with heard nodes`() {
+        fun total(grid: HeatGrid) = grid.cells.sumOf { it.toLong() }
+        val empty = total(burn(scene(0), 2))
+        val heard = total(burn(heardMesh(5), 2))
+        assertTrue(heard > empty * 1.2, "heard $heard against empty $empty")
+    }
+
+    // Regression: a mesh of thousands feeding every bed cell to the cap, a solid wall. The design shares the embers'
+    // heat out by the mesh's size, so with every one of 2000 nodes at full glow under 2 percent of the grid is at the
+    // top of the scale and the bed averages under 90 percent of it.
+    @Test
+    fun `2000 heard nodes do not saturate every cell`() {
+        val grid = HeatGrid(7L)
+        val share = HeatGrid.emberShare(2000)
+        repeat(60) {
+            grid.clearEmbers()
+            for (n in 0 until 2000) grid.addEmber(n % HeatGrid.COLS, share)
+            grid.advance(1.0 / 30, 1.0)
+        }
+        var peak = 0
+        var bed = 0L
+        for (col in 0 until HeatGrid.COLS) {
+            bed += grid.heat(col, HeatGrid.ROWS - 1)
+            if (grid.heat(col, HeatGrid.ROWS - 1) >= HeatGrid.MAX_HEAT) peak++
+        }
+        assertTrue(peak < HeatGrid.COLS / 2, "$peak of ${HeatGrid.COLS} bed cells at the top of the scale")
+        assertTrue(bed < HeatGrid.COLS * HeatGrid.MAX_HEAT * 0.9, "the bed averages ${bed / HeatGrid.COLS}")
+    }
+
+    // Regression: the palette stopping at a warm gold, with no white hot core. The design: the hottest heat is near
+    // white in every channel and the heat below it is still gold, with less blue.
+    @Test
+    fun `the hottest heat is near white`() {
+        val colors = HeatGrid(7L).colors(1.0)
+        val top = colors[HeatGrid.MAX_HEAT]
+        for (shift in intArrayOf(16, 8, 0)) assertTrue(((top ushr shift) and 0xFF) >= 0xE0, "channel at $shift")
+        assertTrue((colors[200] and 0xFF) < 0xC0, "gold is not yet white")
+    }
+
+    private fun fireCellAlphas(list: DisplayList): List<Float> {
+        val g = group(list, ScenePasses.HALOS)
+        return (g.spriteStart until g.spriteEnd).map { list.sprites[it * DisplayList.SPRITE_STRIDE + 7] }
+    }
+
+    // Regression: flame cells drawn near opaque, a poster with no soft edge. The design caps a cell at 0.8 and ramps
+    // it in over a long fringe, so no fire sprite passes 0.8 and a fifth of them are under half.
+    @Test
+    fun `flat flame cells are translucent and ramp in at the edges`() {
+        val s = heardMesh(20)
+        burn(s, 3)
+        val flat = DisplayList()
+        FlatScene().emit(s, light, 0.0, 640f, 360f, 2f, flat)
+        val alphas = fireCellAlphas(flat)
+        assertTrue(alphas.max() <= 0.8f + 1e-4f, "a cell is ${alphas.max()} opaque")
+        val faint = alphas.count { it < 0.5f }
+        assertTrue(faint * 5 >= alphas.size, "only $faint of ${alphas.size}")
+    }
+
+    // Regression: the pit's cells stacking additively to white. The design draws each at no more than 0.3, so the
+    // sheet leaves the coals visible.
+    @Test
+    fun `the spatial fire cells stay faint enough not to clip to white`() {
+        val s = heardMesh(20)
+        burn(s, 3)
+        val spatial = DisplayList()
+        SpatialScene().emit(s, light, 0.2, spatial)
+        val alphas = fireCellAlphas(spatial)
+        assertTrue(alphas.isNotEmpty())
+        assertTrue(alphas.max() <= 0.3f + 1e-4f, "a cell is ${alphas.max()} opaque")
+    }
+
+    private fun coreOf(s: SceneModel, frame: Long): FloatArray {
+        s.update(frame)
+        val flat = DisplayList()
+        FlatScene().emit(s, light, frame / 1000.0, 640f, 360f, 2f, flat)
+        val g = group(flat, ScenePasses.CORES)
+        val at = (g.spriteStart + 1) * DisplayList.SPRITE_STRIDE
+        return floatArrayOf(flat.sprites[at + 3], flat.sprites[at + 4] + flat.sprites[at + 5] + flat.sprites[at + 6])
+    }
+
+    // Regression: a heard coal looking like an idle one. The design takes a heard coal to white hot, so its core's
+    // channels sum to more than an idle one's, and it wears a rim that the idle one does not.
+    @Test
+    fun `a heard coal is brighter than an idle one and wears a rim`() {
+        val idle = alone(north, GeoPoint(45.05, -92.9))
+        val heard = alone(north, GeoPoint(45.05, -92.9))
+        heard.onEvent(MeshEvent.PacketHeard(north, PacketKind.Text, 5f, -80, 0, false, 30_000), 30_000)
+        val idleCore = coreOf(idle, 30_100)
+        val heardCore = coreOf(heard, 30_100)
+        assertTrue(heardCore[1] > idleCore[1] + 0.3f, "heard ${heardCore[1]} idle ${idleCore[1]}")
+        fun rings(s: SceneModel): Int {
+            val flat = DisplayList()
+            FlatScene().emit(s, light, 30.1, 640f, 360f, 2f, flat)
+            return group(flat, ScenePasses.CORES).let { it.ringEnd - it.ringStart }
+        }
+        assertEquals(0, rings(idle))
+        assertEquals(1, rings(heard))
+    }
+
+    // Regression: a heard coal that stays white. The design cools it back through its node's color, so a while after
+    // the packet its core is dimmer than at the packet.
+    @Test
+    fun `a heard coal cools back down after the packet`() {
+        val s = alone(north, GeoPoint(45.05, -92.9))
+        s.onEvent(MeshEvent.PacketHeard(north, PacketKind.Text, 5f, -80, 0, false, 30_000), 30_000)
+        val hot = coreOf(s, 30_100)[1]
+        val cool = coreOf(s, 40_000)[1]
+        assertTrue(cool < hot - 0.3f, "hot $hot cooled $cool")
+    }
+
+    // Regression: coals drawn at one size however many there are, which smears 400 nodes into a strip. The design
+    // sizes them so the crowd covers a fixed share of the bed: a bigger crowd is smaller and a lone few are larger,
+    // within 0.2 and 1.6 of the base.
+    @Test
+    fun `coals shrink as the node count grows`() {
+        val bed = 20_000.0
+        assertTrue(coalScale(400, bed) < coalScale(50, bed))
+        assertTrue(coalScale(50, bed) < coalScale(5, bed))
+        assertEquals(1.6, coalScale(1, bed), 1e-9)
+        assertEquals(0.2, coalScale(100_000, bed), 1e-9)
+        fun radius(count: Int): Float {
+            val flat = DisplayList()
+            FlatScene().emit(unplaced(count), light, 0.0, 640f, 360f, 2f, flat)
+            val g = group(flat, ScenePasses.CORES)
+            return flat.sprites[g.spriteStart * DisplayList.SPRITE_STRIDE + 3]
+        }
+        assertTrue(radius(300) < radius(5) * 0.6f, "${radius(300)} against ${radius(5)}")
     }
 
     private fun unplaced(count: Int): SceneModel {
@@ -287,9 +443,19 @@ class FireplaceVisualTest {
             val x = flat.sprites[si * DisplayList.SPRITE_STRIDE]
             val y = flat.sprites[si * DisplayList.SPRITE_STRIDE + 1]
             assertTrue(abs(x - 320f) <= 0.72f * u + 0.01f, "core at x $x")
-            // A mound at most 0.03u high in the middle, 0.05u deep, spilling toward the viewer.
-            assertTrue(y <= floor + 0.025f * u + 0.01f && y >= floor - 0.08f * u - 0.01f, "core at y $y")
+            // A mound at most 0.03u high in the middle on a bed 0.2u deep either way of the floor line.
+            assertTrue(y <= floor + 0.2f * u + 0.01f && y >= floor - 0.23f * u - 0.01f, "core at y $y")
         }
+        // Seen from above at a slant, the bed's bearings and distances spread over an ellipse, not a line: the design's
+        // 0.2u depth over a scatter reaching 0.88 puts the coals at least 0.3u apart from far edge to near edge.
+        var top = Float.MAX_VALUE
+        var bottom = -Float.MAX_VALUE
+        for (si in core.spriteStart until core.spriteEnd) {
+            val y = flat.sprites[si * DisplayList.SPRITE_STRIDE + 1]
+            top = minOf(top, y)
+            bottom = maxOf(bottom, y)
+        }
+        assertTrue(bottom - top >= 0.3f * u, "the bed is only ${(bottom - top) / u}u deep")
     }
 
     // Regression: flames drawn outside the firebox: 0.78u either side and 1.25u up from the fire's foot, 0.06u over
@@ -312,9 +478,8 @@ class FireplaceVisualTest {
             val x = flat.sprites[si * DisplayList.SPRITE_STRIDE]
             val y = flat.sprites[si * DisplayList.SPRITE_STRIDE + 1]
             assertTrue(abs(x - 320f) <= 0.85f * u + cell, "fire at x $x")
-            // The glows under the coals reach 0.025u in front of the floor line,
-            // where the bed spills toward the viewer.
-            assertTrue(y <= floor + 0.025f * u && y >= foot - 1.25f * u - 2 * cell, "fire at y $y")
+            // The glows under the coals reach 0.2u in front of the floor line, the near edge of the bed.
+            assertTrue(y <= floor + 0.2f * u && y >= foot - 1.25f * u - 2 * cell, "fire at y $y")
         }
     }
 

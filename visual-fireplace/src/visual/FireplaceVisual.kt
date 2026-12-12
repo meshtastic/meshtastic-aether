@@ -71,13 +71,17 @@ internal class FireplaceInstance : VisualInstance {
         for (o in scene.orbs) (o.visualState(FireplaceVisual) as? Coal)?.ease(glide)
     }
 
-    /** Each node's coals heat the grid's bed under the column they lie over, by how brightly they glow. */
+    /**
+     * Each node's coals heat the grid's bed under the column they lie over: a quiet one a little, a heard one in full,
+     * each by its share of the mesh so a thousand nodes do not make a wall of fire.
+     */
     private fun kindle(scene: SceneModel) {
         grid.clearEmbers()
+        val share = HeatGrid.emberShare(scene.orbs.size)
         for (o in scene.orbs) {
             val coal = o.visualState(FireplaceVisual) as? Coal
             if (coal == null || !scene.handover.draws(this, o.node)) continue
-            grid.addEmber(fireColumn(coal.shownX), scene.glow(o))
+            grid.addEmber(fireColumn(coal.shownX), (IDLE_EMBER + (1 - IDLE_EMBER) * heard(scene.glow(o))) * share)
         }
     }
 
@@ -100,8 +104,15 @@ internal class FireplaceInstance : VisualInstance {
         const val FIRE_SEED = 0xF12EL
         const val BLAZE_PER_PACKET = 0.05
         const val BLAZE_SECONDS = 4.0
+
+        /** The share of a heard coal's heat a quiet one still feeds, so each node keeps a small flame. */
+        const val IDLE_EMBER = 0.4
     }
 }
+
+/** 0..1 of how recently a node was heard, from its [glow]: 0 for a quiet node, 1 at a packet. */
+internal fun heard(glow: Double): Double =
+    ((glow - SceneModel.IDLE_FLOOR) / (1 - SceneModel.IDLE_FLOOR)).coerceIn(0.0, 1.0)
 
 /** The heat grid's column over a coal at disc x [shownX]. */
 internal fun fireColumn(shownX: Double): Int =
