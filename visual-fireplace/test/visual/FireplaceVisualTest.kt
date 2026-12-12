@@ -292,8 +292,8 @@ class FireplaceVisualTest {
     }
 
     // Regression: a mesh of thousands feeding every bed cell to the cap, a solid wall. The design shares the embers'
-    // heat out by the mesh's size, so with every one of 2000 nodes at full glow under 2 percent of the grid is at the
-    // top of the scale and the bed averages under 90 percent of it.
+    // heat out by the mesh's size, so with every one of 2000 nodes at full glow under half the bed cells are at the top
+    // of the scale and the bed averages under 90 percent of it.
     @Test
     fun `2000 heard nodes do not saturate every cell`() {
         val grid = HeatGrid(7L)

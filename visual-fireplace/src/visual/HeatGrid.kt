@@ -199,7 +199,7 @@ internal class HeatGrid(seed: Long) {
         /** The share of the old full bed the fire keeps with nothing feeding it: a low smolder that never goes out. */
         private const val SMOLDER = 0.5
 
-        /** What a full blaze adds to the smolder, so a busy mesh burns up to twice the bed's heat of a quiet one. */
+        /** What a full blaze adds to the smolder, so a busy mesh burns about twice the bed's heat of a quiet one. */
         private const val FEED_BLAZE = 0.6
         private const val BLAZE_EASE = 0.08
 
