@@ -1,4 +1,6 @@
 package org.meshtastic.aether.ambient
+import org.meshtastic.aether.mood.MoodSignal
+import org.meshtastic.aether.mood.MoodSnapshot
 import org.meshtastic.aether.music.DayState
 import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
@@ -20,6 +22,16 @@ private const val MEMORY_FIRST_SECONDS = 5.0
 
 private const val LOOP_DAY_WEIGHT = 0.6
 private const val LOOP_FIRE_BASE = 0.35
+
+/** An even drip of packets lifts the bed loops' chance of firing by up to this much, clumped packets lower it. */
+private const val LOOP_EVEN_LIFT = 0.25
+
+/** 0..1 how open the bed loops are: the day's and the mesh's density, lifted by an even drip and lowered by clumps. */
+internal fun loopOpenness(dayDensity: Double, mood: MoodSnapshot): Double {
+    val even = (MoodSignal.NEUTRAL.value - mood.burstiness) * 2 * mood.burstinessConfidence
+    return (LOOP_DAY_WEIGHT * dayDensity + (1 - LOOP_DAY_WEIGHT) * mood.density + LOOP_EVEN_LIFT * even)
+        .coerceIn(0.0, 1.0)
+}
 private const val MIN_LOOP_NOTE_SECONDS = 1.0
 private const val PAD_LOOP_LEVEL = 0.03f
 private const val SHIMMER_LOOP_LEVEL = 0.05f
@@ -71,7 +83,7 @@ internal class Loops(
 
     /** Fires every loop due before [to]. */
     fun run(nowFrame: Long, to: Long, day: DayState) {
-        val active = (LOOP_DAY_WEIGHT * day.density + (1 - LOOP_DAY_WEIGHT) * score.mood.density).coerceIn(0.0, 1.0)
+        val active = loopOpenness(day.density, score.mood)
         for (loop in bed) {
             while (loop.nextFrame < to) {
                 val at = max(loop.nextFrame, nowFrame)

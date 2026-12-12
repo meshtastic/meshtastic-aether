@@ -22,12 +22,15 @@ internal object VisualClocks {
         scale(-BREATH_OCTAVES * centered(activity.value) * activity.confidence)
 
     /**
-     * Drift: quicker as the mesh grows tense, from busy activity and a poor link, as a confidence-weighted mean so one
-     * fully trusted signal reaches the full move.
+     * Drift: quicker as the mesh grows tense, from busy activity, a poor link and clumped packets, as a
+     * confidence-weighted mean so one fully trusted signal reaches the full move.
      */
-    fun driftScale(activity: MoodSignal, link: MoodSignal): Double {
-        val weight = maxOf(1.0, activity.confidence + link.confidence)
-        val tension = (centered(activity.value) * activity.confidence - centered(link.value) * link.confidence) / weight
+    fun driftScale(activity: MoodSignal, link: MoodSignal, burstiness: MoodSignal = MoodSignal.NEUTRAL): Double {
+        val weight = maxOf(1.0, activity.confidence + link.confidence + burstiness.confidence)
+        val tension = (
+            centered(activity.value) * activity.confidence - centered(link.value) * link.confidence +
+                centered(burstiness.value) * burstiness.confidence
+            ) / weight
         return scale(-DRIFT_OCTAVES * tension.coerceIn(-1.0, 1.0))
     }
 

@@ -63,6 +63,9 @@ data class MoodSnapshot(
     val local: LocalSignals = LocalSignals.NEUTRAL,
     /** 0..1 from recent routing reports of failed deliveries; 0 with none. */
     val friction: Double = 0.0,
+    /** 0 an even drip of packets to 1 clumped, 0.5 random arrivals, over the last 10 minutes; neutral until 8 gaps. */
+    val burstiness: Double = MoodSignal.NEUTRAL.value,
+    val burstinessConfidence: Double = 0.0,
 ) {
     companion object {
         val NEUTRAL = MoodSnapshot(
@@ -109,6 +112,7 @@ class MeshMood {
     private val failures = Decay(FRICTION_TAU)
     private val localStats = LocalStatsReader()
     private val radio = RadioRate()
+    private val bursts = Burstiness()
     private val seeded = HashSet<Long>()
 
     private val activityRange = RollingRange(
@@ -194,6 +198,9 @@ class MeshMood {
 
     private fun onPacket(e: MeshEvent.PacketHeard) {
         packets++
+        if (lastPacketMs != Long.MIN_VALUE && e.atMillis >= lastPacketMs) {
+            bursts.record(e.atMillis, (e.atMillis - lastPacketMs) / MS_PER_SECOND)
+        }
         if (firstPacketMs == Long.MIN_VALUE) firstPacketMs = e.atMillis
         lastPacketMs = maxOf(lastPacketMs, e.atMillis)
         rate.add(1.0 / ACTIVITY_TAU)
@@ -310,6 +317,8 @@ class MeshMood {
             silenceConfidence = silence.confidence,
             local = local,
             friction = friction,
+            burstiness = s.burstiness.value,
+            burstinessConfidence = s.burstiness.confidence,
         )
     }
 
@@ -349,6 +358,7 @@ class MeshMood {
             pressureTrend = readings.pressureTrend,
             temperatureTrend = readings.temperatureTrend,
             batteryTrend = readings.batteryTrend,
+            burstiness = bursts.read(now),
         )
     }
 
@@ -402,7 +412,7 @@ class MeshMood {
             gravity = gravity.coerceIn(0.0, 1.0),
             meanHops = decayedMean(hopsSum, hopsWeight),
             breathPeriodScale = VisualClocks.breathScale(s.activity),
-            driftPeriodScale = VisualClocks.driftScale(s.activity, s.link),
+            driftPeriodScale = VisualClocks.driftScale(s.activity, s.link, s.burstiness),
             anchorPeriodScale = VisualClocks.anchorScale(s.link),
         )
     }
