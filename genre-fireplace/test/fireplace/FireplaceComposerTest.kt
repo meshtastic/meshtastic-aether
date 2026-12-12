@@ -5,9 +5,11 @@ import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.music.ControlEvent
 import org.meshtastic.aether.music.LocalMoment
 import org.meshtastic.aether.music.NodeKind
+import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NodeTimbre
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
+import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.music.Voice
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -122,7 +124,6 @@ class FireplaceComposerTest {
             assertTrue(list.size >= 5, "day $day knocked ${list.size} times")
             assertTrue(list.all { it.pitchHz in 85.0 * wood..140.0 * wood * 1.0001 }, "day $day $list")
         }
-        assertTrue(days.values.map { it.first().pitchHz / it.first().pitchHz }.isNotEmpty())
         val switching = FireplaceComposer(seed = 12L, sampleRate = sr)
         val first = run(switching, ticks = 3000, clock = Clock(day = 1)).notes
         val second = run(switching, ticks = 3000, from = 3000 * tick, clock = Clock(day = 5)).notes
@@ -218,6 +219,16 @@ class FireplaceComposerTest {
         }
     }
 
+    // Design: the wood changes only at a knock, so a packet keeps the grate's wood when the weekday turns at midnight.
+    @Test
+    fun `a packet pitches from the wood in the grate and not the next wood`() {
+        val emitter = FireplaceEmitter(NodeRegistry(), Rng(1L), sr)
+        emitter.hearth.woodTarget = 1.3
+        val notes = ArrayList<NoteEvent>()
+        emitter.emitPacket(0L, heard(from = 7L, frame = 0L, kind = PacketKind.Position), Voice.Clap, 0L, notes)
+        assertEquals(FireplacePatterns.bandHz(Voice.Clap, 7L, wood = 1.0), notes.single().pitchHz, 1e-9)
+    }
+
     // Design: encrypted traffic is the draught alone and lights no ember.
     @Test
     fun `encrypted packets sound as pitchless draught without lighting an ember`() {
@@ -240,7 +251,6 @@ class FireplaceComposerTest {
         assertEquals("", status.mode)
         assertTrue(status.headline in setOf("Low fire", "Steady fire", "Roaring fire"), status.headline)
         assertEquals("1 ember", status.section)
-        assertTrue("BPM" !in status.section && "BPM" !in status.headline)
     }
 
     // Design: embers cool by time, so the count and the texture fall away without packets.

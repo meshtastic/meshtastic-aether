@@ -54,7 +54,7 @@ internal class FireplaceEmitter(private val nodes: NodeRegistry, rng: Rng, priva
         val send = Ornaments.reverbSendFor(e.hopsTaken, e.viaMqtt)
         val bright = Ornaments.brightnessFor(e.kind, e.hopsTaken, e.viaMqtt)
         val frames = (FireplacePatterns.seconds(voice) * sampleRate).toLong()
-        val pitch = FireplacePatterns.bandHz(voice, e.from, hearth.woodTarget)
+        val pitch = FireplacePatterns.bandHz(voice, e.from, hearth.wood)
         notes += NoteEvent(at, voice, pitch, vel, pan, send, frames, bright, e.from, azimuth)
         if (breath || e.kind != PacketKind.Text) return
         for (offsetMs in FireplacePatterns.FLURRY_OFFSETS_MS) {

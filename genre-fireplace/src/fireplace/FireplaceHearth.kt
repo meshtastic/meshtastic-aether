@@ -70,7 +70,10 @@ internal class FireplaceHearth(private val rng: Rng, private val sampleRate: Int
     private val queued = ArrayList<NoteEvent>()
     private val activity = HearthActivity(rng)
     private var nextKnock = -1L
-    private var wood = 1.0
+
+    /** The wood in the grate now: packets and crackles pitch from it, and it changes only at a knock. */
+    var wood = 1.0
+        private set
 
     /** The wood the next knock changes to. */
     var woodTarget = 1.0
@@ -92,9 +95,12 @@ internal class FireplaceHearth(private val rng: Rng, private val sampleRate: Int
             queueBurst(nextBurst)
             nextBurst += burstGap(nextBurst, crackleRate)
         }
-        val due = queued.filter { it.atFrame < until }
-        notes += due
-        queued.removeAll(due.toSet())
+        var kept = 0
+        for (i in queued.indices) {
+            val n = queued[i]
+            if (n.atFrame < until) notes += n else queued[kept++] = n
+        }
+        while (queued.size > kept) queued.removeAt(queued.size - 1)
         while (nextKnock < until) {
             wood = woodTarget
             val pitch = FireplacePatterns.bandHz(Voice.Perc, rng.nextLong(), wood)
