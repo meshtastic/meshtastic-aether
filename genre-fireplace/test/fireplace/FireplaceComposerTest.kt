@@ -219,14 +219,21 @@ class FireplaceComposerTest {
         }
     }
 
-    // Design: the wood changes only at a knock, so a packet keeps the grate's wood when the weekday turns at midnight.
+    // Design: the fire is laid with the day's wood and the wood changes only at a knock, so a packet pitches from the
+    // day's wood before the first knock and keeps it when the weekday turns at midnight.
     @Test
     fun `a packet pitches from the wood in the grate and not the next wood`() {
         val emitter = FireplaceEmitter(NodeRegistry(), Rng(1L), sr)
-        emitter.hearth.woodTarget = 1.3
+        emitter.hearth.woodTarget = 0.8
         val notes = ArrayList<NoteEvent>()
-        emitter.emitPacket(0L, heard(from = 7L, frame = 0L, kind = PacketKind.Position), Voice.Clap, 0L, notes)
-        assertEquals(FireplacePatterns.bandHz(Voice.Clap, 7L, wood = 1.0), notes.single().pitchHz, 1e-9)
+        emitter.hearth.emit(0L, 1L, crackleRate = 0.0, notes = notes)
+        notes.clear()
+        emitter.emitPacket(1L, heard(from = 7L, frame = 1L, kind = PacketKind.Position), Voice.Clap, 0L, notes)
+        assertEquals(FireplacePatterns.bandHz(Voice.Clap, 7L, wood = 0.8), notes.single().pitchHz, 1e-9)
+        emitter.hearth.woodTarget = 1.3
+        notes.clear()
+        emitter.emitPacket(2L, heard(from = 7L, frame = 2L, kind = PacketKind.Position), Voice.Clap, 0L, notes)
+        assertEquals(FireplacePatterns.bandHz(Voice.Clap, 7L, wood = 0.8), notes.single().pitchHz, 1e-9)
     }
 
     // Design: encrypted traffic is the draught alone and lights no ember.

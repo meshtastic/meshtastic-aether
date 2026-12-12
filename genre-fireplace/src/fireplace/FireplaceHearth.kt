@@ -85,7 +85,11 @@ internal class FireplaceHearth(private val rng: Rng, private val sampleRate: Int
     fun emit(from: Long, until: Long, crackleRate: Double, notes: MutableList<NoteEvent>) {
         if (nextSingle < from) nextSingle = from + singleGap(from, crackleRate)
         if (nextBurst < from) nextBurst = from + burstGap(from, crackleRate)
-        if (nextKnock < 0L) nextKnock = from + knockGap()
+        if (nextKnock < 0L) {
+            // The fire is laid with the day's wood, so nothing steps at the first knock.
+            wood = woodTarget
+            nextKnock = from + knockGap()
+        }
         if (nextKnock < from) nextKnock = from
         while (nextSingle < until) {
             notes += crackle(nextSingle, node = null, pan = CRACKLE_PAN * (2 * rng.nextDouble() - 1).toFloat())
