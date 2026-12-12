@@ -62,7 +62,7 @@ sealed interface MeshEvent {
         val role: String? = null,
         /** Hardware model name as the proto spells it (for example "HELTEC_V3"); null when unknown. */
         val hardware: String? = null,
-        /** When the node was last heard, epoch millis, from the radio's node database; null when unknown or over MQTT. */
+        /** When the node was last heard, epoch millis, per the radio's node database; null when unknown or on MQTT. */
         val lastHeardMillis: Long? = null,
         /** SNR in dB the radio last heard the node at; null when unknown. */
         val snrDb: Float? = null,

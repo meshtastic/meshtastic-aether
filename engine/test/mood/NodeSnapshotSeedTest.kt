@@ -12,7 +12,14 @@ class NodeSnapshotSeedTest {
 
     private fun node(num: Long, heardAgo: Long?, hops: Int?, snr: Float?) =
         MeshEvent.NodeSeen(
-            num, null, null, true, now, lastHeardMillis = heardAgo?.let { now - it }, snrDb = snr, hopsAway = hops,
+            node = num,
+            name = null,
+            position = null,
+            firstThisSession = true,
+            atMillis = now,
+            lastHeardMillis = heardAgo?.let { now - it },
+            snrDb = snr,
+            hopsAway = hops,
         )
 
     private fun connected(vararg nodes: MeshEvent.NodeSeen): MeshMood {

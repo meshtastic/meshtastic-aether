@@ -15,24 +15,25 @@ internal class RadioRate {
     private var at = Long.MIN_VALUE
 
     fun onStats(e: MeshEvent.Stats) {
-        val up = e.uptimeSeconds ?: return
-        val unique = ((e.rxTotal ?: return) - (e.rxDupe ?: 0L)).coerceAtLeast(0L)
-        if (lastUptime != Long.MIN_VALUE && up >= lastUptime && unique >= lastUnique) {
-            val dt = up - lastUptime
-            if (dt < MIN_DELTA_SECONDS) return
-            rate = (unique - lastUnique).toDouble() / dt
-            coverageSeconds = dt.toDouble()
+        val up = e.uptimeSeconds
+        val rx = e.rxTotal
+        if (up == null || rx == null) return
+        val unique = (rx - (e.rxDupe ?: 0L)).coerceAtLeast(0L)
+        val continued = lastUptime != Long.MIN_VALUE && up >= lastUptime && unique >= lastUnique
+        if (continued && up - lastUptime < MIN_DELTA_SECONDS) return
+        if (continued) {
+            measure((unique - lastUnique).toDouble(), (up - lastUptime).toDouble(), e.atMillis)
         } else if (up > 0) {
-            rate = unique.toDouble() / up
-            coverageSeconds = up.toDouble()
-        } else {
-            lastUptime = up
-            lastUnique = unique
-            return
+            measure(unique.toDouble(), up.toDouble(), e.atMillis)
         }
         lastUptime = up
         lastUnique = unique
-        at = e.atMillis
+    }
+
+    private fun measure(packets: Double, seconds: Double, atMillis: Long) {
+        rate = packets / seconds
+        coverageSeconds = seconds
+        at = atMillis
     }
 
     /** Unique packets a second the radio heard, null with no report or a stale one. */

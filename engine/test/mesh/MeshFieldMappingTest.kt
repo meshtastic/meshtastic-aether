@@ -41,7 +41,11 @@ class MeshFieldMappingTest {
         assertEquals(1_700_000_000_000L, seen.lastHeardMillis)
         assertEquals(6.5f, seen.snrDb)
         assertEquals(2, seen.hopsAway)
-        val never = NodeInfo.Builder().also { it.num = 0x43; it.snr = 6.5f }.build().toNodeSeen(true, 0L)
+        val unheard = NodeInfo.Builder().also {
+            it.num = 0x43
+            it.snr = 6.5f
+        }.build()
+        val never = unheard.toNodeSeen(true, 0L)
         assertNull(never.lastHeardMillis)
         assertNull(never.snrDb)
     }

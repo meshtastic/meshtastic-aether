@@ -109,7 +109,7 @@ class MeshMood {
     private var lastPacketMs = Long.MIN_VALUE
     private val lastHeard = HashMap<Long, Long>()
     private var warming = false
-    private var util: Double? = null
+    private val util = SmoothedUtil()
     private val failures = Decay(FRICTION_TAU)
     private val localStats = LocalStatsReader()
     private val radio = RadioRate()
@@ -182,7 +182,7 @@ class MeshMood {
             }
             is MeshEvent.Vitals -> {
                 sync(e.atMillis)
-                onVitals(e)
+                util.add(e.channelUtilPct)
             }
             is MeshEvent.Stats -> {
                 sync(e.atMillis)
@@ -219,7 +219,7 @@ class MeshMood {
         }
         e.snr?.let {
             if (it.isFinite()) {
-                snrSum.add(margin(it))
+                snrSum.add(margin(it, snrFloor))
                 snrWeight.add(1.0)
             }
         }
@@ -230,28 +230,21 @@ class MeshMood {
      * hops and SNR (the first [SEED_MAX_NODES] nodes, so the live packets are not swamped) seed reach and link quality.
      */
     private fun seedFrom(e: MeshEvent.NodeSeen) {
-        val heard = e.lastHeardMillis ?: return
-        if (clock - heard > SENDERS_WINDOW_MS) return
+        val heard = e.lastHeardMillis
+        if (heard == null || clock - heard > SENDERS_WINDOW_MS) return
         if (heard > (lastHeard[e.node] ?: Long.MIN_VALUE)) lastHeard[e.node] = heard
-        if (seeded.size >= SEED_MAX_NODES || !seeded.add(e.node)) return
-        e.hopsAway?.let {
-            hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
-            hopsWeight.add(1.0)
-        }
-        e.snrDb?.let {
-            if (it.isFinite()) {
-                snrSum.add(margin(it))
-                snrWeight.add(1.0)
+        if (seeded.size < SEED_MAX_NODES && seeded.add(e.node)) {
+            e.hopsAway?.let {
+                hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
+                hopsWeight.add(1.0)
+            }
+            e.snrDb?.let {
+                if (it.isFinite()) {
+                    snrSum.add(margin(it, snrFloor))
+                    snrWeight.add(1.0)
+                }
             }
         }
-    }
-
-    /** SNR in dB above what the radio's modem preset can demodulate: the same SNR is a stronger link at a slower preset. */
-    private fun margin(snr: Float): Double = snr.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB) - snrFloor
-
-    private fun onVitals(e: MeshEvent.Vitals) {
-        val pct = e.channelUtilPct ?: return
-        if (pct.isFinite()) util = util?.let { u -> u + UTIL_SMOOTHING * (pct - u) } ?: pct.toDouble()
     }
 
     private fun sync(ms: Long) {
@@ -286,7 +279,7 @@ class MeshMood {
         val pace = if (paceRate != null) activityRange.normalize(ln(1.0 + paceRate * SECONDS_PER_MINUTE)) else 0.0
         val rateN = pace * s.activity.confidence
         // Our own node's channel utilization when it reports one (never over MQTT), else the mesh's median.
-        val ownUtil = util
+        val ownUtil = util.value
         val utilN = if (ownUtil != null) clamp01(ownUtil / UTIL_FULL_PCT) else s.channel.value * s.channel.confidence
         val utilConfidence = if (ownUtil != null) 1.0 else s.channel.confidence
         // With no channel use at all its share of the blend goes to the other terms, but only as far as the packet
@@ -458,12 +451,8 @@ class MeshMood {
         /** Without a known preset the margin is taken above SF12's floor, the lowest any preset demodulates. */
         const val UNKNOWN_SNR_FLOOR_DB = -20.0
 
-        const val SNR_FLOOR_DB = -30.0
-        const val SNR_CEILING_DB = 20.0
-
         /** Relative pace under this reads quiet: the middle of the mesh's own 24 h range. */
         const val QUIET_ACTIVITY = 0.5
-        const val UTIL_SMOOTHING = 0.2
 
         /** Blend weights of density and tension; each set sums to 1. */
         const val DENSITY_PACE = 0.5
@@ -526,6 +515,25 @@ private fun settled(firstMs: Long, now: Long, settleMs: Long): Boolean =
 /** The mean of the phone's packet pace and the radio's own heard rate, whichever exist; null with neither. */
 private fun blend(phone: Double?, radio: Double?): Double? =
     if (phone != null && radio != null) (phone + radio) / 2 else phone ?: radio
+
+private const val SNR_FLOOR_DB = -30.0
+private const val SNR_CEILING_DB = 20.0
+
+/** Our own node's channel utilization percent, smoothed across reports. */
+private class SmoothedUtil {
+    var value: Double? = null
+        private set
+
+    fun add(pct: Float?) {
+        if (pct == null || !pct.isFinite()) return
+        value = value?.let { it + UTIL_SMOOTHING * (pct - it) } ?: pct.toDouble()
+    }
+}
+
+private const val UTIL_SMOOTHING = 0.2
+
+/** SNR in dB above [floor], what the modem preset can demodulate: a slower preset makes the same SNR stronger. */
+private fun margin(snr: Float, floor: Double): Double = snr.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB) - floor
 
 /** The decayed mean [sum] / [weight]; null until the weight moves the ranges. */
 private fun decayedMean(sum: Decay, weight: Decay): Double? =
