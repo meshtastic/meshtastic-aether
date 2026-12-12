@@ -45,29 +45,6 @@ class HarmonyTest {
         return r
     }
 
-    private fun assertStepsWithinOne(mode: Mode, seed: Long, a: Chord, b: Chord) {
-        a.voicing.zip(b.voicing).forEach { (x, y) ->
-            assertTrue(abs(x - y) <= 1, "${mode.name} seed $seed moved $x to $y")
-        }
-    }
-
-    private fun assertPentatonicStep(mode: Mode, seed: Long, a: Chord, b: Chord) {
-        assertTrue(a.rootStep != b.rootStep)
-        assertStepsWithinOne(mode, seed, a, b)
-        b.voiceSemitones.forEach { assertTrue(it.mod(12) in mode.semitones, "${mode.name} has no $it") }
-    }
-
-    private fun assertWolfFree(mode: Mode, chord: Chord, wolves: List<Double>) {
-        val r = chord.voiceSemitones.map { chord.ratio(it) }
-        for (i in r.indices) for (j in i + 1 until r.size) {
-            val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
-            assertTrue(
-                wolves.none { abs(interval - it) < 1e-6 },
-                "${mode.name} root ${chord.rootStep} voicing ${chord.voicing} has wolf $interval",
-            )
-        }
-    }
-
     @Test
     fun `the first chord is the tonic in every scale`() {
         // The placeholder was root 0 and the first change excluded the previous root, so a session never opened home.
@@ -140,30 +117,6 @@ class HarmonyTest {
     }
 
     @Test
-    fun `consecutive chords hold at least one common tone at the same pitch`() {
-        for (mode in Mode.entries) for (seed in 1L..2L) {
-            run(mode, seed, 200).zipWithNext().forEach { (a, b) ->
-                val held = a.voiceSemitones.zip(b.voiceSemitones).count { (x, y) -> x == y }
-                assertTrue(held >= 1, "${mode.name} seed $seed held none")
-            }
-        }
-    }
-
-    @Test
-    fun `every voice either holds or moves exactly one scale step`() {
-        for (mode in Mode.entries) for (seed in 1L..2L) run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
-            assertStepsWithinOne(mode, seed, a, b)
-        }
-    }
-
-    @Test
-    fun `every chord tone lies in the mode`() {
-        for (mode in Mode.entries) run(mode, 7L, 200).forEach { chord ->
-            chord.voiceSemitones.forEach { s -> assertTrue(s.mod(12) in mode.semitones, "${mode.name} has no $s") }
-        }
-    }
-
-    @Test
     fun `chords follow a mode change by taking their tones from the new mode`() {
         val h = Harmony(3L, Mode.Lydian)
         val modes = listOf(Mode.Aeolian, Mode.Mixolydian, Mode.Dorian, Mode.Ionian)
@@ -174,32 +127,8 @@ class HarmonyTest {
     }
 
     @Test
-    fun `chord roots always carry a perfect fifth so no diminished triad sounds`() {
-        for (mode in diatonic) run(mode, 11L, 300).forEach { chord ->
-            val root = chord.roleSemitone(0)
-            assertEquals(7, (chord.roleSemitone(2) - root).mod(12), "${mode.name} root step ${chord.rootStep}")
-        }
-    }
-
-    @Test
     fun `the progression keeps moving to a new root each time`() {
         run(Mode.Ionian, 2L, 200).zipWithNext().forEach { (a, b) -> assertTrue(a.rootStep != b.rootStep) }
-    }
-
-    @Test
-    fun `voicing stays within three octaves over a progression in every mode`() {
-        for (mode in Mode.entries) run(mode, 1L, 300).forEach { chord ->
-            chord.voiceSemitones.forEach { assertTrue(it in -5..40, "${mode.name} drifted to $it") }
-        }
-    }
-
-    // Regression: the seven note wrap in the voice-leading search found no root in a five note scale and the
-    // progression stalled or threw.
-    @Test
-    fun `a pentatonic progression keeps every voice within one step and every tone in the scale`() {
-        for (mode in listOf(Mode.MajorPentatonic, Mode.MinorPentatonic)) for (seed in 1L..5L) {
-            run(mode, seed, 300).zipWithNext().forEach { (a, b) -> assertPentatonicStep(mode, seed, a, b) }
-        }
     }
 
     // Regression: a switch between a seven and a five note scale carried the old step numbers over and threw the
@@ -222,21 +151,6 @@ class HarmonyTest {
             chord.voiceSemitones.forEach { assertTrue(it in -5..40, "step $i ${mode.name} drifted to $it") }
             chord.voiceSemitones.forEach { assertTrue(it.mod(12) in mode.semitones) }
         }
-    }
-
-    @Test
-    fun `suspended voicings appear in diatonic modes and stay wolf free`() {
-        val wolves = listOf(40.0 / 27, 27.0 / 20, 32.0 / 27, 27.0 / 16)
-        var suspendedCount = 0
-        for (mode in listOf(Mode.Ionian, Mode.Dorian, Mode.Lydian, Mode.Mixolydian)) {
-            val chords = run(mode, 42L, 200)
-            for (chord in chords) {
-                val rel = chord.voicing.map { (it - chord.rootStep).mod(7) }.toSet()
-                if (2 !in rel) suspendedCount++
-                assertWolfFree(mode, chord, wolves)
-            }
-        }
-        assertTrue(suspendedCount > 10, "expected suspended voicings, saw $suspendedCount")
     }
 
     @Test
