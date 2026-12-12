@@ -1,6 +1,7 @@
 package org.meshtastic.aether.synth
 
 import kotlin.math.pow
+import kotlin.math.sqrt
 
 /** Amplitude injected into every feedback path so decaying state never reaches the denormal range. */
 const val DENORMAL_FLOOR = 1.0e-18f
@@ -14,6 +15,16 @@ fun clamp(x: Float, lo: Float, hi: Float): Float =
 
 fun clamp(x: Double, lo: Double, hi: Double): Double =
     if (x != x || x < lo) lo else if (x > hi) hi else x
+
+/** The rate at which [Rng] noise is at its tuned level. */
+private const val NOISE_REF_RATE = 48000.0
+
+/**
+ * Factor for [Rng.nextSigned] noise that is filtered or heard directly: white noise of fixed per-sample variance thins
+ * as 1/rate per Hz, so this keeps its density, and the level of what it drives, the same at any rate. Exactly 1 at
+ * 48 kHz.
+ */
+fun noiseLevelFor(sampleRate: Int): Float = sqrt(sampleRate / NOISE_REF_RATE).toFloat()
 
 /** xorshift32 white noise; no allocation, deterministic per seed. */
 class Rng(seed: Int) {

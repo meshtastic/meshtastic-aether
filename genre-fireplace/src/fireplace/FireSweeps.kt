@@ -2,6 +2,7 @@ package org.meshtastic.aether.fireplace
 
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.Svf
+import org.meshtastic.aether.synth.noiseLevelFor
 import kotlin.math.exp
 import kotlin.math.pow
 
@@ -34,6 +35,7 @@ private const val UNIT_HALF = 0.5f
  */
 internal class SapHiss(private val sampleRate: Int, private val rng: Rng) {
     private val filter = Svf()
+    private val noiseLevel = noiseLevelFor(sampleRate)
     private val gateSmooth = (1.0 - exp(-1.0 / (sampleRate * HISS_GATE_SMOOTH_SEC))).toFloat()
     private var sweepFrom = 0.0
     private var sweepTo = 0.0
@@ -78,7 +80,7 @@ internal class SapHiss(private val sampleRate: Int, private val rng: Rng) {
         gateLeft--
         gate += (gateTarget - gate) * gateSmooth
         val rise = if (age < attackFrames) (age + 1).toFloat() / attackFrames else 1f
-        val y = filter.bandPass(rng.nextSigned()) * gate * rise * env
+        val y = filter.bandPass(rng.nextSigned() * noiseLevel) * gate * rise * env
         env *= decay
         return y
     }
@@ -87,6 +89,7 @@ internal class SapHiss(private val sampleRate: Int, private val rng: Rng) {
 /** The draught for an encrypted packet: low-passed noise rising from 250 to 600 Hz in a slow swell and fade. */
 internal class Draught(private val sampleRate: Int, private val rng: Rng) {
     private val filter = Svf()
+    private val noiseLevel = noiseLevelFor(sampleRate)
 
     /** Starts a draught; the frame count it runs for. */
     fun begin(): Long {
@@ -107,6 +110,6 @@ internal class Draught(private val sampleRate: Int, private val rng: Rng) {
         } else {
             exp(-(t - DRAUGHT_ATTACK_SEC) / DRAUGHT_TAIL_SEC)
         }
-        return filter.lowPass(rng.nextSigned()) * shape.toFloat()
+        return filter.lowPass(rng.nextSigned() * noiseLevel) * shape.toFloat()
     }
 }

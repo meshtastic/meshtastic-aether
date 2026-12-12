@@ -12,6 +12,7 @@ import kotlin.test.assertTrue
 class StrikeRateLevelTest {
     private val struck = listOf(Voice.Mallet, Voice.Marimba, Voice.Vibes, Voice.Kalimba, Voice.Gong)
     private val plucked = listOf(Voice.Pluck, Voice.Harp)
+    private val noisy = listOf(Voice.Breath)
 
     private fun renderSecond(voice: Voice, rate: Int, seed: Int): FloatArray {
         val v = SynthVoice(rate, seed)
@@ -53,6 +54,30 @@ class StrikeRateLevelTest {
 
     @Test
     fun `plucked string voices keep their level at 44100 and 96000 hertz`() = assertRateFree(plucked)
+
+    @Test
+    fun `breath voice keeps its level at 44100 and 96000 hertz`() = assertRateFree(noisy)
+
+    private fun roomNoiseDb(rate: Int): Double {
+        val synth = Synth(rate)
+        synth.schedule(controls(0, texture(wet = 0f).copy(noise = 1f)))
+        val out = synth.renderAll(rate)
+        var sum = 0.0
+        for (s in out) {
+            assertTrue(s.isFinite(), "room noise at $rate Hz gave $s")
+            sum += s.toDouble() * s
+        }
+        return 20 * log10(sqrt(sum / out.size) + 1e-12)
+    }
+
+    @Test
+    fun `room noise keeps its level at 44100 and 96000 hertz`() {
+        val ref = roomNoiseDb(REF_RATE)
+        for (rate in listOf(44_100, 96_000)) {
+            val delta = roomNoiseDb(rate) - ref
+            assertTrue(abs(delta) <= TOLERANCE_DB, "room noise at $rate Hz is ${"%.2f".format(delta)} dB from 48000 Hz")
+        }
+    }
 
     private companion object {
         const val REF_RATE = 48_000

@@ -3,13 +3,10 @@ package org.meshtastic.aether.fireplace
 import org.meshtastic.aether.synth.NoiseBurst
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.Svf
+import org.meshtastic.aether.synth.noiseLevelFor
 import kotlin.math.exp
-import kotlin.math.sqrt
 
 private const val BURST_HZ = 9000.0
-
-/** Rate at which the raw noise is at its tuned level. */
-private const val REF_RATE = 48000.0
 private const val SHAPE_Q = 0.7f
 private const val DECAY_SPREAD = 0.5
 private const val UNIT_HALF = 0.5f
@@ -45,8 +42,7 @@ internal class Snap(private val sampleRate: Int, private val rng: Rng) {
     private val shape = Svf()
     private val body = Svf()
 
-    // Raw white noise thins as 1/rate per Hz; this keeps its density, and the snap's level, the same at any rate.
-    private val noiseLevel = sqrt(sampleRate / REF_RATE).toFloat()
+    private val noiseLevel = noiseLevelFor(sampleRate)
     private var kind = SnapKind.Tick
     private var env = 0f
     private var decay = 1f

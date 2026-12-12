@@ -9,6 +9,7 @@ import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.SpeakerBus
 import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
+import org.meshtastic.aether.synth.noiseLevelFor
 import kotlin.concurrent.Volatile
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.abs
@@ -32,6 +33,7 @@ class HolidaySynth(
     private val limiter = PeakLimiter(sampleRate, layout.channels)
     private val reverb = Reverb(sampleRate)
     private val noiseRng = Rng(NOISE_SEED)
+    private val noiseScale = noiseLevelFor(sampleRate)
     private val noiseFilter = Svf()
     private val wetLpL = Svf()
     private val wetLpR = Svf()
@@ -152,7 +154,7 @@ class HolidaySynth(
     private fun addRoomWarmth(n: Int) {
         val level = texture.noise * NOISE_LEVEL
         for (i in 0 until n) {
-            val s = noiseFilter.lowPass(noiseRng.nextSigned() + DENORMAL_FLOOR) * level
+            val s = noiseFilter.lowPass(noiseRng.nextSigned() * noiseScale + DENORMAL_FLOOR) * level
             dryL[i] += s
             dryR[i] += s
         }

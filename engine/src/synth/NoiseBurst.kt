@@ -1,21 +1,15 @@
 package org.meshtastic.aether.synth
 
 import kotlin.math.max
-import kotlin.math.sqrt
 
 /** Resonance of the burst's low-pass: gentle, so the strike has no pitch of its own. */
 private const val BURST_Q = 0.7f
-
-/** The rate at which the burst's per-sample level is 1: the Plaits rate the gains were tuned at. */
-private const val REF_RATE = 48000.0
 
 /** A short low-passed noise burst that strikes a modal bank or plucks a string. */
 class NoiseBurst(private val sampleRate: Int, private val rng: Rng) {
     private val filter = Svf()
 
-    // White noise of fixed per-sample variance thins as 1/rate per Hz; scaling by sqrt(rate / REF_RATE) keeps its
-    // density, and so the level of whatever it strikes, the same at every rate. Exactly 1 at 48 kHz.
-    private val level = sqrt(sampleRate / REF_RATE).toFloat()
+    private val level = noiseLevelFor(sampleRate)
     private var left = 0
     private var length = 1
 

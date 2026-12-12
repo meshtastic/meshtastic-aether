@@ -1,1 +1,1 @@
-- Struck and plucked notes in Ambient keep the same level when the audio device runs at 44.1 or 96 kHz, instead of dropping about 3 dB at 96 kHz.
+- Struck, plucked and noise sounds (drums, hats, claps, strikes, plucks, breath, hiss and room noise) keep the same level when the audio device runs at 44.1 or 96 kHz, instead of dropping about 3 dB at 96 kHz.

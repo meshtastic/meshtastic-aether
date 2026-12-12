@@ -11,6 +11,7 @@ import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.SpeakerBus
 import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
+import org.meshtastic.aether.synth.noiseLevelFor
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.math.abs
 import kotlin.math.exp
@@ -32,6 +33,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
     private val ensemble = Ensemble(sampleRate)
     private val shifter = PitchShifter(sampleRate)
     private val noiseRng = Rng(NOISE_SEED)
+    private val noiseScale = noiseLevelFor(sampleRate)
     private val noiseFilter = Svf()
     private val airFilter1 = Svf()
     private val airFilter2 = Svf()
@@ -188,7 +190,7 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
         airFilter1.setFq((f1 / sampleRate).toFloat(), AIR_Q)
         airFilter2.setFq((f2 / sampleRate).toFloat(), AIR_Q)
         for (i in 0 until n) {
-            val raw = noiseRng.nextSigned()
+            val raw = noiseRng.nextSigned() * noiseScale
             val lp = noiseFilter.lowPass(raw)
             val air = (airFilter1.bandPass(raw) + airFilter2.bandPass(raw)) * AIR_PAIR_SCALE
             val s = (lp * NOISE_LP_SHARE + air * NOISE_AIR_SHARE) * level
