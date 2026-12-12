@@ -59,12 +59,13 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves.
+      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves; a dry run
+      # (channel dev) restores the caches but leaves them as they are.
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@b9a68b8ba8bab7ca404c342abb994522e65124fd # main
         with:
           konan: false
-          save: true
+          save: ${{ inputs.channel != 'dev' }}
 
       # After the cache step: its key hashes module.yaml, which the stamp changes on every commit.
       - name: Stamp the Android version, code and application id
@@ -151,12 +152,13 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves.
+      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves; a dry run
+      # (channel dev) restores the caches but leaves them as they are.
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@b9a68b8ba8bab7ca404c342abb994522e65124fd # main
         with:
           konan: false
-          save: true
+          save: ${{ inputs.channel != 'dev' }}
 
       # Each OS packages the jar its installer wraps; Compose's Skia runtime in it carries every OS's native library.
       - name: Package the executable jar
@@ -204,12 +206,13 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
 
-      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves.
+      # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves; a dry run
+      # (channel dev) restores the caches but leaves them as they are.
       - name: Kotlin Toolchain setup
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@b9a68b8ba8bab7ca404c342abb994522e65124fd # main
         with:
           konan: false
-          save: true
+          save: ${{ inputs.channel != 'dev' }}
 
       - name: Build the static site
         run: ./kotlin build -m webApp -v release

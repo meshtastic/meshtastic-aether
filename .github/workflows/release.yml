@@ -184,7 +184,11 @@ jobs:
       # A dry run may build a branch, whose commit count means nothing on main, so its files never offer updates.
       channel: ${{ inputs.dry_run && 'dev' || 'release' }}
       label: ${{ needs.prepare.outputs.version }}
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish:
     name: Tag and publish the GitHub Release
@@ -228,27 +232,22 @@ jobs:
       # A signed flat apt repository beside the deb, so an installed deb updates with apt (scripts/apt-repo.sh). Until the
       # APT_SIGNING_KEY secret exists the release publishes without one.
       - name: Sign the apt repository
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-        run: |
-          mkdir apt
-          if [ -z "$APT_SIGNING_KEY" ]; then
-            echo "::warning::no APT_SIGNING_KEY secret: this release has no apt repository"
-            exit 0
-          fi
-          command -v apt-ftparchive >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q apt-utils; }
-          cp artifacts/desktop-linux-*/*.deb apt/
-          scripts/apt-repo.sh release apt
-          rm apt/*.deb
+        uses: ./.github/actions/apt-repo
+        with:
+          channel: release
+          signing-key: ${{ secrets.APT_SIGNING_KEY }}
 
       # The app's update check reads releases/latest from GitHub's API: the title names the version and build code, and
       # releases/latest only moves once the release is published with every file.
       - name: Publish the release
         run: |
           shopt -s nullglob
+          files=(artifacts/android/* artifacts/desktop-*/* artifacts/web/* apt/*)
+          if [ -s update-notes.tsv ]; then
+            files+=(update-notes.tsv)
+          fi
           gh release create "v$VERSION" --verify-tag --title "Aether $VERSION (build $CODE)" \
-            --notes-file artifacts/release-notes/release-notes.md \
-            artifacts/android/* artifacts/desktop-*/* artifacts/web/* update-notes.tsv apt/*
+            --notes-file artifacts/release-notes/release-notes.md "${files[@]}"
 
       # web-stable.yml deploys the release's web zip to aether.meshtastic.org. It runs on main.
       - name: Dispatch web deploy
