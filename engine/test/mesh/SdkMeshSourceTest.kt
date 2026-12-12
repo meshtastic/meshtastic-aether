@@ -41,6 +41,8 @@ private class FakeFeed : SdkFeed {
     override val fromRadio: Flow<FromRadio> get() = rawFlow
     override val nodes: Flow<NodeChange> get() = nodeFlow
     override val connection: Flow<RadioState> get() = state
+    var sf: Int? = null
+    override fun spreadFactor(): Int? = sf
     val ownFlow = MutableStateFlow<NodeInfo?>(null)
     override val ownNode: Flow<NodeInfo?> get() = ownFlow
     override fun ownNodeNum(): Long? = own
@@ -79,6 +81,19 @@ class SdkMeshSourceTest {
         runCurrent()
         val heard = got.filterIsInstance<MeshEvent.PacketHeard>()
         assertEquals(listOf(4L to PacketKind.Text, 5L to PacketKind.Encrypted), heard.map { it.from to it.kind })
+    }
+
+    @Test
+    fun `the warming-up state carries the spreading factor the radio runs`() = runTest {
+        val feed = FakeFeed().also { it.sf = 7 }
+        val source = SdkMeshSource(feed, 100L) { currentTime }
+        val got = ArrayList<MeshEvent>()
+        backgroundScope.launch { source.events.collect { got += it } }
+        runCurrent()
+        feed.state.value = RadioState.Connected
+        runCurrent()
+        val warming = got.filterIsInstance<MeshEvent.Connection>().first { it.state == ConnectionState.WarmingUp }
+        assertEquals(7, warming.spreadFactor)
     }
 
     @Test

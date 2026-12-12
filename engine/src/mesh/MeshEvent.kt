@@ -70,12 +70,6 @@ sealed interface MeshEvent {
         val hopsAway: Int? = null,
     ) : MeshEvent
 
-    /**
-     * The LoRa spreading factor (7..12) our radio runs, which sets the SNR floor it can demodulate; null when the
-     * preset is unknown. Never sent over MQTT.
-     */
-    data class Modem(val spreadFactor: Int?, override val atMillis: Long) : MeshEvent
-
     /** A node dropped from the radio's node database. */
     data class NodeGone(val node: Long, override val atMillis: Long) : MeshEvent
 
@@ -97,7 +91,15 @@ sealed interface MeshEvent {
     data class Vitals(val channelUtilPct: Float?, val airUtilTxPct: Float?, override val atMillis: Long) : MeshEvent
 
     /** The link changed to [state]. */
-    data class Connection(val state: ConnectionState, override val atMillis: Long) : MeshEvent
+    data class Connection(
+        val state: ConnectionState,
+        override val atMillis: Long,
+        /**
+         * The LoRa spreading factor (7..12) our radio runs, which sets the SNR floor it can demodulate, sent with the
+         * warming-up state; null when unknown, as always over MQTT.
+         */
+        val spreadFactor: Int? = null,
+    ) : MeshEvent
 
     /** A node's DeviceMetrics: battery 0..100 (101 means externally powered), voltage in volts, uptime in seconds. */
     data class Health(

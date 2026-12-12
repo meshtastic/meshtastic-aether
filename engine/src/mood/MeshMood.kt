@@ -3,6 +3,7 @@ package org.meshtastic.aether.mood
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MAX_HOP_LIMIT
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.snrFloorDb
 import kotlin.math.exp
 import kotlin.math.ln
 import kotlin.math.max
@@ -114,6 +115,7 @@ class MeshMood {
     private val radio = RadioRate()
     private val bursts = Burstiness()
     private val seeded = HashSet<Long>()
+    private var snrFloor = UNKNOWN_SNR_FLOOR_DB
 
     private val activityRange = RollingRange(
         minSpan = 0.5,
@@ -121,7 +123,7 @@ class MeshMood {
         defaultHi = ln(1.0 + BUSY_PACKETS_PER_MINUTE),
     )
     private val reachRange = RollingRange(minSpan = 1.0, defaultLo = 0.0, defaultHi = MAX_HOP_LIMIT.toDouble())
-    private val snrRange = RollingRange(minSpan = 4.0, defaultLo = -20.0, defaultHi = 10.0)
+    private val snrRange = RollingRange(minSpan = 4.0, defaultLo = 0.0, defaultHi = 30.0)
     private val sendersRange = RollingRange(minSpan = 0.7, defaultLo = 0.0, defaultHi = ln(1.0 + BUSY_SENDERS))
 
     private val activityTrend = ActivityTrend()
@@ -190,7 +192,10 @@ class MeshMood {
             is MeshEvent.Connection -> {
                 sync(e.atMillis)
                 warming = e.state == ConnectionState.WarmingUp
-                if (warming) seeded.clear()
+                if (warming) {
+                    seeded.clear()
+                    snrFloor = e.spreadFactor?.let(::snrFloorDb) ?: UNKNOWN_SNR_FLOOR_DB
+                }
             }
             else -> Unit
         }
@@ -214,7 +219,7 @@ class MeshMood {
         }
         e.snr?.let {
             if (it.isFinite()) {
-                snrSum.add(it.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB))
+                snrSum.add(margin(it))
                 snrWeight.add(1.0)
             }
         }
@@ -235,11 +240,14 @@ class MeshMood {
         }
         e.snrDb?.let {
             if (it.isFinite()) {
-                snrSum.add(it.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB))
+                snrSum.add(margin(it))
                 snrWeight.add(1.0)
             }
         }
     }
+
+    /** SNR in dB above what the radio's modem preset can demodulate: the same SNR is a stronger link at a slower preset. */
+    private fun margin(snr: Float): Double = snr.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB) - snrFloor
 
     private fun onVitals(e: MeshEvent.Vitals) {
         val pct = e.channelUtilPct ?: return
@@ -446,6 +454,9 @@ class MeshMood {
         /** Default ranges before the mesh's own history: 20 packets a minute and 30 senders read as busy. */
         const val BUSY_PACKETS_PER_MINUTE = 20.0
         const val BUSY_SENDERS = 30.0
+
+        /** Without a known preset the margin is taken above SF12's floor, the lowest any preset demodulates. */
+        const val UNKNOWN_SNR_FLOOR_DB = -20.0
 
         const val SNR_FLOOR_DB = -30.0
         const val SNR_CEILING_DB = 20.0

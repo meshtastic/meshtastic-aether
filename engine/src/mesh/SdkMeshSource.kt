@@ -25,6 +25,9 @@ internal interface SdkFeed {
     val connection: Flow<RadioState>
     val ownNode: Flow<NodeInfo?>
     fun ownNodeNum(): Long?
+
+    /** The LoRa spreading factor our radio runs, once the config has landed. */
+    fun spreadFactor(): Int?
     fun telemetry(node: Long): Flow<Telemetry>
 }
 
@@ -35,6 +38,8 @@ private class RadioClientFeed(private val client: RadioClient) : SdkFeed {
     override val connection get() = client.connection
     override val ownNode get() = client.ownNode
     override fun ownNodeNum(): Long? = client.ownNode.value?.num?.toNodeNum()
+    override fun spreadFactor(): Int? =
+        client.configBundle.value?.configs?.firstNotNullOfOrNull { it.lora }?.spreadFactorInUse()
     override fun telemetry(node: Long): Flow<Telemetry> = client.telemetry.observe(NodeId(node.toInt()))
 }
 
@@ -90,7 +95,7 @@ class SdkMeshSource internal constructor(
             when (state) {
                 is RadioState.Connected -> coroutineScope {
                     gate.warmingUp = warmUpMillis > 0L
-                    send(MeshEvent.Connection(ConnectionState.WarmingUp, nowMillis()))
+                    send(MeshEvent.Connection(ConnectionState.WarmingUp, nowMillis(), feed.spreadFactor()))
                     launch {
                         if (warmUpMillis > 0L) delay(warmUpMillis)
                         gate.warmingUp = false
