@@ -226,15 +226,18 @@ class ContourVisualTest {
         anchorless.onEvent(MeshEvent.NodeSeen(1L, null, GeoPoint(45.01, -93.0, 400), true, 0), 0)
         anchorless.update(0)
         FlatScene().emit(anchorless, testLight, 0.0, 640f, 360f, 2f, flat)
+        var checked = 0
         for (gi in 0 until flat.groupCount) {
             flat.group(gi, g)
-            if (g.pass == ScenePasses.ANCHOR) {
+            if (g.pass == ScenePasses.ANCHOR && g.ringEnd > g.ringStart) {
                 val at = g.ringStart * DisplayList.RING_STRIDE
                 assertEquals(DisplayList.red(testLight.anchor), flat.rings[at + 5], 1e-5f)
                 assertEquals(DisplayList.green(testLight.anchor), flat.rings[at + 6], 1e-5f)
                 assertEquals(DisplayList.blue(testLight.anchor), flat.rings[at + 7], 1e-5f)
+                checked++
             }
         }
+        assertTrue(checked > 0, "an anchorless node draws an anchor ring")
     }
 
     private fun assertTerrainLines(flat: DisplayList, g: Group) {
