@@ -138,7 +138,10 @@ internal fun LightSettings(state: LightSettingsState) {
             imeAction = ImeAction.Next,
             autoCorrectEnabled = false,
         ),
-        keyboardActions = KeyboardActions(onNext = { commit() }),
+        keyboardActions = KeyboardActions(onNext = {
+            commit()
+            defaultKeyboardAction(ImeAction.Next)
+        }),
     )
     LightStateNote(state)
     if (state.choice.target == null) return
@@ -154,7 +157,10 @@ internal fun LightSettings(state: LightSettingsState) {
         isError = ledsError != null,
         supportingText = { Text(ledsError ?: "How many LEDs the strip has.") },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { commit() }),
+        keyboardActions = KeyboardActions(onDone = {
+            commit()
+            defaultKeyboardAction(ImeAction.Done)
+        }),
     )
 }
 
