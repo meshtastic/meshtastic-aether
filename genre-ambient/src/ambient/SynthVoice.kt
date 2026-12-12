@@ -16,6 +16,7 @@ import org.meshtastic.aether.synth.SineOsc
 import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
 import org.meshtastic.aether.synth.clamp
+import org.meshtastic.aether.synth.noiseLevelFor
 import org.meshtastic.aether.synth.semitonesToRatio
 import kotlin.math.PI
 import kotlin.math.TAU
@@ -172,6 +173,7 @@ internal class SynthVoice(
     private var breathScale = 1.0
     private var noteAgeFrames = 0L
     private val burst = NoiseBurst(sampleRate, rng)
+    private val noise = noiseLevelFor(sampleRate)
     private val fm1 = FmPair()
     private val fm2 = FmPair()
     private val sine1 = SineOsc()
@@ -547,7 +549,7 @@ internal class SynthVoice(
                 s * (1f - VIBES_TREMOLO_DEPTH * ((1f + sine1.next(VIBES_TREMOLO_HZ / sr)) / 2))
             }
             Voice.Pluck, Voice.Harp -> string.process(burst.nextFlat() * PLUCK_GAIN) * STRING_GAIN * e
-            Voice.Breath -> filter.bandPass(rng.nextSigned()) * e * BREATH_GAIN
+            Voice.Breath -> filter.bandPass(rng.nextSigned() * noise) * e * BREATH_GAIN
             Voice.Pad -> {
                 val raw = (saw1.saw(f) + saw2.saw(f * ratioUp) + saw3.saw(f * ratioDown)) * THREE_SAW_MIX
                 filter.lowPass(raw) * e * PAD_GAIN

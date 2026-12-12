@@ -173,6 +173,7 @@ internal class StepVoice(
 ) {
     private val sr = sampleRate.toDouble()
     private val rng = Rng(seed)
+    private val noise = noiseLevelFor(sampleRate)
     private val env = Adsr(sampleRate)
     private val filter = Svf()
     private val osc1 = PolyBlepOsc()
@@ -410,7 +411,7 @@ internal class StepVoice(
         Voice.Kick -> {
             val instHz = freq * (1.0 + (tuning.kickStartMultiplier - 1.0) * auxEnv.toDouble())
             auxEnv *= auxDecay
-            val click = rng.nextSigned() * clickEnv * tuning.kickClickGain
+            val click = rng.nextSigned() * noise * clickEnv * tuning.kickClickGain
             clickEnv *= clickDecay
             tanh(((sine1.next(instHz / sr) + click) * tuning.kickDrive).toDouble()).toFloat() * e * KICK_OUT_GAIN
         }
@@ -421,19 +422,19 @@ internal class StepVoice(
                 hatPhases[i] = if (p >= 1.0) p - 1.0 else p
                 metal += if (hatPhases[i] < HALF) 1f else -1f
             }
-            val raw = (metal / hatPhases.size) * HAT_METAL_MIX + rng.nextSigned() * HAT_NOISE_MIX
+            val raw = (metal / hatPhases.size) * HAT_METAL_MIX + rng.nextSigned() * noise * HAT_NOISE_MIX
             filter.highPass(raw) * e * HAT_GAIN
         }
         Voice.Snare -> {
             val tone = sine1.next(freq / sr) * SNARE_TONE_MIX
-            (tone + filter.highPass(rng.nextSigned()) * SNARE_NOISE_MIX) * e * SNARE_GAIN
+            (tone + filter.highPass(rng.nextSigned() * noise) * SNARE_NOISE_MIX) * e * SNARE_GAIN
         }
         Voice.Clap -> {
             // A few quick bursts before the tail, the way hands never quite land together.
             val burst = burstFrames / (sr * CLAP_BURST_SEC)
             burstFrames += 1.0
             val open = burst >= CLAP_BURSTS || burst - burst.toInt() < HALF
-            if (open) filter.bandPass(rng.nextSigned()) * e * CLAP_GAIN else 0f
+            if (open) filter.bandPass(rng.nextSigned() * noise) * e * CLAP_GAIN else 0f
         }
         else -> {
             val f = (freq * (1.0 + PERC_PITCH_SWEEP * auxEnv.toDouble())) / sr
@@ -480,7 +481,7 @@ internal class StepVoice(
                 ) * FIVE_SAW_MIX
             filter.lowPass(raw) * e * tuning.padGain
         }
-        Voice.Breath -> filter.bandPass(rng.nextSigned()) * e * BREATH_GAIN
+        Voice.Breath -> filter.bandPass(rng.nextSigned() * noise) * e * BREATH_GAIN
         else -> fm.next(freq / sr, PERC_FM_RATIO, FALLBACK_FM_INDEX * e) * e * PERC_GAIN
     }
 
