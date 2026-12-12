@@ -258,6 +258,27 @@ class FireplaceVisualTest {
         assertEquals(0.8 / 0.5, bed(0.5) / bed(0.0), 0.04)
     }
 
+    // Regression: the bed fed as a flat band, flames starting from a ruled line. The design makes it a low mound: over
+    // a steady burn the middle of the bed is more than twice as hot as either end, and the heat is not the same from
+    // one column to the next.
+    @Test
+    fun `the bed is a mound hottest in the middle and tapering to the ends`() {
+        val grid = HeatGrid(7L)
+        val mean = DoubleArray(HeatGrid.COLS)
+        val ticks = 150
+        repeat(ticks) {
+            grid.advance(1.0 / 30, 0.3)
+            for (col in 0 until HeatGrid.COLS) mean[col] += grid.heat(col, HeatGrid.ROWS - 1).toDouble() / ticks
+        }
+        val third = HeatGrid.COLS / 3
+        val middle = mean.slice(third until 2 * third).average()
+        assertTrue(middle > 2 * mean.slice(0 until third).average(), "middle $middle against the left end")
+        val right = mean.slice(2 * third until HeatGrid.COLS).average()
+        assertTrue(middle > 2 * right, "middle $middle against the right end $right")
+        val centerThird = mean.slice(third until 2 * third)
+        assertTrue(centerThird.max() - centerThird.min() > 40, "the middle third is a flat band")
+    }
+
     private fun heardMesh(nodes: Int): SceneModel {
         val s = scene(nodes)
         for (n in 1L..nodes) s.onEvent(MeshEvent.PacketHeard(n, PacketKind.Text, 5f, -80, 0, false, 0), 0)

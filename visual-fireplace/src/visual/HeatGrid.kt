@@ -28,15 +28,27 @@ internal class HeatGrid(seed: Long) {
 
     /** Heat the embers would add to the bed's cells, per column, set by [clearEmbers] and [addEmber]. */
     private val injected = DoubleArray(COLS)
-    private val profile = IntArray(COLS) { c ->
-        val across = (c - CENTER) / (HALF_WIDTH * EDGE)
-        val fall = (1 - across * across).coerceAtLeast(0.0)
-        (MAX_HEAT * fall * fall).toInt()
+
+    /** The bed's low mound: a broad body over the whole width and a hot core standing only in the middle of it. */
+    private val body = DoubleArray(COLS)
+    private val core = DoubleArray(COLS)
+
+    init {
+        for (c in 0 until COLS) {
+            val across = (c - CENTER) / (HALF_WIDTH * EDGE)
+            val fall = (1 - across * across).coerceAtLeast(0.0)
+            body[c] = BODY_SHARE * MAX_HEAT * fall * fall
+            core[c] = CORE_SHARE * MAX_HEAT * fall * fall * fall * fall
+        }
     }
 
     /** The fuel under the fire at [KNOTS] points across, each easing toward a target redrawn now and then. */
     private val fuel = DoubleArray(KNOTS) { FUEL_START }
     private val fuelTarget = DoubleArray(KNOTS) { FUEL_START }
+
+    /** How much of the bed's body each of [TONGUES] spots feeds, so the flame rises in uneven tongues. */
+    private val tongue = DoubleArray(TONGUES) { FUEL_START }
+    private val tongueTarget = DoubleArray(TONGUES) { FUEL_START }
 
     /** 0..[CONTRAST] cooling by `row * COLS + col` over [MAP_ROWS] rows that wrap, scrolled up a row a tick. */
     private val coolMap = smoothNoise(rng)
@@ -126,7 +138,9 @@ internal class HeatGrid(seed: Long) {
         for (c in 0 until COLS) {
             val flicker = FEED_LOW + (1 - FEED_LOW) * rng.nextDouble()
             val lit = EMBER_CAP * (1 - exp(-injected[c] / EMBER_CAP))
-            cells[bed + c] = minOf(MAX_HEAT, (profile[c] * flicker * feed * fuelAt(c) + lit).toInt())
+            val fuelHere = across(fuel, c)
+            val fed = body[c] * fuelHere * across(tongue, c) + core[c] * (CORE_FLOOR + (1 - CORE_FLOOR) * fuelHere)
+            cells[bed + c] = minOf(MAX_HEAT, (fed * flicker * feed + lit).toInt())
             sum += cells[bed + c]
         }
         bedGlow = sum.toDouble() / (COLS * BED_FULL)
@@ -166,13 +180,17 @@ internal class HeatGrid(seed: Long) {
             if (rng.nextDouble() < RESTOKE) fuelTarget[k] = FUEL_LOW + (1 - FUEL_LOW) * rng.nextDouble()
             fuel[k] += (fuelTarget[k] - fuel[k]) * FUEL_EASE
         }
+        for (k in 0 until TONGUES) {
+            if (rng.nextDouble() < RESTOKE) tongueTarget[k] = TONGUE_LOW + (1 - TONGUE_LOW) * rng.nextDouble()
+            tongue[k] += (tongueTarget[k] - tongue[k]) * FUEL_EASE
+        }
     }
 
-    private fun fuelAt(c: Int): Double {
-        val at = c.toDouble() / (COLS - 1) * (KNOTS - 1)
-        val k = at.toInt().coerceAtMost(KNOTS - 2)
+    private fun across(knots: DoubleArray, c: Int): Double {
+        val at = c.toDouble() / (COLS - 1) * (knots.size - 1)
+        val k = at.toInt().coerceAtMost(knots.size - 2)
         val t = at - k
-        return fuel[k] * (1 - t) + fuel[k + 1] * t
+        return knots[k] * (1 - t) + knots[k + 1] * t
     }
 
     companion object {
@@ -190,6 +208,11 @@ internal class HeatGrid(seed: Long) {
         private const val HALF_WIDTH = 48.0
         private const val EDGE = 0.9
         private const val KNOTS = 9
+        private const val TONGUES = 24
+        private const val TONGUE_LOW = 0.2
+        private const val BODY_SHARE = 0.7
+        private const val CORE_SHARE = 0.45
+        private const val CORE_FLOOR = 0.7
         private const val FUEL_START = 0.8
         private const val FUEL_LOW = 0.25
         private const val RESTOKE = 0.04

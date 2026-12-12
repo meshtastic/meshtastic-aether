@@ -82,7 +82,8 @@ internal class FlatHearth : Hearth {
 
     override fun fire(across: Double, up: Double, out: Placed) {
         out.x = cx + across * unit * FIRE_SPAN
-        out.y = floor - unit * FIRE_FOOT - up * unit * FIRE_HEIGHT
+        val low = (1 - up * FOOT_FADE).coerceAtLeast(0.0)
+        out.y = floor - unit * (FIRE_FOOT - FOOT_SAG * across * across * low * low) - up * unit * FIRE_HEIGHT
         out.z = 0.0
         out.scale = 1.0
     }
@@ -109,7 +110,11 @@ internal class FlatHearth : Hearth {
         const val FLOOR = 0.86
         const val WIDE = 0.30
         const val TALL = 0.5
-        const val FIRE_FOOT = 0.06
+        const val FIRE_FOOT = -0.03
+
+        /** The foot sinks further into the bed toward its ends, where the mound is lowest, fading by this height. */
+        const val FOOT_SAG = 0.07
+        const val FOOT_FADE = 8.0
         const val FIRE_HEIGHT = 1.25
         const val COAL_LEVEL = 0.03
         const val COAL_EDGE = 0.0

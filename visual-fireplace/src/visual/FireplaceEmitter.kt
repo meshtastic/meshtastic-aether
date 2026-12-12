@@ -88,7 +88,11 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
                 val rise = if (row + stride >= HeatGrid.ROWS) 0.0 else lift
                 val up = 1.0 - (row + stride / 2.0 + dy - rise) / HeatGrid.ROWS
                 hearth.fire((col + stride / 2.0 + dx) / HeatGrid.COLS * 2 - 1, up, a)
-                val alpha = if (flat) edge(h) else minOf(1f, h / PIT_SOLID_HEAT) * PIT_ALPHA
+                val alpha = if (flat) {
+                    edge(h) * feather(HeatGrid.ROWS - 1 - row)
+                } else {
+                    minOf(1f, h / PIT_SOLID_HEAT) * PIT_ALPHA
+                }
                 // A heard node's color is strongest at the flames' foot and burns off as they rise.
                 val mid = col + stride / 2
                 val k = tint[mid] * (1 - up).toFloat().coerceIn(0f, 1f)
@@ -226,6 +230,8 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         const val BODY_ALPHA = 0.8f
         const val PIT_SOLID_HEAT = 200f
         const val PIT_ALPHA = 0.3f
+        const val FEATHER_ROWS = 9
+        const val FEATHER_FLOOR = 0.12f
         const val BLOOM_RADIUS = 0.5f
         const val BLOOM_HEAT = 200
         const val BLOOM_ALPHA = 0.3f
@@ -268,6 +274,12 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         fun edge(h: Int): Float {
             val t = ((h - HeatGrid.VISIBLE).toDouble() / (SOLID - HeatGrid.VISIBLE)).coerceIn(0.0, 1.0)
             return smoothstep(t).toFloat() * BODY_ALPHA
+        }
+
+        /** The flames' foot fades in over [FEATHER_ROWS] rows from the bed, so it sinks into the coals. */
+        fun feather(rowsUp: Int): Float {
+            val t = (rowsUp / FEATHER_ROWS.toDouble()).coerceIn(0.0, 1.0)
+            return FEATHER_FLOOR + (1 - FEATHER_FLOOR) * smoothstep(t).toFloat()
         }
 
         fun radiusOf(hearth: Hearth, glow: Double, scale: Double): Double =
