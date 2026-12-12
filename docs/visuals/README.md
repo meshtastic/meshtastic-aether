@@ -13,4 +13,4 @@ A visual is a way the scene can look, as a genre is a way it can sound. Every bu
 
 Each draws nodes in their own Meshtastic colors, follows the brightness slider and its blackout, dims gently at night, and fills the Spatial view as well as the flat screen.
 
-The clips on these pages are 12 seconds of the simulated mesh with 400 nodes at 9 PM, rendered offline with the [offline tools](../tools.md); Holiday and Fireplace have none yet. [Write a visual](../visuals.md) covers adding another.
+The clips on these pages are 12 seconds of the simulated mesh with 400 nodes at 9 PM, rendered offline with the [offline tools](../tools.md). [Write a visual](../visuals.md) covers adding another.
