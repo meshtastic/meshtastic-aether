@@ -1,16 +1,14 @@
 package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.theme.SceneLight
-import kotlin.math.PI
-import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.sin
 
 /**
  * Flat-screen holiday tree in pixels, centered in the viewport. The bough table is revolved and seen from the side:
- * a bearing lands at the triangle wave of itself so boughs spread evenly across the width, and those facing away draw
- * first and dimmer.
+ * the tree turns at the spin angle, a bearing lands at the sine of itself so ornaments drift round and pass behind
+ * the trunk, and those facing away draw first and dimmer.
  */
 internal class FlatTree : TreeSpace() {
     private val snow = SnowField()
@@ -40,6 +38,7 @@ internal class FlatTree : TreeSpace() {
     override val layered = true
     override val needleSpread = 0.0
     override val lineGain = 1f
+    override val poolGain = 1f
     override val groundT = (FOOT_SHARE - TIP_SHARE) / (BASE_SHARE - TIP_SHARE)
 
     fun begin(width: Float, height: Float, dp: Float) {
@@ -55,12 +54,11 @@ internal class FlatTree : TreeSpace() {
     }
 
     override fun turn(spin: Double, sway: Double) {
-        phase = SWAY_AMPLITUDE * sin(sway * SWAY_RATE)
+        phase = spin + SWAY_AMPLITUDE * sin(sway * SWAY_RATE)
     }
 
     override fun project(rad: Float, angle: Double, t: Float, out: Placed) {
-        val u = asin(sin(angle + phase)) * 2.0 / PI
-        out.x = cx + rad * halfW * u
+        out.x = cx + rad * halfW * sin(angle + phase)
         out.y = tipY + t * treeH.toDouble()
         out.z = 0.0
         out.scale = 1.0

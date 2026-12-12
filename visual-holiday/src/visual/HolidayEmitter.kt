@@ -2,6 +2,7 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
+import kotlin.math.PI
 
 /**
  * Fills a [DisplayList] with the holiday tree through a [TreeSpace]: winter night backdrop and drifting snow, the
@@ -28,6 +29,8 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
     private var orbLift = FloatArray(INITIAL_ORBS)
     private var orbCoreAlpha = FloatArray(INITIAL_ORBS)
     private var orbFade = FloatArray(INITIAL_ORBS)
+    private var orbScale = FloatArray(INITIAL_ORBS)
+    private var orbLit = BooleanArray(INITIAL_ORBS)
     private var orbCount = 0
     private var sat = 1.0
 
@@ -115,7 +118,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         for (o in scene.orbs) {
             val ornament = drawn(scene, o.node)
             if (ornament != null) space.placeOrnament(ornament, placeA)
-            if (ornament != null && (placeA.scale < 1.0) == back) {
+            if (ornament != null && (space.layered && space.facing(ornament.angle) < 0.0) == back) {
                 val st = ornament.style
                 st.refresh(o)
                 val glow = maxOf(scene.glow(o).toFloat(), ornament.flare.toFloat())
@@ -137,7 +140,8 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
                     haloScale = st.haloScale.toFloat(),
                     lift = lift,
                     coreAlpha = st.coreAlpha.toFloat(),
-                    fade = if (back) BACK_ALPHA else 1f,
+                    fade = space.fadeAt(ornament.angle),
+                    scale = placeA.scale.toFloat(),
                 )
             }
         }
@@ -156,6 +160,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         lift: Float,
         coreAlpha: Float,
         fade: Float,
+        scale: Float,
     ) {
         if (orbCount == orbX.size) {
             val next = orbX.size * 2
@@ -170,6 +175,8 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
             orbLift = orbLift.copyOf(next)
             orbCoreAlpha = orbCoreAlpha.copyOf(next)
             orbFade = orbFade.copyOf(next)
+            orbScale = orbScale.copyOf(next)
+            orbLit = orbLit.copyOf(next)
         }
         orbX[orbCount] = x
         orbY[orbCount] = y
@@ -182,6 +189,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         orbLift[orbCount] = lift
         orbCoreAlpha[orbCount] = coreAlpha
         orbFade[orbCount] = fade
+        orbScale[orbCount] = scale
         orbCount++
     }
 
@@ -189,12 +197,24 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         val r0 = space.unit * BULB_RADIUS
         val shrink = ornamentScale(orbCount, space.area, r0)
         halos.begin(orbGlow, orbCount)
+        var lit = 0
+        for (i in 0 until orbCount) {
+            orbLit[i] = halos.admits(orbGlow[i])
+            if (orbLit[i]) lit++
+        }
+        val poolR = POOL_MIN_MULT * r0 * shrink
+        val poolCover = lit * PI.toFloat() * poolR * poolR / space.area
+        val idleKeep = if (poolCover > POOL_COVER) POOL_COVER / poolCover else 1f
         for (i in orbCount - 1 downTo 0) {
-            val g = orbGlow[i]
-            if (!halos.admits(g)) continue
+            if (!orbLit[i]) continue
+            val g = heardLevel(orbGlow[i])
             val core = coreRadius(space, i, shrink)
+            val fade = orbFade[i] * dim
+            val poolAlpha = (POOL_REST * idleKeep + POOL_GLOW * g) * orbLift[i] * fade * space.poolGain
+            val poolRadius = core * (POOL_MIN_MULT + POOL_GLOW_MULT * g)
+            out.sprite(orbX[i], orbY[i], orbZ[i], poolRadius, orbColor[i], poolAlpha.coerceIn(0f, 1f), crisp = false)
             val radius = minOf(core * HALO_MAX_MULT, core * (HALO_MIN_MULT + HALO_GLOW_MULT * g))
-            val alpha = ((HALO_REST + HALO_GLOW * g) * orbLift[i] * orbFade[i] * dim).coerceIn(0f, 1f)
+            val alpha = ((HALO_REST + HALO_GLOW * g) * orbLift[i] * fade).coerceIn(0f, 1f)
             out.sprite(orbX[i], orbY[i], orbZ[i], radius, orbHaloColor[i], alpha, crisp = false)
         }
         out.endGroup(ScenePasses.HALOS, lowResSoft = true)
@@ -203,13 +223,19 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
             val alpha = ((BULB_REST + (1f - BULB_REST) * g) * orbCoreAlpha[i] * orbLift[i] * orbFade[i] * dim)
                 .coerceIn(0f, 1f)
             out.sprite(orbX[i], orbY[i], orbZ[i], coreRadius(space, i, shrink), orbColor[i], alpha, crisp = true)
+            val h = heardLevel(g)
+            if (orbLit[i] && h > PIP_MIN) {
+                val pip = DisplayList.mix(orbColor[i], WHITE, PIP_WHITE)
+                val pipAlpha = (h * orbFade[i] * dim).coerceIn(0f, 1f)
+                val pipRadius = coreRadius(space, i, shrink) * PIP_RADIUS
+                out.sprite(orbX[i], orbY[i], orbZ[i], pipRadius, pip, pipAlpha, crisp = true)
+            }
         }
         out.endGroup(ScenePasses.CORES)
     }
 
     private fun coreRadius(space: TreeSpace, i: Int, shrink: Float): Float {
-        val back = if (orbFade[i] < 1f) BACK_SCALE else 1f
-        val base = space.unit * (BULB_RADIUS + BULB_GROWTH * orbGlow[i]) * orbCoreScale[i] * shrink * back
+        val base = space.unit * (BULB_RADIUS + BULB_GROWTH * orbGlow[i]) * orbCoreScale[i] * shrink * orbScale[i]
         return maxOf(space.minBulb, base)
     }
 
@@ -266,16 +292,23 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         const val ANCHOR_BEAM_DP = 2f
         const val ANCHOR_HALO_RADIUS = 0.065f
         const val ANCHOR_CORE_RADIUS = 0.009f
-        const val BACK_ALPHA = 0.55f
-        const val BACK_SCALE = 0.8f
+        const val WHITE = -1
+        const val POOL_COVER = 0.5f
+        const val POOL_REST = 0.14f
+        const val POOL_GLOW = 0.4f
+        const val POOL_MIN_MULT = 6f
+        const val POOL_GLOW_MULT = 3f
+        const val PIP_MIN = 0.05f
+        const val PIP_WHITE = 0.75f
+        const val PIP_RADIUS = 0.55f
         const val HALO_MAX_MULT = 2.2f
         const val HALO_MIN_MULT = 1.6f
         const val HALO_GLOW_MULT = 0.6f
-        const val HALO_REST = 0.3f
+        const val HALO_REST = 0.22f
         const val HALO_GLOW = 0.34f
         const val BULB_RADIUS = 0.0085f
-        const val BULB_GROWTH = 0.004f
-        const val BULB_REST = 0.52f
+        const val BULB_GROWTH = 0.006f
+        const val BULB_REST = 0.55f
         const val PULSE_ALPHA = 0.75
         const val PULSE_RADIUS = 0.006f
         const val RING_START = 0.01f
@@ -284,3 +317,8 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         const val RING_WIDTH_SCALE = 0.7
     }
 }
+
+private const val IDLE_CEIL = 0.35f
+
+/** 0 at or below the idle glow ceiling .. 1 at a fresh packet, so quiet ornaments never read as heard. */
+private fun heardLevel(glow: Float): Float = ((glow - IDLE_CEIL) / (1f - IDLE_CEIL)).coerceIn(0f, 1f)

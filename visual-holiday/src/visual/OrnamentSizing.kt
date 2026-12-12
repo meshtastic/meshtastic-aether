@@ -4,15 +4,19 @@ import kotlin.math.PI
 import kotlin.math.sqrt
 
 /**
- * Ornament core size multiplier 0..1 for [count] ornaments over a tree of [area]: shrinks the cores so together they
- * cover about [COVERAGE] of it however many nodes there are, never growing past the base radius [r0].
+ * Ornament core size multiplier for [count] ornaments over a tree of [area]: sizes the cores so together they cover
+ * about [COVERAGE] of it however many nodes there are, shrinking a crowd below the base radius [r0] and letting a
+ * handful grow into baubles up to [MAX_GROWTH] times it.
  */
 internal fun ornamentScale(count: Int, area: Float, r0: Float): Float {
     if (count <= 0) return 1f
-    return minOf(1f, sqrt(COVERAGE * area / (PI.toFloat() * count * r0 * r0)))
+    return minOf(MAX_GROWTH, sqrt(COVERAGE * area / (PI.toFloat() * count * r0 * r0)))
 }
 
 private const val COVERAGE = 0.18f
+
+/** Largest size multiplier a sparse mesh's ornaments grow to. */
+internal const val MAX_GROWTH = 2.5f
 
 /**
  * Picks which ornaments get a soft halo: exactly the [BUDGET] with the highest glow (ties at the cut share what is

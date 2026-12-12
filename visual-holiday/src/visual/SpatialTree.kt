@@ -23,6 +23,7 @@ internal class SpatialTree : TreeSpace() {
     override val layered = false
     override val needleSpread = NEEDLE_SPREAD
     override val lineGain = LINE_GAIN
+    override val poolGain = POOL_GAIN
     override val groundT = ((TIP_Y_M - GROUND_Y_M) / TREE_H_M).toFloat()
 
     override fun turn(spin: Double, sway: Double) {
@@ -94,6 +95,7 @@ internal class SpatialTree : TreeSpace() {
     companion object {
         const val NEEDLE_SPREAD = 0.3
         const val LINE_GAIN = 0.55f
+        const val POOL_GAIN = 0.3f
         const val CENTER_Z_M = -2.5
         const val TIP_Y_M = 2.6
         const val TREE_H_M = 2.3
