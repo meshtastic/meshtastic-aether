@@ -214,7 +214,7 @@ private fun TestScope.drive(
     }
 }
 
-private fun ffmpeg(vararg args: String): Process = try {
+internal fun ffmpeg(vararg args: String): Process = try {
     ProcessBuilder("ffmpeg", "-y", "-v", "error", *args)
         .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.INHERIT).start()
 } catch (e: IOException) {
