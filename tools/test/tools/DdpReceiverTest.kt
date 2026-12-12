@@ -61,4 +61,73 @@ class DdpReceiverTest {
         shown.assembler.accept(query, query.size)
         assertEquals(0, shown.frames.size)
     }
+
+    // A hand-built packet: the DDP header is flags, sequence, type, destination, 32-bit byte offset, 16-bit length.
+    private fun packet(
+        data: ByteArray,
+        flags: Int = 0x41,
+        offset: Long = 0,
+        claimed: Int = data.size,
+    ): ByteArray {
+        val head = ByteArray(10)
+        head[0] = flags.toByte()
+        head[1] = 1
+        head[2] = 0x0B
+        head[3] = 1
+        for (i in 0 until 4) head[4 + i] = (offset shr (8 * (3 - i))).toByte()
+        head[8] = (claimed shr 8).toByte()
+        head[9] = claimed.toByte()
+        return head + (if (flags and 0x10 != 0) ByteArray(4) { 0x77 } else ByteArray(0)) + data
+    }
+
+    private fun Shown.accept(p: ByteArray, length: Int = p.size) = assembler.accept(p, length)
+
+    @Test
+    fun `a datagram under a header long shows nothing`() {
+        val shown = Shown()
+        shown.accept(ByteArray(9) { 0x41 })
+        shown.accept(ByteArray(2), 2)
+        assertEquals(0, shown.frames.size)
+        assertEquals(0L, shown.assembler.packets)
+    }
+
+    @Test
+    fun `a length longer than the datagram is ignored`() {
+        val shown = Shown()
+        shown.accept(packet(ByteArray(30) { 9 }, claimed = 60))
+        assertEquals(0, shown.frames.size)
+        assertEquals(0L, shown.assembler.packets)
+    }
+
+    @Test
+    fun `data at or past the end of the buffer is dropped and a straddling packet is clipped`() {
+        val shown = Shown()
+        shown.accept(packet(byteArrayOf(1, 2, 3), offset = 1500))
+        shown.accept(packet(byteArrayOf(1, 2, 3), offset = 0xFFFF_FFFFL))
+        assertContentEquals(ByteArray(1500), shown.frames.last())
+        shown.accept(packet(byteArrayOf(1, 2, 3, 4, 5, 6), offset = 1497))
+        assertContentEquals(byteArrayOf(1, 2, 3), shown.frames.last().copyOfRange(1497, 1500))
+    }
+
+    @Test
+    fun `a timecode shifts the data by four bytes`() {
+        val shown = Shown()
+        shown.accept(packet(byteArrayOf(5, 6, 7), flags = 0x51))
+        assertContentEquals(byteArrayOf(5, 6, 7), shown.frames.single().copyOf(3))
+    }
+
+    @Test
+    fun `a data type other than RGB 8 bit is counted and not drawn`() {
+        val shown = Shown()
+        shown.accept(packet(byteArrayOf(5, 6, 7)).also { it[2] = 0x1B })
+        assertEquals(0, shown.frames.size)
+        assertEquals(1L, shown.assembler.unsupported)
+    }
+
+    @Test
+    fun `control config and status destinations are ignored`() {
+        val shown = Shown()
+        for (id in listOf(246, 250, 251)) shown.accept(packet(byteArrayOf(5, 6, 7)).also { it[3] = id.toByte() })
+        assertEquals(0, shown.frames.size)
+    }
 }

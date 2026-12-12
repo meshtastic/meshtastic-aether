@@ -13,7 +13,7 @@ The render tool runs the simulated mesh through the composer and synth offline. 
 
 ## ddp
 
-`ddp` is a WLED stand-in for testing [the lights](wled.md) without a controller. It listens for DDP on a UDP port, reassembles each frame by data offset and shows it on the push flag, as WLED does, and draws every LED as a soft dot in a strip, a ring or a matrix (`--layout matrix 16x8`, rows left to right). With `--record` or `--png` it runs headless: it starts at the first frame, stops `--seconds` later (10 by default), writes the video through ffmpeg (at 30 pictures a second) and the last frame as a PNG, and prints frames a second and packets a frame; it gives up when no frame comes within `--wait` seconds (60). With neither, it opens a small window that never takes focus, so a fullscreen app keeps the keyboard.
+`ddp` is a WLED stand-in for testing [the lights](wled.md) without a controller. It listens for DDP on a UDP port, reassembles each frame by data offset and shows it on the push flag, as WLED does, and draws every LED as a soft dot in a strip, a ring or a matrix (`--layout matrix 16x8`, rows left to right). With `--record` or `--png` it runs headless: it starts at the first frame, stops `--seconds` later (10 by default), writes the video through ffmpeg (30 pictures a second of real time, a picture repeated if drawing lags) and the last frame as a PNG, and prints frames a second and packets a frame; it gives up when no frame comes within `--wait` seconds (60, headless runs only). With neither flag, it opens a small window that never takes focus, so a fullscreen app keeps the keyboard, and `--seconds` closes the window after that long.
 
 ```sh
 ./kotlin run -m tools -- ddp --port 4048 --leds 144 --png /tmp/strip.png --seconds 30

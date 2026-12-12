@@ -32,7 +32,6 @@ private const val DEFAULT_WAIT = 60.0
 private const val MAX_PORT = 65_535
 private const val VIDEO_FPS = 30
 private const val NANOS_PER_SECOND = 1_000_000_000L
-private const val NANOS_PER_MILLI = 1_000_000L
 private const val MILLIS_PER_SECOND = 1000
 private const val POLL_MILLIS = 50L
 private const val STRIP_PITCH = 9
@@ -139,6 +138,10 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
     private val spread: Double
     val image: BufferedImage
     private val linear: FloatArray
+    private val haloSigma: Double
+    private val reach: Int
+    private val side: Int
+    private val sprite: FloatArray
 
     init {
         val width: Int
@@ -178,6 +181,10 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
         }
         image = BufferedImage(width and 1.inv(), height and 1.inv(), BufferedImage.TYPE_3BYTE_BGR)
         linear = FloatArray(image.width * image.height * CHANNELS)
+        haloSigma = minOf(spread * HALO_SIGMA, MAX_HALO_SIGMA)
+        reach = (haloSigma * HALO_REACH).toInt()
+        side = 2 * reach + 1
+        sprite = halo()
     }
 
     /** The picture's pixel bytes, blue-green-red, top row first: what ffmpeg reads as `bgr24`. */
@@ -202,22 +209,32 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
     }
 
     private fun addLed(x: Double, y: Double, r: Float, g: Float, b: Float) {
-        val core = spread * CORE_SIGMA
-        val halo = spread * HALO_SIGMA
-        val reach = halo * HALO_REACH
-        val x0 = (x - reach).toInt().coerceAtLeast(0)
-        val x1 = (x + reach).toInt().coerceAtMost(image.width - 1)
-        val y0 = (y - reach).toInt().coerceAtLeast(0)
-        val y1 = (y + reach).toInt().coerceAtMost(image.height - 1)
-        for (py in y0..y1) {
-            for (px in x0..x1) {
-                val d2 = (px + HALF - x) * (px + HALF - x) + (py + HALF - y) * (py + HALF - y)
-                val w = (exp(-d2 / (2 * core * core)) + HALO_GAIN * exp(-d2 / (2 * halo * halo))).toFloat()
+        val cx = x.toInt()
+        val cy = y.toInt()
+        for (dy in -reach..reach) {
+            val py = cy + dy
+            if (py < 0 || py >= image.height) continue
+            for (dx in -reach..reach) {
+                val px = cx + dx
+                if (px < 0 || px >= image.width) continue
+                val w = sprite[(dy + reach) * side + dx + reach]
                 val at = (py * image.width + px) * CHANNELS
                 linear[at] += r * w
                 linear[at + 1] += g * w
                 linear[at + 2] += b * w
             }
+        }
+    }
+
+    /** One LED's light as weights over the pixels around its center, the same for every LED of the picture. */
+    private fun halo(): FloatArray {
+        val core = spread * CORE_SIGMA
+        val soft = haloSigma
+        return FloatArray(side * side) {
+            val dx = it % side - reach
+            val dy = it / side - reach
+            val d2 = (dx * dx + dy * dy).toDouble()
+            (exp(-d2 / (2 * core * core)) + HALO_GAIN * exp(-d2 / (2 * soft * soft))).toFloat()
         }
     }
 
@@ -227,6 +244,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
         const val CORE_SIGMA = 0.2
         const val HALO_SIGMA = 1.4
         const val HALO_REACH = 3.0
+        const val MAX_HALO_SIGMA = 24.0
         const val HALO_GAIN = 0.5
         const val MIN_SPREAD = 4.0
         const val MAX_SPREAD = 40.0
@@ -251,13 +269,14 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
 }
 
 /** What a headless run saw. */
-data class DdpSummary(val frames: Long, val packets: Long, val seconds: Double) {
+data class DdpSummary(val frames: Long, val packets: Long, val seconds: Double, val unsupported: Long = 0) {
     val framesPerSecond: Double get() = if (seconds > 0.0) frames / seconds else 0.0
     val packetsPerFrame: Double get() = if (frames > 0) packets.toDouble() / frames else 0.0
 }
 
 fun formatDdpSummary(s: DdpSummary): String = "received ${s.frames} frames in ${"%.1f".format(s.seconds)} s " +
-    "(${"%.1f".format(s.framesPerSecond)} frames/s, ${"%.2f".format(s.packetsPerFrame)} packets/frame)"
+    "(${"%.1f".format(s.framesPerSecond)} frames/s, ${"%.2f".format(s.packetsPerFrame)} packets/frame)" +
+    if (s.unsupported > 0) ", ${s.unsupported} packets of other data types ignored" else ""
 
 /** Runs [spec]: a window, or a recording and picture; the summary of what was received, null for a window. */
 fun runDdp(spec: DdpSpec): DdpSummary? {
@@ -288,16 +307,19 @@ private fun runHeadless(
     }
     val encoder = spec.record?.let { startEncoder(painter, it) }
     val out = encoder?.outputStream?.buffered()
-    val start = System.nanoTime()
-    val end = start + ((spec.seconds ?: DEFAULT_SECONDS) * NANOS_PER_SECOND).toLong()
-    var next = start
+    val start = checkNotNull(assembler.firstFrameNanos)
+    val total = ((spec.seconds ?: DEFAULT_SECONDS) * VIDEO_FPS).toLong().coerceAtLeast(1)
+    var written = 0L
     try {
-        while (System.nanoTime() < end) {
+        while (written < total) {
+            val due = ((System.nanoTime() - start) * VIDEO_FPS / NANOS_PER_SECOND + 1).coerceIn(written, total)
+            if (due == written) {
+                Thread.sleep(1)
+                continue
+            }
             painter.paint(checkNotNull(latest.get()))
-            out?.write(painter.raw)
-            next += NANOS_PER_SECOND / VIDEO_FPS
-            val pause = (next - System.nanoTime()) / NANOS_PER_MILLI
-            if (pause > 0) Thread.sleep(pause)
+            if (out != null) repeat((due - written).toInt()) { out.write(painter.raw) }
+            written = due
         }
         out?.close()
         if (encoder != null) check(encoder.waitFor() == 0) { "ffmpeg failed encoding the frames" }
@@ -307,9 +329,8 @@ private fun runHeadless(
         encoder?.destroy()
     }
     val elapsed = (System.nanoTime() - start).toDouble() / NANOS_PER_SECOND
-    painter.paint(checkNotNull(latest.get()))
     spec.png?.let { check(ImageIO.write(painter.image, "png", File(it))) { "could not write $it" } }
-    return DdpSummary(assembler.frames, assembler.packets, elapsed)
+    return DdpSummary(assembler.frames, assembler.packets, elapsed, assembler.unsupported)
 }
 
 private fun startEncoder(painter: LedPainter, out: String): Process = ffmpeg(
