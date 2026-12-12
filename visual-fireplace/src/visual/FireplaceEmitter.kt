@@ -141,8 +141,8 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
 
     /**
      * One crisp coal for each node, smaller the more there are: a dark red ember around a glowing core with a little of
-     * the node's color. A heard coal flares white hot and cools back through its node's color, with a rim in that color
-     * while it is hot; the bed is seen from above, so nearer coals are a little larger.
+     * the node's color, and a thin rim in that color. A heard coal flares white hot and cools back through its node's
+     * color, its rim bright while it is hot; the bed is seen from above, so nearer coals are a little larger.
      */
     private fun coals(scene: SceneModel, hearth: Hearth, flat: Boolean, out: DisplayList) {
         for (o in scene.orbs) {
@@ -159,12 +159,10 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
             val tintShare = NODE_TINT + (NODE_TINT_HEARD - NODE_TINT) * (2 * h).coerceAtMost(1.0).toFloat()
             val hot = smoothstep(((h - WHITE_FROM) / (1 - WHITE_FROM)).coerceIn(0.0, 1.0)).toFloat()
             val core = DisplayList.mix(DisplayList.mix(palette[heat], own, tintShare), palette[HeatGrid.MAX_HEAT], hot)
-            out.sprite(a, r.toFloat(), DisplayList.mix(ASH_RED, palette[heat], ASH_GLOW), dim, true)
+            out.sprite(a, r.toFloat(), DisplayList.mix(ASH_RED, palette[heat], ASH_GLOW), dim, false)
             out.sprite(a, (r * CORE_SHARE).toFloat(), core, dim, true)
-            if (h > RIM_HEARD_MIN) {
-                val rim = (NODE_RIM_HEARD * h * dim).toFloat().coerceIn(0f, 1f)
-                out.ring(a, (r * NODE_RIM).toFloat(), hearth.dp * NODE_RIM_DP, own, rim, dashes = 0)
-            }
+            val rim = ((RIM_IDLE + (1 - RIM_IDLE) * h) * dim).toFloat().coerceIn(0f, 1f)
+            out.ring(a, (r * NODE_RIM).toFloat(), hearth.dp * NODE_RIM_DP, own, rim, dashes = 0)
         }
         out.endGroup(ScenePasses.CORES)
     }
@@ -237,15 +235,14 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         const val ASH_RED = 0xFF2A0A04.toInt()
         const val ASH_GLOW = 0.3f
         const val CORE_SHARE = 0.55
-        const val RIM_HEARD_MIN = 0.35
-        const val NODE_RIM_HEARD = 0.4
-        const val NODE_TINT = 0.85f
-        const val NODE_TINT_HEARD = 0.9f
+        const val RIM_IDLE = 0.2
+        const val NODE_TINT = 0.35f
+        const val NODE_TINT_HEARD = 0.5f
         const val WHITE_FROM = 0.5
         const val NEAR_SCALE = 0.25
         const val NODE_RIM = 0.75
         const val NODE_RIM_DP = 1f
-        const val CORE_FLICKER = 0.15
+        const val CORE_FLICKER = 0.25
         const val CORE_DP = 9.0
         const val CORE_GLOW_DP = 3.0
         const val GLOW_FLOOR = 0.1

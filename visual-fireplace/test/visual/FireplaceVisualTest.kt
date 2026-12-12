@@ -71,10 +71,10 @@ class FireplaceVisualTest {
         val spatial = DisplayList()
         SpatialScene().emit(s, light, 30.0, spatial)
         for (list in listOf(flat, spatial)) {
-            // Each node's coal is an ember and its core; only a recently heard coal wears a rim, and none was heard.
+            // Each node's coal is an ember and its core, ringed in its own color.
             val g = group(list, ScenePasses.CORES)
             assertEquals(4, g.spriteEnd - g.spriteStart)
-            assertEquals(0, g.ringEnd - g.ringStart)
+            assertEquals(2, g.ringEnd - g.ringStart)
             assertEquals(1, group(list, ScenePasses.ANCHOR).spriteEnd - group(list, ScenePasses.ANCHOR).spriteStart)
         }
     }
@@ -364,23 +364,43 @@ class FireplaceVisualTest {
         return floatArrayOf(flat.sprites[at + 3], flat.sprites[at + 4] + flat.sprites[at + 5] + flat.sprites[at + 6])
     }
 
+    private fun rimAlpha(s: SceneModel, frame: Long): Float {
+        s.update(frame)
+        val flat = DisplayList()
+        FlatScene().emit(s, light, frame / 1000.0, 640f, 360f, 2f, flat)
+        val g = group(flat, ScenePasses.CORES)
+        assertEquals(1, g.ringEnd - g.ringStart)
+        return flat.rings[g.ringStart * DisplayList.RING_STRIDE + 8]
+    }
+
     // Regression: a heard coal looking like an idle one. The design takes a heard coal to white hot, so its core's
-    // channels sum to more than an idle one's, and it wears a rim that the idle one does not.
+    // channels sum to more than an idle one's, and its rim goes from a thin low one to a bright full one.
     @Test
-    fun `a heard coal is brighter than an idle one and wears a rim`() {
+    fun `a heard coal is white hot with a bright rim and an idle one is dim`() {
         val idle = alone(north, GeoPoint(45.05, -92.9))
         val heard = alone(north, GeoPoint(45.05, -92.9))
         heard.onEvent(MeshEvent.PacketHeard(north, PacketKind.Text, 5f, -80, 0, false, 30_000), 30_000)
         val idleCore = coreOf(idle, 30_100)
         val heardCore = coreOf(heard, 30_100)
         assertTrue(heardCore[1] > idleCore[1] + 0.3f, "heard ${heardCore[1]} idle ${idleCore[1]}")
-        fun rings(s: SceneModel): Int {
-            val flat = DisplayList()
-            FlatScene().emit(s, light, 30.1, 640f, 360f, 2f, flat)
-            return group(flat, ScenePasses.CORES).let { it.ringEnd - it.ringStart }
-        }
-        assertEquals(0, rings(idle))
-        assertEquals(1, rings(heard))
+        val idleRim = rimAlpha(idle, 30_100)
+        val heardRim = rimAlpha(heard, 30_100)
+        assertTrue(idleRim in 0.1f..0.4f, "idle rim $idleRim")
+        assertTrue(heardRim >= 0.9f, "heard rim $heardRim")
+    }
+
+    // Regression: idle coals drawn as flat candy-colored discs in their node colors. The design makes an idle core an
+    // ember first, tinted only a third toward its node's color, so a blue node's idle core is still warmer than blue.
+    @Test
+    fun `an idle coal is an ember tinted toward its node color`() {
+        val s = alone(0x0A0000FFL, GeoPoint(45.05, -92.9))
+        val flat = DisplayList()
+        FlatScene().emit(s, light, 30.0, 640f, 360f, 2f, flat)
+        val g = group(flat, ScenePasses.CORES)
+        val at = (g.spriteStart + 1) * DisplayList.SPRITE_STRIDE
+        val red = flat.sprites[at + 4]
+        val blue = flat.sprites[at + 6]
+        assertTrue(red > blue, "core is red $red blue $blue")
     }
 
     // Regression: a heard coal that stays white. The design cools it back through its node's color, so a while after
