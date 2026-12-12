@@ -161,7 +161,13 @@ jobs:
       # Each OS packages the jar its installer wraps; Compose's Skia runtime in it carries every OS's native library.
       - name: Package the executable jar
         run: |
-          ./kotlin package -m desktopApp -f executable-jar
+          # On Windows, kotlin.bat must not see Git Bash's tools: its tar reads C:\ as a host, and it has no unzip.
+          if [ "$RUNNER_OS" = Windows ]; then
+            winpath=$(printf '%s' "$PATH" | tr ':' '\n' | grep -viE '^(/usr/bin|/bin|/usr/local/bin|/mingw64/bin)$|/git/(usr|mingw64)/bin$' | paste -sd: -)
+            PATH="$winpath" ./kotlin.bat package -m desktopApp -f executable-jar
+          else
+            ./kotlin package -m desktopApp -f executable-jar
+          fi
           mkdir -p out
           jar=build/tasks/_desktopApp_executableJarJvm/desktopApp-jvm-executable.jar
           if [ "${{ matrix.jar }}" = true ]; then cp "$jar" "out/aether-$VERSION-desktop-${{ matrix.id }}.jar"; fi
