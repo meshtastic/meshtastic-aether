@@ -108,6 +108,7 @@ class MeshMood {
     private var util: Double? = null
     private val failures = Decay(FRICTION_TAU)
     private val localStats = LocalStatsReader()
+    private val radio = RadioRate()
 
     private val activityRange = RollingRange(
         minSpan = 0.5,
@@ -176,6 +177,7 @@ class MeshMood {
             is MeshEvent.Stats -> {
                 sync(e.atMillis)
                 localStats.onStats(e)
+                radio.onStats(e)
             }
             is MeshEvent.Connection -> {
                 sync(e.atMillis)
@@ -239,7 +241,8 @@ class MeshMood {
 
         // The 5 minute activity is too slow to tell a burst from a lull: the 60 s pace, on the same self-normalized
         // scale, drives quiet and density.
-        val pace = if (packets > 0) activityRange.normalize(ln(1.0 + slow.value * SECONDS_PER_MINUTE)) else 0.0
+        val paceRate = blend(if (packets > 0) slow.value else null, radio.perSecond(now))
+        val pace = if (paceRate != null) activityRange.normalize(ln(1.0 + paceRate * SECONDS_PER_MINUTE)) else 0.0
         val rateN = pace * s.activity.confidence
         // Our own node's channel utilization when it reports one (never over MQTT), else the mesh's median.
         val ownUtil = util
@@ -286,16 +289,19 @@ class MeshMood {
 
     private fun readSignals(now: Long): MoodSignals {
         val hasPackets = packets > 0
-        val x = ln(1.0 + rate.value * SECONDS_PER_MINUTE)
-        val confidence = dataConfidence(now)
+        val heardRate = radio.perSecond(now)
+        val pps = blend(if (hasPackets) rate.value else null, heardRate)
+        val x = ln(1.0 + (pps ?: 0.0) * SECONDS_PER_MINUTE)
+        val confidence = maxOf(dataConfidence(now), radio.confidence(now))
         var activity = MoodSignal.NEUTRAL.value
-        if (hasPackets) {
+        if (pps != null) {
             // The decayed rate climbs from zero for a few time constants after the first packet; that climb is not
-            // the mesh's history, so it stays out of the range.
-            if (settled(firstPacketMs, now, ACTIVITY_SETTLE_MS)) activityRange.observe(x, now)
+            // the mesh's history, so it stays out of the range. The radio's own rate has no climb.
+            val steady = if (hasPackets) settled(firstPacketMs, now, ACTIVITY_SETTLE_MS) else true
+            if (steady) activityRange.observe(x, now)
             activity = activityRange.normalize(x)
         }
-        val before = if (hasPackets) activityTrend.record(now, x) else null
+        val before = if (pps != null) activityTrend.record(now, x) else null
         val trend = if (before == null) {
             MoodSignal.FLAT
         } else {
@@ -466,6 +472,10 @@ private const val MS_PER_SECOND_D = 1000.0
 /** True once [settleMs] have passed since [firstMs], the first packet; false before any. */
 private fun settled(firstMs: Long, now: Long, settleMs: Long): Boolean =
     firstMs != Long.MIN_VALUE && now - firstMs >= settleMs
+
+/** The mean of the phone's packet pace and the radio's own heard rate, whichever exist; null with neither. */
+private fun blend(phone: Double?, radio: Double?): Double? =
+    if (phone != null && radio != null) (phone + radio) / 2 else phone ?: radio
 
 /** The decayed mean [sum] / [weight]; null until the weight moves the ranges. */
 private fun decayedMean(sum: Decay, weight: Decay): Double? =
