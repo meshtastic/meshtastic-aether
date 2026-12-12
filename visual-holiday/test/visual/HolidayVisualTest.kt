@@ -488,6 +488,24 @@ class HolidayVisualTest {
         )
     }
 
+    // Regression: on a sparse mesh quiet ornaments drew as dim specks, so large baubles never showed.
+    @Test
+    fun `an idle ornament on a sparse mesh is drawn larger and brighter than on a dense mesh`() {
+        val sparse = scene(5)
+        val dense = scene(400)
+        for (step in 1..300) {
+            sparse.update(step * 100L)
+            dense.update(step * 100L)
+        }
+        val small = spritesOf(emitFlat(sparse), ScenePasses.CORES)
+        val crowd = spritesOf(emitFlat(dense), ScenePasses.CORES)
+        val smallest = small.minOf { it[3] }
+        val widest = crowd.map { it[3] }.average().toFloat()
+        assertTrue(smallest > 1.4f * widest, "sparse smallest core $smallest against dense mean $widest")
+        val dimmest = small.minOf { it[7] }
+        assertTrue(dimmest > 0.5f, "an idle ornament on a sparse mesh is a speck: $dimmest")
+    }
+
     // Regression: an ornament on the far side drew as bright as one in front, so the tree read as flat.
     @Test
     fun `an ornament behind the tree is dimmer than one in front`() {

@@ -286,7 +286,7 @@ internal abstract class TreeSpace {
         /** Height of the anchor in tree height units: on the leader tip. */
         const val ANCHOR_T = 0f
         const val BACK_SCALE = 0.8
-        const val FADE_BACK = 0.4f
+        const val FADE_BACK = 0.6f
         const val BACK_ALPHA = 0.6f
         const val BODY_ALPHA = 0.4f
         const val BOUGH_ALPHA = 0.55f

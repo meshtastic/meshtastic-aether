@@ -34,6 +34,9 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
     private var orbCount = 0
     private var sat = 1.0
 
+    /** 0 on a crowd .. 1 on a handful of nodes: their ornaments are drawn full size and bright. */
+    private var sparse = 0f
+
     fun emit(scene: SceneModel, light: SceneLight, space: TreeSpace, out: DisplayList) {
         colors.use(light)
         out.clear()
@@ -196,6 +199,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
     private fun emitOrnaments(space: TreeSpace, dim: Float, out: DisplayList) {
         val r0 = space.unit * BULB_RADIUS
         val shrink = ornamentScale(orbCount, space.area, r0)
+        sparse = ((shrink - 1f) / (MAX_GROWTH - 1f)).coerceIn(0f, 1f)
         halos.begin(orbGlow, orbCount)
         var lit = 0
         for (i in 0 until orbCount) {
@@ -210,7 +214,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
             val g = heardLevel(orbGlow[i])
             val core = coreRadius(space, i, shrink)
             val fade = orbFade[i] * dim
-            val poolAlpha = (POOL_REST * idleKeep + POOL_GLOW * g) * orbLift[i] * fade * space.poolGain
+            val poolAlpha = (POOL_REST * idleKeep * (1f + sparse) + POOL_GLOW * g) * orbLift[i] * fade * space.poolGain
             val poolRadius = core * (POOL_MIN_MULT + POOL_GLOW_MULT * g)
             out.sprite(orbX[i], orbY[i], orbZ[i], poolRadius, orbColor[i], poolAlpha.coerceIn(0f, 1f), crisp = false)
             val radius = minOf(core * HALO_MAX_MULT, core * (HALO_MIN_MULT + HALO_GLOW_MULT * g))
@@ -220,8 +224,10 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         out.endGroup(ScenePasses.HALOS, lowResSoft = true)
         for (i in 0 until orbCount) {
             val g = orbGlow[i]
-            val alpha = ((BULB_REST + (1f - BULB_REST) * g) * orbCoreAlpha[i] * orbLift[i] * orbFade[i] * dim)
-                .coerceIn(0f, 1f)
+            val body = orbCoreAlpha[i] + (1f - orbCoreAlpha[i]) * sparse
+            val lift = orbLift[i] + (1f - orbLift[i]) * sparse * SPARSE_LIFT
+            val rest = BULB_REST + (SPARSE_REST - BULB_REST) * sparse
+            val alpha = ((rest + (1f - rest) * g) * body * lift * orbFade[i] * dim).coerceIn(0f, 1f)
             out.sprite(orbX[i], orbY[i], orbZ[i], coreRadius(space, i, shrink), orbColor[i], alpha, crisp = true)
             val h = heardLevel(g)
             if (orbLit[i] && h > PIP_MIN) {
@@ -235,7 +241,9 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
     }
 
     private fun coreRadius(space: TreeSpace, i: Int, shrink: Float): Float {
-        val base = space.unit * (BULB_RADIUS + BULB_GROWTH * orbGlow[i]) * orbCoreScale[i] * shrink * orbScale[i]
+        val own = orbCoreScale[i]
+        val coreScale = own + (maxOf(own, 1f) - own) * sparse
+        val base = space.unit * (BULB_RADIUS + BULB_GROWTH * orbGlow[i]) * coreScale * shrink * orbScale[i]
         return maxOf(space.minBulb, base)
     }
 
@@ -293,6 +301,8 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         const val ANCHOR_HALO_RADIUS = 0.065f
         const val ANCHOR_CORE_RADIUS = 0.009f
         const val WHITE = -1
+        const val SPARSE_LIFT = 0.6f
+        const val SPARSE_REST = 0.9f
         const val POOL_COVER = 0.5f
         const val POOL_REST = 0.14f
         const val POOL_GLOW = 0.4f
