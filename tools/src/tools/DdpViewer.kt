@@ -2,15 +2,11 @@ package org.meshtastic.aether.tools
 
 import org.meshtastic.aether.light.LightChoice
 import java.awt.BorderLayout
-import java.awt.Color
 import java.awt.Dimension
 import java.awt.Graphics
-import java.awt.RadialGradientPaint
-import java.awt.RenderingHints
 import java.awt.Window
 import java.awt.event.WindowAdapter
 import java.awt.event.WindowEvent
-import java.awt.geom.Ellipse2D
 import java.awt.image.BufferedImage
 import java.awt.image.DataBufferByte
 import java.io.File
@@ -25,7 +21,8 @@ import javax.swing.SwingUtilities
 import javax.swing.Timer
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.min
+import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
 
 private const val DEFAULT_PORT = 4048
@@ -41,23 +38,15 @@ private const val POLL_MILLIS = 50L
 private const val STRIP_PITCH = 9
 private const val STRIP_MIN_WIDTH = 800
 private const val STRIP_MAX_WIDTH = 3840
-private const val STRIP_HEIGHT = 64
+private const val STRIP_HEIGHT = 200
 private const val RING_SIZE = 640
 private const val RING_FRACTION = 0.38
 private const val MATRIX_SPAN = 960
 private const val MATRIX_MAX_CELL = 48
 private const val MATRIX_MIN_CELL = 8
 private const val LIVE_REFRESH_MILLIS = 33
-private const val UNLIT_GRAY = 0x18
-private const val BACKGROUND_GRAY = 0x08
 private const val BYTE_MASK = 0xFF
 private const val CHANNELS = 3
-private const val GLOW_MID = 0.45f
-private const val GLOW_MID_ALPHA = 190
-private const val DOT_SHARE = 0.9
-private const val RING_DOT_SHARE = 0.7
-private const val MAX_RING_DOT = 40.0
-private const val MIN_DOT = 3.0
 private const val HALF = 0.5
 private const val DDP_USAGE = "usage: ddp [--port 4048] [--leds N] [--layout strip|ring|matrix WxH] " +
     "[--record out.mp4] [--png out.png] [--seconds S] [--wait S]"
@@ -139,12 +128,17 @@ private fun parseLayout(kind: String, size: () -> String): LedLayout = when (kin
     else -> throw IllegalArgumentException("--layout takes strip, ring or matrix WxH: '$kind'")
 }
 
-/** Draws RGB pixels as soft dots in a layout onto [image], the picture both the window and the files show. */
+/**
+ * Draws RGB pixels as lit LEDs behind a diffuser onto [image], the picture both the window and the files show. The
+ * bytes are linear light (an LED's PWM duty), so each LED adds a small bright core and a wide soft halo to a linear
+ * buffer, which is encoded to sRGB at the end: dim LEDs still read, and neighbors' halos mix.
+ */
 class LedPainter(layout: LedLayout, private val leds: Int) {
     private val xs = DoubleArray(leds)
     private val ys = DoubleArray(leds)
-    private val radius: Double
+    private val spread: Double
     val image: BufferedImage
+    private val linear: FloatArray
 
     init {
         val width: Int
@@ -154,7 +148,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
                 width = (leds * STRIP_PITCH).coerceIn(STRIP_MIN_WIDTH, STRIP_MAX_WIDTH)
                 height = STRIP_HEIGHT
                 val pitch = width.toDouble() / leds
-                radius = min(pitch * DOT_SHARE, height * HALF * DOT_SHARE)
+                spread = pitch
                 for (i in 0 until leds) {
                     xs[i] = (i + HALF) * pitch
                     ys[i] = height * HALF
@@ -164,7 +158,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
                 width = RING_SIZE
                 height = RING_SIZE
                 val ring = RING_SIZE * RING_FRACTION
-                radius = (2 * PI * ring / leds * RING_DOT_SHARE).coerceIn(MIN_DOT, MAX_RING_DOT)
+                spread = (2 * PI * ring / leds).coerceIn(MIN_SPREAD, MAX_SPREAD)
                 for (i in 0 until leds) {
                     val angle = 2 * PI * i / leds - PI / 2
                     xs[i] = RING_SIZE * HALF + ring * cos(angle)
@@ -175,7 +169,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
                 val cell = (MATRIX_SPAN / maxOf(layout.width, layout.height)).coerceIn(MATRIX_MIN_CELL, MATRIX_MAX_CELL)
                 width = layout.width * cell
                 height = layout.height * cell
-                radius = cell * HALF * DOT_SHARE
+                spread = cell.toDouble()
                 for (i in 0 until leds) {
                     xs[i] = (i % layout.width + HALF) * cell
                     ys[i] = (i / layout.width + HALF) * cell
@@ -183,6 +177,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
             }
         }
         image = BufferedImage(width and 1.inv(), height and 1.inv(), BufferedImage.TYPE_3BYTE_BGR)
+        linear = FloatArray(image.width * image.height * CHANNELS)
     }
 
     /** The picture's pixel bytes, blue-green-red, top row first: what ffmpeg reads as `bgr24`. */
@@ -190,32 +185,67 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
 
     /** Draws the first [leds] pixels of [rgb] (red, green, blue, one byte each). */
     fun paint(rgb: ByteArray) {
-        val g = image.createGraphics()
-        try {
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON)
-            g.color = Color(BACKGROUND_GRAY, BACKGROUND_GRAY, BACKGROUND_GRAY)
-            g.fillRect(0, 0, image.width, image.height)
-            g.color = Color(UNLIT_GRAY, UNLIT_GRAY, UNLIT_GRAY)
-            for (i in 0 until leds) {
-                g.fill(Ellipse2D.Double(xs[i] - radius * HALF, ys[i] - radius * HALF, radius, radius))
+        linear.fill(BACKGROUND_LINEAR)
+        for (i in 0 until leds) {
+            val r = TO_LINEAR[rgb[i * CHANNELS].toInt() and BYTE_MASK]
+            val g = TO_LINEAR[rgb[i * CHANNELS + 1].toInt() and BYTE_MASK]
+            val b = TO_LINEAR[rgb[i * CHANNELS + 2].toInt() and BYTE_MASK]
+            addLed(xs[i], ys[i], r + UNLIT_LINEAR, g + UNLIT_LINEAR, b + UNLIT_LINEAR)
+        }
+        val out = raw
+        for (px in 0 until image.width * image.height) {
+            for (c in 0 until CHANNELS) {
+                val v = linear[px * CHANNELS + c].coerceIn(0f, 1f)
+                out[px * CHANNELS + CHANNELS - 1 - c] = FROM_LINEAR[(v * (FROM_LINEAR.size - 1)).toInt()]
             }
-            val stops = floatArrayOf(0f, GLOW_MID, 1f)
-            for (i in 0 until leds) {
-                val r = rgb[i * CHANNELS].toInt() and BYTE_MASK
-                val green = rgb[i * CHANNELS + 1].toInt() and BYTE_MASK
-                val b = rgb[i * CHANNELS + 2].toInt() and BYTE_MASK
-                if (r == 0 && green == 0 && b == 0) continue
-                g.paint = RadialGradientPaint(
-                    xs[i].toFloat(),
-                    ys[i].toFloat(),
-                    radius.toFloat(),
-                    stops,
-                    arrayOf(Color(r, green, b, BYTE_MASK), Color(r, green, b, GLOW_MID_ALPHA), Color(r, green, b, 0)),
-                )
-                g.fill(Ellipse2D.Double(xs[i] - radius, ys[i] - radius, radius * 2, radius * 2))
+        }
+    }
+
+    private fun addLed(x: Double, y: Double, r: Float, g: Float, b: Float) {
+        val core = spread * CORE_SIGMA
+        val halo = spread * HALO_SIGMA
+        val reach = halo * HALO_REACH
+        val x0 = (x - reach).toInt().coerceAtLeast(0)
+        val x1 = (x + reach).toInt().coerceAtMost(image.width - 1)
+        val y0 = (y - reach).toInt().coerceAtLeast(0)
+        val y1 = (y + reach).toInt().coerceAtMost(image.height - 1)
+        for (py in y0..y1) {
+            for (px in x0..x1) {
+                val d2 = (px + HALF - x) * (px + HALF - x) + (py + HALF - y) * (py + HALF - y)
+                val w = (exp(-d2 / (2 * core * core)) + HALO_GAIN * exp(-d2 / (2 * halo * halo))).toFloat()
+                val at = (py * image.width + px) * CHANNELS
+                linear[at] += r * w
+                linear[at + 1] += g * w
+                linear[at + 2] += b * w
             }
-        } finally {
-            g.dispose()
+        }
+    }
+
+    private companion object {
+        const val BACKGROUND_LINEAR = 0.0005f
+        const val UNLIT_LINEAR = 0.004f
+        const val CORE_SIGMA = 0.2
+        const val HALO_SIGMA = 1.4
+        const val HALO_REACH = 3.0
+        const val HALO_GAIN = 0.5
+        const val MIN_SPREAD = 4.0
+        const val MAX_SPREAD = 40.0
+        const val LUT_SIZE = 4096
+        const val SRGB_LINEAR_CUT = 0.0031308
+        const val SRGB_LINEAR_SLOPE = 12.92
+        const val SRGB_SCALE = 1.055
+        const val SRGB_OFFSET = 0.055
+        const val SRGB_GAMMA = 2.4
+
+        /** An LED byte as linear light: PWM duty is linear, so 255 is full output. */
+        val TO_LINEAR = FloatArray(BYTE_MASK + 1) { it / BYTE_MASK.toFloat() }
+
+        /** Linear light, quantized to [LUT_SIZE] steps, as an sRGB byte. */
+        val FROM_LINEAR = ByteArray(LUT_SIZE) {
+            val v = it / (LUT_SIZE - 1.0)
+            val high = SRGB_SCALE * v.pow(1 / SRGB_GAMMA) - SRGB_OFFSET
+            val e = if (v <= SRGB_LINEAR_CUT) v * SRGB_LINEAR_SLOPE else high
+            (e * BYTE_MASK + HALF).toInt().coerceIn(0, BYTE_MASK).toByte()
         }
     }
 }
