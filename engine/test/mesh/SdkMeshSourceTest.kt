@@ -348,6 +348,29 @@ class SdkMeshSourceTest {
         assertEquals(listOf(true, false), got.filterIsInstance<MeshEvent.PacketHeard>().map { it.toUs })
     }
 
+    @Test
+    fun `our own node database entry carries no heard time or hops while another node's does`() = runTest {
+        val feed = FakeFeed()
+        feed.own = 0x42L
+        val source = SdkMeshSource(feed, 0L) { currentTime }
+        val got = ArrayList<MeshEvent>()
+        backgroundScope.launch { source.events.collect { got += it } }
+        runCurrent()
+        feed.state.value = RadioState.Connected
+        runCurrent()
+        fun heard(num: Int) = NodeInfo.Builder().also {
+            it.num = num
+            it.last_heard = 1_700_000_000
+            it.hops_away = 0
+        }.build()
+        feed.nodeFlow.emit(NodeChange.Snapshot(mapOf(NodeId(0x42) to heard(0x42), NodeId(0x43) to heard(0x43))))
+        runCurrent()
+        val seen = got.filterIsInstance<MeshEvent.NodeSeen>().associateBy { it.node }
+        assertEquals(null, seen.getValue(0x42L).lastHeardMillis)
+        assertEquals(null, seen.getValue(0x42L).hopsAway)
+        assertEquals(1_700_000_000_000L, seen.getValue(0x43L).lastHeardMillis)
+    }
+
     private fun deviceTelemetry(battery: Int, volts: Float, uptime: Int) = Telemetry.Builder().also { t ->
         t.device_metrics = DeviceMetrics.Builder().also {
             it.battery_level = battery

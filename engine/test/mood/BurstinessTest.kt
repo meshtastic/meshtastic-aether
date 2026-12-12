@@ -1,5 +1,7 @@
 package org.meshtastic.aether.mood
 
+import org.meshtastic.aether.mesh.ConnectionState
+import org.meshtastic.aether.mesh.MeshEvent
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.random.Random
@@ -11,11 +13,23 @@ class BurstinessTest {
     private fun feed(gapSeconds: (Int) -> Double, count: Int): MoodSignal {
         val b = Burstiness()
         var at = 0L
+        b.onPacket(at)
         for (i in 0 until count) {
             at += (gapSeconds(i) * 1000).toLong()
-            b.record(at, gapSeconds(i))
+            b.onPacket(at)
         }
         return b.read(at)
+    }
+
+    @Test
+    fun `the silence across a dropped link is not read as a gap between packets`() {
+        val m = MeshMood()
+        for (i in 0 until 40) m.onEvent(packet(1L + i % 5, i * 5_000L))
+        m.onEvent(MeshEvent.Connection(ConnectionState.Lost, 200_000L))
+        m.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, 320_000L))
+        m.onEvent(MeshEvent.Connection(ConnectionState.Connected, 320_001L))
+        for (i in 0 until 20) m.onEvent(packet(1L + i % 5, 321_000L + i * 5_000L))
+        assertEquals(0.0, m.advance(420_000L).burstiness, 1e-9)
     }
 
     @Test
@@ -48,7 +62,7 @@ class BurstinessTest {
     @Test
     fun `gaps older than ten minutes drop out of the window`() {
         val b = Burstiness()
-        for (i in 1..20) b.record(i * 1000L, 1.0)
+        for (i in 0..20) b.onPacket(i * 1000L)
         assertEquals(MoodSignal.NEUTRAL, b.read(20_000L + 11 * 60_000L))
     }
 

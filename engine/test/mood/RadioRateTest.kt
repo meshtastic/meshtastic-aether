@@ -54,12 +54,52 @@ class RadioRateTest {
     }
 
     @Test
-    fun `the phone's own packet pace blends with the radio's rate`() {
+    fun `a settled phone pace of 20 a minute and a radio rate of 10 read as 15`() {
+        val m = MeshMood()
+        m.onEvent(stats(rx = 6_000, dupe = 0, uptime = 36_000, at = 0))
+        val end = 30 * MINUTE
+        for (at in 0L..end step 3_000L) m.onEvent(packet(1L + at % 5, at))
+        assertEquals(ln(16.0) / activityScale, m.advance(end).activity, 5e-3)
+    }
+
+    @Test
+    fun `the first packets after the seed do not pull the activity down`() {
+        // The radio's mean is one packet a minute and the phone then hears exactly that.
         val m = MeshMood()
         m.onEvent(stats(rx = 600, dupe = 0, uptime = 36_000, at = 0))
-        val radioOnly = m.advance(0).activity
-        for (i in 0 until 30) m.onEvent(packet(1L + i % 5, 1000L + i * 2_000))
-        val blended = m.advance(61_000).activity
-        assertTrue(blended > radioOnly, "a busier phone pace lifts the radio's quiet seed")
+        val seeded = m.advance(0).activity
+        for (i in 1..4) {
+            m.onEvent(packet(i.toLong(), i * MINUTE))
+            assertEquals(seeded, m.advance(i * MINUTE).activity, 0.03, "at packet $i")
+            assertEquals(seeded, m.advance(i * MINUTE + 59_000).activity, 0.03, "before packet ${i + 1}")
+        }
+    }
+
+    @Test
+    fun `a lull reads quiet while the radio's average stays busy`() {
+        val m = MeshMood()
+        m.onEvent(stats(rx = 12_000, dupe = 0, uptime = 36_000, at = 0))
+        for (at in 0L..5 * MINUTE step 3_000L) m.onEvent(packet(1L + at % 5, at))
+        assertTrue(!m.advance(5 * MINUTE).quiet, "20 packets a minute is not quiet")
+        assertTrue(m.advance(10 * MINUTE).quiet, "five silent minutes are")
+    }
+
+    @Test
+    fun `confidence rises with the uptime the reports cover`() {
+        val m = MeshMood()
+        m.onEvent(stats(rx = 10, dupe = 0, uptime = 600, at = 0))
+        assertEquals(600.0 / 1800.0, m.advance(0).activityConfidence, 1e-9)
+        m.onEvent(stats(rx = 25, dupe = 0, uptime = 1500, at = 900_000))
+        assertEquals(1500.0 / 1800.0, m.advance(900_000).activityConfidence, 1e-9)
+    }
+
+    @Test
+    fun `a report at zero uptime drops the rate from before the reboot`() {
+        val m = MeshMood()
+        m.onEvent(stats(rx = 36_000, dupe = 0, uptime = 36_000, at = 0))
+        m.onEvent(stats(rx = 0, dupe = 0, uptime = 0, at = 60_000))
+        val s = m.advance(60_000)
+        assertEquals(MoodSignal.NEUTRAL.value, s.activity)
+        assertEquals(0.0, s.activityConfidence)
     }
 }

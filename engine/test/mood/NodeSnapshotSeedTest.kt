@@ -62,6 +62,22 @@ class NodeSnapshotSeedTest {
     }
 
     @Test
+    fun `a last heard ahead of our clock counts as heard now and ages out 45 minutes on`() {
+        val m = connected(node(1, -2 * HOUR, hops = 1, snr = 5f))
+        assertEquals(1, m.activeNodes(45 * MINUTE))
+        m.advance(now + 46 * MINUTE)
+        assertEquals(0, m.activeNodes(45 * MINUTE))
+    }
+
+    @Test
+    fun `a reconnect does not seed the same nodes into the hop mean again`() {
+        val m = connected(node(1, MINUTE, hops = 0, snr = null), node(2, MINUTE, hops = 4, snr = null))
+        m.onEvent(MeshEvent.Connection(ConnectionState.WarmingUp, now))
+        m.onEvent(node(2, MINUTE, hops = 4, snr = null))
+        assertEquals(2.0 / MAX_HOP_LIMIT, m.advance(now).reach, 1e-9)
+    }
+
+    @Test
     fun `a repeated node counts once in the hop mean`() {
         val m = connected(node(1, MINUTE, hops = 0, snr = null), node(1, MINUTE, hops = 0, snr = null))
         m.onEvent(node(2, MINUTE, hops = 4, snr = null))

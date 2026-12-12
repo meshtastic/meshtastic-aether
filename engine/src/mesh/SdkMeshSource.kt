@@ -124,7 +124,7 @@ class SdkMeshSource internal constructor(
         suspend fun seen(info: NodeInfo) {
             val num = info.num.toNodeNum()
             val first = seenThisSession.add(num)
-            emit(info.toNodeSeen(first, nowMillis()))
+            emit(info.toNodeSeen(first, nowMillis()).heardUnless(num == feed.ownNodeNum()))
             if (num !in watching) {
                 watching[num] = scope.launch {
                     feed.telemetry(num).collect { t ->
@@ -153,6 +153,10 @@ class SdkMeshSource internal constructor(
         }
     }
 }
+
+/** Our own entry is not a node we heard: with [own] it carries no heard time, SNR or hops to seed from. */
+private fun MeshEvent.NodeSeen.heardUnless(own: Boolean) =
+    if (own) copy(lastHeardMillis = null, snrDb = null, hopsAway = null) else this
 
 /** True when [seen] names the same node, name and position as this `Self`: nothing new to announce. */
 private fun MeshEvent.Self.sameAs(seen: MeshEvent.NodeSeen) =

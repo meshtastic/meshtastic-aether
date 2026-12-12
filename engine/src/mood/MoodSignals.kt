@@ -101,16 +101,11 @@ private fun clockDrivers(s: MoodSignals, shown: MutableMap<String, String>): Clo
     )
 }
 
-private fun driftDriver(s: MoodSignals): Driver? = when {
-    else -> {
-        val named = listOf("activity" to s.activity, "link quality" to s.link, "burstiness" to s.burstiness)
-            .filter { it.second.known }
-        if (named.isEmpty()) {
-            null
-        } else {
-            Driver(named.joinToString(" and ") { it.first }, named.joinToString(" and ") { reading(it.second) })
-        }
-    }
+private fun driftDriver(s: MoodSignals): Driver? {
+    val named = listOf("activity" to s.activity, "link quality" to s.link, "burstiness" to s.burstiness)
+        .filter { it.second.known }
+    if (named.isEmpty()) return null
+    return Driver(named.joinToString(" and ") { it.first }, named.joinToString(" and ") { reading(it.second) })
 }
 
 /** The trend that chose the direction, signed; null when none did. */

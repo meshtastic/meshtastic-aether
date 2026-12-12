@@ -11,11 +11,21 @@ internal class Burstiness {
     private val gaps = DoubleArray(CAPACITY)
     private val stamps = LongArray(CAPACITY) { Long.MIN_VALUE }
     private var next = 0
+    private var lastMillis = Long.MIN_VALUE
 
-    fun record(atMillis: Long, gapSeconds: Double) {
-        gaps[next] = gapSeconds
+    fun onPacket(atMillis: Long) {
+        val last = lastMillis
+        if (last != Long.MIN_VALUE && atMillis < last) return
+        lastMillis = atMillis
+        if (last == Long.MIN_VALUE) return
+        gaps[next] = (atMillis - last) / MS_PER_SECOND
         stamps[next] = atMillis
         next = (next + 1) % CAPACITY
+    }
+
+    /** The link dropped: the silence until the next packet is ours, not the mesh's, so it is not a gap. */
+    fun breakGap() {
+        lastMillis = Long.MIN_VALUE
     }
 
     fun read(now: Long): MoodSignal {
@@ -39,6 +49,7 @@ internal class Burstiness {
         const val WINDOW_MS = 10 * 60_000L
         const val MIN_GAPS = 8
         const val FULL_GAPS = 32.0
+        const val MS_PER_SECOND = 1000.0
         const val CV_EVEN = 0.6
         const val CV_CLUMPED = 1.4
     }

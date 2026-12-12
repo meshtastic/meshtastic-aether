@@ -114,8 +114,7 @@ class MeshMood {
     private val localStats = LocalStatsReader()
     private val radio = RadioRate()
     private val bursts = Burstiness()
-    private val seeded = HashSet<Long>()
-    private var snrFloor = UNKNOWN_SNR_FLOOR_DB
+    private val connect = ConnectSeed()
 
     private val activityRange = RollingRange(
         minSpan = 0.5,
@@ -193,8 +192,8 @@ class MeshMood {
                 sync(e.atMillis)
                 warming = e.state == ConnectionState.WarmingUp
                 if (warming) {
-                    seeded.clear()
-                    snrFloor = e.spreadFactor?.let(::snrFloorDb) ?: UNKNOWN_SNR_FLOOR_DB
+                    bursts.breakGap()
+                    connect.onWarmUp(e.spreadFactor, heldWeight = max(hopsWeight.value, snrWeight.value))
                 }
             }
             else -> Unit
@@ -203,9 +202,7 @@ class MeshMood {
 
     private fun onPacket(e: MeshEvent.PacketHeard) {
         packets++
-        if (lastPacketMs != Long.MIN_VALUE && e.atMillis >= lastPacketMs) {
-            bursts.record(e.atMillis, (e.atMillis - lastPacketMs) / MS_PER_SECOND)
-        }
+        bursts.onPacket(e.atMillis)
         if (firstPacketMs == Long.MIN_VALUE) firstPacketMs = e.atMillis
         lastPacketMs = maxOf(lastPacketMs, e.atMillis)
         rate.add(1.0 / ACTIVITY_TAU)
@@ -219,7 +216,7 @@ class MeshMood {
         }
         e.snr?.let {
             if (it.isFinite()) {
-                snrSum.add(margin(it, snrFloor))
+                snrSum.add(margin(it, connect.snrFloor))
                 snrWeight.add(1.0)
             }
         }
@@ -230,17 +227,18 @@ class MeshMood {
      * hops and SNR (the first [SEED_MAX_NODES] nodes, so the live packets are not swamped) seed reach and link quality.
      */
     private fun seedFrom(e: MeshEvent.NodeSeen) {
-        val heard = e.lastHeardMillis
-        if (heard == null || clock - heard > SENDERS_WINDOW_MS) return
+        // The radio's clock can run ahead of ours: a node is never heard later than now.
+        val heard = minOf(e.lastHeardMillis ?: return, clock)
+        if (clock - heard > SENDERS_WINDOW_MS) return
         if (heard > (lastHeard[e.node] ?: Long.MIN_VALUE)) lastHeard[e.node] = heard
-        if (seeded.size < SEED_MAX_NODES && seeded.add(e.node)) {
+        if (connect.take(e.node)) {
             e.hopsAway?.let {
                 hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
                 hopsWeight.add(1.0)
             }
             e.snrDb?.let {
                 if (it.isFinite()) {
-                    snrSum.add(margin(it, snrFloor))
+                    snrSum.add(margin(it, connect.snrFloor))
                     snrWeight.add(1.0)
                 }
             }
@@ -275,7 +273,7 @@ class MeshMood {
 
         // The 5 minute activity is too slow to tell a burst from a lull: the 60 s pace, on the same self-normalized
         // scale, drives quiet and density.
-        val paceRate = blend(if (packets > 0) slow.value else null, radio.perSecond(now))
+        val paceRate = blend(slow.value, filled(firstPacketMs, now, SLOW_TAU), radio.perSecond(now), phoneShare = 1.0)
         val pace = if (paceRate != null) activityRange.normalize(ln(1.0 + paceRate * SECONDS_PER_MINUTE)) else 0.0
         val rateN = pace * s.activity.confidence
         // Our own node's channel utilization when it reports one (never over MQTT), else the mesh's median.
@@ -326,7 +324,7 @@ class MeshMood {
     private fun readSignals(now: Long): MoodSignals {
         val hasPackets = packets > 0
         val heardRate = radio.perSecond(now)
-        val pps = blend(if (hasPackets) rate.value else null, heardRate)
+        val pps = blend(rate.value, filled(firstPacketMs, now, ACTIVITY_TAU), heardRate, ACTIVITY_PHONE_SHARE)
         val x = ln(1.0 + (pps ?: 0.0) * SECONDS_PER_MINUTE)
         val confidence = maxOf(dataConfidence(now), radio.confidence(now))
         var activity = MoodSignal.NEUTRAL.value
@@ -421,6 +419,9 @@ class MeshMood {
     private companion object {
         const val ACTIVITY_TAU = 300.0
 
+        /** The phone's packet pace and the radio's own heard rate share the activity evenly. */
+        const val ACTIVITY_PHONE_SHARE = 0.5
+
         /** The least time [packetsPerMinute] counts its average as filling over. */
         const val RATE_MIN_FILL_SECONDS = 60.0
         const val FAST_TAU = 2.0
@@ -433,9 +434,6 @@ class MeshMood {
         const val SENDERS_WINDOW_MS = 45L * 60_000
         const val SENDERS_REFRESH_MS = 5_000L
 
-        /** Nodes of the connect snapshot whose hops and SNR seed the reach and link signals. */
-        const val SEED_MAX_NODES = 30
-
         /** Three activity time constants: the decayed rate is within 5 percent of steady by then. */
         const val ACTIVITY_SETTLE_MS = (3 * ACTIVITY_TAU * 1000).toLong()
 
@@ -447,9 +445,6 @@ class MeshMood {
         /** Default ranges before the mesh's own history: 20 packets a minute and 30 senders read as busy. */
         const val BUSY_PACKETS_PER_MINUTE = 20.0
         const val BUSY_SENDERS = 30.0
-
-        /** Without a known preset the margin is taken above SF12's floor, the lowest any preset demodulates. */
-        const val UNKNOWN_SNR_FLOOR_DB = -20.0
 
         /** Relative pace under this reads quiet: the middle of the mesh's own 24 h range. */
         const val QUIET_ACTIVITY = 0.5
@@ -512,9 +507,46 @@ private const val MS_PER_SECOND_D = 1000.0
 private fun settled(firstMs: Long, now: Long, settleMs: Long): Boolean =
     firstMs != Long.MIN_VALUE && now - firstMs >= settleMs
 
-/** The mean of the phone's packet pace and the radio's own heard rate, whichever exist; null with neither. */
-private fun blend(phone: Double?, radio: Double?): Double? =
-    if (phone != null && radio != null) (phone + radio) / 2 else phone ?: radio
+/**
+ * The phone's decayed packet rate [phone], [fill] of the way up its climb from the first packet (null before any), with
+ * the radio's own heard rate [radio]: the radio's rate stands in for the part the phone's has yet to climb, and once it
+ * has the phone's counts [phoneShare] of the whole. Null with neither.
+ */
+private fun blend(phone: Double, fill: Double?, radio: Double?, phoneShare: Double): Double? = when {
+    fill == null -> radio
+    radio == null -> phone
+    else -> phoneShare * phone + (1.0 - phoneShare * fill) * radio
+}
+
+/** How far a decayed rate of [tauSeconds] has climbed since the first packet at [firstMs], 0..1; null before any. */
+private fun filled(firstMs: Long, now: Long, tauSeconds: Double): Double? =
+    if (firstMs == Long.MIN_VALUE) {
+        null
+    } else {
+        1.0 - exp(-(now - firstMs).coerceAtLeast(0L) / MS_PER_SECOND_D / tauSeconds)
+    }
+
+/** What a connect sets: the SNR floor of the radio's preset, and which nodes have seeded reach and link. */
+private class ConnectSeed {
+    var snrFloor = UNKNOWN_SNR_FLOOR_DB
+        private set
+    private val seeded = HashSet<Long>()
+
+    /** A reconnect seeds reach and link again only once what they held, [heldWeight], has faded. */
+    fun onWarmUp(spreadFactor: Int?, heldWeight: Double) {
+        snrFloor = spreadFactor?.let(::snrFloorDb) ?: UNKNOWN_SNR_FLOOR_DB
+        if (heldWeight < RANGE_MIN_WEIGHT) seeded.clear()
+    }
+
+    /** True the first time [node] is offered, for the first [SEED_MAX_NODES] nodes. */
+    fun take(node: Long): Boolean = seeded.size < SEED_MAX_NODES && seeded.add(node)
+}
+
+/** Nodes of the connect snapshot whose hops and SNR seed the reach and link signals. */
+private const val SEED_MAX_NODES = 30
+
+/** Without a known preset the margin is taken above SF12's floor, the lowest any preset demodulates. */
+private const val UNKNOWN_SNR_FLOOR_DB = -20.0
 
 private const val SNR_FLOOR_DB = -30.0
 private const val SNR_CEILING_DB = 20.0

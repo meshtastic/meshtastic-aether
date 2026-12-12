@@ -22,24 +22,28 @@ internal class RadioRate {
         val continued = lastUptime != Long.MIN_VALUE && up >= lastUptime && unique >= lastUnique
         if (continued && up - lastUptime < MIN_DELTA_SECONDS) return
         if (continued) {
-            measure((unique - lastUnique).toDouble(), (up - lastUptime).toDouble(), e.atMillis)
+            val seconds = (up - lastUptime).toDouble()
+            measure((unique - lastUnique).toDouble(), seconds, coverageSeconds + seconds, e.atMillis)
         } else if (up > 0) {
-            measure(unique.toDouble(), up.toDouble(), e.atMillis)
+            measure(unique.toDouble(), up.toDouble(), up.toDouble(), e.atMillis)
+        } else {
+            rate = null
+            coverageSeconds = 0.0
         }
         lastUptime = up
         lastUnique = unique
     }
 
-    private fun measure(packets: Double, seconds: Double, atMillis: Long) {
+    private fun measure(packets: Double, seconds: Double, covered: Double, atMillis: Long) {
         rate = packets / seconds
-        coverageSeconds = seconds
+        coverageSeconds = covered
         at = atMillis
     }
 
     /** Unique packets a second the radio heard, null with no report or a stale one. */
     fun perSecond(now: Long): Double? = if (fresh(now)) rate else null
 
-    /** Rises with the uptime the rate covers. */
+    /** Rises with the uptime the reports have covered since boot. */
     fun confidence(now: Long): Double = if (fresh(now)) ramp(coverageSeconds, FULL_COVERAGE_SECONDS) else 0.0
 
     private fun fresh(now: Long) = rate != null && now - at <= FRESH_MS
