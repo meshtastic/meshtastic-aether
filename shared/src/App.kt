@@ -305,7 +305,12 @@ private fun rememberSettingsContent(
         outputs = SettingsOutputs(
             midi = if (midiSupported()) MidiSettingsState(state.midi, outputs, state::chooseMidi) else null,
             lights = if (lightsSupported()) {
-                LightSettingsState(state.lights, state::chooseLights, launch.wled, launch.wledLeds)
+                LightSettingsState(
+                    state.lights,
+                    state::chooseLights,
+                    launch.wled,
+                    launch.wledLeds,
+                ) { engine?.lightOutput }
             } else {
                 null
             },

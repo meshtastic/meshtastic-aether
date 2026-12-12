@@ -22,8 +22,18 @@ internal val LocalTelevision = staticCompositionLocalOf { false }
 /** Whether a screen reader is on: it moves its own focus and activates a control with a click, not a key. */
 internal val LocalScreenReader = compositionLocalOf { false }
 
-/** Whether a text field takes typing now, and the [modifier] that decides it; see [rememberRemoteEdit]. */
-internal class RemoteEdit(val readOnly: Boolean, val modifier: Modifier)
+/**
+ * Whether a text field takes typing now, and the [modifier] that decides it; see [rememberRemoteEdit]. [managed] is
+ * true where Select decides, which [keypad] needs to leave other platforms' options alone.
+ */
+internal class RemoteEdit(val readOnly: Boolean, val modifier: Modifier, val managed: Boolean = false) {
+    /**
+     * [options] for a state-based field, which takes no readOnly: on a television its keypad stays closed as focus
+     * passes, and Select turns on [KeyboardOptions.showKeyboardOnFocus], which the focused field applies at once.
+     */
+    fun keypad(options: KeyboardOptions): KeyboardOptions =
+        if (managed) options.copy(showKeyboardOnFocus = !readOnly) else options
+}
 
 /**
  * On a television a text field stays read-only until Select, and again once focus leaves it: a field that opens the
@@ -41,28 +51,7 @@ internal fun rememberRemoteEdit(): RemoteEdit {
             if (it.type == KeyEventType.KeyUp) editing = true
             true
         }
-    return RemoteEdit(readOnly = !editing, modifier = modifier)
-}
-
-/** A state-based field's [KeyboardOptions] and the [modifier] that opens its keypad; see [rememberRemoteKeypad]. */
-internal class RemoteKeypad(val options: KeyboardOptions, val modifier: Modifier)
-
-/**
- * [rememberRemoteEdit] for a state-based field, which takes no readOnly: on a television its keypad stays closed as
- * focus passes, and Select turns on [KeyboardOptions.showKeyboardOnFocus], which the focused field applies at once.
- */
-@Composable
-internal fun rememberRemoteKeypad(options: KeyboardOptions): RemoteKeypad {
-    if (!LocalTelevision.current || LocalScreenReader.current) return RemoteKeypad(options, Modifier)
-    var editing by remember { mutableStateOf(false) }
-    val modifier = Modifier
-        .onFocusChanged { if (!it.isFocused) editing = false }
-        .onPreviewKeyEvent {
-            if (editing || !it.key.isSelect()) return@onPreviewKeyEvent false
-            if (it.type == KeyEventType.KeyUp) editing = true
-            true
-        }
-    return RemoteKeypad(options.copy(showKeyboardOnFocus = editing), modifier)
+    return RemoteEdit(readOnly = !editing, modifier = modifier, managed = true)
 }
 
 private fun Key.isSelect(): Boolean = this == Key.DirectionCenter || this == Key.Enter || this == Key.NumPadEnter

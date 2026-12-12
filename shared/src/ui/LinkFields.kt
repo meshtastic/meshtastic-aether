@@ -237,7 +237,7 @@ private fun TextEntry(field: Field, value: String, onValue: (String) -> Unit, er
         LaunchedEffect(state) {
             snapshotFlow { state.text.toString() }.collect { text -> if (text != latest.first) latest.second(text) }
         }
-        val keypad = rememberRemoteKeypad(keyboard)
+        val keypad = rememberRemoteEdit()
         OutlinedSecureTextField(
             state,
             modifier.errorSemantics(error).then(keypad.modifier),
@@ -246,7 +246,7 @@ private fun TextEntry(field: Field, value: String, onValue: (String) -> Unit, er
             supportingText = supporting,
             isError = error != null,
             textObfuscationMode = TextObfuscationMode.Hidden,
-            keyboardOptions = keypad.options,
+            keyboardOptions = keypad.keypad(keyboard),
             onKeyboardAction = { performDefaultAction ->
                 field.submit?.invoke() ?: performDefaultAction()
             },

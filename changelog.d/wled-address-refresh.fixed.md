@@ -1,1 +1,0 @@
-- A WLED strip that gets a new address is found again within a minute instead of staying dark until restart, and the Lights settings say when the controller can't be found or reached.
