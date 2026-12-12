@@ -2,13 +2,10 @@ package org.meshtastic.aether.ui
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import kotlinx.io.bytestring.encodeToByteString
 import org.meshtastic.aether.getPlatform
@@ -180,11 +177,6 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
         } catch (e: MqttException) {
             if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
             throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
-        } catch (e: TimeoutCancellationException) {
-            // The client's own deadline, such as a SUBACK that never comes: a failure to retry, not our cancellation.
-            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
-            if (!currentCoroutineContext().isActive) throw e
-            throw MeshtasticException.Transport("The broker did not answer in time", e)
         } catch (e: CancellationException) {
             if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
             throw e
