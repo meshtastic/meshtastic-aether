@@ -68,8 +68,16 @@ internal fun NodeInfo.toNodeSeen(first: Boolean, nowMillis: Long): MeshEvent.Nod
     }
     val name = user?.long_name?.takeIf { it.isNotBlank() } ?: user?.short_name?.takeIf { it.isNotBlank() }
     val hw = user?.hw_model?.takeIf { it != HardwareModel.UNSET }?.name
-    return MeshEvent.NodeSeen(num.toNodeNum(), name, geo, first, nowMillis, role = user?.role?.name, hardware = hw)
+    val heard = last_heard.takeIf { it > 0 }
+    return MeshEvent.NodeSeen(
+        num.toNodeNum(), name, geo, first, nowMillis, role = user?.role?.name, hardware = hw,
+        lastHeardMillis = heard?.let { it.toLong() * MS_PER_SECOND },
+        snrDb = snr.takeIf { heard != null && it != 0f && it.isFinite() },
+        hopsAway = hops_away,
+    )
 }
+
+private const val MS_PER_SECOND = 1000L
 
 /** 0, 0 is what an unset position reads as. */
 private fun isNullIsland(latE7: Int, lonE7: Int) = latE7 == 0 && lonE7 == 0

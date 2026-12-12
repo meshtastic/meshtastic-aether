@@ -30,6 +30,23 @@ class MeshFieldMappingTest {
     }.build()
 
     @Test
+    fun `a node database entry carries when it was heard and at what SNR and hops`() {
+        val info = NodeInfo.Builder().also {
+            it.num = 0x42
+            it.last_heard = 1_700_000_000
+            it.snr = 6.5f
+            it.hops_away = 2
+        }.build()
+        val seen = info.toNodeSeen(true, 0L)
+        assertEquals(1_700_000_000_000L, seen.lastHeardMillis)
+        assertEquals(6.5f, seen.snrDb)
+        assertEquals(2, seen.hopsAway)
+        val never = NodeInfo.Builder().also { it.num = 0x43; it.snr = 6.5f }.build().toNodeSeen(true, 0L)
+        assertNull(never.lastHeardMillis)
+        assertNull(never.snrDb)
+    }
+
+    @Test
     fun `a text is measured in payload bytes like any packet`() {
         // h, e-acute, l, l, o, space, thumbs-up: 7 + 4 = 11 UTF-8 bytes
         val payload = "héllo 👍".encodeUtf8().toByteArray()

@@ -313,6 +313,7 @@ class SimulatedMeshSourceTest {
         is MeshEvent.Hearing -> copy(atMillis = atMillis + by)
         is MeshEvent.Health -> copy(atMillis = atMillis + by)
         is MeshEvent.Stats -> copy(atMillis = atMillis + by)
+        is MeshEvent.Modem -> copy(atMillis = atMillis + by)
     }
 
     private fun MeshEvent.kindKey(): String = when (this) {
@@ -328,5 +329,6 @@ class SimulatedMeshSourceTest {
         is MeshEvent.Hearing -> "H$from>$by"
         is MeshEvent.Health -> "H$node"
         is MeshEvent.Stats -> "T"
+        is MeshEvent.Modem -> "M"
     }
 }

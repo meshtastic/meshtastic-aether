@@ -109,6 +109,7 @@ class MeshMood {
     private val failures = Decay(FRICTION_TAU)
     private val localStats = LocalStatsReader()
     private val radio = RadioRate()
+    private val seeded = HashSet<Long>()
 
     private val activityRange = RollingRange(
         minSpan = 0.5,
@@ -156,7 +157,10 @@ class MeshMood {
                 sync(e.atMillis)
                 if (!warming) onPacket(e)
             }
-            is MeshEvent.NodeSeen -> sync(e.atMillis)
+            is MeshEvent.NodeSeen -> {
+                sync(e.atMillis)
+                if (warming) seedFrom(e)
+            }
             is MeshEvent.NodeGone -> {
                 sync(e.atMillis)
                 lastHeard.remove(e.node)
@@ -182,6 +186,7 @@ class MeshMood {
             is MeshEvent.Connection -> {
                 sync(e.atMillis)
                 warming = e.state == ConnectionState.WarmingUp
+                if (warming) seeded.clear()
             }
             else -> Unit
         }
@@ -201,6 +206,27 @@ class MeshMood {
             hopsWeight.add(1.0)
         }
         e.snr?.let {
+            if (it.isFinite()) {
+                snrSum.add(it.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB))
+                snrWeight.add(1.0)
+            }
+        }
+    }
+
+    /**
+     * A node of the radio's node database at connect: heard within the senders window it counts as a sender, and its
+     * hops and SNR (the first [SEED_MAX_NODES] nodes, so the live packets are not swamped) seed reach and link quality.
+     */
+    private fun seedFrom(e: MeshEvent.NodeSeen) {
+        val heard = e.lastHeardMillis ?: return
+        if (clock - heard > SENDERS_WINDOW_MS) return
+        if (heard > (lastHeard[e.node] ?: Long.MIN_VALUE)) lastHeard[e.node] = heard
+        if (seeded.size >= SEED_MAX_NODES || !seeded.add(e.node)) return
+        e.hopsAway?.let {
+            hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
+            hopsWeight.add(1.0)
+        }
+        e.snrDb?.let {
             if (it.isFinite()) {
                 snrSum.add(it.toDouble().coerceIn(SNR_FLOOR_DB, SNR_CEILING_DB))
                 snrWeight.add(1.0)
@@ -395,6 +421,9 @@ class MeshMood {
         const val STALE_TAU_S = 6.0 * 3600
         const val SENDERS_WINDOW_MS = 45L * 60_000
         const val SENDERS_REFRESH_MS = 5_000L
+
+        /** Nodes of the connect snapshot whose hops and SNR seed the reach and link signals. */
+        const val SEED_MAX_NODES = 30
 
         /** Three activity time constants: the decayed rate is within 5 percent of steady by then. */
         const val ACTIVITY_SETTLE_MS = (3 * ACTIVITY_TAU * 1000).toLong()
