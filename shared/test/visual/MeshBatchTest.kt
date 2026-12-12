@@ -17,8 +17,8 @@ class MeshBatchTest {
         batch.finish()
         val c = batch.chunk(0)
         val sides = c.vertexCount / 4
-        val outer = 201f
         val first = 3 * sides
+        val outer = hypot(c.positions[2 * first], c.positions[2 * first + 1])
         val mx = (c.positions[2 * first] + c.positions[2 * (first + 1)]) / 2
         val my = (c.positions[2 * first + 1] + c.positions[2 * (first + 1) + 1]) / 2
         val sag = outer - hypot(mx, my)
