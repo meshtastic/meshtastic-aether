@@ -57,6 +57,7 @@ internal fun phoneArSpatialHost(activity: ComponentActivity, isTelevision: Boole
 
 internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLifecycleObserver {
     private val handler = Handler(Looper.getMainLooper())
+    private val proceedTask = Runnable { proceed() }
     private var pending: SpatialSource? = null
     private var view: PhoneArView? = null
     private var availabilityTries = 0
@@ -93,7 +94,7 @@ internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLif
     }
 
     override fun onPause(owner: LifecycleOwner) {
-        handler.removeCallbacks(::proceed)
+        handler.removeCallbacks(proceedTask)
         view?.pause()
     }
 
@@ -129,7 +130,7 @@ internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLif
         if (++availabilityTries > AVAILABILITY_RETRIES) {
             fail(R.string.ar_unsupported, "availability $availability")
         } else {
-            handler.postDelayed(::proceed, AVAILABILITY_RETRY_MS)
+            handler.postDelayed(proceedTask, AVAILABILITY_RETRY_MS)
         }
     }
 
