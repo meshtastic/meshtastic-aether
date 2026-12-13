@@ -29,6 +29,7 @@ private const val REGISTER_ENTER_LOW = -0.65
 private const val REGISTER_ENTER_HIGH = -0.35
 
 private const val DRONE_VELOCITY = 0.7f
+private const val DRONE_BACKBONE_LIFT = 0.35f
 private const val DRONE_SEND = 0.5f
 private const val DRONE_BRIGHTNESS = 0.2f
 private const val PAD_VELOCITY = 0.5f
@@ -118,9 +119,13 @@ internal class Bed(
         else -> score.registerShift
     }
 
+    /** The drone leans up to [DRONE_BACKBONE_LIFT] harder as more of the top relayers carry the mesh. */
+    private fun droneVelocity(): Float =
+        DRONE_VELOCITY * (1f + DRONE_BACKBONE_LIFT * score.mood.backbone.toFloat())
+
     private fun playDrone(at: Long) {
         score.notes += NoteEvent(
-            at, Voice.Drone, score.keyHz * score.chord.ratio(score.chord.rootSemitone) / 2, DRONE_VELOCITY, 0f,
+            at, Voice.Drone, score.keyHz * score.chord.ratio(score.chord.rootSemitone) / 2, droneVelocity(), 0f,
             DRONE_SEND, score.clip(at, score.sec(Score.SWELL_SECONDS)), DRONE_BRIGHTNESS,
         )
     }

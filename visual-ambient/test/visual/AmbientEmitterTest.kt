@@ -3,6 +3,8 @@ package org.meshtastic.aether.visual
 import org.meshtastic.aether.mesh.GeoPoint
 import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
+import org.meshtastic.aether.mood.ParamValues
+import org.meshtastic.aether.mood.RhythmView
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -54,6 +56,38 @@ class AmbientEmitterTest {
 
     private fun crisp(list: DisplayList, group: Int): Int = (list.g(group).spriteStart until list.g(group).spriteEnd)
         .count { list.sprites[it * DisplayList.SPRITE_STRIDE + SPRITE_CRISP] != 0f }
+
+    private class StubRhythm(private val share: Double = 0.0, private val fade: Double = 1.0) :
+        RhythmView by RhythmView.NONE {
+        override fun relayShare(node: Long) = if (node == 2L) share else 0.0
+        override fun fade(node: Long) = fade
+    }
+
+    private fun widths(list: DisplayList): List<Float> =
+        (list.g(1).segmentStart until list.g(1).segmentEnd).map { list.lineWidths[it] }
+
+    @Test
+    fun `an edge on a node with 70 percent of the relays is 2 point 05 times as wide and others keep their width`() {
+        val plain = widths(flat(busy()))
+        val scene = busy()
+        scene.onParams(ParamValues(rhythm = StubRhythm(share = 0.7)))
+        val wide = widths(flat(scene))
+        assertEquals(plain.size, wide.size)
+        val ratios = plain.indices.map { wide[it] / plain[it] }
+        assertEquals(1, ratios.count { kotlin.math.abs(it - 2.05f) < 1e-3f }, "ratios $ratios")
+        assertEquals(ratios.size - 1, ratios.count { kotlin.math.abs(it - 1f) < 1e-3f }, "ratios $ratios")
+    }
+
+    @Test
+    fun `an orb of a node long overdue is dimmer than the same orb on time`() {
+        fun coreAlpha(list: DisplayList) = (list.g(3).spriteStart until list.g(3).spriteEnd)
+            .filter { list.sprites[it * DisplayList.SPRITE_STRIDE + SPRITE_CRISP] != 0f }
+            .sumOf { list.sprites[it * DisplayList.SPRITE_STRIDE + SPRITE_ALPHA].toDouble() }
+        val on = coreAlpha(flat(busy()))
+        val scene = busy()
+        scene.onParams(ParamValues(rhythm = StubRhythm(fade = 0.35)))
+        assertTrue(coreAlpha(flat(scene)) < on)
+    }
 
     @Test
     fun `the groups follow the scene passes and only the orbs draw their halos at low resolution`() {
@@ -154,6 +188,8 @@ class AmbientEmitterTest {
         assertTrue(sprites === list.sprites)
     }
 }
+
+private const val SPRITE_ALPHA = 7
 
 // Offsets into one sprite and one ring, as SpatialFrame publishes them.
 private const val SPRITE_CRISP = 8

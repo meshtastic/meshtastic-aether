@@ -3,6 +3,7 @@ package org.meshtastic.aether.mood
 import org.meshtastic.aether.mesh.ConnectionState
 import org.meshtastic.aether.mesh.MAX_HOP_LIMIT
 import org.meshtastic.aether.mesh.MeshEvent
+import org.meshtastic.aether.mesh.lowByte
 import org.meshtastic.aether.mesh.snrFloorDb
 import kotlin.math.exp
 import kotlin.math.ln
@@ -67,6 +68,13 @@ data class MoodSnapshot(
     /** 0 an even drip of packets to 1 clumped, 0.5 random arrivals, over the last 10 minutes; neutral until 8 gaps. */
     val burstiness: Double = MoodSignal.NEUTRAL.value,
     val burstinessConfidence: Double = 0.0,
+    /** 0..1 share of beacon packets that landed on schedule; 0.5 at confidence 0 without any. */
+    val scheduled: Double = MoodSignal.NEUTRAL.value,
+    val scheduledConfidence: Double = 0.0,
+    /** 0..1 from how many of the top relayers carry the relayed traffic, as far as trusted; 0 with none. */
+    val backbone: Double = 0.0,
+    /** The nodes' beacon periods and the relayers' shares; knows nothing until one is learned. */
+    val rhythm: RhythmView = RhythmView.NONE,
 ) {
     companion object {
         val NEUTRAL = MoodSnapshot(
@@ -115,6 +123,14 @@ class MeshMood {
     private val radio = RadioRate()
     private val bursts = Burstiness()
     private val connect = ConnectSeed()
+
+    /** Each node's learned beacon periods, and the relay tally behind the backbone. */
+    val rhythm = NodeRhythm()
+    val relays = RelayTally()
+    private val rhythmView = RhythmReadout(rhythm, relays)
+    private var relaysAt = Long.MIN_VALUE
+    private val rhythmOrNone: RhythmView
+        get() = if (rhythm.tracked > 0 || relays.relayed > 0) rhythmView else RhythmView.NONE
 
     private val activityRange = RollingRange(
         minSpan = 0.5,
@@ -169,6 +185,7 @@ class MeshMood {
             is MeshEvent.NodeGone -> {
                 sync(e.atMillis)
                 lastHeard.remove(e.node)
+                rhythm.forget(e.node)
                 readings.forget(e.node)
             }
             is MeshEvent.Environment -> {
@@ -209,6 +226,9 @@ class MeshMood {
         fast.add(1.0 / FAST_TAU)
         slow.add(1.0 / SLOW_TAU)
         lastHeard[e.from] = e.atMillis
+        rhythm.onPacket(e.from, e.kind.ordinal, e.atMillis)
+        // A packet heard straight from its origin carries the origin's own byte: nobody relayed it.
+        e.relayByte?.let { if (e.hopsTaken != 0 && it != e.from.lowByte()) relays.onRelay(it, e.atMillis) }
         if (e.routingFailure) failures.add(1.0)
         e.hopsTaken?.let {
             hopsSum.add(it.coerceIn(0, MAX_HOP_LIMIT).toDouble())
@@ -290,6 +310,11 @@ class MeshMood {
         val sendersN = (s.senders.value * s.senders.confidence + local.online * local.onlineConfidence) /
             maxOf(1.0, s.senders.confidence + local.onlineConfidence)
         val friction = 1.0 - exp(-failures.value / FRICTION_FAILURES)
+        rhythmView.advanceTo(now)
+        if (relaysAt == Long.MIN_VALUE || now - relaysAt >= SENDERS_REFRESH_MS) {
+            relaysAt = now
+            relays.refresh(now, lastHeard.keys)
+        }
         return MoodSnapshot(
             now, s.activity.value, s.activity.confidence, s.reach.value, s.reach.confidence,
             s.link.value, s.link.confidence, s.senders.value, s.senders.confidence,
@@ -318,6 +343,10 @@ class MeshMood {
             friction = friction,
             burstiness = s.burstiness.value,
             burstinessConfidence = s.burstiness.confidence,
+            scheduled = rhythm.scheduled,
+            scheduledConfidence = rhythm.scheduledConfidence,
+            backbone = relays.backbone,
+            rhythm = rhythmOrNone,
         )
     }
 
@@ -413,6 +442,7 @@ class MeshMood {
             breathPeriodScale = VisualClocks.breathScale(s.activity),
             driftPeriodScale = VisualClocks.driftScale(s.activity, s.link, s.burstiness),
             anchorPeriodScale = VisualClocks.anchorScale(s.link),
+            rhythm = rhythmView.freeze(),
         )
     }
 

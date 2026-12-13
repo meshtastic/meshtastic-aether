@@ -46,9 +46,10 @@ internal class SessionVoices(private val score: Score, private val mood: MeshMoo
             val start = at + score.sec(SESSION_STAGGER_SECONDS * (i + 1))
             val length = score.clip(start, score.sec(Score.SWELL_SECONDS))
             if (length <= 0) return@forEachIndexed
+            val velocity = velocityAt(entry, at) * score.mood.rhythm.fade(entry.node, score.mood.nowMillis).toFloat()
             val semitone = chord.roleSemitone(Ornaments.role(entry.node)) + Theory.SEMITONES_PER_OCTAVE
             score.notes += NoteEvent(
-                start, Voice.Pad, score.padHz(semitone), velocityAt(entry, at), nodes.panOf(entry.node), Score.PAD_SEND,
+                start, Voice.Pad, score.padHz(semitone), velocity, nodes.panOf(entry.node), Score.PAD_SEND,
                 length, SESSION_BRIGHTNESS, entry.node,
             )
         }

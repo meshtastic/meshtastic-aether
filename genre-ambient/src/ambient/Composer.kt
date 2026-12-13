@@ -77,6 +77,9 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         motifs,
         voicing,
     )
+    private val beacons = Beacons(score, nodes, motifs, voicing::voiceOf)
+    private var seenReturns = 0
+    private var seenLeaderChanges = 0
     private val meshPhrases = MeshPhrases(score, mood, nodes)
     private val dayEvents = DayEvents(score)
     private val farewells = Farewells(score, mood, nodes)
@@ -129,6 +132,7 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
 
     private fun onNodeGone(node: Long) {
         nodes.remove(node)
+        beacons.forget(node)
         motifs.forget(node)
         traits.remove(node)
         weather.forget(node)
@@ -142,13 +146,17 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
     }
 
     private fun onPacket(e: MeshEvent.PacketHeard) {
+        val returned = mood.rhythm.returns != seenReturns
+        seenReturns = mood.rhythm.returns
         if (mood.warmingUp) return
         nodes.heard(e.from, e.atMillis)
         farewells.forget(e.from)
+        if (returned) beacons.returned(e.from)
         // The mood took it already; a sender over its rate is still alive but plays nothing, and a limited text
         // neither asks for a chord nor holds the text lull open.
         if (e.limited) return
         if (e.kind == PacketKind.Text && textLull.endedBy(e.atMillis)) bed.chordRequested = true
+        beacons.heard(e, mood.rhythm.beatSeconds)
         packets.enqueue(e, mood.fastRate)
     }
 
@@ -157,6 +165,10 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         val day = Day.at(moment)
         snapshot = mood.advance(moment.epochMillis)
         score.begin(snapshot, params())
+        if (mood.relays.leaderChanges != seenLeaderChanges) {
+            seenLeaderChanges = mood.relays.leaderChanges
+            bed.chordRequested = true
+        }
         if (!started) {
             started = true
             bed.start(nowFrame)
@@ -171,6 +183,7 @@ class Composer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = f
         loops.run(nowFrame, windowEnd, day)
         packets.run(nowFrame, windowEnd, moment)
         meshPhrases.run(nowFrame)
+        beacons.run(nowFrame, moment)
         dayEvents.run(nowFrame, moment, day)
         weather.run(nowFrame, moment)
         farewells.run(nowFrame, moment)
