@@ -1,1 +1,0 @@
-- Headless `--video` starts again: it crashed on launch in the snapshots, and ffmpeg 9 refused its options.

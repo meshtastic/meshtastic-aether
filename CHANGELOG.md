@@ -4,6 +4,46 @@ All notable changes to Aether are documented here. The format is based on [Keep 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+
+- Fireplace, a new genre with no music: the sound of a fire, its crackle, hiss and settling logs, where
+  each heard node pops in its own voice. It comes with the Fireplace visual, a close-up fire with each node a coal
+  in the bed, tinting the flames when it is heard, which Match genre draws and the Visual list offers; in the spatial view the fire is a pit on the floor ahead of you.
+- Added the Holiday genre, a winter jazz trio of piano, upright bass and brushes that plays whole tunes with heads, solos and trading fours, and the matching Holiday visual, a spruce hung with the mesh's nodes as ornaments while snow settles on its boughs.
+- Linux downloads include an AppImage, a single file that runs without installing and updates with AppImageUpdate.
+- Linux arm64 gets its own `.deb` and `.AppImage`, and the apt repository serves the arm64 deb, so a 64-bit
+  Raspberry Pi installs and updates Aether with apt.
+- Ambient keeps time with nodes that beacon on a steady period, answers a regular node's return after a long silence, leans on the drone when a few relayers carry the mesh, and draws their links thicker.
+- WLED lights: the desktop and Android apps and a headless run can paint the scene on a WLED light strip, each
+  node in its own color, flaring with its notes and flashing when it is heard. Set it under Settings > Lights or
+  with `--wled host[:port]` and `--wled-leds N`.
+
+### Changed
+
+- A fresh connection sounds settled from the first note: the piece takes its pace, reach and neighborhood from what the node already knows, and an evenly dripping mesh opens its loops while a clumped one holds them back.
+- Large ripple rings and halos are rounder, no longer faceted at the edge.
+- Batched lines, crisp dots, and solid rings in the flat scene renderer so busy MQTT sessions stay smooth and show more nodes on TVs and modest devices.
+
+### Fixed
+
+- The Linux deb installs and uninstalls on a system with no desktop menu, such as Raspberry Pi OS Lite or a server.
+- Headless `--video` starts again: it crashed on launch in the snapshots, and ffmpeg 9 refused its options.
+- A device that can't reach its display's full frame rate, such as a TV at 30 fps, now hears more than 200 of a broker's nodes: the node count grows while frames keep the device's own pace.
+- An MQTT connection no longer goes quiet for two minutes after it fills with nodes heard once; those give their place to new nodes after 20 seconds of silence.
+- The Genre and Visual lists scroll when they are taller than the room above the toolbar, as on a TV, so Fireplace,
+  the last in each, can be reached.
+- Struck, plucked and noise sounds (drums, hats, claps, strikes, plucks, breath, hiss and room noise) keep the same level when the audio device runs at 44.1 or 96 kHz, instead of dropping about 3 dB at 96 kHz.
+- On a TV remote, a text field opens the keypad only on Select, so the D-pad passes over it.
+- On a TV, the connect screen starts on Connect, Settings starts on its first topic, and Back from a topic returns to
+  the list instead of closing Settings.
+- Closing a HUD slider or list puts focus back on its button, so the next Select does not hide the HUD.
+- HUD buttons show their names on a TV while they have focus.
+- The genre and visual lists stay open for 10 s untouched, and a slider counts key presses as use.
+- On a TV, leaving a session takes a second Back within 3 s, so one stray press no longer stops the music.
+- On a TV, Settings > About shows its links as addresses the D-pad passes over, since there is no browser to open them.
+
 ## [0.2.1] - 2026-12-02
 
 ### Changed

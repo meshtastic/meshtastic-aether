@@ -1,1 +1,0 @@
-- Added the Holiday genre, a winter jazz trio of piano, upright bass and brushes that plays whole tunes with heads, solos and trading fours, and the matching Holiday visual, a spruce hung with the mesh's nodes as ornaments while snow settles on its boughs.

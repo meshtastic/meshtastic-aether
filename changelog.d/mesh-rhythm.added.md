@@ -1,1 +1,0 @@
-- Ambient keeps time with nodes that beacon on a steady period, answers a regular node's return after a long silence, leans on the drone when a few relayers carry the mesh, and draws their links thicker.

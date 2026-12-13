@@ -1,1 +1,0 @@
-- The Linux deb installs and uninstalls on a system with no desktop menu, such as Raspberry Pi OS Lite or a server.
