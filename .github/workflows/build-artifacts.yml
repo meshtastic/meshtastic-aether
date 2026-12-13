@@ -82,7 +82,14 @@ jobs:
         run: |
           if [ "$HAS_KEYSTORE" = true ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            esc() { printf '%s' "$1" | sed 's/\\/\\\\/g'; }
+            # Properties.load drops a value's leading whitespace and reads \, CR and LF as escapes.
+            esc() {
+              local v=${1//\\/\\\\}
+              v=${v//$'\n'/\\n}
+              v=${v//$'\r'/\\r}
+              [[ $v == [[:space:]]* ]] && v="\\$v"
+              printf '%s' "$v"
+            }
             {
               echo "storeFile=$(esc "$RUNNER_TEMP/release.jks")"
               echo "storePassword=$(esc "$KEYSTORE_PASSWORD")"
