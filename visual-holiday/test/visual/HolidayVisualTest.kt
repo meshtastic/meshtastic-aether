@@ -5,6 +5,7 @@ import org.meshtastic.aether.mesh.MeshEvent
 import org.meshtastic.aether.mesh.PacketKind
 import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -420,9 +421,136 @@ class HolidayVisualTest {
         assertTrue(out.lineVertexCount / 2 in 1..SEGMENT_BOUND, "spatial segments ${out.lineVertexCount / 2}")
     }
 
+    private fun spritesOf(out: DisplayList, pass: Int): List<FloatArray> {
+        val g = Group()
+        val found = ArrayList<FloatArray>()
+        for (i in 0 until out.groupCount) {
+            out.group(i, g)
+            if (g.pass != pass) continue
+            for (k in g.spriteStart until g.spriteEnd) {
+                val at = k * DisplayList.SPRITE_STRIDE
+                found += out.sprites.copyOfRange(at, at + DisplayList.SPRITE_STRIDE)
+            }
+        }
+        return found
+    }
+
+    private fun emitFlat(s: SceneModel): DisplayList {
+        val out = DisplayList()
+        FlatScene().emit(s, light, 0.1, 1280f, 720f, 1f, out)
+        return out
+    }
+
+    // Regression: the cap of 1 made a five node mesh five 3 px dots; a sparse mesh's baubles must be larger.
+    @Test
+    fun `a sparse mesh's ornaments are larger than a dense mesh's but never past the cap`() {
+        val area = 118_000f
+        val r0 = 3f
+        val sparse = ornamentScale(5, area, r0)
+        assertTrue(sparse > 1f, "sparse scale $sparse should grow past the base radius")
+        assertTrue(sparse <= MAX_GROWTH, "sparse scale $sparse passed the cap $MAX_GROWTH")
+        assertTrue(sparse > ornamentScale(400, area, r0), "sparse ornaments should out-size dense ones")
+        assertTrue(ornamentScale(2000, area, r0) < 1f, "a crowd must still shrink below the base radius")
+    }
+
+    // Regression: a heard ornament looked like an idle one; it must flare with a white-ish pip and a brighter pool.
+    @Test
+    fun `a heard ornament's pool is brighter and larger than an idle one's and adds a pip`() {
+        val idle = scene(5)
+        val heard = scene(5)
+        for (step in 1..300) {
+            idle.update(step * 100L)
+            heard.update(step * 100L)
+        }
+        heard.onEvent(MeshEvent.PacketHeard(3L, PacketKind.Text, 5f, -80, 0, false, 30_000), 30_000)
+        heard.update(30_100)
+        idle.update(30_100)
+        val quiet = emitFlat(idle)
+        val loud = emitFlat(heard)
+
+        val quietPools = spritesOf(quiet, ScenePasses.HALOS)
+        val loudPools = spritesOf(loud, ScenePasses.HALOS)
+        assertEquals(quietPools.size, loudPools.size)
+        // Each ornament emits its pool then its halo, so even entries are pools and both scenes share the order.
+        val poolIdx = quietPools.indices.filter { it % 2 == 0 }
+        val brighter = poolIdx.maxBy { loudPools[it][7] - quietPools[it][7] }
+        assertTrue(
+            loudPools[brighter][7] - quietPools[brighter][7] > 0.08f,
+            "heard pool alpha ${loudPools[brighter][7]} should clearly outshine idle ${quietPools[brighter][7]}",
+        )
+        assertTrue(loudPools[brighter][3] > quietPools[brighter][3], "heard pool should swell")
+
+        val minCore = spritesOf(quiet, ScenePasses.CORES).minOf { it[3] }
+        assertTrue(poolIdx.all { quietPools[it][3] >= 6f * minCore }, "pool radius should be at least six cores")
+        assertTrue(
+            spritesOf(loud, ScenePasses.CORES).size > spritesOf(quiet, ScenePasses.CORES).size,
+            "a heard ornament should add a white-ish pip",
+        )
+    }
+
+    // Regression: on a sparse mesh quiet ornaments drew as dim specks, so large baubles never showed.
+    @Test
+    fun `an idle ornament on a sparse mesh is drawn larger and brighter than on a dense mesh`() {
+        val sparse = scene(5)
+        val dense = scene(400)
+        for (step in 1..300) {
+            sparse.update(step * 100L)
+            dense.update(step * 100L)
+        }
+        val small = spritesOf(emitFlat(sparse), ScenePasses.CORES)
+        val crowd = spritesOf(emitFlat(dense), ScenePasses.CORES)
+        val smallest = small.minOf { it[3] }
+        val widest = crowd.map { it[3] }.average().toFloat()
+        assertTrue(smallest > 1.4f * widest, "sparse smallest core $smallest against dense mean $widest")
+        val dimmest = small.minOf { it[7] }
+        assertTrue(dimmest > 0.5f, "an idle ornament on a sparse mesh is a speck: $dimmest")
+    }
+
+    // Regression: an ornament on the far side drew as bright as one in front, so the tree read as flat.
+    @Test
+    fun `an ornament behind the tree is dimmer than one in front`() {
+        val tree = FlatTree()
+        tree.begin(1280f, 720f, 1f)
+        tree.turn(0.0, 0.0)
+        val front = tree.fadeAt(0.0)
+        val side = tree.fadeAt(PI / 2)
+        val back = tree.fadeAt(PI)
+        assertTrue(front > side && side > back, "fade should fall front $front side $side back $back")
+        assertEquals(1f, front, 1e-6f)
+        assertEquals(1f, SpatialTree().fadeAt(PI), "spatial ornaments add onto the field and do not depth fade")
+    }
+
+    // Regression: the flat tree stood still; its ornaments must drift round as the clock runs.
+    @Test
+    fun `the flat tree turns so an ornament moves across it over time`() {
+        val s = scene(1)
+        s.update(100)
+        val before = spritesOf(emitFlat(s), ScenePasses.CORES).first()[0]
+        for (step in 2..200) s.update(step * 100L)
+        val after = spritesOf(emitFlat(s), ScenePasses.CORES).first()[0]
+        assertTrue(abs(after - before) > 4f, "ornament x stayed at $before after 20 s, now $after")
+    }
+
+    // Regression: reduced motion must slow the turn, as it does snow and ripples.
+    @Test
+    fun `reduced motion turns the tree at half pace`() {
+        val normal = scene(3)
+        val reduced = scene(3)
+        reduced.reducedMotion = true
+        for (step in 1..200) {
+            normal.update(step * 100L)
+            reduced.update(step * 100L)
+        }
+        val a = (normal.visual as HolidayInstance).spinAngle
+        val b = (reduced.visual as HolidayInstance).spinAngle
+        val turned = { x: Double -> minOf(x, TAU - x) }
+        assertTrue(turned(a) > 0.1, "normal tree barely turned: $a")
+        assertEquals(0.5, turned(b) / turned(a), 0.05, "reduced turn $b against normal $a")
+    }
+
     private companion object {
         const val GOLDEN_DEG = 137.508
-        const val SPRITE_BOUND = 2800
+        const val SPRITE_BOUND = 3400
         const val SEGMENT_BOUND = 1900
     }
 }

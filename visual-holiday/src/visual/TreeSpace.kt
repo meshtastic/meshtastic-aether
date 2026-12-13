@@ -119,6 +119,9 @@ internal abstract class TreeSpace {
     /** Cosine of how much a point at [angle] faces the viewer. */
     abstract fun facing(angle: Double): Double
 
+    /** Scales the soft pools ornaments throw on the needles: a spatial tree adds them onto the field, so far less. */
+    abstract val poolGain: Float
+
     /** Height the ground snow sits at, in tree height units. */
     protected abstract val groundT: Float
 
@@ -140,11 +143,15 @@ internal abstract class TreeSpace {
     /** Emits drifting snowflakes into the background pass. */
     abstract fun emitSnow(look: TreeLook, out: DisplayList)
 
-    /** Hangs [ornament] on its bough into [out]; `scale` is below 1 for one facing away. */
+    /** Hangs [ornament] on its bough into [out]; `scale` eases from 1 facing us to [BACK_SCALE] facing away. */
     fun placeOrnament(ornament: Ornament, out: Placed) {
         project(ornament.rad, ornament.angle, ornament.height, out)
-        out.scale = if (layered && facing(ornament.angle) < 0.0) BACK_SCALE else 1.0
+        out.scale = if (layered) BACK_SCALE + (1.0 - BACK_SCALE) * depth(facing(ornament.angle)) else 1.0
     }
+
+    /** Alpha share 1 facing us easing to [FADE_BACK] facing away, so ornaments dim as they pass behind the tree. */
+    fun fadeAt(angle: Double): Float =
+        if (layered) FADE_BACK + (1f - FADE_BACK) * depth(facing(angle)).toFloat() else 1f
 
     /** Places the anchor, our own node, on the leader tip. */
     fun placeAnchor(out: Placed) = project(0f, 0.0, ANCHOR_T, out)
@@ -273,9 +280,13 @@ internal abstract class TreeSpace {
     }
 
     companion object {
+        /** 0 facing away .. 1 facing us, from a [facing] cosine. */
+        fun depth(facing: Double): Double = HALF * (1.0 + facing)
+
         /** Height of the anchor in tree height units: on the leader tip. */
         const val ANCHOR_T = 0f
         const val BACK_SCALE = 0.8
+        const val FADE_BACK = 0.6f
         const val BACK_ALPHA = 0.6f
         const val BODY_ALPHA = 0.4f
         const val BOUGH_ALPHA = 0.55f
