@@ -17,7 +17,6 @@ import org.meshtastic.aether.music.NodeRegistry
 import org.meshtastic.aether.music.NoteEvent
 import org.meshtastic.aether.music.Ornaments
 import org.meshtastic.aether.music.Rng
-import org.meshtastic.aether.music.SlotAllocator
 import org.meshtastic.aether.music.StepGrid
 import org.meshtastic.aether.music.TempoSender
 import org.meshtastic.aether.music.Voice
@@ -69,10 +68,11 @@ class HolidayComposer(
     private val licks = HolidayLicks(sampleRate, score, nodes)
     private val pending = ArrayDeque<MeshEvent.PacketHeard>()
     private val welcomes = ArrayDeque<Long>()
-    private val slots = SlotAllocator(Ornaments.SLOT_CAP)
     private val tempo = TempoSender()
 
     private var snapshot = MoodSnapshot.NEUTRAL
+    private var status: MusicStatus? = null
+    private var statusBpm = 0
     private var started = false
 
     @Volatile private var grid: StepGrid? = null
@@ -117,6 +117,7 @@ class HolidayComposer(
             is MeshEvent.NodeGone -> {
                 nodes.remove(e.node)
                 info.remove(e.node)
+                welcomes.remove(e.node)
                 licks.remove(e.node)
             }
             is MeshEvent.PacketHeard -> onPacket(e)
@@ -199,12 +200,15 @@ class HolidayComposer(
         // The score holds a new day's key until a phrase starts, so the headline names the key being played.
         val key = if (score.keyHz > 0.0) keyNameFor(score.keyPc.toDouble()) else keyNameFor(day.rootSemitones)
         val bpmInt = bpm.roundToInt()
+        val last = status
+        if (last != null && bpmInt == statusBpm && last.isFor(key, m.name, score.section)) return last
+        statusBpm = bpmInt
         return MusicStatus(
             key = key,
             mode = m.name,
             section = score.section,
-            headline = "$bpmInt BPM · $key ${m.name.lowercase()}",
-        )
+            headline = "$bpmInt BPM · $key ${HolidayModes.label(m)}",
+        ).also { status = it }
     }
 
     /**
@@ -221,7 +225,7 @@ class HolidayComposer(
         val budget = if (melodyRests) NODE_NOTES_IN_RESTS else NODE_NOTES_UNDER_MELODY
         val gate = (stepFrames * PACKET_GATE_STEPS).toLong().coerceAtLeast(1L)
         val open = !welcomed && pending.isNotEmpty() && stepIndex % STEPS_PER_BEAT != 1 && nodeNotesThisBar < budget
-        if (open && slots.allocate(at, gate, at) != null) {
+        if (open) {
             emitPacket(pending.removeFirst(), at, gate, melodyRests, notes)
             nodeNotesThisBar++
         }
@@ -267,3 +271,6 @@ class HolidayComposer(
         if (p.kind == PacketKind.Text) score.requestQuote(Ornaments.role(p.from), cellOf(p.from))
     }
 }
+
+private fun MusicStatus.isFor(key: String, mode: String, section: String) =
+    this.key == key && this.mode == mode && this.section == section

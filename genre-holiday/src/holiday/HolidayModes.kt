@@ -27,6 +27,11 @@ internal object HolidayModes {
         }
     }
 
+    private val LABELS = Mode.entries.map { m -> m.name.replace(Regex("(?<=[a-z])(?=[A-Z])"), " ").lowercase() }
+
+    /** The mode's name in words, such as `major pentatonic`. */
+    fun label(mode: Mode): String = LABELS[mode.ordinal]
+
     fun isMinor(mode: Mode): Boolean =
         mode == Mode.Dorian || mode == Mode.Aeolian || mode == Mode.Phrygian || mode == Mode.MinorPentatonic
 }

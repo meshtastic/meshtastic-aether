@@ -72,26 +72,26 @@ class HolidaySynth(
                 break
             }
         }
-        if (pick < 0) pick = pickVictim()
+        if (pick < 0) pick = pickVictim(partTier(note.node != null, isBedVoice(note.voice)))
         if (pick < 0 || !voices[pick].begin(note)) dropNote()
     }
 
     // Node notes give way before the band, and the piano and kit before the bass and comp under them.
-    private fun victimTier(v: HolidayVoice): Int {
-        val part = when {
-            v.fromNode -> NODE_TIER
-            v.isBed -> BED_TIER
-            else -> LEAD_TIER
-        }
-        return part + (if (v.isReleasing) 0 else 1)
+    private fun partTier(fromNode: Boolean, isBed: Boolean): Int = when {
+        fromNode -> NODE_TIER
+        isBed -> BED_TIER
+        else -> LEAD_TIER
     }
 
-    private fun pickVictim(): Int {
+    private fun victimTier(v: HolidayVoice): Int = partTier(v.fromNode, v.isBed) + (if (v.isReleasing) 0 else 1)
+
+    /** A note steals only a voice of its own part or a lower one, so a node note never cuts the band. */
+    private fun pickVictim(incomingPart: Int): Int {
         var best = -1
         var bestTier = Int.MAX_VALUE
         for (i in voices.indices) {
             val v = voices[i]
-            if (v.isFading || v.isAttacking) continue
+            if (v.isFading || v.isAttacking || partTier(v.fromNode, v.isBed) > incomingPart) continue
             val tier = victimTier(v)
             val sameTierBetter = tier == bestTier && (
                 if (v.isReleasing) v.age > voices[best].age else v.loudness < voices[best].loudness
