@@ -5,6 +5,7 @@ import org.meshtastic.aether.synth.SmoothedTexture
 import org.meshtastic.aether.synth.Svf
 import kotlin.math.TAU
 import kotlin.math.exp
+import kotlin.math.sqrt
 
 // Roar: brown-ish noise, flat below its corner and 6 dB an octave down above it, high-passed so no low rumble, then
 // low-passed so the bed carries almost nothing above 3 kHz. Kept quiet: the crackles carry a fire.
@@ -57,6 +58,9 @@ private const val BURST_NORM = 214f
 private const val BURST_MEAN = 3f
 private const val BURST_MAX = 3f
 
+// The constants above were tuned at this rate.
+private const val REF_RATE = 48000.0
+
 /**
  * One decorrelated chain of the fire's bed: a brownish roar with a quiet flicker and lapping under a rare dark hiss,
  * all riding a gust that redraws every 0.4 to 2 s. Allocates nothing; each [Svf] injects its own denormal
@@ -74,7 +78,16 @@ internal class BedChain(private val sampleRate: Int, seed: Int) {
     private val lapHighA = Svf()
     private val lapHighB = Svf()
     private var brown = 0f
-    private val brownLeak = exp(-TAU * ROAR_CORNER_HZ / sampleRate).toFloat()
+    private val brownLeakExact = exp(-TAU * ROAR_CORNER_HZ / sampleRate)
+
+    // The bed's level does not depend on the sample rate: white is scaled to a rate-free spectral density, and the
+    // roar's integrator input is scaled so its variance matches the reference rate's.
+    private val whiteScale = sqrt(sampleRate / REF_RATE).toFloat()
+    private val brownScale = run {
+        val ref = exp(-TAU * ROAR_CORNER_HZ / REF_RATE)
+        sqrt((1.0 - brownLeakExact * brownLeakExact) / (1.0 - ref * ref)).toFloat()
+    }
+    private val brownLeak = brownLeakExact.toFloat()
     private var burstState = 0f
     private val burstSmooth = (1.0 - exp(-TAU * BURST_HZ / sampleRate)).toFloat()
     private var gust = 1f
@@ -92,6 +105,22 @@ internal class BedChain(private val sampleRate: Int, seed: Int) {
         lapHighA.setFq((LAP_HIGH_PASS_HZ / sampleRate).toFloat(), ROAR_FILTER_Q)
         lapHighB.setFq((LAP_HIGH_PASS_HZ / sampleRate).toFloat(), ROAR_FILTER_Q)
     }
+
+    private fun white(): Float = rng.nextSigned() * whiteScale
+
+    /** The flame's flicker multiplier, 0.5 to 1.5. */
+    internal fun wobble(): Float = 1f + FLUTTER_DEPTH * (flutter.lowPass(white()) * FLUTTER_NORM).coerceIn(-1f, 1f)
+
+    /** The hiss gate, mean about one, at most [BURST_MAX]. */
+    internal fun burst(): Float {
+        burstState += (white() - burstState) * burstSmooth
+        val x = burstState * BURST_NORM
+        return (x * x * x * x / BURST_MEAN).coerceAtMost(BURST_MAX)
+    }
+
+    private fun lap(): Float = lapHighB.highPass(
+        (lapHighA.highPass(lapBand.bandPass(white()) * LAP_PRE_GAIN)).coerceIn(-LAP_CLIP, LAP_CLIP),
+    ) * LAP_POST_GAIN * LAP_MIX
 
     private fun unit(): Float = rng.nextSigned() * UNIT_HALF + UNIT_HALF
 
@@ -114,17 +143,13 @@ internal class BedChain(private val sampleRate: Int, seed: Int) {
                 val open = GUST_BRIGHT_FLOOR + (1.0 - GUST_BRIGHT_FLOOR) * gust.coerceIn(0f, 1f)
                 roarLow.setFq((ROAR_LOW_PASS_HZ * open / sampleRate).toFloat(), ROAR_FILTER_Q)
             }
-            val wobble = 1f + FLUTTER_DEPTH * (flutter.lowPass(rng.nextSigned()) * FLUTTER_NORM).coerceIn(-1f, 1f)
-            burstState += (rng.nextSigned() - burstState) * burstSmooth
-            val x = burstState * BURST_NORM
-            val burst = (x * x * x * x / BURST_MEAN).coerceAtMost(BURST_MAX)
-            val lap = lapHighB.highPass(
-                (lapHighA.highPass(lapBand.bandPass(rng.nextSigned()) * LAP_PRE_GAIN)).coerceIn(-LAP_CLIP, LAP_CLIP),
-            ) * LAP_POST_GAIN * LAP_MIX
-            brown = brown * brownLeak + rng.nextSigned()
+            val wobble = wobble()
+            val burst = burst()
+            val lap = lap()
+            brown = brown * brownLeak + rng.nextSigned() * brownScale
             val roar = roarLow.lowPass(roarHigh.highPass(brown)) * ROAR_GAIN
-            val flicker = flame.bandPass(rng.nextSigned()) * FLAME_GAIN * wobble
-            val hiss = hissLow.lowPass(hissHigh.highPass(rng.nextSigned())) * hissGain * burst
+            val flicker = flame.bandPass(white()) * FLAME_GAIN * wobble
+            val hiss = hissLow.lowPass(hissHigh.highPass(white())) * hissGain * burst
             out[i] = ((roar + flicker) * gust * noiseGain + lap * gust + hiss) * level
         }
     }
