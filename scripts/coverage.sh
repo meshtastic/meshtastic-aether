@@ -28,7 +28,8 @@ check_sha256() { # <sha256> <file>
 fetch() { # <artifact> <classifier> <sha256>
   local jar="$out/$1-$version-$2.jar"
   if [ ! -f "$jar" ] || ! check_sha256 "$3" "$jar"; then
-    curl -sSfL --retry 5 --retry-delay 5 -o "$jar" "https://repo1.maven.org/maven2/org/jacoco/$1/$version/$1-$version-$2.jar"
+    # No fixed --retry-delay, so curl waits out a 429's Retry-After and otherwise backs off exponentially.
+    curl -sSfL --retry 8 --retry-max-time 600 -o "$jar" "https://repo1.maven.org/maven2/org/jacoco/$1/$version/$1-$version-$2.jar"
     check_sha256 "$3" "$jar" || { echo "coverage.sh: checksum mismatch for $jar" >&2; exit 1; }
   fi
   echo "$jar"
