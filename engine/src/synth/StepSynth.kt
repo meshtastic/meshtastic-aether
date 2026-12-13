@@ -39,6 +39,7 @@ class StepSynth(
     private val delayFilterL = Svf()
     private val delayFilterR = Svf()
     private val noiseRng = Rng(tuning.voiceSeed xor NOISE_SEED_MASK)
+    private val noiseScale = noiseLevelFor(sampleRate)
     private val noiseFilterL = Svf()
     private val noiseFilterR = Svf()
 
@@ -205,8 +206,10 @@ class StepSynth(
             delayL.write(sendBus[i] + tapR * feedback + floor)
             delayR.write(sendBus[i] * DELAY_RIGHT_SEND_SCALE + tapL * feedback - floor)
 
-            val hissL = if (noiseLevel > 0f) noiseFilterL.lowPass(noiseRng.nextSigned()) * noiseLevel else 0f
-            val hissR = if (noiseLevel > 0f) noiseFilterR.lowPass(noiseRng.nextSigned()) * noiseLevel else 0f
+            val hissL =
+                if (noiseLevel > 0f) noiseFilterL.lowPass(noiseRng.nextSigned() * noiseScale) * noiseLevel else 0f
+            val hissR =
+                if (noiseLevel > 0f) noiseFilterR.lowPass(noiseRng.nextSigned() * noiseScale) * noiseLevel else 0f
 
             // Sidechain ducking triggered by Kick hits.
             val duckGain = 1f - tuning.sidechainDepth * sidechainEnv

@@ -8,6 +8,8 @@ private const val BURST_Q = 0.7f
 /** A short low-passed noise burst that strikes a modal bank or plucks a string. */
 class NoiseBurst(private val sampleRate: Int, private val rng: Rng) {
     private val filter = Svf()
+
+    private val level = noiseLevelFor(sampleRate)
     private var left = 0
     private var length = 1
 
@@ -23,7 +25,7 @@ class NoiseBurst(private val sampleRate: Int, private val rng: Rng) {
     fun nextFading(): Float {
         var ex = 0f
         if (left > 0) {
-            ex = rng.nextSigned() * (left.toFloat() / length)
+            ex = rng.nextSigned() * level * (left.toFloat() / length)
             left--
         }
         return filter.lowPass(ex)
@@ -33,7 +35,7 @@ class NoiseBurst(private val sampleRate: Int, private val rng: Rng) {
     fun nextFlat(): Float {
         var ex = 0f
         if (left > 0) {
-            ex = rng.nextSigned()
+            ex = rng.nextSigned() * level
             left--
         }
         return filter.lowPass(ex)

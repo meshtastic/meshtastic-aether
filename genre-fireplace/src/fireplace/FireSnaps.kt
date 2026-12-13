@@ -3,6 +3,7 @@ package org.meshtastic.aether.fireplace
 import org.meshtastic.aether.synth.NoiseBurst
 import org.meshtastic.aether.synth.Rng
 import org.meshtastic.aether.synth.Svf
+import org.meshtastic.aether.synth.noiseLevelFor
 import kotlin.math.exp
 
 private const val BURST_HZ = 9000.0
@@ -40,6 +41,8 @@ internal class Snap(private val sampleRate: Int, private val rng: Rng) {
     private val burst = NoiseBurst(sampleRate, rng)
     private val shape = Svf()
     private val body = Svf()
+
+    private val noiseLevel = noiseLevelFor(sampleRate)
     private var kind = SnapKind.Tick
     private var env = 0f
     private var decay = 1f
@@ -93,12 +96,12 @@ internal class Snap(private val sampleRate: Int, private val rng: Rng) {
     fun next(): Float {
         val y = when (kind) {
             SnapKind.Tick -> shape.highPass(burst.nextFading()) * env
-            SnapKind.Snap -> shape.bandPass(rng.nextSigned()) / SNAP_Q * env
+            SnapKind.Snap -> shape.bandPass(rng.nextSigned() * noiseLevel) / SNAP_Q * env
             SnapKind.Pop -> {
                 val rise = if (age < bodyAttack) (age + 1).toFloat() / bodyAttack else 1f
-                val low = body.lowPass(rng.nextSigned()) * bodyEnv * rise * POP_BODY_GAIN
+                val low = body.lowPass(rng.nextSigned() * noiseLevel) * bodyEnv * rise * POP_BODY_GAIN
                 bodyEnv *= bodyDecay
-                shape.bandPass(rng.nextSigned()) / SNAP_Q * env * POP_SNAP_SHARE + low
+                shape.bandPass(rng.nextSigned() * noiseLevel) / SNAP_Q * env * POP_SNAP_SHARE + low
             }
         }
         env *= decay

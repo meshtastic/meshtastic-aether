@@ -14,6 +14,7 @@ import org.meshtastic.aether.synth.SineOsc
 import org.meshtastic.aether.synth.SpeakerPanner
 import org.meshtastic.aether.synth.Svf
 import org.meshtastic.aether.synth.clamp
+import org.meshtastic.aether.synth.noiseLevelFor
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -251,6 +252,7 @@ internal class HolidayVoice(
     private val modal = ModalResonator(sampleRate)
     private val string = KarplusString(sampleRate, rng)
     private val burst = NoiseBurst(sampleRate, rng)
+    private val noise = noiseLevelFor(sampleRate)
 
     private var noteBrightness = DEFAULT_BRIGHTNESS
     private var framesLeft = 0L
@@ -486,7 +488,7 @@ internal class HolidayVoice(
     }
 
     private fun sampleDrum(): Float {
-        val n = rng.nextSigned() + DENORMAL_FLOOR
+        val n = rng.nextSigned() * noise + DENORMAL_FLOOR
         return when (kind) {
             Voice.HiHatClosed, Voice.HiHatOpen ->
                 (filter1.bandPass(n) + filter2.bandPass(n) * RIDE_PING_MIX) * RIDE_GAIN
