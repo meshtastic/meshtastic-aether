@@ -1,1 +1,0 @@
-- A fresh connection sounds settled from the first note: the piece takes its pace, reach and neighborhood from what the node already knows, and an evenly dripping mesh opens its loops while a clumped one holds them back.
