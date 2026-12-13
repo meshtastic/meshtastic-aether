@@ -2,9 +2,11 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import org.meshtastic.aether.theme.SceneLight
+import kotlin.math.PI
 import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Fills a [DisplayList] with the hearth through a [Hearth]: the backdrop and the fire's light, the heat grid's fire as
@@ -19,6 +21,9 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
     private var dim = 1f
     private var sat = 1.0
     private var palette = IntArray(0)
+
+    /** How big each coal is this frame against its base size, by how many there are to fit in the bed. */
+    private var shrink = 1.0
 
     /** How strongly each column of the fire takes on a heard node's color this frame, and that color. */
     private val tint = FloatArray(HeatGrid.COLS)
@@ -36,6 +41,8 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         dim = light.dim(scene.minuteOfDay).toFloat()
         sat = scene.saturation
         palette = instance.grid.colors(sat)
+        val bedDp = hearth.bedArea * hearth.unit * hearth.unit / (hearth.dp * hearth.dp)
+        shrink = coalScale(scene.orbs.size, bedDp)
         val atmo = instance.atmosphere
         atmo.emitBackdrop(light, dim, sat, out)
         val flat = hearth is FlatHearth
@@ -51,7 +58,7 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         out.endGroup(ScenePasses.BACKGROUND)
         tints(scene)
         fire(scene, hearth, flat, fade, out)
-        coals(scene, hearth, out)
+        coals(scene, hearth, flat, out)
         heart(scene, light, hearth, out)
         sparks(scene, hearth, out)
     }
@@ -81,7 +88,11 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
                 val rise = if (row + stride >= HeatGrid.ROWS) 0.0 else lift
                 val up = 1.0 - (row + stride / 2.0 + dy - rise) / HeatGrid.ROWS
                 hearth.fire((col + stride / 2.0 + dx) / HeatGrid.COLS * 2 - 1, up, a)
-                val alpha = if (flat) edge(h) else minOf(1f, h / PIT_SOLID_HEAT) * PIT_ALPHA
+                val alpha = if (flat) {
+                    edge(h) * feather(HeatGrid.ROWS - 1 - row)
+                } else {
+                    minOf(1f, h / PIT_SOLID_HEAT) * PIT_ALPHA
+                }
                 // A heard node's color is strongest at the flames' foot and burns off as they rise.
                 val mid = col + stride / 2
                 val k = tint[mid] * (1 - up).toFloat().coerceIn(0f, 1f)
@@ -128,15 +139,16 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
             val heat = palette[(COAL_HEAT + COAL_HEAT_GLOW * g).toInt().coerceAtMost(HeatGrid.MAX_HEAT)]
             val color = if (tint[c] > 0f) DisplayList.mix(heat, tintColor[c], tint[c]) else heat
             val alpha = ((GLOW_FLOOR + GLOW_LIFT * g) * fade).toFloat().coerceIn(0f, 1f)
-            out.sprite(a, (hearth.dp * (GLOW_DP + GLOW_DP_LIFT * g)).toFloat(), color, alpha, false)
+            out.sprite(a, (hearth.dp * (GLOW_DP + GLOW_DP_LIFT * g) * shrink).toFloat(), color, alpha, false)
         }
     }
 
     /**
-     * One crisp coal for each node: a dark red ember around a glowing core with a little of the node's color, and a
-     * faint rim in that color; dull while the node is quiet, flaring hotter and larger when it is heard.
+     * One crisp coal for each node, smaller the more there are: a dark red ember around a glowing core with a little of
+     * the node's color, and a thin rim in that color. A heard coal flares white hot and cools back through its node's
+     * color, its rim bright while it is hot; the bed is seen from above, so nearer coals are a little larger.
      */
-    private fun coals(scene: SceneModel, hearth: Hearth, out: DisplayList) {
+    private fun coals(scene: SceneModel, hearth: Hearth, flat: Boolean, out: DisplayList) {
         for (o in scene.orbs) {
             val coal = o.visualState(FireplaceVisual) as? Coal
             if (coal == null || !scene.handover.draws(instance, o.node)) continue
@@ -144,11 +156,16 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
             val g = scene.glow(o)
             val flicker = 1 + CORE_FLICKER * sin(coal.phase + TAU * coal.rate * instance.seconds)
             val heat = ((COAL_HEAT + COAL_HEAT_GLOW * g) * flicker).toInt().coerceIn(0, HeatGrid.MAX_HEAT)
-            val r = radiusOf(hearth, g)
+            val near = if (flat) 1 + NEAR_SCALE * coal.shownY else 1.0
+            val r = radiusOf(hearth, g, shrink * near)
             val own = desaturate(colors.node(o.node), sat)
-            out.sprite(a, r.toFloat(), DisplayList.mix(ASH_RED, palette[heat], ASH_GLOW), dim, true)
-            out.sprite(a, (r * CORE_SHARE).toFloat(), DisplayList.mix(palette[heat], own, NODE_TINT), dim, true)
-            val rim = ((NODE_FLOOR + (NODE_RIM_HEARD - NODE_FLOOR) * g) * dim).toFloat().coerceIn(0f, 1f)
+            val h = heard(g)
+            val tintShare = NODE_TINT + (NODE_TINT_HEARD - NODE_TINT) * (2 * h).coerceAtMost(1.0).toFloat()
+            val hot = smoothstep(((h - WHITE_FROM) / (1 - WHITE_FROM)).coerceIn(0.0, 1.0)).toFloat()
+            val core = DisplayList.mix(DisplayList.mix(palette[heat], own, tintShare), palette[HeatGrid.MAX_HEAT], hot)
+            out.sprite(a, r.toFloat(), DisplayList.mix(ASH_RED, palette[heat], ASH_GLOW), dim, false)
+            out.sprite(a, (r * CORE_SHARE).toFloat(), core, dim, true)
+            val rim = ((RIM_IDLE + (1 - RIM_IDLE) * h) * dim).toFloat().coerceIn(0f, 1f)
             out.ring(a, (r * NODE_RIM).toFloat(), hearth.dp * NODE_RIM_DP, own, rim, dashes = 0)
         }
         out.endGroup(ScenePasses.CORES)
@@ -209,10 +226,12 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         const val JITTER_SEED = 0xF1A3EL
         const val JITTER = 0.2
 
-        const val SOLID = 135
-        const val BODY_ALPHA = 0.95f
-        const val PIT_SOLID_HEAT = 140f
-        const val PIT_ALPHA = 0.85f
+        const val SOLID = 215
+        const val BODY_ALPHA = 0.8f
+        const val PIT_SOLID_HEAT = 200f
+        const val PIT_ALPHA = 0.3f
+        const val FEATHER_ROWS = 9
+        const val FEATHER_FLOOR = 0.12f
         const val BLOOM_RADIUS = 0.5f
         const val BLOOM_HEAT = 200
         const val BLOOM_ALPHA = 0.3f
@@ -222,12 +241,14 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
         const val ASH_RED = 0xFF2A0A04.toInt()
         const val ASH_GLOW = 0.3f
         const val CORE_SHARE = 0.55
-        const val NODE_FLOOR = 0.1
-        const val NODE_RIM_HEARD = 0.25
-        const val NODE_TINT = 0.25f
+        const val RIM_IDLE = 0.2
+        const val NODE_TINT = 0.35f
+        const val NODE_TINT_HEARD = 0.5f
+        const val WHITE_FROM = 0.5
+        const val NEAR_SCALE = 0.25
         const val NODE_RIM = 0.75
         const val NODE_RIM_DP = 1f
-        const val CORE_FLICKER = 0.15
+        const val CORE_FLICKER = 0.25
         const val CORE_DP = 9.0
         const val CORE_GLOW_DP = 3.0
         const val GLOW_FLOOR = 0.1
@@ -255,6 +276,27 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
             return smoothstep(t).toFloat() * BODY_ALPHA
         }
 
-        fun radiusOf(hearth: Hearth, glow: Double): Double = hearth.dp * (CORE_DP + CORE_GLOW_DP * glow)
+        /** The flames' foot fades in over [FEATHER_ROWS] rows from the bed, so it sinks into the coals. */
+        fun feather(rowsUp: Int): Float {
+            val t = (rowsUp / FEATHER_ROWS.toDouble()).coerceIn(0.0, 1.0)
+            return FEATHER_FLOOR + (1 - FEATHER_FLOOR) * smoothstep(t).toFloat()
+        }
+
+        fun radiusOf(hearth: Hearth, glow: Double, scale: Double): Double =
+            hearth.dp * (CORE_DP + CORE_GLOW_DP * glow) * scale
     }
+}
+
+private const val COVERAGE = 0.3
+private const val MIN_SCALE = 0.2
+private const val MAX_SCALE = 1.6
+private const val BASE_RADIUS_DP = 9.0
+
+/**
+ * How big each of [count] coals is against its base size over a bed of [bedDp] square dp: they cover about
+ * [COVERAGE] of it, so fewer coals are larger and a crowd is small, within [MIN_SCALE] and [MAX_SCALE].
+ */
+internal fun coalScale(count: Int, bedDp: Double): Double {
+    if (count <= 0) return 1.0
+    return sqrt(COVERAGE * bedDp / (count * PI * BASE_RADIUS_DP * BASE_RADIUS_DP)).coerceIn(MIN_SCALE, MAX_SCALE)
 }

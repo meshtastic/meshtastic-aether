@@ -1,5 +1,6 @@
 package org.meshtastic.aether.visual
 
+import kotlin.math.PI
 import kotlin.math.TAU
 import kotlin.math.abs
 import kotlin.math.cos
@@ -23,6 +24,9 @@ internal interface Hearth {
 
     /** Cells of the heat grid a sprite stands for along each axis: the pit samples a coarser sheet. */
     val stride: Int
+
+    /** The coal bed's area as the view sees it, in [unit] squared, which sizes the coals to the mesh. */
+    val bedArea: Double
 
     /** Places a point of the coal bed at disc ([x], [y]) into [out]. */
     fun bed(x: Double, y: Double, out: Placed)
@@ -57,6 +61,7 @@ internal class FlatHearth : Hearth {
     override var dp = 1f
         private set
     override val stride = 1
+    override val bedArea = PI * COAL_SPAN * COAL_DEPTH
 
     fun begin(width: Float, height: Float, dp: Float) {
         cx = width / 2.0
@@ -65,7 +70,7 @@ internal class FlatHearth : Hearth {
         this.dp = dp
     }
 
-    /** The bed is a low mound, highest and deepest in the middle and flat at its ends. */
+    /** The bed is a low mound seen from above at a slant, an ellipse with north at its far edge. */
     override fun bed(x: Double, y: Double, out: Placed) {
         val mound = 1 - x * x
         out.x = cx + x * unit * COAL_SPAN
@@ -77,7 +82,8 @@ internal class FlatHearth : Hearth {
 
     override fun fire(across: Double, up: Double, out: Placed) {
         out.x = cx + across * unit * FIRE_SPAN
-        out.y = floor - unit * FIRE_FOOT - up * unit * FIRE_HEIGHT
+        val low = (1 - up * FOOT_FADE).coerceAtLeast(0.0)
+        out.y = floor - unit * (FIRE_FOOT - FOOT_SAG * across * across * low * low) - up * unit * FIRE_HEIGHT
         out.z = 0.0
         out.scale = 1.0
     }
@@ -104,12 +110,16 @@ internal class FlatHearth : Hearth {
         const val FLOOR = 0.86
         const val WIDE = 0.30
         const val TALL = 0.5
-        const val FIRE_FOOT = 0.06
+        const val FIRE_FOOT = -0.03
+
+        /** The foot sinks further into the bed toward its ends, where the mound is lowest, fading by this height. */
+        const val FOOT_SAG = 0.07
+        const val FOOT_FADE = 8.0
         const val FIRE_HEIGHT = 1.25
         const val COAL_LEVEL = 0.03
         const val COAL_EDGE = 0.0
         const val MOUND_FLAT = 0.5
-        const val COAL_DEPTH = 0.05
+        const val COAL_DEPTH = 0.2
         const val CELL_OVERLAP = 1.8f
 
         const val LIGHT_FLOOR = 0.55
@@ -133,6 +143,7 @@ internal class PitHearth : Hearth {
     override val unit = RADIUS.toFloat()
     override val dp = SpatialLayout.METERS_PER_DP.toFloat()
     override val stride = 4
+    override val bedArea = PI
     private val from = Placed()
     private val to = Placed()
 

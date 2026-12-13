@@ -2,7 +2,9 @@ package org.meshtastic.aether.visual
 
 import org.meshtastic.aether.music.Rng
 import kotlin.math.abs
+import kotlin.math.exp
 import kotlin.math.floor
+import kotlin.math.pow
 import kotlin.math.sin
 
 private const val STEP_SLOPE = 3.0
@@ -24,17 +26,29 @@ internal class HeatGrid(seed: Long) {
     val cells = IntArray(COLS * ROWS)
     private val next = IntArray(COLS * ROWS)
 
-    /** Heat added to the bed's cells by embers, per column, set by [clearEmbers] and [addEmber]. */
-    private val injected = IntArray(COLS)
-    private val profile = IntArray(COLS) { c ->
-        val across = (c - CENTER) / (HALF_WIDTH * EDGE)
-        val fall = (1 - across * across).coerceAtLeast(0.0)
-        (MAX_HEAT * fall * fall).toInt()
+    /** Heat the embers would add to the bed's cells, per column, set by [clearEmbers] and [addEmber]. */
+    private val injected = DoubleArray(COLS)
+
+    /** The bed's low mound: a broad body over the whole width and a hot core standing only in the middle of it. */
+    private val body = DoubleArray(COLS)
+    private val core = DoubleArray(COLS)
+
+    init {
+        for (c in 0 until COLS) {
+            val across = (c - CENTER) / (HALF_WIDTH * EDGE)
+            val fall = (1 - across * across).coerceAtLeast(0.0)
+            body[c] = BODY_SHARE * MAX_HEAT * fall * fall
+            core[c] = CORE_SHARE * MAX_HEAT * fall * fall * fall * fall
+        }
     }
 
     /** The fuel under the fire at [KNOTS] points across, each easing toward a target redrawn now and then. */
     private val fuel = DoubleArray(KNOTS) { FUEL_START }
     private val fuelTarget = DoubleArray(KNOTS) { FUEL_START }
+
+    /** How much of the bed's body each of [TONGUES] spots feeds, so the flame rises in uneven tongues. */
+    private val tongue = DoubleArray(TONGUES) { FUEL_START }
+    private val tongueTarget = DoubleArray(TONGUES) { FUEL_START }
 
     /** 0..[CONTRAST] cooling by `row * COLS + col` over [MAP_ROWS] rows that wrap, scrolled up a row a tick. */
     private val coolMap = smoothNoise(rng)
@@ -65,12 +79,15 @@ internal class HeatGrid(seed: Long) {
     }
 
     /** Forgets every ember's heat. */
-    fun clearEmbers() = injected.fill(0)
+    fun clearEmbers() = injected.fill(0.0)
 
-    /** Heats the bed at [col] by [glow] 0..1 of an ember's reach; embers in one column add up to a cap. */
+    /** Heats the bed at [col] by [glow] 0..1 of an ember's reach; embers in one column add up, easing toward a cap. */
     fun addEmber(col: Int, glow: Double) {
         val c = col.coerceIn(0, COLS - 1)
-        injected[c] = (injected[c] + EMBER_HEAT * glow.coerceIn(0.0, 1.0)).toInt().coerceAtMost(EMBER_CAP)
+        val heat = EMBER_HEAT * glow.coerceIn(0.0, 1.0)
+        injected[c] += heat
+        if (c > 0) injected[c - 1] += heat * EMBER_SIDE
+        if (c < COLS - 1) injected[c + 1] += heat * EMBER_SIDE
     }
 
     /** The heat of the cell at [col], [row]. */
@@ -114,13 +131,16 @@ internal class HeatGrid(seed: Long) {
     private fun tick(blaze: Double) {
         val last = ROWS - 1
         burning += (blaze - burning) * BLAZE_EASE
-        val feed = FEED_BASE + FEED_BLAZE * burning
+        val feed = SMOLDER + FEED_BLAZE * burning
         stoke()
         val bed = last * COLS
         var sum = 0L
         for (c in 0 until COLS) {
             val flicker = FEED_LOW + (1 - FEED_LOW) * rng.nextDouble()
-            cells[bed + c] = minOf(MAX_HEAT, (profile[c] * flicker * feed * fuelAt(c)).toInt() + injected[c])
+            val lit = EMBER_CAP * (1 - exp(-injected[c] / EMBER_CAP))
+            val fuelHere = across(fuel, c)
+            val fed = body[c] * fuelHere * across(tongue, c) + core[c] * (CORE_FLOOR + (1 - CORE_FLOOR) * fuelHere)
+            cells[bed + c] = minOf(MAX_HEAT, (fed * flicker * feed + lit).toInt())
             sum += cells[bed + c]
         }
         bedGlow = sum.toDouble() / (COLS * BED_FULL)
@@ -160,13 +180,17 @@ internal class HeatGrid(seed: Long) {
             if (rng.nextDouble() < RESTOKE) fuelTarget[k] = FUEL_LOW + (1 - FUEL_LOW) * rng.nextDouble()
             fuel[k] += (fuelTarget[k] - fuel[k]) * FUEL_EASE
         }
+        for (k in 0 until TONGUES) {
+            if (rng.nextDouble() < RESTOKE) tongueTarget[k] = TONGUE_LOW + (1 - TONGUE_LOW) * rng.nextDouble()
+            tongue[k] += (tongueTarget[k] - tongue[k]) * FUEL_EASE
+        }
     }
 
-    private fun fuelAt(c: Int): Double {
-        val at = c.toDouble() / (COLS - 1) * (KNOTS - 1)
-        val k = at.toInt().coerceAtMost(KNOTS - 2)
+    private fun across(knots: DoubleArray, c: Int): Double {
+        val at = c.toDouble() / (COLS - 1) * (knots.size - 1)
+        val k = at.toInt().coerceAtMost(knots.size - 2)
         val t = at - k
-        return fuel[k] * (1 - t) + fuel[k + 1] * t
+        return knots[k] * (1 - t) + knots[k + 1] * t
     }
 
     companion object {
@@ -184,16 +208,43 @@ internal class HeatGrid(seed: Long) {
         private const val HALF_WIDTH = 48.0
         private const val EDGE = 0.9
         private const val KNOTS = 9
+        private const val TONGUES = 24
+        private const val TONGUE_LOW = 0.2
+        private const val BODY_SHARE = 0.7
+        private const val CORE_SHARE = 0.45
+        private const val CORE_FLOOR = 0.7
         private const val FUEL_START = 0.8
         private const val FUEL_LOW = 0.25
         private const val RESTOKE = 0.04
         private const val FUEL_EASE = 0.12
         private const val FEED_LOW = 0.85
-        private const val FEED_BASE = 0.85
-        private const val FEED_BLAZE = 0.15
+
+        /** The share of the old full bed the fire keeps with nothing feeding it: a low smolder that never goes out. */
+        private const val SMOLDER = 0.5
+
+        /** What a full blaze adds to the smolder, so a busy mesh burns about twice the bed's heat of a quiet one. */
+        private const val FEED_BLAZE = 0.6
         private const val BLAZE_EASE = 0.08
-        private const val EMBER_HEAT = 45.0
-        private const val EMBER_CAP = 90
+
+        /** The heat a fully glowing ember feeds the bed under it, before [emberShare]. */
+        private const val EMBER_HEAT = 300.0
+
+        /** The share of an ember's heat that also reaches each neighbor column, so a lone flame has width. */
+        private const val EMBER_SIDE = 0.5
+
+        /** The most heat a column's embers add, which their sum eases toward and never reaches. */
+        private const val EMBER_CAP = 260.0
+
+        /** The mesh size up to which every ember feeds the fire in full. */
+        private const val FULL_SHARE_NODES = 10
+
+        /** How fast an ember's share falls as the mesh outgrows [FULL_SHARE_NODES]: a little under inversely. */
+        private const val SHARE_FALL = 0.75
+
+        /** A column's embers add to a bed of at most [MAX_HEAT]; a busy mesh's share of each ember is smaller. */
+        fun emberShare(nodes: Int): Double =
+            if (nodes <= FULL_SHARE_NODES) 1.0 else (FULL_SHARE_NODES.toDouble() / nodes).pow(SHARE_FALL)
+
         private const val SPREAD = 4
         private const val MAX_COOL = 15.0
         private const val COOL_BLAZE = 0.45
@@ -211,7 +262,7 @@ internal class HeatGrid(seed: Long) {
         private const val COARSE_Y = 24
         private const val FINE_X = 3
         private const val FINE_Y = 12
-        private const val BED_FULL = 160.0
+        private const val BED_FULL = 110.0
         private const val FINE_WEIGHT = 0.4
         private const val CONTRAST = 1.7
 
@@ -250,17 +301,20 @@ internal class HeatGrid(seed: Long) {
         private const val RED = 0xFFB8300C.toInt()
         private const val ORANGE = 0xFFF57418.toInt()
         private const val YELLOW = 0xFFFFA428.toInt()
-        private const val WHITE = 0xFFFFD478.toInt()
+        private const val GOLD = 0xFFFFD478.toInt()
+        private const val WHITE = 0xFFFFF6E6.toInt()
         private const val RED_AT = 60
         private const val ORANGE_AT = 110
         private const val YELLOW_AT = 165
+        private const val GOLD_AT = 215
 
-        /** Blackbody colors from a dull red through orange and yellow to a warm white. */
+        /** Blackbody colors from a dull red through orange and yellow to gold, and a near white at the hottest. */
         private fun blackbody(h: Int): Int = when {
             h < RED_AT -> DisplayList.mix(DEEP_RED, RED, h / RED_AT.toFloat())
             h < ORANGE_AT -> DisplayList.mix(RED, ORANGE, (h - RED_AT) / (ORANGE_AT - RED_AT).toFloat())
             h < YELLOW_AT -> DisplayList.mix(ORANGE, YELLOW, (h - ORANGE_AT) / (YELLOW_AT - ORANGE_AT).toFloat())
-            else -> DisplayList.mix(YELLOW, WHITE, (h - YELLOW_AT) / (MAX_HEAT - YELLOW_AT).toFloat())
+            h < GOLD_AT -> DisplayList.mix(YELLOW, GOLD, (h - YELLOW_AT) / (GOLD_AT - YELLOW_AT).toFloat())
+            else -> DisplayList.mix(GOLD, WHITE, (h - GOLD_AT) / (MAX_HEAT - GOLD_AT).toFloat())
         }
     }
 }
