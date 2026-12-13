@@ -1,23 +1,25 @@
 package org.meshtastic.aether.visual
 
 import kotlin.math.TAU
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Indexed 2D triangle batch for one `drawVertices` call per chunk: batches anti-aliased lines, crisp discs and solid
  * rings so thousands of primitives draw in one GPU call instead of one Compose/Skia draw command each.
  *
  * Chunks grow up to [MAX_VERTICES] vertices (the 16-bit index limit) and are reused across frames so steady frames
- * allocate nothing. Leftover indices past [Chunk.indexCount] are zeroed in [finish] so Skia's whole-array
- * `drawVertices` draws them with zero area.
+ * allocate nothing. Leftover indices past [Chunk.indexCount] are zeroed in [finish] so a whole-array `drawVertices`
+ * draws them with zero area.
  */
 internal class MeshBatch {
     internal class Chunk {
-        var positions = FloatArray(INITIAL_VERTS * 2)
+        var positions = FloatArray(INITIAL_VERTICES * 2)
             private set
-        var colors = IntArray(INITIAL_VERTS)
+        var colors = IntArray(INITIAL_VERTICES)
             private set
         var indices = ShortArray(INITIAL_INDICES)
             private set
@@ -227,10 +229,10 @@ internal class MeshBatch {
 
     companion object {
         const val MAX_VERTICES = 65_535
-        private const val INITIAL_VERTS = 1024
+        internal const val INITIAL_VERTICES = 1024
 
         /** Multiple of 3 so Skia's whole-array `drawVertices(TRIANGLES)` never sees trailing partial triangles. */
-        private const val INITIAL_INDICES = 3072
+        internal const val INITIAL_INDICES = 3072
         private const val TRIANGLE = 3
         private const val QUAD_INDICES = 6
         private const val THIN_LINE_VERTS = 6
@@ -257,10 +259,15 @@ private const val SMALL_DISC_PX = 8f
 private const val MED_DISC_PX = 24f
 private const val SMALL_RING_PX = 12f
 private const val MED_RING_PX = 40f
+private const val PI_F = 3.1415927f
 private const val SIDES_12 = 12
 private const val SIDES_16 = 16
 private const val SIDES_24 = 24
 private const val SIDES_32 = 32
+private const val SIDES_STEP = 8
+private const val SIDES_MAX = 128
+private const val MAX_CHORD_ERROR_PX = 0.25f
+private const val FINE_TABLES = (SIDES_MAX - SIDES_32) / SIDES_STEP + 1
 
 private val COS_12 = FloatArray(SIDES_12) { cos(TAU * it / SIDES_12).toFloat() }
 private val SIN_12 = FloatArray(SIDES_12) { sin(TAU * it / SIDES_12).toFloat() }
@@ -268,8 +275,19 @@ private val COS_16 = FloatArray(SIDES_16) { cos(TAU * it / SIDES_16).toFloat() }
 private val SIN_16 = FloatArray(SIDES_16) { sin(TAU * it / SIDES_16).toFloat() }
 private val COS_24 = FloatArray(SIDES_24) { cos(TAU * it / SIDES_24).toFloat() }
 private val SIN_24 = FloatArray(SIDES_24) { sin(TAU * it / SIDES_24).toFloat() }
-private val COS_32 = FloatArray(SIDES_32) { cos(TAU * it / SIDES_32).toFloat() }
-private val SIN_32 = FloatArray(SIDES_32) { sin(TAU * it / SIDES_32).toFloat() }
+private val COS_FINE = Array(FINE_TABLES) { t -> sidesAt(t).let { n -> FloatArray(n) { cos(TAU * it / n).toFloat() } } }
+private val SIN_FINE = Array(FINE_TABLES) { t -> sidesAt(t).let { n -> FloatArray(n) { sin(TAU * it / n).toFloat() } } }
+
+private fun sidesAt(table: Int): Int = SIDES_32 + table * SIDES_STEP
+
+/**
+ * The table for a polygon whose edges stay within [MAX_CHORD_ERROR_PX] of a circle of [radius]: the sagitta
+ * `r(1 - cos(pi / n))` is about `r (pi / n)^2 / 2`, so `n >= pi sqrt(r / (2 e))`, in steps of [SIDES_STEP] from 32.
+ */
+private fun fineTable(radius: Float): Int {
+    val n = ceil(PI_F * sqrt(radius / (2f * MAX_CHORD_ERROR_PX))).toInt()
+    return ((n - SIDES_32 + SIDES_STEP - 1) / SIDES_STEP).coerceIn(0, FINE_TABLES - 1)
+}
 
 private fun scaleAlpha(argb: Int, scale: Float): Int {
     val a = (((argb ushr ALPHA_SHIFT_BITS) and BYTE_MASK) * scale + ROUND_HALF).toInt().coerceIn(0, BYTE_MASK)
@@ -279,25 +297,25 @@ private fun scaleAlpha(argb: Int, scale: Float): Int {
 private fun discCos(radius: Float): FloatArray = when {
     radius < SMALL_DISC_PX -> COS_12
     radius < MED_DISC_PX -> COS_24
-    else -> COS_32
+    else -> COS_FINE[fineTable(radius)]
 }
 
 private fun discSin(radius: Float): FloatArray = when {
     radius < SMALL_DISC_PX -> SIN_12
     radius < MED_DISC_PX -> SIN_24
-    else -> SIN_32
+    else -> SIN_FINE[fineTable(radius)]
 }
 
 private fun ringCos(radius: Float): FloatArray = when {
     radius < SMALL_RING_PX -> COS_16
     radius < MED_RING_PX -> COS_24
-    else -> COS_32
+    else -> COS_FINE[fineTable(radius)]
 }
 
 private fun ringSin(radius: Float): FloatArray = when {
     radius < SMALL_RING_PX -> SIN_16
     radius < MED_RING_PX -> SIN_24
-    else -> SIN_32
+    else -> SIN_FINE[fineTable(radius)]
 }
 
 @Suppress("LongParameterList")

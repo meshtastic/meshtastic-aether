@@ -134,9 +134,14 @@ internal fun pushFormat(url: String): String = when (url.substringBefore("://").
 
 /** Whether ffmpeg runs here: `ffmpeg -version` starts and exits cleanly. */
 fun ffmpegAvailable(): Boolean = try {
-    val p = ProcessBuilder(FFMPEG, "-hide_banner", "-version").redirectErrorStream(true).start()
-    p.inputStream.readAllBytes()
-    p.waitFor(STOP_WAIT_SECONDS * 2, TimeUnit.SECONDS) && p.exitValue() == 0
+    val p = ProcessBuilder(FFMPEG, "-hide_banner", "-version").redirectErrorStream(true)
+        .redirectOutput(ProcessBuilder.Redirect.DISCARD).start()
+    if (p.waitFor(STOP_WAIT_SECONDS * 2, TimeUnit.SECONDS)) {
+        p.exitValue() == 0
+    } else {
+        p.destroyForcibly()
+        false
+    }
 } catch (e: IOException) {
     Log.d(TAG, "no ffmpeg: ${e.message}")
     false

@@ -1,11 +1,30 @@
 package org.meshtastic.aether.visual
 
+import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class MeshBatchTest {
+    // The outer loop is the last quarter of the vertices; its edge midpoint shows how far the polygon cuts inside the
+    // circle, which the renderer holds to 0.25 px.
+    @Test
+    fun `a large ring is round to a quarter pixel`() {
+        val batch = MeshBatch()
+        batch.begin()
+        batch.addRing(0f, 0f, 200f, 2f, WHITE)
+        batch.finish()
+        val c = batch.chunk(0)
+        val sides = c.vertexCount / 4
+        val first = 3 * sides
+        val outer = hypot(c.positions[2 * first], c.positions[2 * first + 1])
+        val mx = (c.positions[2 * first] + c.positions[2 * (first + 1)]) / 2
+        val my = (c.positions[2 * first + 1] + c.positions[2 * (first + 1) + 1]) / 2
+        val sag = outer - hypot(mx, my)
+        assertTrue(sag <= 0.25f, "edge midpoint ${sag}px inside the circle")
+    }
+
     @Test
     fun `empty batch stays empty after begin and finish`() {
         val batch = MeshBatch()

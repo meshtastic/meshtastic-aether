@@ -1,0 +1,1 @@
+- Large ripple rings and halos are rounder, no longer faceted at the edge.
