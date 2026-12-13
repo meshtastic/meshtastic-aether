@@ -27,10 +27,15 @@ private const val CELL_SALT = 47L
 private const val CELL_TAIL_VEL = 0.8f
 
 // Steps from a cell's first onset to the end of its last note, so a lick only starts where it fits whole.
-private val LICK_SPAN = (CELL_NOTES - 1) * CELL_SPACING + kotlin.math.ceil(LICK_GATE_STEPS).toInt()
+internal val LICK_SPAN = (CELL_NOTES - 1) * CELL_SPACING + kotlin.math.ceil(LICK_GATE_STEPS).toInt()
 
-// Swung triplet slots across the two-bar (24-step) loop where node answers sit naturally.
-private val SWING_SLOTS = intArrayOf(2, 5, 8, 11, 14, 17, 20, 23)
+// The last triplet of each beat is the swung offbeat where node answers sit naturally.
+private const val SWING_OFFSET = 2
+
+// Swung slots across the two-bar loop, only where a whole cell fits before its bar line.
+internal val LICK_SLOTS: IntArray = (0 until LOOP_STEPS)
+    .filter { it % STEPS_PER_BEAT == SWING_OFFSET && it % STEPS_PER_BAR + LICK_SPAN <= STEPS_PER_BAR }
+    .toIntArray()
 
 // Scale-step moves a node's cell draws from.
 private val CELL_MOVES = intArrayOf(-2, -1, 1, 2, 3, -3)
@@ -66,6 +71,8 @@ internal class HolidayLicks(
         licks.remove(node)
     }
 
+    internal fun energyOf(node: Long): Float? = licks[node]?.energy
+
     fun claim(node: Long, voice: Voice) {
         val existing = licks[node]
         if (existing != null) {
@@ -76,7 +83,7 @@ internal class HolidayLicks(
         if (licks.size >= MAX_TRIO_NODES) {
             licks.values.minByOrNull { it.energy }?.let { licks.remove(it.node) }
         }
-        val slot = (Rng.mix(node) ushr SLOT_SHIFT).mod(SWING_SLOTS.size.toLong()).toInt()
+        val slot = (Rng.mix(node) ushr SLOT_SHIFT).mod(LICK_SLOTS.size.toLong()).toInt()
         licks[node] = NodeLick(node, voice, slot, cellOf(node), energy = 1f)
     }
 
@@ -94,29 +101,36 @@ internal class HolidayLicks(
         val loop = barIndex / LOOP_BARS
         val loopSeconds = LOOP_STEPS * stepFrames / sampleRate
         val decay = NodeFade.decay(LICK_BASE_DECAY, LICK_FLOOR, loopSeconds, packetsPerMinute)
-        val gate = (stepFrames * LICK_GATE_STEPS).toLong().coerceAtLeast(1L)
         val it = licks.entries.iterator()
         while (it.hasNext()) {
             val lick = it.next().value
-            if (SWING_SLOTS[(lick.slot + loop * SLOT_ROTATE) % SWING_SLOTS.size] != loopStep) continue
-            // A cell that would run past the bar line would meet the next bar's chord and melody unchecked.
-            val fits = stepIndex + LICK_SPAN <= STEPS_PER_BAR
+            if (LICK_SLOTS[(lick.slot + loop * SLOT_ROTATE) % LICK_SLOTS.size] != loopStep) continue
             lick.energy *= decay
             when {
                 lick.energy < LICK_FLOOR -> it.remove()
-                fits && thisBar < MAX_LICKS_PER_BAR && score.melodyRests(stepIndex, LICK_SPAN) -> {
+                thisBar < MAX_LICKS_PER_BAR && score.melodyRests(stepIndex, LICK_SPAN) -> {
                     thisBar++
-                    play(lick, at, stepFrames, gate, notes)
+                    play(lick, at, stepFrames, stepIndex, notes)
                 }
             }
         }
     }
 
-    private fun play(lick: NodeLick, at: Long, stepFrames: Double, gate: Long, notes: MutableList<NoteEvent>) {
+    private fun play(
+        lick: NodeLick,
+        at: Long,
+        stepFrames: Double,
+        stepIndex: Int,
+        notes: MutableList<NoteEvent>,
+    ) {
+        val gate = (stepFrames * LICK_GATE_STEPS).toLong().coerceAtLeast(1L)
         val band = Ornaments.band(lick.node).coerceAtMost(1)
         var pitch = score.nodePitch(Ornaments.role(lick.node), band)
         for (i in lick.cell.indices) {
-            if (i > 0) pitch = score.chord.step(score.keyPc, pitch, lick.cell[i])
+            if (i > 0) {
+                val chord = score.bars.chordAtStep(stepIndex + i * CELL_SPACING)
+                pitch = chord.step(score.keyPc, pitch, lick.cell[i])
+            }
             notes += NoteEvent(
                 atFrame = at + (i * CELL_SPACING * stepFrames).toLong(),
                 voice = lick.voice,
