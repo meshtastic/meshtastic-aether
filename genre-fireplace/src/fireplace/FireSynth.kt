@@ -69,8 +69,6 @@ class FireSynth(
     /** Non-finite samples the limiter replaced; a test asserts it stays zero. */
     val nonFiniteHits: Int get() = limiter.nonFiniteHits
 
-    val activeVoices: Int get() = voices.count { it.active }
-
     init {
         texture.applyNow()
         reverb.rear = rearWet

@@ -14,8 +14,6 @@ internal class EmberBed {
 
     val size: Int get() = energies.size
 
-    fun energyOf(node: Long): Float? = energies[node]
-
     /** The embers' combined glow as a share of a full bed, 0..1. */
     fun share(): Double = (energies.values.sum() / FireplacePatterns.MAX_EMBERS).toDouble().coerceIn(0.0, 1.0)
 
