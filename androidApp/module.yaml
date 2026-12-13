@@ -26,3 +26,5 @@ settings:
       apiLevel: 37
       minorApiLevel: 1
     targetSdk: 37
+    # Reads androidApp/keystore.properties (git-ignored; CI writes it from the keystore secrets); without it the release build is unsigned.
+    signing: enabled

@@ -22,7 +22,7 @@ Changes add fragments to [`changelog.d/`](changelog.d/README.md); `CHANGELOG.md`
 
 ## Secrets
 
-The Android files are signed when these repository secrets exist, and ship unsigned with a warning otherwise: `ANDROID_KEYSTORE_BASE64` (the release keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+The Toolchain signs the Android APK and AAB (`settings.android.signing` in `androidApp/module.yaml`, from a `keystore.properties` the build writes) when these repository secrets exist; otherwise they build unsigned with a warning and ship as `-android-unsigned.apk` and `-android-unsigned.aab`: `ANDROID_KEYSTORE_BASE64` (the release keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 
 `APT_SIGNING_KEY` is the ASCII-armored private key that signs the apt repository beside each deb; without it a build publishes with no apt repository. `TOOLCHAIN_UPDATE_TOKEN` is a fine-grained token with contents and pull requests write, which `toolchain-update.yml` and `toolchain-plugins-update.yml` pass to the reusable update workflows so the pull requests they open start their checks; without it they fall back to the workflow's own token and a person must approve the checks.
 
