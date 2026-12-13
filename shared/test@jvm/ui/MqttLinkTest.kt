@@ -11,7 +11,6 @@ import org.meshtastic.mqtt.ReasonCode
 import org.meshtastic.sdk.MeshtasticException
 import java.io.DataInputStream
 import java.net.ServerSocket
-import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -32,8 +31,8 @@ class MqttLinkTest {
     // A broker drops the older of two clients that share an id, so two installs must never send the same one.
     @Test
     fun `two links connect with different client ids`() = runBlocking {
-        val first = clientIdSent(MqttLink(LinkChoice.Mqtt("127.0.0.1:${broker.localPort}")))
-        val second = clientIdSent(MqttLink(LinkChoice.Mqtt("127.0.0.1:${broker.localPort}")))
+        val first = clientIdSent()
+        val second = clientIdSent()
         assertTrue(first.startsWith("aether-"), first)
         assertNotEquals(first, second)
     }
@@ -45,15 +44,14 @@ class MqttLinkTest {
         assertEquals("no reason given", dropReason(null))
     }
 
-    private val broker = ServerSocket(0)
-
-    @AfterTest
-    fun closeBroker() = broker.close()
-
-    /** The client id in the first CONNECT [link] sends to [broker], which never answers. */
-    private suspend fun CoroutineScope.clientIdSent(link: MqttLink): String {
+    /**
+     * The client id in the first CONNECT a new link sends to a broker that never answers. Each link gets its own
+     * broker, so a reconnect from an earlier link cannot be the connection accepted here.
+     */
+    private suspend fun CoroutineScope.clientIdSent(): String = ServerSocket(0).use { broker ->
+        val link = MqttLink(LinkChoice.Mqtt("127.0.0.1:${broker.localPort}"))
         val attempt = launch(Dispatchers.IO) { val _ = runCatching { link.connect() } }
-        return broker.accept().use { socket ->
+        broker.accept().use { socket ->
             val input = DataInputStream(socket.getInputStream())
             input.readUnsignedByte() // CONNECT
             var length = 0
