@@ -18,3 +18,5 @@ DerivedData/
 .direnv/
 __pycache__/
 *.bak
+
+keystore.properties
