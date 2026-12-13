@@ -5,6 +5,9 @@ import org.meshtastic.aether.theme.SceneLight
 import kotlin.math.sqrt
 
 private const val EDGE_ALPHA = 0.12
+
+/** An edge touching a node that carries all the relayed traffic is this much wider; at a share of 0.7 about twice. */
+private const val EDGE_RELAY_WIDENING = 1.5f
 private const val PULSE_TAIL_ALPHA = 0.5f
 private const val PULSE_HEAD_RADIUS = 0.012f
 private const val PULSE_TAIL_WIDTH_DP = 2f
@@ -70,7 +73,10 @@ internal class AmbientEmitter(private val ambient: AmbientLook, private val inst
         for (e in scene.edges) {
             if (!draws(scene, e.a) || !space.resolve(scene, e.a, a) || !space.resolve(scene, e.b, b)) continue
             val alpha = (EDGE_ALPHA * scene.edgeStrength(e) * dim).toFloat()
-            out.line(a, b, light.edge, alpha, space.dp * ((a.scale + b.scale) / 2).toFloat())
+            val rhythm = scene.params.rhythm
+            val backbone = maxOf(rhythm.relayShare(e.a), rhythm.relayShare(e.b)).toFloat()
+            val width = space.dp * ((a.scale + b.scale) / 2).toFloat() * (1f + EDGE_RELAY_WIDENING * backbone)
+            out.line(a, b, light.edge, alpha, width)
         }
     }
 

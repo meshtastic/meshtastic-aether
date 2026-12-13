@@ -74,6 +74,8 @@ data class ParamValues(
     val driftPeriodScale: Double = 1.0,
     /** Multiplier on the period of the anchor ring's breath. */
     val anchorPeriodScale: Double = 1.0,
+    /** Each node's overdue fade and relay share, for the visual, as they stood when these values were made. */
+    val rhythm: RhythmLook = RhythmView.NONE,
 ) {
     /**
      * The overlay table: one row per parameter. [turningDirection] is the way the cloud is actually turning now

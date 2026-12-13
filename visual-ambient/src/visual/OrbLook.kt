@@ -33,7 +33,7 @@ internal class OrbLook(private val ambient: AmbientLook) {
         val g = scene.glow(o)
         val breath = ambient.breath(o.node).toFloat()
         val st = ambient.style(o)
-        val lift = (st.brightness * st.flicker).toFloat()
+        val lift = (st.brightness * st.flicker * scene.params.rhythm.fade(o.node)).toFloat()
         val coolMix = CloudMotion.coolMix(depthT)
         color = cool(desaturate(colors.node(o.node), saturation), coolMix)
         haloColor = if (st.haloHueDegrees == 0) {

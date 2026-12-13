@@ -134,13 +134,14 @@ internal class Loops(
         val pan = nodes.panOf(id)
         val azimuth = nodes.azimuthOf(id)
         val chord = score.chord
+        val velocity = MEMORY_VELOCITY * score.mood.rhythm.fade(id, score.mood.nowMillis).toFloat()
         for (j in 0 until FRAGMENT_NOTES) {
             val k = from + j
             val intended = at + score.sec(if (j == 0) 0.0 else motif.gaps[k])
             score.emit(
                 NoteEvent(
                     intended, voiceOf(id), Ornaments.pitchHz(motif.roles[k], band, chord, score.keyHz),
-                    MEMORY_VELOCITY, pan, Score.LOOP_SEND, score.sec(MEMORY_SECONDS), Score.MEMORY_BRIGHTNESS, id,
+                    velocity, pan, Score.LOOP_SEND, score.sec(MEMORY_SECONDS), Score.MEMORY_BRIGHTNESS, id,
                     azimuth,
                 ),
             )
