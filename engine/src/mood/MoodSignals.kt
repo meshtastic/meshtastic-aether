@@ -27,6 +27,7 @@ internal data class MoodSignals(
     val pressureTrend: MoodSignal,
     val temperatureTrend: MoodSignal,
     val batteryTrend: MoodSignal,
+    val burstiness: MoodSignal = MoodSignal.NEUTRAL,
 )
 
 /** The overlay's driver column: which signal moves each parameter and that signal's reading, by row name. */
@@ -100,12 +101,11 @@ private fun clockDrivers(s: MoodSignals, shown: MutableMap<String, String>): Clo
     )
 }
 
-private fun driftDriver(s: MoodSignals): Driver? = when {
-    s.activity.known && s.link.known ->
-        Driver("activity and link quality", "${reading(s.activity)} and ${reading(s.link)}")
-    s.activity.known -> Driver("activity", reading(s.activity))
-    s.link.known -> Driver("link quality", reading(s.link))
-    else -> null
+private fun driftDriver(s: MoodSignals): Driver? {
+    val named = listOf("activity" to s.activity, "link quality" to s.link, "burstiness" to s.burstiness)
+        .filter { it.second.known }
+    if (named.isEmpty()) return null
+    return Driver(named.joinToString(" and ") { it.first }, named.joinToString(" and ") { reading(it.second) })
 }
 
 /** The trend that chose the direction, signed; null when none did. */

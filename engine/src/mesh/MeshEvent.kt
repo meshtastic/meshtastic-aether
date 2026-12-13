@@ -62,6 +62,12 @@ sealed interface MeshEvent {
         val role: String? = null,
         /** Hardware model name as the proto spells it (for example "HELTEC_V3"); null when unknown. */
         val hardware: String? = null,
+        /** When the node was last heard, epoch millis, per the radio's node database; null when unknown or on MQTT. */
+        val lastHeardMillis: Long? = null,
+        /** SNR in dB the radio last heard the node at; null when unknown. */
+        val snrDb: Float? = null,
+        /** Hops the node's last packet took to reach the radio; null when unknown. */
+        val hopsAway: Int? = null,
     ) : MeshEvent
 
     /** A node dropped from the radio's node database. */
@@ -85,7 +91,15 @@ sealed interface MeshEvent {
     data class Vitals(val channelUtilPct: Float?, val airUtilTxPct: Float?, override val atMillis: Long) : MeshEvent
 
     /** The link changed to [state]. */
-    data class Connection(val state: ConnectionState, override val atMillis: Long) : MeshEvent
+    data class Connection(
+        val state: ConnectionState,
+        override val atMillis: Long,
+        /**
+         * The LoRa spreading factor (7..12) our radio runs, which sets the SNR floor it can demodulate, sent with the
+         * warming-up state; null when unknown, as always over MQTT.
+         */
+        val spreadFactor: Int? = null,
+    ) : MeshEvent
 
     /** A node's DeviceMetrics: battery 0..100 (101 means externally powered), voltage in volts, uptime in seconds. */
     data class Health(

@@ -129,7 +129,7 @@ class MeshMoodTest {
         assertTrue(b.breathPeriodScale < 1.0, "busy breath ${b.breathPeriodScale}")
         assertTrue(b.anchorPeriodScale > 1.0, "strong link anchor ${b.anchorPeriodScale}")
         assertEquals("activity", b.drivers.breath)
-        assertEquals("activity and link quality", b.drivers.drift)
+        assertEquals("activity and link quality and burstiness", b.drivers.drift)
         val quiet = Sim()
         quiet.run(12 * 60, 8.0, snr = 8f)
         val q = quiet.run(90, 0.5, snr = -12f).params

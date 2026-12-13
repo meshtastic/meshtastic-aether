@@ -41,6 +41,8 @@ private class FakeFeed : SdkFeed {
     override val fromRadio: Flow<FromRadio> get() = rawFlow
     override val nodes: Flow<NodeChange> get() = nodeFlow
     override val connection: Flow<RadioState> get() = state
+    var sf: Int? = null
+    override fun spreadFactor(): Int? = sf
     val ownFlow = MutableStateFlow<NodeInfo?>(null)
     override val ownNode: Flow<NodeInfo?> get() = ownFlow
     override fun ownNodeNum(): Long? = own
@@ -79,6 +81,19 @@ class SdkMeshSourceTest {
         runCurrent()
         val heard = got.filterIsInstance<MeshEvent.PacketHeard>()
         assertEquals(listOf(4L to PacketKind.Text, 5L to PacketKind.Encrypted), heard.map { it.from to it.kind })
+    }
+
+    @Test
+    fun `the warming-up state carries the spreading factor the radio runs`() = runTest {
+        val feed = FakeFeed().also { it.sf = 7 }
+        val source = SdkMeshSource(feed, 100L) { currentTime }
+        val got = ArrayList<MeshEvent>()
+        backgroundScope.launch { source.events.collect { got += it } }
+        runCurrent()
+        feed.state.value = RadioState.Connected
+        runCurrent()
+        val warming = got.filterIsInstance<MeshEvent.Connection>().first { it.state == ConnectionState.WarmingUp }
+        assertEquals(7, warming.spreadFactor)
     }
 
     @Test
@@ -331,6 +346,29 @@ class SdkMeshSourceTest {
         feed.packetFlow.emit(decodedPacket(2, PortNum.TEXT_MESSAGE_APP) { to = -1 })
         runCurrent()
         assertEquals(listOf(true, false), got.filterIsInstance<MeshEvent.PacketHeard>().map { it.toUs })
+    }
+
+    @Test
+    fun `our own node database entry carries no heard time or hops while another node's does`() = runTest {
+        val feed = FakeFeed()
+        feed.own = 0x42L
+        val source = SdkMeshSource(feed, 0L) { currentTime }
+        val got = ArrayList<MeshEvent>()
+        backgroundScope.launch { source.events.collect { got += it } }
+        runCurrent()
+        feed.state.value = RadioState.Connected
+        runCurrent()
+        fun heard(num: Int) = NodeInfo.Builder().also {
+            it.num = num
+            it.last_heard = 1_700_000_000
+            it.hops_away = 0
+        }.build()
+        feed.nodeFlow.emit(NodeChange.Snapshot(mapOf(NodeId(0x42) to heard(0x42), NodeId(0x43) to heard(0x43))))
+        runCurrent()
+        val seen = got.filterIsInstance<MeshEvent.NodeSeen>().associateBy { it.node }
+        assertEquals(null, seen.getValue(0x42L).lastHeardMillis)
+        assertEquals(null, seen.getValue(0x42L).hopsAway)
+        assertEquals(1_700_000_000_000L, seen.getValue(0x43L).lastHeardMillis)
     }
 
     private fun deviceTelemetry(battery: Int, volts: Float, uptime: Int) = Telemetry.Builder().also { t ->

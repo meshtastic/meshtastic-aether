@@ -84,12 +84,12 @@ Each signal is self-normalized to its own rolling 24 h range, with a stated smoo
 
 | Signal | From | Notes |
 |---|---|---|
-| activity | packets per minute, log, relative to its own 24 h range | tau 5 min, with a fast layer below |
+| activity | packets per minute, log, relative to its own 24 h range; averaged with the radio's own heard rate (unique packets a second from LocalStats: the mean since boot at the first report, then the change between reports, reboots re-seeding) when our node reports it | tau 5 min, with a fast layer below; the radio's rate is the only source before the first packet and stands in for the part of the packet average still filling, trusted as far as the uptime its reports cover (full at 30 min); the 60 s pace behind quiet and density is the packets' own once filled |
 | surge | each packet adds a small decaying impulse | tau 20 s |
 | silence | time since the last packet, log 10 s to 10 min | drives idle floor, reverb wet, loop stretch |
-| reach | mean hops, relative | tau 15 min |
-| linkQuality | mean SNR, relative | tau 15 min |
-| senders | distinct senders in the last 45 min | relative |
+| reach | mean hops, relative; the node database's hops_away at connect seeds it | tau 15 min |
+| linkQuality | mean SNR margin above the modem preset's demodulation floor, relative; the node database's SNR at connect seeds it | tau 15 min |
+| senders | distinct senders in the last 45 min; the node database's last_heard at connect seeds it | relative |
 | chat | texts and direct messages, decaying accumulator | tau 10 min |
 | arrival | distinct new senders, windowed (not the connect snapshot) | tau 15 min |
 | weather | per-node deltas then median, so a changing reporting set does not shift it | temperature, humidity, pressure, lux, wind; trends over 3 h need 3 h of data, else neutral |
@@ -99,6 +99,7 @@ Each signal is self-normalized to its own rolling 24 h range, with a stated smoo
 | duplication | share of received packets that were rebroadcast copies, LocalStats deltas | joins silence in the reverb wet fallback |
 | online | nodes online over the node database, LocalStats | joins senders in density |
 | friction | routing reports of failed deliveries (no route, retransmits spent, timeout) | tau 5 min; adds up to 0.15 to tension, 0 with none |
+| burstiness | coefficient of variation of the gaps between packets over 10 min, CV 0.6 (even drip) to 1.4 (clumped) as 0..1, so random arrivals read 0.5; neutral until 8 gaps, fully trusted at 32 (a few gaps say little), and a dropped link's silence is not a gap | drives Ambient's bed loops (an even drip opens them, clumps close them, by up to 0.25) and the visual drift period (clumps quicken it) |
 
 Landscape mappings: the chord interval runs 480 to 120 s from activity; loop periods stretch from silence (long when quiet); reverb size comes from humidity, reach and silence (renormalized, not additive past 1); reverb wet from silence and humidity; brightness from temperature, link quality and lux; detune from pressure and interference; ensemble depth from wind; echo delay and the visual echo-ring spacing from congestion (one driver for both); echo decay from reach; ornament slot TTL from congestion; pad level from senders; idle floor from silence; flash decay and ripple life from reach; stereo width from the spread of positioned senders; haze from the encrypted share; and background hue from temperature and saturation from humidity within the brand palette.
 
