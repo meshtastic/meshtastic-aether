@@ -94,7 +94,11 @@ jobs:
       channel: snapshot
       label: ${{ needs.prepare.outputs.label }}
       ref: ${{ needs.prepare.outputs.sha }}
-    secrets: inherit
+    secrets:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
 
   publish:
     name: Move the snapshot prerelease
@@ -134,18 +138,10 @@ jobs:
       # A signed flat apt repository beside the deb, so an installed deb updates with apt (scripts/apt-repo.sh). Until the
       # APT_SIGNING_KEY secret exists the snapshot publishes without one.
       - name: Sign the apt repository
-        env:
-          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
-        run: |
-          mkdir apt
-          if [ -z "$APT_SIGNING_KEY" ]; then
-            echo "::warning::no APT_SIGNING_KEY secret: this snapshot has no apt repository"
-            exit 0
-          fi
-          command -v apt-ftparchive >/dev/null || { sudo apt-get update -q && sudo apt-get install -y -q apt-utils; }
-          cp artifacts/desktop-linux-*/*.deb apt/
-          scripts/apt-repo.sh snapshot apt
-          rm apt/*.deb
+        uses: ./.github/actions/apt-repo
+        with:
+          channel: snapshot
+          signing-key: ${{ secrets.APT_SIGNING_KEY }}
 
       - name: Move the prerelease
         run: |

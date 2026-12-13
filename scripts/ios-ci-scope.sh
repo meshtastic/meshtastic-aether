@@ -65,6 +65,14 @@ ios_reads() {
   [ -n "$read" ] || has "$gating"
 }
 
+# Whether a toolchain or dependency pin changed that an iOS build reads: the cache key's inputs minus the module.yaml of
+# modules no iOS build reads (androidApp, desktopApp, webApp and the rest of not_ios).
+ios_pin_changed() {
+  local pins
+  pins="$(grep -E "$cache_key" <<<"$changed" | grep -Ev "$not_ios" || true)"
+  [ -n "$pins" ]
+}
+
 # Whether the change can reach the modules shard: it touches an iOS-read file outside shared/ and iosApp/, the toolchain
 # or its pins, or the gating.
 modules_read() {
@@ -94,7 +102,7 @@ case "$event" in
     emit false "the merge group changes no file iOS builds"
     ;;
   pull_request)
-    if has "$ios_specific" || has "$cache_key" || has "$gating"; then
+    if has "$ios_specific" || ios_pin_changed || has "$gating"; then
       emit true "the pull request changes iOS code, the toolchain or dependencies"
     fi
     emit false "the merge queue runs it"
