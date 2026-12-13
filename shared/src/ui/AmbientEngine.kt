@@ -212,6 +212,10 @@ class AmbientEngine(
     var status by mutableStateOf(EngineStatus(genreId = options.genre.id, genreName = options.genre.name))
         private set
 
+    /** The lights this session is sending to, null with none; read from the settings pane. */
+    @Volatile var lightOutput: LightOutput? = null
+        private set
+
     /** What the composer thread reads each tick; [pins] writes it. */
     @Volatile private var composerPins = options.pins
     private val pinState = mutableStateOf(options.pins)
@@ -304,9 +308,11 @@ class AmbientEngine(
         midi = output
         builtInSilent = output != null && midiMutesBuiltIn
         val lights = lightStrip?.open?.invoke()
+        lightOutput = lights
         try {
             runPlaying(afterStart, lights)
         } finally {
+            lightOutput = null
             lights?.let {
                 it.close()
                 Log.i(TAG, "lights ${it.name} closed")

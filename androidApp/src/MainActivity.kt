@@ -165,7 +165,7 @@ class MainActivity : ComponentActivity() {
 /**
  * The desktop flags, from intent extras, so a TV with no keyboard can be started from adb:
  * `am start -n org.meshtastic.aether/.MainActivity --es tcp host:port` (also `--es serial <port>`, `--ez demo true`,
- * `--ez replay true`, `--es brightness 40`, `--es tune tilt=8,wobble=2`, `--es wled wled.local`, `--es wled_leds 120`,
+ * `--ez replay true`, `--es brightness 40`, `--es tune tilt=8,wobble=2`, `--es wled wled.local`, `--ei wled_leds 120`,
  * `--ez ask true`, `--es log_level debug`, `--es mqtt <broker>` or `--ez mqtt true` for the public broker, with
  * `--es mqtt_topic msh/US`). A deep link's URI comes along as it would on the desktop command line.
  */
@@ -173,7 +173,7 @@ internal fun launchArgsFrom(intent: Intent?): Array<String> = buildList {
     if (intent == null) return@buildList
     if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let { add(it) }
     for ((extra, flag) in VALUE_EXTRAS) {
-        intent.getStringExtra(extra)?.let {
+        extraText(intent, extra)?.let {
             add(flag)
             add(it)
         }
@@ -183,6 +183,14 @@ internal fun launchArgsFrom(intent: Intent?): Array<String> = buildList {
         if (intent.getBooleanExtra(extra, false)) add(flag)
     }
 }.toTypedArray()
+
+/** A value extra as text: `--es brightness 40` and `--ei brightness 40` both give "40". */
+private fun extraText(intent: Intent, extra: String): String? =
+    intent.getStringExtra(extra) ?: if (intent.hasExtra(extra)) {
+        intent.getIntExtra(extra, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }?.toString()
+    } else {
+        null
+    }
 
 private val VALUE_EXTRAS = listOf(
     "tcp" to "--tcp",

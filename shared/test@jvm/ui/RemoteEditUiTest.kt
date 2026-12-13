@@ -54,12 +54,12 @@ class RemoteEditUiTest {
             setContent {
                 CompositionLocalProvider(LocalTelevision provides true) {
                     Column {
-                        val keypad = rememberRemoteKeypad(KeyboardOptions.Default)
-                        options = keypad.options
+                        val keypad = rememberRemoteEdit()
+                        options = keypad.keypad(KeyboardOptions.Default)
                         OutlinedSecureTextField(
                             rememberTextFieldState(),
                             Modifier.testTag(FIELD).then(keypad.modifier),
-                            keyboardOptions = keypad.options,
+                            keyboardOptions = options,
                         )
                         Box(Modifier.size(10.dp).testTag(OTHER).focusable())
                     }
