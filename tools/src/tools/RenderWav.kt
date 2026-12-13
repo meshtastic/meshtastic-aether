@@ -43,6 +43,8 @@ sealed interface Command {
     data class Video(val spec: VideoSpec, val out: String) : Command
 
     data class Midi(val spec: MidiSpec, val out: String) : Command
+
+    data class Ddp(val spec: DdpSpec) : Command
 }
 
 const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed] [--at <UTC instant>] " +
@@ -53,7 +55,9 @@ const val USAGE = "usage: RenderWav <silent|sparse|busy> <hours> <outPath> [seed
     "[--genre <id>] [--visual <id>] [--view flat|spatial]  |  " +
     "RenderWav midi <seconds> <out.mid> [--nodes N] [--speed X] [--seed N] " +
     "[--at <UTC instant>] " +
-    "[--range 48|2] [--layout one|two, where two needs an output per track] [--allowance S] [--genre <id>]"
+    "[--range 48|2] [--layout one|two, where two needs an output per track] [--allowance S] [--genre <id>]  |  " +
+    "RenderWav ddp [--port 4048] [--leds N] [--layout strip|ring|matrix WxH] [--record out.mp4] [--png out.png] " +
+    "[--seconds S] [--wait S]"
 
 private const val AT_FLAG = "--at"
 private const val GENRE_FLAG = "--genre"
@@ -96,12 +100,17 @@ fun parseArgs(all: List<String>): Command {
             require(tuneAt.isEmpty()) { "$TUNE_FLAG does not apply to analyze; $USAGE" }
             cmd
         }
+        is Command.Ddp -> {
+            require(tuneAt.isEmpty()) { "$TUNE_FLAG does not apply to ddp; $USAGE" }
+            cmd
+        }
     }
 }
 
 private fun parseCommand(all: List<String>): Command = when (all.firstOrNull()) {
     "video" -> parseVideoArgs(all)
     "midi" -> parseMidiArgs(all)
+    "ddp" -> parseDdpArgs(all)
     else -> parseRenderOrAnalyze(all)
 }
 
@@ -313,6 +322,12 @@ fun main(args: Array<String>) {
             val pictures = renderVideo(cmd.spec, cmd.out)
             val secs = (System.nanoTime() - t0) / NANOS_PER_SECOND
             println("rendered $pictures pictures in ${"%.1f".format(secs)} s -> ${cmd.out}")
+        }
+        is Command.Ddp -> try {
+            runDdp(cmd.spec)?.let { println(formatDdpSummary(it)) }
+        } catch (e: IllegalStateException) {
+            System.err.println(e.message)
+            exitProcess(1)
         }
         is Command.Midi -> {
             val r = renderMidi(cmd.spec)

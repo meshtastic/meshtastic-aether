@@ -1,5 +1,9 @@
 # WLED lights
 
+<video controls muted loop playsinline preload="none" poster="wled-media/strip.jpg" src="wled-media/strip.mp4"><img src="wled-media/strip.jpg" alt="A 144 LED strip showing Demo Mode, one soft dot of color for each node"></video>
+
+The strip above is Demo Mode's output, captured by `tools ddp` (see [Offline tools](tools.md#ddp)). No WLED is needed to try the lights: `ddp` listens for the same DDP and draws it.
+
 The desktop and Android apps, and a headless run, can paint the scene on a [WLED](https://kno.wled.ge/) light strip on your network. Enter the controller's address under Settings > Lights, or name it at launch with `--wled host[:port]`, and set how many LEDs the strip has (`--wled-leds N`, 60 by default). On Android the same flags are the intent extras `wled` and `wled_leds`. The lights start with the next session, Demo Mode included, and stop when it ends. A launch flag stands in for the saved value for that launch only.
 
 Android 17 asks for the local network permission when the lights start, in Demo Mode and over MQTT too. The music plays whether or not it is allowed.
