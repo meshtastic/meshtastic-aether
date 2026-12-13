@@ -71,22 +71,6 @@ private fun placementPose(camera: FloatArray, floorY: Float): Pose {
 }
 
 /**
- * An anchor pose for the tracked [camera] (world from camera, column-major) that keeps the cloud where it was last
- * drawn relative to the phone, kept upright.
- */
-private fun carriedPose(shownCamera: FloatArray, shownModel: FloatArray, camera: FloatArray): Pose {
-    val inverse = FloatArray(MATRIX_SIZE)
-    val relative = FloatArray(MATRIX_SIZE)
-    val world = FloatArray(MATRIX_SIZE)
-    Matrix.invertM(inverse, 0, shownCamera, 0)
-    Matrix.multiplyMM(relative, 0, inverse, 0, shownModel, 0)
-    Matrix.multiplyMM(world, 0, camera, 0, relative, 0)
-    val yaw = SpatialLayout.facingYawDegrees(-world.cell(0, 2), -world.cell(2, 2))
-    val at = TRANSLATION_COL
-    return uprightPose(world.cell(0, at), world.cell(1, at), world.cell(2, at), yaw)
-}
-
-/**
  * Radians clockwise from the cloud's north that the phone faces, from [viewModel] (camera from cloud, column-major),
  * so the music turns with the room. Pointed at the floor or the sky, the top of the screen is where the person faces.
  */
@@ -151,6 +135,10 @@ internal class ArPlacement(private val session: Session, private val rotation: A
     private val shownModel = FloatArray(MATRIX_SIZE)
     private val view = FloatArray(MATRIX_SIZE)
     private val tilt = FloatArray(MATRIX_SIZE)
+    private val anchorWorld = FloatArray(MATRIX_SIZE)
+    private val carryInverse = FloatArray(MATRIX_SIZE)
+    private val carryRelative = FloatArray(MATRIX_SIZE)
+    private val carryWorld = FloatArray(MATRIX_SIZE)
 
     /** The cloud in the camera's frame after [advance] returns something other than [ArShown.NONE]. */
     val viewModel = FloatArray(MATRIX_SIZE)
@@ -235,11 +223,24 @@ internal class ArPlacement(private val session: Session, private val rotation: A
         floorSearch.reset()
     }
 
+    /**
+     * An anchor pose for the tracked [camera] (world from camera, column-major) that keeps the cloud where it was last
+     * drawn relative to the phone, kept upright.
+     */
+    private fun carriedPose(camera: FloatArray): Pose {
+        Matrix.invertM(carryInverse, 0, shownCamera, 0)
+        Matrix.multiplyMM(carryRelative, 0, carryInverse, 0, shownModel, 0)
+        Matrix.multiplyMM(carryWorld, 0, camera, 0, carryRelative, 0)
+        val yaw = SpatialLayout.facingYawDegrees(-carryWorld.cell(0, 2), -carryWorld.cell(2, 2))
+        val at = TRANSLATION_COL
+        return uprightPose(carryWorld.cell(0, at), carryWorld.cell(1, at), carryWorld.cell(2, at), yaw)
+    }
+
     private fun anchorAt(pose: Pose) {
-        val world = FloatArray(MATRIX_SIZE)
+        val world = anchorWorld
         pose.toMatrix(world, 0)
         val at = if (hasShown) {
-            carriedPose(shownCamera, shownModel, world)
+            carriedPose(world)
         } else {
             placementPose(world, pose.ty() - SpatialLayout.EYE_METERS.toFloat())
         }

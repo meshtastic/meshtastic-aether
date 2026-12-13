@@ -7,6 +7,7 @@ import org.meshtastic.aether.visual.Rgb
 import org.meshtastic.aether.visual.SceneModel
 import org.meshtastic.aether.visual.nodeRgb
 import kotlin.math.PI
+import kotlin.math.TAU
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
@@ -18,7 +19,6 @@ private const val GREEN_SHIFT = 8
 private const val MAX_PENDING_NOTES = 64
 private const val MAX_COLORS = 4096
 private const val RELAYOUT_SECONDS = 2.0
-private const val TWO_PI = 2 * PI
 private const val DEGREES_PER_TURN = 360
 private const val HALF_TURN_DEGREES = 180.0
 
@@ -283,10 +283,10 @@ private class DueNotes {
  * and north in the middle. A node with no position, or with nowhere to measure from, takes a bearing from its number.
  */
 internal fun stripKey(node: Long, origin: GeoPoint?, position: GeoPoint?): Double {
-    if (origin == null || position == null) return node.mod(DEGREES_PER_TURN) * TWO_PI / DEGREES_PER_TURN
+    if (origin == null || position == null) return node.mod(DEGREES_PER_TURN) * TAU / DEGREES_PER_TURN
     val lon = position.lon - origin.lon + HALF_TURN_DEGREES
     val westToEast = lon.mod(DEGREES_PER_TURN.toDouble()) - HALF_TURN_DEGREES
     val east = westToEast * cos(origin.lat * PI / HALF_TURN_DEGREES)
     val north = position.lat - origin.lat
-    return if (east == 0.0 && north == 0.0) PI else (atan2(east, north) + PI).mod(TWO_PI)
+    return if (east == 0.0 && north == 0.0) PI else (atan2(east, north) + PI).mod(TAU)
 }
