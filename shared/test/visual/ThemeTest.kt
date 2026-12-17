@@ -76,7 +76,7 @@ class ThemeTest {
         for (m in 0 until 1440) {
             assertTrue(Brightness.light(1f).dim(m) >= 0.8 - 1e-9)
             assertTrue(
-                Brightness.light(Brightness.BLACK_UNTIL).dim(m) <= Brightness.light(Brightness.DEFAULT).dim(m) + 1e-9
+                Brightness.light(Brightness.BLACK_UNTIL).dim(m) <= Brightness.light(Brightness.DEFAULT).dim(m) + 1e-9,
             )
             assertTrue(Brightness.light(Brightness.DEFAULT).dim(m) <= Brightness.light(1f).dim(m) + 1e-9)
         }

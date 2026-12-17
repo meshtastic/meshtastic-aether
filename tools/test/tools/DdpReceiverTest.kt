@@ -63,12 +63,7 @@ class DdpReceiverTest {
     }
 
     // A hand-built packet: the DDP header is flags, sequence, type, destination, 32-bit byte offset, 16-bit length.
-    private fun packet(
-        data: ByteArray,
-        flags: Int = 0x41,
-        offset: Long = 0,
-        claimed: Int = data.size,
-    ): ByteArray {
+    private fun packet(data: ByteArray, flags: Int = 0x41, offset: Long = 0, claimed: Int = data.size): ByteArray {
         val head = ByteArray(10)
         head[0] = flags.toByte()
         head[1] = 1

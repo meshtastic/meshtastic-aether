@@ -45,13 +45,20 @@ internal class NodeWindow(
      */
     fun admit(e: MeshEvent, nowMillis: Long, elapsedMillis: Long = nowMillis): List<MeshEvent> = when (e) {
         is MeshEvent.PacketHeard -> admitHeard(e, nowMillis, elapsedMillis)
+
         is MeshEvent.NodeSeen -> seen(e)
+
         // Telemetry rides on a packet, which admits its sender first; a sender whose packet was dropped stays out.
         is MeshEvent.Environment -> if (members.contains(e.node)) listOf(e) else emptyList()
+
         is MeshEvent.Health -> if (members.contains(e.node)) listOf(e) else emptyList()
+
         is MeshEvent.Neighbors -> neighbors(e)
+
         is MeshEvent.Route -> if (e.nodes.all(members::contains)) listOf(e) else emptyList()
+
         is MeshEvent.Hearing -> if (e.from in members && e.by in members) listOf(e) else emptyList()
+
         else -> listOf(e)
     }
 

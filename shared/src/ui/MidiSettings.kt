@@ -51,11 +51,7 @@ internal fun releaseLabel(seconds: Double): String = when (seconds) {
 
 /** The MIDI section's state: the saved [choice], the [outputs] there are now, and where a change goes. */
 @Stable
-internal class MidiSettingsState(
-    val choice: MidiChoice,
-    val outputs: List<String>,
-    val onChoice: (MidiChoice) -> Unit,
-)
+internal class MidiSettingsState(val choice: MidiChoice, val outputs: List<String>, val onChoice: (MidiChoice) -> Unit)
 
 /** Where the music also plays: a MIDI output, the built-in synth alongside it, and the timing for that synth. */
 @Composable

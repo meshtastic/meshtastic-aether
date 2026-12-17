@@ -26,7 +26,7 @@ class DiagnosticsTest {
             nodes = 12,
             key = "D",
             mode = "Dorian",
-            section = "2 - gathering"
+            section = "2 - gathering",
         )
         val update = UpdateState.Available(PublishedBuild("0.2.0-SNAPSHOT-abc1234", 60, "snapshot", emptyMap()))
         val text = report(update, status, "Tcp", paused = false)

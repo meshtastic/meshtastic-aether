@@ -78,13 +78,14 @@ class DesktopUpdateTest {
         assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", sha)
     }
 
-    private class TestUpdater(url: String, code: Long, besideRelease: Boolean = false) : HttpUpdater(
-        url,
-        code,
-        assetsBesideRelease = besideRelease,
-        // Notes come from the local server, never GitHub: the test server answers 404 for any it does not serve.
-        notesUrlOf = { "${url.substringBeforeLast('/')}/$NOTES_NAME" },
-    ) {
+    private class TestUpdater(url: String, code: Long, besideRelease: Boolean = false) :
+        HttpUpdater(
+            url,
+            code,
+            assetsBesideRelease = besideRelease,
+            // Notes come from the local server, never GitHub: the test server answers 404 for any it does not serve.
+            notesUrlOf = { "${url.substringBeforeLast('/')}/$NOTES_NAME" },
+        ) {
         override fun modeFor(latest: PublishedBuild) = InstallMode.OPEN_PAGE
         override fun assetFor(latest: PublishedBuild): Asset? = null
         override fun downloadTarget(asset: Asset) = error("unused")
@@ -130,7 +131,9 @@ class DesktopUpdateTest {
         serve(
             "/with/update-notes.tsv",
             200,
-            "61\tadded\tNot in the offered build.\n60\tadded\tNew.\n58\tfixed\tInstalled already.\n".encodeToByteArray()
+            listOf("61\tadded\tNot in the offered build.", "60\tadded\tNew.", "58\tfixed\tInstalled already.")
+                .joinToString("\n", postfix = "\n")
+                .encodeToByteArray(),
         )
         serve("/without/release.json", 200, releaseBody("0.2.0", 60, "v0.2.0", notes = true))
         serve("/without/update-notes.tsv", 404, ByteArray(0))

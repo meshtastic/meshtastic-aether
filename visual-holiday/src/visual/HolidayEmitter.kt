@@ -97,13 +97,7 @@ internal class HolidayEmitter(private val instance: HolidayInstance) {
         }
     }
 
-    private fun emitAnchor(
-        scene: SceneModel,
-        light: SceneLight,
-        space: TreeSpace,
-        dim: Float,
-        out: DisplayList,
-    ) {
+    private fun emitAnchor(scene: SceneModel, light: SceneLight, space: TreeSpace, dim: Float, out: DisplayList) {
         if (!scene.handover.draws(instance, scene.anchor?.node ?: ANCHORLESS)) return
         val breath = look.breath
         space.placeAnchor(anchorPlace)

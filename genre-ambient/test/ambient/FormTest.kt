@@ -20,7 +20,7 @@ class FormTest {
     private fun visible(l: Map<Voice, Float>) = maxOf(
         l.getValue(Voice.Drone),
         l.getValue(Voice.Pad),
-        l.getValue(Voice.Shimmer)
+        l.getValue(Voice.Shimmer),
     )
 
     @Test
@@ -82,8 +82,10 @@ class FormTest {
 
     @Test
     fun `sections last between twenty and sixty minutes`() {
-        for (seed in 1L..10L) Form(seed).sectionMinutes(24.0 * 3600).forEach {
-            assertTrue(it in 20.0..60.0, "section of $it minutes")
+        for (seed in 1L..10L) {
+            Form(seed).sectionMinutes(24.0 * 3600).forEach {
+                assertTrue(it in 20.0..60.0, "section of $it minutes")
+            }
         }
     }
 

@@ -168,18 +168,17 @@ class SceneModelTest {
         assertEquals(0.2, s.glow(orb), 0.001)
     }
 
-    private fun note(node: Long?, at: Long = 0L, velocity: Float = 0.8f) =
-        org.meshtastic.aether.music.NoteEvent(
-            at,
-            org.meshtastic.aether.music.Voice.Bell,
-            440.0,
-            velocity,
-            0f,
-            0f,
-            1000,
-            0.5f,
-            node,
-        )
+    private fun note(node: Long?, at: Long = 0L, velocity: Float = 0.8f) = org.meshtastic.aether.music.NoteEvent(
+        at,
+        org.meshtastic.aether.music.Voice.Bell,
+        440.0,
+        velocity,
+        0f,
+        0f,
+        1000,
+        0.5f,
+        node,
+    )
 
     // Regression: memory and motif notes sounded with no visual (review: only packets drew).
     @Test
@@ -308,8 +307,10 @@ class SceneModelTest {
         s.update(0)
         val list = s.orbs.toList()
         var worst = Double.MAX_VALUE
-        for (i in list.indices) for (j in i + 1 until list.size) {
-            worst = minOf(worst, hypot((list[i].x - list[j].x) * s.aspect, list[i].y - list[j].y))
+        for (i in list.indices) {
+            for (j in i + 1 until list.size) {
+                worst = minOf(worst, hypot((list[i].x - list[j].x) * s.aspect, list[i].y - list[j].y))
+            }
         }
         assertTrue(worst >= SceneModel.MIN_SEPARATION - 1e-9, "closest pair $worst")
         assertTrue(list.all { hypot(it.x, it.y) <= 1.0 + 1e-9 })

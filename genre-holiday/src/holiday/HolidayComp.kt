@@ -31,7 +31,9 @@ internal class HolidayComp(seed: Long) {
                 if (plan.barInPhrase == 0) out += hit(0, plan.chord(0), keyPc, FERMATA_STEPS, strong = true)
                 return
             }
+
             ballad -> balladBar(plan, keyPc, out)
+
             else -> swingBar(plan, keyPc, melodyRests, out)
         }
         // A chord held from the last triplet is not struck again on the downbeat it anticipated. A short stab, a ballad

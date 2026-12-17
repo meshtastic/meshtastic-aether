@@ -97,14 +97,14 @@ class AmbientEngineTest {
                 flow {
                     emit(MeshEvent.Connection(ConnectionState.Simulated, base))
                     awaitCancellation()
-                }
+                },
             ),
             sink,
             seed = 11L,
             timing = EngineTiming(
                 400,
                 now = { base + currentTime },
-                composerContext = StandardTestDispatcher(testScheduler)
+                composerContext = StandardTestDispatcher(testScheduler),
             ),
             EngineOptions(midi = { MidiLiveOutput(port, it) }),
         )
@@ -156,14 +156,14 @@ class AmbientEngineTest {
                 flow {
                     emit(MeshEvent.Connection(ConnectionState.Simulated, base))
                     awaitCancellation()
-                }
+                },
             ),
             sink,
             seed = 11L,
             timing = EngineTiming(
                 400,
                 now = { base + currentTime },
-                composerContext = StandardTestDispatcher(testScheduler)
+                composerContext = StandardTestDispatcher(testScheduler),
             ),
             EngineOptions(midi = opener),
         )
@@ -202,14 +202,14 @@ class AmbientEngineTest {
                 flow {
                     emit(MeshEvent.Connection(ConnectionState.Simulated, base))
                     awaitCancellation()
-                }
+                },
             ),
             sink,
             seed = 11L,
             timing = EngineTiming(
                 400,
                 now = { base + currentTime },
-                composerContext = StandardTestDispatcher(testScheduler)
+                composerContext = StandardTestDispatcher(testScheduler),
             ),
             EngineOptions(midi = { MidiLiveOutput(port, it) }, builtInSynth = builtInSynth),
         )
@@ -278,7 +278,7 @@ class AmbientEngineTest {
                 if (t % 4_200L == 0L) emit(MeshEvent.PacketHeard(spammer, PacketKind.Text, 3f, -90, 3, true, base + t))
                 if (t % 30_000L == 0L) {
                     emit(
-                        MeshEvent.PacketHeard(quiet, PacketKind.Position, 3f, -90, 1, false, base + t)
+                        MeshEvent.PacketHeard(quiet, PacketKind.Position, 3f, -90, 1, false, base + t),
                     )
                 }
                 delay(100)
@@ -345,7 +345,7 @@ class AmbientEngineTest {
         assertEquals(3, e.status.nodes)
         assertTrue(
             e.status.section.isNotEmpty() && e.status.key.isNotEmpty(),
-            "status carries the composer's section and key"
+            "status carries the composer's section and key",
         )
         assertTrue(sink.stopped)
     }
@@ -542,7 +542,7 @@ class AmbientEngineTest {
                 flow {
                     emit(MeshEvent.Connection(ConnectionState.Connected, base))
                     awaitCancellation()
-                }
+                },
             )
         val job = launch { e.run() }
         runCurrent()
@@ -558,7 +558,7 @@ class AmbientEngineTest {
         assertEquals(
             ParamValues.NEUTRAL.tiltDegrees,
             e.status.params.tiltDegrees,
-            "unpinning hands it back to the mesh"
+            "unpinning hands it back to the mesh",
         )
     }
 

@@ -115,9 +115,12 @@ internal class PhoneArHost(private val activity: ComponentActivity) : DefaultLif
         val availability = ArCoreApk.getInstance().checkAvailability(activity)
         when {
             availability.isTransient -> retryAvailability(availability)
+
             availability.isUnsupported -> fail(R.string.ar_unsupported, "availability $availability")
+
             ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) !=
                 PackageManager.PERMISSION_GRANTED -> cameraLauncher.launch(Manifest.permission.CAMERA)
+
             else -> createSession()?.let { session ->
                 pending = null
                 val opened = PhoneArView(activity, session, source) { closed -> if (view === closed) view = null }
@@ -271,11 +274,13 @@ internal class PhoneArView(
         if (closed || !resumed) return
         when {
             source.closed -> close()
+
             renderer.cameraLost -> {
                 // Another app took the camera: end the view rather than leave a black screen until Back.
                 Toast.makeText(activity, R.string.ar_failed, Toast.LENGTH_SHORT).show()
                 source.close()
             }
+
             else -> {
                 stageFrame()
                 Choreographer.getInstance().postFrameCallback(this)

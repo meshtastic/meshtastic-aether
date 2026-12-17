@@ -24,7 +24,7 @@ class FanDrawTest {
             LayoutDirection.Ltr,
             Canvas(image),
             Size(SIDE.toFloat(), SIDE.toFloat()),
-            content
+            content,
         )
         return image
     }

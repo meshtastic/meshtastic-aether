@@ -129,7 +129,7 @@ class HudUiTest {
         val button = onNodeWithContentDescription("Headphones")
         assertEquals(
             ToggleableState.Off,
-            button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+            button.fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState),
         )
         button.performClick()
         waitForIdle()
@@ -137,8 +137,8 @@ class HudUiTest {
         assertEquals(
             ToggleableState.On,
             onNodeWithContentDescription(
-                "Headphones"
-            ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState)
+                "Headphones",
+            ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.ToggleableState),
         )
     }
 
@@ -387,7 +387,7 @@ class HudUiTest {
         assertTrue(controls.held)
         assertEquals(
             true,
-            onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused)
+            onNodeWithContentDescription("Volume").fetchSemanticsNode().config.getOrNull(SemanticsProperties.Focused),
         )
     }
 
@@ -424,7 +424,7 @@ class HudUiTest {
         hud(controls)
         waitForIdle()
         val state = onNodeWithContentDescription(
-            "Volume"
+            "Volume",
         ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("50 percent, muted", state)
     }
@@ -435,7 +435,7 @@ class HudUiTest {
         hud(controls, HudOptions(updater = ReadyUpdater()))
         waitForIdle()
         val state = onNodeWithContentDescription(
-            "Settings"
+            "Settings",
         ).fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("Update available", state)
     }

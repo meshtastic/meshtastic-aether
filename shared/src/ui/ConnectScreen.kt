@@ -87,9 +87,13 @@ internal fun networkEntry(address: String, port: String, tcp: Boolean = true): N
     return when {
         isWebSocketAddress(h) || !tcp ->
             webSocketError(h)?.let { NetworkEntry.Invalid(it) } ?: NetworkEntry.Valid(LinkChoice.WebSocket(h))
+
         h.isEmpty() -> NetworkEntry.Invalid(HOST_ERROR)
+
         p.isEmpty() -> NetworkEntry.Valid(LinkChoice.Tcp(h, LinkChoice.DEFAULT_TCP_PORT))
+
         number == null || number !in 1..MAX_TCP_PORT -> NetworkEntry.Invalid(PORT_ERROR)
+
         else -> NetworkEntry.Valid(LinkChoice.Tcp(h, number))
     }
 }

@@ -343,8 +343,7 @@ private fun rgba(a: FloatArray, at: Int, alpha: Float): Color =
     Color(a[at], a[at + 1], a[at + 2], alpha.coerceIn(0f, 1f))
 
 /** Packed ARGB for the color whose red, green and blue start at [at] in [a], at [alpha]. */
-private fun packedArgb(a: FloatArray, at: Int, alpha: Float): Int =
-    DisplayList.argb(a[at], a[at + 1], a[at + 2], alpha)
+private fun packedArgb(a: FloatArray, at: Int, alpha: Float): Int = DisplayList.argb(a[at], a[at + 1], a[at + 2], alpha)
 
 /** The dither tile's pixels as ARGB: half white and half black at a faint alpha, so the gradient does not band. */
 internal fun ditherPixels(): IntArray {

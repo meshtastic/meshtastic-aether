@@ -94,8 +94,7 @@ internal class Aes(key: ByteArray) {
         /** Multiplication by x in GF(2^8). */
         fun xtime(x: Int): Int = ((x shl 1) xor (if (x and HIGH_BIT != 0) REDUCTION else 0)) and BYTE_MASK
 
-        fun subWord(w: Int): Int =
-            word { SBOX[byteOf(w, it)] }
+        fun subWord(w: Int): Int = word { SBOX[byteOf(w, it)] }
 
         fun rotWord(w: Int): Int = (w shl BITS_PER_BYTE) or (w ushr ((WORD_BYTES - 1) * BITS_PER_BYTE))
 
@@ -163,8 +162,7 @@ internal class Aes(key: ByteArray) {
  * AES-CTR over [data] with the 16-byte initial [counter] block, the counter incremented as one big-endian number.
  * Encryption and decryption are the same operation.
  */
-internal fun aesCtr(key: ByteArray, counter: ByteArray, data: ByteArray): ByteArray =
-    aesCtr(Aes(key), counter, data)
+internal fun aesCtr(key: ByteArray, counter: ByteArray, data: ByteArray): ByteArray = aesCtr(Aes(key), counter, data)
 
 /** AES-CTR reusing a pre-expanded [aes] schedule. */
 internal fun aesCtr(aes: Aes, counter: ByteArray, data: ByteArray): ByteArray {

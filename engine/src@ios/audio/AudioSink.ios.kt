@@ -220,6 +220,7 @@ class IosAudioSink(requested: ChannelLayout = ChannelLayout.Stereo) : AudioSink 
                     condition.unlock()
                 }
             }
+
             AVAudioSessionInterruptionTypeEnded -> {
                 val optionsKey = note.userInfo?.get(AVAudioSessionInterruptionOptionKey)
                 val options = (optionsKey as? NSNumber)?.unsignedLongValue ?: 0uL

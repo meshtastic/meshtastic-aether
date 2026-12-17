@@ -70,16 +70,20 @@ internal class HolidaySolo(private val rng: Rng) {
         val play = if (landing != NONE && cell == ENCLOSURE) APPROACH else cell
         when (play) {
             REST,
-            QUARTER -> out += MelNote(base, first, STEPS_PER_BEAT, accent = true)
+            QUARTER,
+            -> out += MelNote(base, first, STEPS_PER_BEAT, accent = true)
+
             EIGHTHS -> {
                 out += MelNote(base, first, 2, accent = true)
                 out += MelNote(base + 2, move(chord, keyPc, snap = false), 1, accent = false)
             }
+
             TRIPLET -> {
                 out += MelNote(base, first, 1, accent = true)
                 out += MelNote(base + 1, move(chord, keyPc, snap = false), 1, accent = false)
                 out += MelNote(base + 2, move(chord, keyPc, snap = false), 1, accent = false)
             }
+
             APPROACH, ENCLOSURE -> lead(play, plan, keyPc, base, out)
         }
     }

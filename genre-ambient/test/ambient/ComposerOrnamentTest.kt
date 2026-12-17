@@ -113,18 +113,17 @@ class ComposerOrnamentTest : ComposerTestBase() {
                 t.texture.reverbWet,
                 t.texture.detune,
                 t.texture.shimmer,
-                t.texture.noise
+                t.texture.noise,
             )
                 .forEach { assertTrue(!it.isNaN() && it in 0f..1f) }
         }
     }
 
-    private fun firstTexture(c: Composer, epoch: Long): Texture =
-        c.advance(
-            0,
-            lookahead,
-            LocalMoment(3, 600, epoch)
-        ).controls.filterIsInstance<ControlEvent.SetTexture>().first().texture
+    private fun firstTexture(c: Composer, epoch: Long): Texture = c.advance(
+        0,
+        lookahead,
+        LocalMoment(3, 600, epoch),
+    ).controls.filterIsInstance<ControlEvent.SetTexture>().first().texture
 
     private fun temp(node: Long, c: Float, at: Long) = MeshEvent.Environment(node, c, null, null, null, null, at)
 
@@ -178,8 +177,8 @@ class ComposerOrnamentTest : ComposerTestBase() {
         assertTrue(
             c.drive(
                 f + 4L * sr,
-                20
-            ).controls.filterIsInstance<ControlEvent.SetTexture>().all { it.texture.layerLevels.keys == bedVoices }
+                20,
+            ).controls.filterIsInstance<ControlEvent.SetTexture>().all { it.texture.layerLevels.keys == bedVoices },
         )
     }
 
@@ -200,17 +199,12 @@ class ComposerOrnamentTest : ComposerTestBase() {
         val padPitches = run.notes.filter { it.voice == Voice.Pad }.map { it.pitchHz }.toSet()
         assertTrue(
             shimmer.all { it.pitchHz in padPitches },
-            "shimmer ${shimmer.map { it.pitchHz }} vs pads $padPitches"
+            "shimmer ${shimmer.map { it.pitchHz }} vs pads $padPitches",
         )
     }
 
-    private fun link(
-        node: Long,
-        to: Long? = null,
-        relay: Int? = null,
-        toUs: Boolean = false,
-        hops: Int? = 6,
-    ) = MeshEvent.PacketHeard(node, PacketKind.Position, null, null, hops, false, t0, to, relay, toUs)
+    private fun link(node: Long, to: Long? = null, relay: Int? = null, toUs: Boolean = false, hops: Int? = 6) =
+        MeshEvent.PacketHeard(node, PacketKind.Position, null, null, hops, false, t0, to, relay, toUs)
 
     private fun primedMallet(seed: Long): Composer =
         malletComposer(seed, sr).also { it.advance(0, lookahead, moment(0)) }
@@ -219,8 +213,7 @@ class ComposerOrnamentTest : ComposerTestBase() {
         for (n in nodes) onEvent(MeshEvent.NodeSeen(n, null, null, false, t0))
     }
 
-    private fun hzOf(node: Long, c: Composer): Double =
-        Ornaments.pitchHz(node, c.chord, Day.at(moment(0)).rootHz)
+    private fun hzOf(node: Long, c: Composer): Double = Ornaments.pitchHz(node, c.chord, Day.at(moment(0)).rootHz)
 
     private fun mallets(c: Composer, seconds: Int = 6) =
         c.drive(sr / 4L, seconds).notes.filter { it.voice == Voice.Mallet }.sortedBy { it.atFrame }

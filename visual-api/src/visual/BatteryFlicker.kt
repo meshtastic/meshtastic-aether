@@ -26,10 +26,8 @@ object BatteryFlicker {
     fun flickerDepth(batteryPct: Int?): Double = MAX_FLICKER_DEPTH * lowness(batteryPct)
 
     /** Brightness multiplier 1-depth..1 at flicker [phase] (radians): a smooth cosine dip, never a flash. */
-    fun flickerFactor(batteryPct: Int?, phase: Double): Double =
-        1.0 - flickerDepth(batteryPct) * ((1 - cos(phase)) / 2)
+    fun flickerFactor(batteryPct: Int?, phase: Double): Double = 1.0 - flickerDepth(batteryPct) * ((1 - cos(phase)) / 2)
 
     /** Advances a flicker phase by [dtSeconds] at [hz], wrapped to 0..2 pi. */
-    fun advanceFlicker(phase: Double, hz: Double, dtSeconds: Double): Double =
-        (phase + TAU * hz * dtSeconds).mod(TAU)
+    fun advanceFlicker(phase: Double, hz: Double, dtSeconds: Double): Double = (phase + TAU * hz * dtSeconds).mod(TAU)
 }

@@ -13,7 +13,7 @@ class MqttEntryTest {
         assertEquals(MqttEndpoint.Tcp("10.0.0.2", 1884, tls = false), mqttEndpoint(" 10.0.0.2:1884 "))
         assertEquals(
             MqttEndpoint.Tcp("mqtt.meshtastic.org", 8883, tls = true),
-            mqttEndpoint("tls://mqtt.meshtastic.org")
+            mqttEndpoint("tls://mqtt.meshtastic.org"),
         )
         assertEquals(MqttEndpoint.WebSocket("wss://b.example/mqtt"), mqttEndpoint("wss://b.example/mqtt"))
     }

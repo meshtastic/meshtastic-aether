@@ -94,12 +94,16 @@ fun parseArgs(all: List<String>): Command {
     val rest = all.filterIndexed { i, _ -> i !in skip }
     return when (val cmd = parseCommand(rest)) {
         is Command.Render -> cmd.copy(pins = pins)
+
         is Command.Video -> cmd.copy(spec = cmd.spec.copy(pins = pins))
+
         is Command.Midi -> cmd.copy(spec = cmd.spec.copy(pins = pins))
+
         is Command.Analyze -> {
             require(tuneAt.isEmpty()) { "$TUNE_FLAG does not apply to analyze; $USAGE" }
             cmd
         }
+
         is Command.Ddp -> {
             require(tuneAt.isEmpty()) { "$TUNE_FLAG does not apply to ddp; $USAGE" }
             cmd
@@ -217,7 +221,11 @@ private class SampleHealth {
     var clipped = 0L
 
     fun check(x: Float) {
-        if (x.isNaN() || x.isInfinite()) nonFinite++ else if (kotlin.math.abs(x) >= CLIP_LEVEL) clipped++
+        if (x.isNaN() || x.isInfinite()) {
+            nonFinite++
+        } else if (kotlin.math.abs(x) >= CLIP_LEVEL) {
+            clipped++
+        }
     }
 }
 
@@ -316,19 +324,23 @@ fun main(args: Array<String>) {
                     "events=${s.events} notes=${s.notes} nonFinite=${s.nonFinite} clipped=${s.clipped} -> ${cmd.out}",
             )
         }
+
         is Command.Analyze -> print(formatStats(analyzeWav(cmd.wav)))
+
         is Command.Video -> {
             val t0 = System.nanoTime()
             val pictures = renderVideo(cmd.spec, cmd.out)
             val secs = (System.nanoTime() - t0) / NANOS_PER_SECOND
             println("rendered $pictures pictures in ${"%.1f".format(secs)} s -> ${cmd.out}")
         }
+
         is Command.Ddp -> try {
             runDdp(cmd.spec)?.let { println(formatDdpSummary(it)) }
         } catch (e: IllegalStateException) {
             System.err.println(e.message)
             exitProcess(1)
         }
+
         is Command.Midi -> {
             val r = renderMidi(cmd.spec)
             java.io.File(cmd.out).writeBytes(r.bytes)

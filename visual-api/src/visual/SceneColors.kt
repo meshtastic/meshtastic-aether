@@ -28,8 +28,7 @@ class SceneColors {
         colors[node] ?: nodeRgb(node, background).toColor().also { putBounded(colors, node, it) }
 
     /** Our own node's color when known, else the light's anchor color. */
-    fun anchor(scene: SceneModel, light: SceneLight): Int =
-        scene.anchor?.let { node(it.node) } ?: light.anchor
+    fun anchor(scene: SceneModel, light: SceneLight): Int = scene.anchor?.let { node(it.node) } ?: light.anchor
 
     /** [node]'s color with its hue turned by [deg] whole degrees (-32..31). */
     fun shifted(node: Long, deg: Int): Int = if (deg == 0) {

@@ -76,8 +76,7 @@ object DiscLayout {
     const val GLIDE_SECONDS = 2.5
 
     /** Exponential smoothing factor for gliding over [dtSeconds]. */
-    fun glideFactor(dtSeconds: Double): Double =
-        if (dtSeconds <= 0.0) 0.0 else 1.0 - exp(-dtSeconds / GLIDE_SECONDS)
+    fun glideFactor(dtSeconds: Double): Double = if (dtSeconds <= 0.0) 0.0 else 1.0 - exp(-dtSeconds / GLIDE_SECONDS)
 
     /**
      * Places every node of [scene], making its [P] under [visual] with [make] the first time. A node with no position

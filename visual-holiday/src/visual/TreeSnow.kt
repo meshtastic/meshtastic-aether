@@ -79,8 +79,7 @@ internal class TreeSnow {
             .toFloat()
 
     /** Fast to a visible cover below the knee, slow above it. */
-    private fun gain(depth: Float, fast: Float, slow: Float): Float =
-        (if (depth < KNEE) fast else slow) * (1f - depth)
+    private fun gain(depth: Float, fast: Float, slow: Float): Float = (if (depth < KNEE) fast else slow) * (1f - depth)
 
     companion object {
         const val GROUND_BINS = 48

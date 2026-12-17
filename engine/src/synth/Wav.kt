@@ -102,7 +102,15 @@ fun wavBytes(samples: FloatArray, sampleRate: Int, layout: ChannelLayout = Chann
     var p = headerBytes
     for (i in 0 until frames * channels) {
         val x = samples[i]
-        val clamped = if (x > 1f) 1f else if (x < -1f) -1f else if (x != x) 0f else x
+        val clamped = if (x > 1f) {
+            1f
+        } else if (x < -1f) {
+            -1f
+        } else if (x != x) {
+            0f
+        } else {
+            x
+        }
         val v = kotlin.math.round(clamped * PCM_FULL_SCALE).toInt()
         out[p++] = v.toByte()
         out[p++] = (v ushr Byte.SIZE_BITS).toByte()

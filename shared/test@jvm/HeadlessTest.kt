@@ -125,7 +125,7 @@ class HeadlessTest {
     fun `the channels flag reaches the plan and stereo is the default`() {
         assertEquals(
             org.meshtastic.aether.audio.ChannelLayout.Surround71,
-            ready("--demo", "--stream", "--channels", "7.1").channels
+            ready("--demo", "--stream", "--channels", "7.1").channels,
         )
         assertEquals(org.meshtastic.aether.audio.ChannelLayout.Stereo, ready("--demo", "--stream").channels)
     }
@@ -150,11 +150,11 @@ class HeadlessTest {
         assertEquals(H264Encoder.X264, ready("--demo", "--stream", "--video").video?.encoder)
         assertEquals(
             H264Encoder.NVENC,
-            ready("--demo", "--stream", "--video", "1920x1080", "--video-encoder", "nvenc").video?.encoder
+            ready("--demo", "--stream", "--video", "1920x1080", "--video-encoder", "nvenc").video?.encoder,
         )
         assertEquals(
             H264Encoder.NVENC,
-            ready("--demo", "--video-to", "rtsp://localhost:8554/aether", "--video-encoder", "nvenc").video?.encoder
+            ready("--demo", "--video-to", "rtsp://localhost:8554/aether", "--video-encoder", "nvenc").video?.encoder,
         )
     }
 
@@ -198,7 +198,7 @@ class HeadlessTest {
                 null,
                 MidiChoice(),
                 outputs,
-                saved = SavedLook(brightness = 0.9f)
+                saved = SavedLook(brightness = 0.9f),
             ),
         ).plan
         assertEquals(0.9f, saved.video!!.brightness)

@@ -277,12 +277,8 @@ class NodeRhythm {
 }
 
 /** The fading nodes and the top relayers as they stood at one moment. */
-private class RhythmFrame(
-    val faded: LongArray,
-    val fades: DoubleArray,
-    val top: LongArray,
-    val shares: DoubleArray,
-) : RhythmLook {
+private class RhythmFrame(val faded: LongArray, val fades: DoubleArray, val top: LongArray, val shares: DoubleArray) :
+    RhythmLook {
     override fun fade(node: Long): Double {
         for (i in faded.indices) if (faded[i] == node) return fades[i]
         return 1.0
@@ -313,8 +309,10 @@ internal class RhythmReadout(private val nodes: NodeRhythm, private val relays: 
         if (!same) {
             val top = relays.named
             frame = RhythmFrame(
-                fadedScratch.copyOf(n), fadeScratch.copyOf(n),
-                LongArray(top) { relays.topNode(it) }, DoubleArray(top) { relays.topShare(it) },
+                fadedScratch.copyOf(n),
+                fadeScratch.copyOf(n),
+                LongArray(top) { relays.topNode(it) },
+                DoubleArray(top) { relays.topShare(it) },
             )
         }
         return frame

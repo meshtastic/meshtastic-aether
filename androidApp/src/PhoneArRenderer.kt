@@ -26,10 +26,8 @@ private const val FAR_CLIP = 30f
  * Draws the camera image, then the cloud additively with the WebXR view's shaders. [ArPlacement] decides where the
  * cloud hangs; [staging] carries each frame from the UI thread and [rotation] the phone's turn from the sensor thread.
  */
-internal class PhoneArRenderer(
-    private val session: Session,
-    private val activity: ComponentActivity,
-) : GLSurfaceView.Renderer {
+internal class PhoneArRenderer(private val session: Session, private val activity: ComponentActivity) :
+    GLSurfaceView.Renderer {
     val staging = ArFrameStage()
     val rotation = ArRotation()
     private val pipeline = PhoneArGl(session)

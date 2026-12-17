@@ -36,7 +36,7 @@ internal actual fun DrawScope.drawFans(batch: FanBatch, paint: Paint) {
                 null,
                 batch.indices,
                 BlendMode.MODULATE,
-                skia
+                skia,
             )
             return@drawIntoCanvas
         }

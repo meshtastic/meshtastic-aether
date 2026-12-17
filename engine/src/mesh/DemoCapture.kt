@@ -82,6 +82,7 @@ object DemoCapture {
         val roll = rng.nextDouble()
         return when {
             roll < TEXT_UNTIL -> packet(node, PortNum.TEXT_MESSAGE_APP, DEFAULT_HOP_LIMIT, hopLimit = 2, snr = 4f)
+
             roll < POSITION_UNTIL -> packet(
                 node,
                 PortNum.POSITION_APP,
@@ -89,16 +90,21 @@ object DemoCapture {
                 hopLimit = DEFAULT_HOP_LIMIT - rng.nextInt(DEFAULT_HOP_LIMIT),
                 snr = -3f + 8f * rng.nextDouble().toFloat(),
             )
+
             roll < TELEMETRY_UNTIL -> telemetry(
                 node,
                 tempC = START_TEMP_C + TEMP_RISE_C * (t / (SECONDS * MS_PER_SECOND).toFloat()),
                 humidity = 55f,
                 pressure = 1008f,
             )
+
             roll < NODEINFO_UNTIL -> packet(node, PortNum.NODEINFO_APP, DEFAULT_HOP_LIMIT, hopLimit = 1, snr = -8f)
+
             roll < FAR_POSITION_UNTIL ->
                 packet(num(NODES), PortNum.POSITION_APP, hopStart = 7, hopLimit = 2, snr = -12f)
+
             roll < ENCRYPTED_UNTIL -> encrypted(node, DEFAULT_HOP_LIMIT, hopLimit = 2 - rng.nextInt(2))
+
             else -> packet(node, PortNum.TRACEROUTE_APP, DEFAULT_HOP_LIMIT, hopLimit = 1, snr = 0f)
         }
     }

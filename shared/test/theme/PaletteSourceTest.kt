@@ -44,7 +44,7 @@ class PaletteSourceTest {
         for ((name, p) in listOf(
             "dark" to Brightness.DARK,
             "default" to Brightness.MID,
-            "bright" to Brightness.BRIGHT
+            "bright" to Brightness.BRIGHT,
         )) {
             val allowBlack = p == Brightness.DARK
             assertOnPalette("$name backgroundTop", Color(p.backgroundTop), allowBlack)

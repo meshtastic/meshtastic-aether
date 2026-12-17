@@ -175,7 +175,7 @@ class StartInstantTest {
         assertFailsWith<IllegalArgumentException> { parseArgs(listOf("sparse", "1", "o.wav", "--at", "sunday")) }
         assertFailsWith<IllegalArgumentException> {
             parseArgs(
-                listOf("analyze", "x.wav", "--at", "2026-11-29T23:00:00Z")
+                listOf("analyze", "x.wav", "--at", "2026-11-29T23:00:00Z"),
             )
         }
     }

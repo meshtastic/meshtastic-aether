@@ -56,11 +56,13 @@ private fun contourGain(shape: Int, index: Int, size: Int, played: Int): Float {
             val dist = kotlin.math.abs(index - mid) / maxOf(1f, mid)
             1f - ARCH_DIP * dist
         }
+
         2 -> {
             // Swell: dips slightly on step 1 then rises toward the final note.
             val u = if (size <= 1) 1f else index.toFloat() / (size - 1)
             SWELL_FLOOR + (1f - SWELL_FLOOR) * u
         }
+
         else -> MOTIF_FALLOFF.pow(played)
     }
 }

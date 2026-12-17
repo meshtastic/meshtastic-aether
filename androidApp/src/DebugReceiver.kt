@@ -31,19 +31,23 @@ class DebugReceiver : BroadcastReceiver() {
         Diagnostics.install()
         when (intent.action?.removePrefix(ACTION_PREFIX)) {
             "DUMP" -> resultData = Diagnostics.dump(Playback.sessions)
+
             "CHECK_UPDATE" -> Diagnostics.checkForUpdate()
+
             "LOG_LEVEL" -> {
                 val level = intent.getStringExtra("level").orEmpty()
                 if (!Diagnostics.setLogLevel(level)) {
                     Log.w(TAG, "not a log level: \"$level\"; use debug, info, warn or error")
                 }
             }
+
             "PASSES" -> {
                 val off = intent.getStringExtra("off").orEmpty()
                 if (!Diagnostics.setScenePassesOff(off)) {
                     Log.w(TAG, "not a scene pass in \"$off\"; use ${ScenePasses.NAMES.joinToString(",")}")
                 }
             }
+
             else -> Log.w(TAG, "unknown debug action ${intent.action}")
         }
     }

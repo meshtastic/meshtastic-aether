@@ -95,22 +95,22 @@ class LaunchArgsTest {
         val saved = LinkChoice.Tcp("node.local", 4403)
         assertEquals(
             saved,
-            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false),
         )
         assertNull(
-            autoConnectLink(saved, ask = true, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+            autoConnectLink(saved, ask = true, autoConnects = true, hasLaunchLink = false, hasLaunchError = false),
         )
         assertNull(
-            autoConnectLink(saved, ask = false, autoConnects = false, hasLaunchLink = false, hasLaunchError = false)
+            autoConnectLink(saved, ask = false, autoConnects = false, hasLaunchLink = false, hasLaunchError = false),
         )
         assertNull(
-            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = true, hasLaunchError = false)
+            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = true, hasLaunchError = false),
         )
         assertNull(
-            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = true)
+            autoConnectLink(saved, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = true),
         )
         assertNull(
-            autoConnectLink(null, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+            autoConnectLink(null, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false),
         )
     }
 
@@ -118,7 +118,7 @@ class LaunchArgsTest {
     fun `a saved demo never starts at launch`() {
         val demo = LinkChoice.Demo
         assertNull(
-            autoConnectLink(demo, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false)
+            autoConnectLink(demo, ask = false, autoConnects = true, hasLaunchLink = false, hasLaunchError = false),
         )
     }
 
@@ -126,7 +126,7 @@ class LaunchArgsTest {
     fun `serial opens a port at launch and a missing port is an error`() {
         assertEquals(
             LinkChoice.Serial("/dev/ttyACM0", "/dev/ttyACM0"),
-            parseLaunchArgs(arrayOf("--serial", "/dev/ttyACM0")).link
+            parseLaunchArgs(arrayOf("--serial", "/dev/ttyACM0")).link,
         )
         val missing = parseLaunchArgs(arrayOf("--serial"))
         assertNull(missing.link)

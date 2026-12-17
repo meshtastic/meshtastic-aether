@@ -29,7 +29,8 @@ enum class Voice(val gmDrumKey: Int? = null) {
     HiHatOpen(gmDrumKey = 46),
     Perc(gmDrumKey = 37),
     Acid,
-    Stab;
+    Stab,
+    ;
 
     /** True for drum and percussion voices that carry a fixed General MIDI drum key rather than a melodic pitch. */
     val isPercussion: Boolean get() = gmDrumKey != null

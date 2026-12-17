@@ -58,7 +58,7 @@ class VisualFadeTest {
             override fun spatialView() = SpatialView { scene: SceneModel, _: SceneLight, _: Double, out ->
                 emit(
                     scene,
-                    out
+                    out,
                 )
             }
         }
@@ -98,7 +98,7 @@ class VisualFadeTest {
         assertNull(s.leaving, "the fade ends after its four seconds")
         assertTrue(
             s.orbs.all { it.visualState(a) == null && it.visualState(b) == it.node },
-            "the old states are dropped"
+            "the old states are dropped",
         )
     }
 

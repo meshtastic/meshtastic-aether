@@ -20,10 +20,8 @@ import kotlin.math.exp
  * a cozy wooden studio room built on the Clouds [Reverb] topology. Allocates nothing on the render path.
  */
 @OptIn(ExperimentalAtomicApi::class)
-class HolidaySynth(
-    val sampleRate: Int,
-    override val layout: ChannelLayout = ChannelLayout.Stereo,
-) : QueuedSynth(sampleRate) {
+class HolidaySynth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLayout.Stereo) :
+    QueuedSynth(sampleRate) {
     private val bus = SpeakerBus(sampleRate, layout, MAX_CHUNK)
     private val channels = layout.channels
     private val voices = Array(VOICE_COUNT) {
@@ -122,7 +120,11 @@ class HolidaySynth(
     private fun easeOutputMode(n: Int) {
         val target = if (headphones) 1f else 0f
         binauralMix += (target - binauralMix) * (1f - exp(-n.toFloat() / (sampleRate * OUTPUT_MODE_SECONDS)))
-        if (binauralMix < MIX_SNAP) binauralMix = 0f else if (binauralMix > 1f - MIX_SNAP) binauralMix = 1f
+        if (binauralMix < MIX_SNAP) {
+            binauralMix = 0f
+        } else if (binauralMix > 1f - MIX_SNAP) {
+            binauralMix = 1f
+        }
     }
 
     private fun mixVoice(v: HolidayVoice, n: Int) {

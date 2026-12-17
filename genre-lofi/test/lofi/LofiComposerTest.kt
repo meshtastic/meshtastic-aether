@@ -129,7 +129,7 @@ class LofiComposerTest {
         val composer = LofiGenre.createComposer(
             seed = 3L,
             sampleRate = sr,
-            options = ComposerOptions(pinFormFull = true)
+            options = ComposerOptions(pinFormFull = true),
         )
         composer.advance(0L, lookahead, moment(0L))
         val status = composer.statusAt(0L, moment(0L))

@@ -124,7 +124,7 @@ class FireRealismTest {
             val ten = x.take(rate / 100).sumOf { it.toDouble() * it }
             assertTrue(
                 first > 0.15 * ten,
-                "class at $hz Hz holds ${first / ten} of its energy in the first millisecond"
+                "class at $hz Hz holds ${first / ten} of its energy in the first millisecond",
             )
         }
     }

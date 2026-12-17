@@ -12,13 +12,8 @@ import kotlin.math.sqrt
 
 internal const val TEST_RATE = 32000
 
-internal fun note(
-    voice: Voice,
-    frame: Long = 0,
-    hz: Double = 220.0,
-    velocity: Float = 0.8f,
-    seconds: Double = 2.0,
-) = NoteEvent(frame, voice, hz, velocity, 0f, 0f, (seconds * TEST_RATE).toLong(), 0.5f)
+internal fun note(voice: Voice, frame: Long = 0, hz: Double = 220.0, velocity: Float = 0.8f, seconds: Double = 2.0) =
+    NoteEvent(frame, voice, hz, velocity, 0f, 0f, (seconds * TEST_RATE).toLong(), 0.5f)
 
 internal fun texture(
     brightness: Float = 0.5f,
@@ -30,7 +25,7 @@ internal fun texture(
 
 internal fun controls(atFrame: Long, t: Texture) = ComposerOutput(
     emptyList(),
-    listOf(ControlEvent.SetTexture(atFrame, t))
+    listOf(ControlEvent.SetTexture(atFrame, t)),
 )
 
 internal fun notes(vararg n: NoteEvent) = ComposerOutput(n.toList(), emptyList())

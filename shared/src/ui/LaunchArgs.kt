@@ -56,9 +56,8 @@ fun parseBrightness(text: String): Float? = text.trim().removeSuffix("%").trim()
  * The brightness to start at: the launch flag's level, else the saved level, else the top for a fullscreen launch,
  * else [Brightness.DEFAULT].
  */
-fun resolveBrightness(flag: Float?, saved: Float?, fullscreenLaunch: Boolean): Float =
-    flag ?: saved
-        ?: if (fullscreenLaunch) Brightness.FULLSCREEN else Brightness.DEFAULT
+fun resolveBrightness(flag: Float?, saved: Float?, fullscreenLaunch: Boolean): Float = flag ?: saved
+    ?: if (fullscreenLaunch) Brightness.FULLSCREEN else Brightness.DEFAULT
 
 /**
  * `--demo` starts the demo, `--serial PORT` opens a USB serial radio, `--tcp host[:port]` connects at launch (port
@@ -93,19 +92,25 @@ fun parseLaunchArgs(args: Array<String>): LaunchArgs {
     val launch = when {
         brightnessValue != null && brightness == null ->
             LaunchLink(null, "Cannot use --brightness \"$brightnessValue\": expected a level from 0 to 100.")
+
         levelValue != null && logLevel == null ->
             LaunchLink(null, "Cannot use --log-level \"$levelValue\": expected debug, info, warn or error.")
+
         genreValue != null && genre == null ->
             LaunchLink(null, "Cannot use --genre \"$genreValue\": expected ${Genres.idList()}.")
+
         channelsValue != null && channels == null ->
             LaunchLink(null, "Cannot use --channels \"$channelsValue\": expected 2.0, 5.1 or 7.1.")
+
         visualValue != null && visual == null ->
             LaunchLink(null, "Cannot use --visual \"$visualValue\": expected ${Visuals.idList()}.")
+
         tune.isFailure -> LaunchLink(
             null,
             "Cannot use --tune \"${tuneValues.joinToString(",")}\": ${tune.exceptionOrNull()?.message}; " +
                 "${ParamPins.usage()}.",
         )
+
         else -> launchLink(args, lights.error)
     }
     val midi = valueAfter(args, "--midi")?.trim()?.takeIf { it.isNotEmpty() }
@@ -141,14 +146,20 @@ private fun launchLink(args: Array<String>, flagError: String?): LaunchLink {
     val tcp = valueAfter(args, "--tcp")
     return when {
         flagError != null -> LaunchLink(null, flagError)
+
         serial != null -> serialLink(serial.trim())
+
         tcp != null -> tcpLink(tcp)
+
         "--mqtt" in args -> {
             val broker = valueAfter(args, "--mqtt")?.trim()?.takeUnless { it.isEmpty() || it.startsWith("--") }
             mqttLaunchLink(broker, valueAfter(args, "--mqtt-topic")).let { (link, error) -> LaunchLink(link, error) }
         }
+
         "--demo" in args -> LaunchLink(LinkChoice.Demo, null)
+
         "--replay" in args -> LaunchLink(LinkChoice.Replay, null)
+
         else -> LaunchLink(null, null)
     }
 }

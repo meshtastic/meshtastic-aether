@@ -137,7 +137,7 @@ class PacketMapperTest {
                     relay_node = 0x1F
                 },
                 0L,
-            )
+            ),
         )
         assertEquals(0xFFFFFFFFL, e.to)
         assertEquals(0x1F, e.relayByte)
@@ -184,11 +184,10 @@ class PacketMapperTest {
     private fun routePayload(vararg hops: Int) =
         RouteDiscovery.Builder().also { it.route = hops.toList() }.build().encode()
 
-    private fun routePayload(hops: List<Int>, snrTowards: List<Int>) =
-        RouteDiscovery.Builder().also {
-            it.route = hops
-            it.snr_towards = snrTowards
-        }.build().encode()
+    private fun routePayload(hops: List<Int>, snrTowards: List<Int>) = RouteDiscovery.Builder().also {
+        it.route = hops
+        it.snr_towards = snrTowards
+    }.build().encode()
 
     // NeighborInfo's snr is a plain float: 0 is unset and must not read as a 0 dB hearing.
     @Test

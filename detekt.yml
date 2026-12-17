@@ -16,8 +16,8 @@ naming:
     rootPackage: org.meshtastic.aether
     requireRootInDeclaration: true
 
-formatting:
-  # ktlint's rules, through detekt-formatting: `./kotlin check detekt` reports them, `./kotlin do detektFormat` fixes
+ktlint:
+  # ktlint's rules, through detekt's ktlint wrapper: `./kotlin check detekt` reports them, `./kotlin do detektFormat` fixes
   # what it can.
   Filename:
     # An application's entry point is main.kt.

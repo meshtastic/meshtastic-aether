@@ -31,11 +31,8 @@ private const val BYTES_PER_PIXEL = 4
  * Skia's raster backend draws on one thread, and the full-screen background alone is most of a frame, so splitting the
  * frame is what lets a small computer's other cores help.
  */
-internal class SceneRaster(
-    val width: Int,
-    val height: Int,
-    strips: Int = Runtime.getRuntime().availableProcessors(),
-) : AutoCloseable {
+internal class SceneRaster(val width: Int, val height: Int, strips: Int = Runtime.getRuntime().availableProcessors()) :
+    AutoCloseable {
     init {
         // Compose draws through the graphics a window or ImageComposeScene registers; a headless run has neither.
         registerSkikoComposeImplementation()

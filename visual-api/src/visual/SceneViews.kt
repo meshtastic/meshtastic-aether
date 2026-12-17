@@ -15,11 +15,14 @@ private class ViewPair<V : Any>(private val make: (VisualInstance) -> V) {
     /** [instance]'s view, made the first time, in the slot [keep] does not hold. */
     fun of(instance: VisualInstance, keep: VisualInstance?): V = when {
         a === instance -> av!!
+
         b === instance -> bv!!
+
         a !== keep -> make(instance).also {
             a = instance
             av = it
         }
+
         else -> make(instance).also {
             b = instance
             bv = it

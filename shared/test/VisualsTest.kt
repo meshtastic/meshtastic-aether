@@ -73,11 +73,11 @@ class VisualsTest {
                 "contour",
                 "strands",
                 "holiday",
-                "fireplace"
+                "fireplace",
             ),
             Visuals.listed.map {
                 it.id
-            }
+            },
         )
         assertSame(ConstellationVisual, Visuals.pinned("constellation"))
         assertSame(ContourVisual, Visuals.pinned("contour"))
@@ -127,7 +127,7 @@ class VisualsTest {
             -1,
             0xFFFFFFFF.toInt(),
             -1,
-            dimFloor = 1.0
+            dimFloor = 1.0,
         )
         val selfNode = 0x0AE050B0L
         val redNode = 0x0AF05060L
@@ -150,6 +150,7 @@ class VisualsTest {
                 flat.group(gi, g)
                 when (g.pass) {
                     ScenePasses.ANCHOR -> anchorChecked = assertAnchorColors(flat, g, v.id) || anchorChecked
+
                     ScenePasses.CORES -> {
                         val cores = coreColors(flat, g, 4, 5)
                         sawRed = sawRed || cores.any { it.isRed() }
@@ -191,7 +192,7 @@ class VisualsTest {
             assertTrue(flat.spriteCount + flat.ringCount > 0, "${v.id} flat draws without Self")
             assertTrue(
                 spatial.spriteCount + spatial.ringCount + spatial.lineVertexCount > 0,
-                "${v.id} spatial draws without Self"
+                "${v.id} spatial draws without Self",
             )
             if (v !== Visuals.default) assertEquals(0f, flat.sway, "${v.id} clears previous sway")
 

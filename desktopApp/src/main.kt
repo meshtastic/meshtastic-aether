@@ -74,8 +74,7 @@ private fun loadIcon(): BufferedImage? = try {
  */
 private fun setDockIcon(icon: BufferedImage) {
     try {
-        if (isMac && Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)
-        ) {
+        if (isMac && Taskbar.isTaskbarSupported() && Taskbar.getTaskbar().isSupported(Taskbar.Feature.ICON_IMAGE)) {
             Taskbar.getTaskbar().iconImage = icon
         }
     } catch (e: UnsupportedOperationException) {
@@ -94,8 +93,11 @@ private const val APP_NAME = "Aether"
 private fun runWithoutWindow(args: Array<String>): Boolean {
     when {
         "--midi-list" in args -> midiOutputNames().forEach(::println)
+
         "--genre-list" in args -> Genres.all.forEach { println("${it.id}\t${it.name} - ${it.description}") }
+
         "--visual-list" in args -> Visuals.all.forEach { println("${it.id}\t${it.name} - ${it.description}") }
+
         "--headless" in args -> {
             // No window, tray or dock: nothing may start AWT's display connection on a machine that has none.
             System.setProperty("java.awt.headless", "true")
@@ -103,6 +105,7 @@ private fun runWithoutWindow(args: Array<String>): Boolean {
             val status = runHeadless(args)
             if (status != 0) exitProcess(status)
         }
+
         else -> return false
     }
     return true

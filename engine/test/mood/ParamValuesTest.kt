@@ -28,7 +28,7 @@ class ParamValuesTest {
         assertEquals(
             listOf(
                 "turn time", "rotation direction", "tilt", "wobble", "phrase speed", "mode lean",
-                "pentatonic bias", "gravity", "breath period", "drift period", "anchor period"
+                "pentatonic bias", "gravity", "breath period", "drift period", "anchor period",
             ),
             rows.map { it.name },
         )
@@ -97,8 +97,8 @@ class ParamValuesTest {
                 rotationDirection = -1,
                 drivers = ParamDrivers(
                     rotationDirection = "pressure trend",
-                    readings = mapOf("rotation direction" to "-0.42")
-                )
+                    readings = mapOf("rotation direction" to "-0.42"),
+                ),
             )
         val turning = p.describe(turningDirection = 1).first { it.name == "rotation direction" }
         assertEquals("clockwise", turning.value)

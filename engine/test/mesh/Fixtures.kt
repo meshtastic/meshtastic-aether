@@ -26,22 +26,19 @@ internal fun decodedPacket(
 }.build()
 
 /** [edit] sets the radio fields a test cares about (hops, snr, rssi, via_mqtt, to, relay_node). */
-internal fun encryptedPacket(
-    from: Int,
-    edit: MeshPacket.Builder.() -> Unit = {},
-): MeshPacket = MeshPacket.Builder().also { b ->
-    b.from = from
-    b.encrypted = byteArrayOf(9, 8, 7, 6).toByteString()
-    b.edit()
-}.build()
+internal fun encryptedPacket(from: Int, edit: MeshPacket.Builder.() -> Unit = {}): MeshPacket =
+    MeshPacket.Builder().also { b ->
+        b.from = from
+        b.encrypted = byteArrayOf(9, 8, 7, 6).toByteString()
+        b.edit()
+    }.build()
 
 internal fun frame(p: MeshPacket): FromRadio = FromRadio.Builder().also { it.packet = p }.build()
 
-internal fun envTelemetry(tempC: Float, humidity: Float, pressure: Float): Telemetry =
-    Telemetry.Builder().also { t ->
-        t.environment_metrics = EnvironmentMetrics.Builder().also { e ->
-            e.temperature = tempC
-            e.relative_humidity = humidity
-            e.barometric_pressure = pressure
-        }.build()
+internal fun envTelemetry(tempC: Float, humidity: Float, pressure: Float): Telemetry = Telemetry.Builder().also { t ->
+    t.environment_metrics = EnvironmentMetrics.Builder().also { e ->
+        e.temperature = tempC
+        e.relative_humidity = humidity
+        e.barometric_pressure = pressure
     }.build()
+}.build()

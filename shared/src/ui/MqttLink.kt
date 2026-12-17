@@ -1,6 +1,5 @@
 package org.meshtastic.aether.ui
 
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -120,7 +119,9 @@ internal fun mqttHost(broker: String): String = when (val e = mqttEndpoint(broke
  * A connection to a Meshtastic MQTT broker through MQTTastic: subscribes to [choice]'s root topic and never publishes.
  * The engine reopens a dropped connection with its own backoff, so the client does not reconnect by itself.
  */
-internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, SessionLink {
+internal class MqttLink(private val choice: LinkChoice.Mqtt) :
+    MqttFeed,
+    SessionLink {
     private val endpoint = mqttEndpoint(choice.broker)
 
     /** Fresh for each link, so two installs on one broker never take over each other's session. */
@@ -149,7 +150,9 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
     override val state: Flow<BrokerState> = combine(client.connectionState, subscribed) { c, sub ->
         when (c) {
             ConnectionState.Connecting, is ConnectionState.Reconnecting -> BrokerState.Connecting
+
             ConnectionState.Connected -> if (sub) BrokerState.Connected else BrokerState.Connecting
+
             is ConnectionState.Disconnected -> if (sub) {
                 Log.w(TAG, "broker dropped the link: ${dropReason(c.reason)}")
                 BrokerState.Lost
@@ -168,24 +171,25 @@ internal class MqttLink(private val choice: LinkChoice.Mqtt) : MqttFeed, Session
     override suspend fun connect() {
         subscribed.value = false
         var connected = false
+        var done = false
         Log.i(TAG, "connecting as $clientId")
         try {
             client.connect(endpoint)
             connected = true
             client.subscribe(mqttSubscriptions(choice.rootTopic).associateWith { QoS.AT_MOST_ONCE })
             subscribed.value = true
+            done = true
         } catch (e: MqttException) {
-            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
-            throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
-        } catch (e: CancellationException) {
-            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
-            throw e
+            throw transportError(e)
         } catch (e: IllegalStateException) {
             // A refused redirect, or a drop between CONNACK and the subscribe ("Not connected"): both are retried.
-            if (connected) withContext(NonCancellable) { runCatching { client.disconnect() } }
-            throw MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
+            throw transportError(e)
+        } finally {
+            if (connected && !done) withContext(NonCancellable) { runCatching { client.disconnect() } }
         }
     }
+
+    private fun transportError(e: Exception) = MeshtasticException.Transport(e.message ?: "MQTT connection failed", e)
 
     override suspend fun disconnect() {
         client.close()

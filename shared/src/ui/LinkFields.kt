@@ -57,7 +57,7 @@ internal fun LinkFields(
 
         Transport.Bluetooth -> BluetoothSection(
             { choose(Transport.Bluetooth, LinkChoice.Ble(it)) },
-            onInteract = onEdit
+            onInteract = onEdit,
         )
 
         Transport.Serial -> SerialSection(
@@ -123,10 +123,12 @@ private fun NetworkFields(form: ConnectForm, sideBySide: Boolean, onEdit: () -> 
     }
     when {
         !showPort -> hostField(Modifier.fillMaxWidth())
+
         sideBySide -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             hostField(Modifier.weight(1f))
             portField(Modifier.width(PortFieldWidth))
         }
+
         else -> {
             hostField(Modifier.fillMaxWidth())
             portField(Modifier.fillMaxWidth())

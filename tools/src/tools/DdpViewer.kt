@@ -117,13 +117,16 @@ private fun positive(flag: String, raw: String): Double = raw.toDoubleOrNull()?.
 
 private fun parseLayout(kind: String, size: () -> String): LedLayout = when (kind) {
     "strip" -> LedLayout.Strip
+
     "ring" -> LedLayout.Ring
+
     "matrix" -> {
         val raw = size()
         val cells = raw.split("x").map { it.toIntOrNull() ?: 0 }
         require(cells.size == 2 && cells.all { it > 0 }) { "--layout matrix takes WxH, like 16x8: '$raw'" }
         LedLayout.Matrix(cells[0], cells[1])
     }
+
     else -> throw IllegalArgumentException("--layout takes strip, ring or matrix WxH: '$kind'")
 }
 
@@ -157,6 +160,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
                     ys[i] = height * HALF
                 }
             }
+
             LedLayout.Ring -> {
                 width = RING_SIZE
                 height = RING_SIZE
@@ -168,6 +172,7 @@ class LedPainter(layout: LedLayout, private val leds: Int) {
                     ys[i] = RING_SIZE * HALF + ring * sin(angle)
                 }
             }
+
             is LedLayout.Matrix -> {
                 val cell = (MATRIX_SPAN / maxOf(layout.width, layout.height)).coerceIn(MATRIX_MIN_CELL, MATRIX_MAX_CELL)
                 width = layout.width * cell

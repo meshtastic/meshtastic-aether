@@ -88,8 +88,7 @@ class SpatialBoundsTest {
         }
     }
 
-    private fun size(label: String, what: String, v: Float) =
-        assertTrue(v.isFinite() && v >= 0f, "$label: $what is $v")
+    private fun size(label: String, what: String, v: Float) = assertTrue(v.isFinite() && v >= 0f, "$label: $what is $v")
 
     private fun opacity(label: String, what: String, v: Float) =
         assertTrue(v.isFinite() && v in 0f..1f, "$label: $what opacity is $v")

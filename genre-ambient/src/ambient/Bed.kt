@@ -120,13 +120,18 @@ internal class Bed(
     }
 
     /** The drone leans up to [DRONE_BACKBONE_LIFT] harder as more of the top relayers carry the mesh. */
-    private fun droneVelocity(): Float =
-        DRONE_VELOCITY * (1f + DRONE_BACKBONE_LIFT * score.mood.backbone.toFloat())
+    private fun droneVelocity(): Float = DRONE_VELOCITY * (1f + DRONE_BACKBONE_LIFT * score.mood.backbone.toFloat())
 
     private fun playDrone(at: Long) {
         score.notes += NoteEvent(
-            at, Voice.Drone, score.keyHz * score.chord.ratio(score.chord.rootSemitone) / 2, droneVelocity(), 0f,
-            DRONE_SEND, score.clip(at, score.sec(Score.SWELL_SECONDS)), DRONE_BRIGHTNESS,
+            at,
+            Voice.Drone,
+            score.keyHz * score.chord.ratio(score.chord.rootSemitone) / 2,
+            droneVelocity(),
+            0f,
+            DRONE_SEND,
+            score.clip(at, score.sec(Score.SWELL_SECONDS)),
+            DRONE_BRIGHTNESS,
         )
     }
 
@@ -153,7 +158,13 @@ internal class Bed(
                 val holdLen = score.clip(at, score.sec(SUSPENSION_SECONDS))
                 if (holdLen > 0L) {
                     score.notes += NoteEvent(
-                        at, Voice.Pad, prevHz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND, holdLen,
+                        at,
+                        Voice.Pad,
+                        prevHz,
+                        PAD_VELOCITY,
+                        PAD_PANS[i],
+                        Score.PAD_SEND,
+                        holdLen,
                         day.brightness.toFloat(),
                     )
                 }
@@ -161,15 +172,27 @@ internal class Bed(
                 val resolveLen = score.clip(resolveAt, score.sec(Score.SWELL_SECONDS - SUSPENSION_SECONDS))
                 if (resolveLen > 0L) {
                     score.notes += NoteEvent(
-                        resolveAt, Voice.Pad, hz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND, resolveLen,
+                        resolveAt,
+                        Voice.Pad,
+                        hz,
+                        PAD_VELOCITY,
+                        PAD_PANS[i],
+                        Score.PAD_SEND,
+                        resolveLen,
                         day.brightness.toFloat(),
                     )
                 }
             } else {
                 val start = at + if (staggered && moved) score.sec(PAD_STAGGER_SECONDS * i) else 0L
                 score.notes += NoteEvent(
-                    start, Voice.Pad, hz, PAD_VELOCITY, PAD_PANS[i], Score.PAD_SEND,
-                    score.clip(start, score.sec(Score.SWELL_SECONDS)), day.brightness.toFloat(),
+                    start,
+                    Voice.Pad,
+                    hz,
+                    PAD_VELOCITY,
+                    PAD_PANS[i],
+                    Score.PAD_SEND,
+                    score.clip(start, score.sec(Score.SWELL_SECONDS)),
+                    day.brightness.toFloat(),
                 )
             }
         }

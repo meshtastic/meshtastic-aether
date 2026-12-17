@@ -60,19 +60,15 @@ class ExpressionTest {
         return out
     }
 
-    /** True when [hz] sits a whole number of octaves from the just ratio of [semitone] above [keyHz]. */
     /**
      * [hz] is [semitone]'s just ratio over the key, or a syntonic comma either side (a chord's tuning),
      * in some octave.
      */
-    private fun isJust(
-        hz: Double,
-        keyHz: Double,
-        semitone: Int
-    ): Boolean = listOf(80.0 / 81, 1.0, 81.0 / 80).any { comma ->
-        val d = log2(hz / keyHz) - log2(Theory.justRatio(semitone) * comma)
-        abs(d - d.roundToInt()) < 1e-9
-    }
+    private fun isJust(hz: Double, keyHz: Double, semitone: Int): Boolean =
+        listOf(80.0 / 81, 1.0, 81.0 / 80).any { comma ->
+            val d = log2(hz / keyHz) - log2(Theory.justRatio(semitone) * comma)
+            abs(d - d.roundToInt()) < 1e-9
+        }
 
     private fun tones(chord: Chord) = chord.voiceSemitones.map { it.mod(12) }
 
@@ -94,7 +90,7 @@ class ExpressionTest {
                 checked++
                 assertTrue(
                     allowed.any { isJust(n.pitchHz, key, it) },
-                    "minute $minute pad ${n.pitchHz} Hz is no chord tone of the key"
+                    "minute $minute pad ${n.pitchHz} Hz is no chord tone of the key",
                 )
                 padPitches += minute to n.pitchHz
             }
@@ -125,7 +121,7 @@ class ExpressionTest {
         assertTrue(shifts.filter { it.first in 840..960 }.all { it.second == 0 }, "15:00 should be the normal register")
         assertTrue(
             shifts.zipWithNext().count { (a, b) -> a.second != b.second } <= 2,
-            "the register flipped more than twice"
+            "the register flipped more than twice",
         )
     }
 
@@ -143,7 +139,7 @@ class ExpressionTest {
         assertEquals(Motifs.of(77L).roles.toList(), Motifs.of(77L).roles.toList())
         assertTrue(
             (1L..40L).map { Motifs.of(it).roles.toList() to Motifs.of(it).gaps.toList() }.toSet().size > 20,
-            "motifs barely differ"
+            "motifs barely differ",
         )
     }
 
@@ -240,7 +236,7 @@ class ExpressionTest {
         val classes = listOf(1, 2).map { chord.roleSemitone((role + it).mod(5)) }
         assertTrue(
             classes.any { isJust(reply[0].pitchHz, key(), it) },
-            "answer is no third or fifth up the chord stack"
+            "answer is no third or fifth up the chord stack",
         )
         assertTrue(reply[0].pitchHz > Ornaments.pitchHz(1L, chord, key()))
     }
@@ -348,7 +344,7 @@ class ExpressionTest {
         val falling = weatherRun(
             9L,
             22,
-            tenMin
+            tenMin,
         ) { c, i, ms -> c.onEvent(env(1L, ms, pressure = 1015f - 1.0f * i * 10 / 60 * 1.5f)) }
         assertEquals(1, lowSwells(falling).size)
         val steady = weatherRun(9L, 60, tenMin) { c, _, ms -> c.onEvent(env(1L, ms, pressure = 1015f)) }
@@ -356,7 +352,7 @@ class ExpressionTest {
         val slow = weatherRun(
             9L,
             40,
-            tenMin
+            tenMin,
         ) { c, i, ms -> c.onEvent(env(1L, ms, pressure = 1015f - 0.4f * i * 10 / 60)) }
         assertTrue(lowSwells(slow).isEmpty(), "a fall under two hectopascals in three hours swelled")
     }
@@ -421,7 +417,7 @@ class ExpressionTest {
         for (n in notes) {
             assertTrue(
                 isJust(n.pitchHz, key(), chord.roleSemitone(Ornaments.role(n.node!!))),
-                "voice for ${n.node} off its chord role"
+                "voice for ${n.node} off its chord role",
             )
             assertTrue(n.velocity <= 0.15f)
         }
@@ -434,12 +430,11 @@ class ExpressionTest {
         c.advance(0, lookahead, moment(0))
         c.know(9L)
         c.onEvent(heard(9L, atMs = t0))
-        fun farewell(atMs: Long, frame: Long) =
-            c.advance(
-                frame,
-                lookahead,
-                moment(frame, epoch = atMs)
-            ).notes.filter { it.voice == Voice.Bell && it.node == 9L && it.velocity == 0.25f }
+        fun farewell(atMs: Long, frame: Long) = c.advance(
+            frame,
+            lookahead,
+            moment(frame, epoch = atMs),
+        ).notes.filter { it.voice == Voice.Bell && it.node == 9L && it.velocity == 0.25f }
         assertTrue(farewell(t0 + 59 * 60_000L, 10L * sr).isEmpty(), "farewell before the hour")
         val gone = farewell(t0 + 61 * 60_000L, 11L * sr).sortedBy { it.atFrame }
         assertEquals(2, gone.size)
@@ -471,7 +466,15 @@ class ExpressionTest {
             val label = c.sectionAt(t.toDouble())
             val index = bounds.count { it <= t } + 1
             val e = form.energy(t.toDouble())
-            val word = if (e < 0.2) "near silence" else if (e < 0.5) "gathering" else if (e < 0.8) "full" else "peak"
+            val word = if (e < 0.2) {
+                "near silence"
+            } else if (e < 0.5) {
+                "gathering"
+            } else if (e < 0.8) {
+                "full"
+            } else {
+                "peak"
+            }
             assertEquals("$index - $word", label)
         }
     }

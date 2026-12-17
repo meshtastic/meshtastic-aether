@@ -66,9 +66,12 @@ internal fun failureText(failure: InstallFailure): String = when (failure) {
 /** What the update panel says about the install under way, or null while none runs. */
 internal fun installText(state: InstallState, mode: InstallMode): String? = when (state) {
     InstallState.Idle -> null
+
     is InstallState.Downloading -> state.percent?.let { "Downloading $it%" } ?: "Downloading"
+
     InstallState.Installing ->
         if (mode == InstallMode.INSTALL_AND_RESTART) "Restarting" else "Confirm the install when Android asks"
+
     is InstallState.Failed -> failureText(state.failure) + (state.detail?.let { " ($it)" } ?: "")
 }
 

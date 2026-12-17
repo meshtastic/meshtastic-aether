@@ -48,7 +48,6 @@ object Diagnostics {
         Log.i(TAG, "Aether ${BuildInfo.VERSION} (${BuildInfo.CODE}, ${BuildInfo.CHANNEL}) log level ${Log.minLevel}")
     }
 
-    /** Sets the log level from its name; false, and nothing changes, for a name that is not a level. */
     /** Turns off the flat scene's draw passes named in [names] (comma-separated, empty for none), for measuring. */
     fun setScenePassesOff(names: String): Boolean {
         if (!ScenePasses.setOff(names)) return false

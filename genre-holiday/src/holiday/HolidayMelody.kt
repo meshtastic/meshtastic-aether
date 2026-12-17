@@ -3,13 +3,7 @@ package org.meshtastic.aether.holiday
 import org.meshtastic.aether.music.Rng
 
 /** One right-hand note: [step] in the bar, [pitch] in semitones above C3 and an optional [dyad] below it. */
-internal class MelNote(
-    val step: Int,
-    val pitch: Int,
-    val steps: Int,
-    val accent: Boolean,
-    val dyad: Int = NO_DYAD,
-) {
+internal class MelNote(val step: Int, val pitch: Int, val steps: Int, val accent: Boolean, val dyad: Int = NO_DYAD) {
     companion object {
         const val NO_DYAD = Int.MIN_VALUE
     }
@@ -50,11 +44,15 @@ internal class HolidayMelody(seed: Long) {
         out.clear()
         when (plan.kind) {
             SectionKind.Head, SectionKind.HeadOut -> headBar(plan, keyPc, out)
+
             SectionKind.Solo -> solo.bar(plan, keyPc, activity, themeA, out)
+
             SectionKind.Trades -> if (!plan.drumBreak) solo.bar(plan, keyPc, activity, themeA, out)
+
             SectionKind.Tag -> if (plan.barInPhrase % 2 == 0) {
                 cadenceBar(plan, keyPc, out, final = plan.barInPhrase == plan.phraseBars - 2, pickupsInto = out)
             }
+
             SectionKind.Intro, SectionKind.Fermata -> Unit
         }
     }
@@ -71,8 +69,11 @@ internal class HolidayMelody(seed: Long) {
             val shift = if (bridge) SEQUENCE_UP else SEQUENCE_STEP
             when (unit) {
                 0 -> realize(theme, plan, keyPc, 0, invert = false, displace = 0, out)
+
                 1 -> realize(theme, plan, keyPc, shift, invert = false, displace = 0, out)
+
                 2 -> realize(theme, plan, keyPc, 0, invert = bridge, displace = if (bridge) 0 else STEPS_PER_BEAT, out)
+
                 else -> {
                     cadenceBar(plan, keyPc, out, final = false, pickupsInto = pendingBar)
                     return

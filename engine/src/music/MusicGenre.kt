@@ -80,7 +80,9 @@ interface MusicComposer {
  * [schedule] may be called from the composer thread while [render] runs on the audio thread; [render] allocates
  * nothing.
  */
-interface MusicSynth : NoteSink, BlockRenderer {
+interface MusicSynth :
+    NoteSink,
+    BlockRenderer {
     /** The speakers [render] writes, fixed for the synth's life: stereo unless it was made for surround. */
     val layout: ChannelLayout
 

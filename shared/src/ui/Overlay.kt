@@ -47,18 +47,17 @@ import org.meshtastic.aether.visual.ReducedMotion
  * The shortcut line shown where a keyboard is the usual input: G for the genre list and V for the visual list appear
  * only while there is a choice of each, as their buttons do, and D only where Disconnect is offered (not in a kiosk).
  */
-internal fun shortcutLine(genre: Boolean, visual: Boolean, disconnect: Boolean = true): String =
-    listOfNotNull(
-        "H HUD",
-        "F fullscreen",
-        "G genre".takeIf { genre },
-        "V visual".takeIf { visual },
-        "M mute",
-        "P headphones",
-        "Up and Down volume",
-        "D twice to disconnect".takeIf { disconnect },
-        "Esc close",
-    ).joinToString(" - ")
+internal fun shortcutLine(genre: Boolean, visual: Boolean, disconnect: Boolean = true): String = listOfNotNull(
+    "H HUD",
+    "F fullscreen",
+    "G genre".takeIf { genre },
+    "V visual".takeIf { visual },
+    "M mute",
+    "P headphones",
+    "Up and Down volume",
+    "D twice to disconnect".takeIf { disconnect },
+    "Esc close",
+).joinToString(" - ")
 
 /** The line that appears after the first Disconnect press. */
 internal const val DISCONNECT_HINT = "Press Disconnect again to confirm"
@@ -193,12 +192,7 @@ private fun DisconnectHint(armed: Boolean, byBack: Boolean) {
  * The app's name and glyph stay off the HUD (`docs/brand.md`, Glyph).
  */
 @Composable
-private fun StatusSurface(
-    status: EngineStatus,
-    controls: Controls,
-    input: HudInput,
-    showDisconnect: Boolean,
-) {
+private fun StatusSurface(status: EngineStatus, controls: Controls, input: HudInput, showDisconnect: Boolean) {
     val showGenre = controls.choosesGenre
     val showVisual = controls.choosesVisual
     val colors = MaterialTheme.colorScheme

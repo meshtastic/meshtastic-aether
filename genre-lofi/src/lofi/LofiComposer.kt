@@ -96,20 +96,26 @@ class LofiComposer(seed: Long, private val sampleRate: Int, private val pinFormF
                 nodes.selfNode = e.node
                 e.position?.let { nodes.origin = it }
             }
+
             is MeshEvent.NodeSeen -> {
                 nodes.place(e.node, e.position)
                 cast.seen(e.node, e.role, e.hardware)
                 if (e.firstThisSession && !mood.warmingUp) cast.claim(e.node, WELCOME_ENERGY)
             }
+
             is MeshEvent.NodeGone -> {
                 nodes.remove(e.node)
                 cast.gone(e.node)
             }
+
             is MeshEvent.PacketHeard -> onPacket(e)
+
             is MeshEvent.Neighbors ->
                 if (e.neighbors.isNotEmpty() && !mood.warmingUp) cast.claim(e.node, TOPOLOGY_ENERGY)
+
             is MeshEvent.Route ->
                 e.nodes.firstOrNull()?.takeIf { !mood.warmingUp }?.let { cast.claim(it, TOPOLOGY_ENERGY) }
+
             is MeshEvent.Connection, is MeshEvent.Environment, is MeshEvent.Health,
             is MeshEvent.Stats, is MeshEvent.Vitals, is MeshEvent.Hearing,
             -> Unit

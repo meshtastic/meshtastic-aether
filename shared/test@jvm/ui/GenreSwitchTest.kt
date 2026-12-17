@@ -36,10 +36,8 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /** A synth that renders a constant [level] on every channel of [layout]. */
-private class LevelSynth(
-    private val level: Float,
-    override val layout: ChannelLayout = ChannelLayout.Stereo,
-) : MusicSynth {
+private class LevelSynth(private val level: Float, override val layout: ChannelLayout = ChannelLayout.Stereo) :
+    MusicSynth {
     override var headphones = false
     override val droppedNotes = 0
     var rendered = 0L
@@ -144,7 +142,7 @@ class GenreSwitchTest {
         val out = FloatArray(layout.channels * n)
         GenreFade(
             n.toLong(),
-            layout.channels
+            layout.channels,
         ).render(SynthPair(LevelSynth(0.25f, layout), LevelSynth(1f, layout)), out, n)
         val stereo = FloatArray(2 * n)
         GenreFade(n.toLong()).render(SynthPair(LevelSynth(0.25f), LevelSynth(1f)), stereo, n)
@@ -255,7 +253,7 @@ class GenreSwitchTest {
             timing = EngineTiming(
                 400,
                 now = { base + currentTime },
-                composerContext = StandardTestDispatcher(testScheduler)
+                composerContext = StandardTestDispatcher(testScheduler),
             ),
             EngineOptions(genre = first),
         )

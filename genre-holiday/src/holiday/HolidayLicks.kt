@@ -108,6 +108,7 @@ internal class HolidayLicks(
             lick.energy *= decay
             when {
                 lick.energy < LICK_FLOOR -> it.remove()
+
                 thisBar < MAX_LICKS_PER_BAR && score.melodyRests(stepIndex, LICK_SPAN) -> {
                     thisBar++
                     play(lick, at, stepFrames, stepIndex, notes)
@@ -116,13 +117,7 @@ internal class HolidayLicks(
         }
     }
 
-    private fun play(
-        lick: NodeLick,
-        at: Long,
-        stepFrames: Double,
-        stepIndex: Int,
-        notes: MutableList<NoteEvent>,
-    ) {
+    private fun play(lick: NodeLick, at: Long, stepFrames: Double, stepIndex: Int, notes: MutableList<NoteEvent>) {
         val gate = (stepFrames * LICK_GATE_STEPS).toLong().coerceAtLeast(1L)
         val band = Ornaments.band(lick.node).coerceAtMost(1)
         var pitch = score.nodePitch(Ornaments.role(lick.node), band)

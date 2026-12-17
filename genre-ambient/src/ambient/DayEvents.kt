@@ -88,8 +88,13 @@ internal class DayEvents(private val score: Score) {
             val length = score.clip(at, score.sec(SHIMMER_SWELL_SECONDS))
             if (length > 0) {
                 score.notes += NoteEvent(
-                    at, Voice.Shimmer, score.keyHz * ratio, SHIMMER_SWELL_VELOCITY,
-                    if (i == 0) -SHIMMER_SWELL_PAN else SHIMMER_SWELL_PAN, Score.SHIMMER_SEND, length,
+                    at,
+                    Voice.Shimmer,
+                    score.keyHz * ratio,
+                    SHIMMER_SWELL_VELOCITY,
+                    if (i == 0) -SHIMMER_SWELL_PAN else SHIMMER_SWELL_PAN,
+                    Score.SHIMMER_SEND,
+                    length,
                     Score.SHIMMER_BRIGHTNESS,
                 )
             }

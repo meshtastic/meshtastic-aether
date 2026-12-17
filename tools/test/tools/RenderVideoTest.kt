@@ -34,7 +34,7 @@ class RenderFramesTest {
         val audio: FloatArray,
         val pictures: List<ByteArray>,
         val shownAt: List<Long>,
-        val clock: RenderClock
+        val clock: RenderClock,
     )
 
     private fun render(spec: VideoSpec): Run {
@@ -43,7 +43,7 @@ class RenderFramesTest {
         val shownAt = ArrayList<Long>()
         val clock = renderFrames(
             spec,
-            onAudio = { block, n -> for (i in 0 until n * 2) audio += block[i] }
+            onAudio = { block, n -> for (i in 0 until n * 2) audio += block[i] },
         ) { bgra, index, at ->
             assertEquals(pictures.size, index)
             pictures += bgra.copyOf()
@@ -93,7 +93,7 @@ class RenderFramesTest {
             val field = p.copyOf(4)
             assertTrue(
                 p.indices.step(4).any { i -> (0 until 3).any { p[i + it] != field[it] } },
-                "picture $k is bare field"
+                "picture $k is bare field",
             )
         }
         assertFalse(run.pictures.first().contentEquals(run.pictures.last()), "the camera stood still")
@@ -113,7 +113,7 @@ class WavStreamTest {
             }
             assertContentEquals(
                 org.meshtastic.aether.synth.wavBytes(first + second.copyOf(6), 48_000),
-                file.readBytes()
+                file.readBytes(),
             )
         } finally {
             file.delete()
@@ -131,7 +131,7 @@ class VideoArgsTest {
         val w = parseArgs(
             listOf(
                 "video", "--nodes", "40", "12", "--size", "640x400", "o.mp4", "--brightness", "30", "--fps", "24",
-                "--warmup", "0", "--at", "2026-11-29T23:00:00Z"
+                "--warmup", "0", "--at", "2026-11-29T23:00:00Z",
             ),
         ) as Command.Video
         assertEquals(40, w.spec.nodes)

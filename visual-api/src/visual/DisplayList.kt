@@ -93,17 +93,7 @@ class DisplayList {
     )
 
     @Suppress("LongParameterList")
-    fun line(
-        ax: Float,
-        ay: Float,
-        az: Float,
-        bx: Float,
-        by: Float,
-        bz: Float,
-        argb: Int,
-        alpha: Float,
-        width: Float,
-    ) {
+    fun line(ax: Float, ay: Float, az: Float, bx: Float, by: Float, bz: Float, argb: Int, alpha: Float, width: Float) {
         val stride = LINE_STRIDE
         if (lineVertexCount * stride + 2 * stride > lines.size) lines = lines.copyOf(lines.size * 2)
         val segment = lineVertexCount / 2
@@ -169,11 +159,13 @@ class DisplayList {
         haze = mix(from.haze, haze, t)
         when {
             from.hazeRadius == 0f -> Unit
+
             hazeRadius == 0f -> {
                 hazeX = from.hazeX
                 hazeY = from.hazeY
                 hazeRadius = from.hazeRadius
             }
+
             else -> {
                 hazeX = from.hazeX + (hazeX - from.hazeX) * t
                 hazeY = from.hazeY + (hazeY - from.hazeY) * t

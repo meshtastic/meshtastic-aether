@@ -20,9 +20,9 @@ class BinauralPannerTest {
         lateral: Float,
         input: FloatArray,
         panner: BinauralPanner = BinauralPanner(
-            rate
+            rate,
         ),
-        block: Int = 64
+        block: Int = 64,
     ): Pair<FloatArray, FloatArray> {
         val left = FloatArray(input.size)
         val right = FloatArray(input.size)
@@ -62,7 +62,7 @@ class BinauralPannerTest {
             val nyquist = (s.b0 - s.b1) / (1f - s.a1)
             val expected = (BinauralPanner.shadowAlpha(theta * deg) / BinauralPanner.shadowAlpha(90 * deg)).coerceIn(
                 0.0,
-                BinauralPanner.MAX_SHELF
+                BinauralPanner.MAX_SHELF,
             )
             assertEquals(1.0, dc.toDouble(), 1e-5, "DC at $theta degrees")
             assertEquals(expected, nyquist.toDouble(), 1e-4, "highs at $theta degrees")
@@ -103,7 +103,7 @@ class BinauralPannerTest {
         assertTrue(gap in 24..40, "the far ear lags by $gap samples")
         assertTrue(
             abs(r[peakAt(r)]) > 2f * abs(l[peakAt(l)]),
-            "the near ear is louder at the click, highs shadowed in the far ear"
+            "the near ear is louder at the click, highs shadowed in the far ear",
         )
     }
 

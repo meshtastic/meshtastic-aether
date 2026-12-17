@@ -35,13 +35,7 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         anchor(scene, light, ground, atmo, dim, out)
     }
 
-    private fun contours(
-        scene: SceneModel,
-        ground: Ground,
-        atmo: VisualAtmosphere,
-        dim: Float,
-        out: DisplayList,
-    ) {
+    private fun contours(scene: SceneModel, ground: Ground, atmo: VisualAtmosphere, dim: Float, out: DisplayList) {
         val field = instance.field
         val share = scene.handover.share(instance)
         if (field.reported && field.high - field.low >= AltitudeField.FLAT_METERS && share > 0f) {
@@ -172,11 +166,13 @@ internal class ContourEmitter(private val instance: ContourInstance) {
         val mark = if (node == null || isAnchor(scene, node)) null else scene.orb(node)?.visualState(ContourVisual)
         when {
             node == null || isAnchor(scene, node) -> ground.anchor(out)
+
             mark is Mark -> {
                 val h = instance.field.height(instance.field.at(mark.shownX, mark.shownY))
                 ground.place(mark.shownX, mark.shownY, h, out)
                 out.y += ground.stake(0f) * top
             }
+
             else -> return false
         }
         return true

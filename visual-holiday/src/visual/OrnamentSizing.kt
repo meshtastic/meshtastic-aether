@@ -45,10 +45,12 @@ internal class HaloGate {
     /** Whether an ornament of [glow] gets a halo; call once per ornament after [begin]. */
     fun admits(glow: Float): Boolean = when {
         glow > cut -> true
+
         glow == cut && tieQuota > 0 -> {
             tieQuota--
             true
         }
+
         else -> false
     }
 
@@ -71,7 +73,13 @@ internal class HaloGate {
                     j--
                 }
             }
-            if (k <= j) hi = j else if (k >= i) lo = i else return scratch[k]
+            if (k <= j) {
+                hi = j
+            } else if (k >= i) {
+                lo = i
+            } else {
+                return scratch[k]
+            }
         }
         return scratch[k]
     }

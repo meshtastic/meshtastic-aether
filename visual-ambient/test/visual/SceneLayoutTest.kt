@@ -20,7 +20,7 @@ class SceneLayoutTest {
             } else {
                 GeoPoint(
                     41.8 + rnd.nextDouble(-1.0, 1.0),
-                    -87.6 + rnd.nextDouble(-1.0, 1.0)
+                    -87.6 + rnd.nextDouble(-1.0, 1.0),
                 )
             }
             Orb(rnd.nextLong(1, 1L shl 32), null, p)

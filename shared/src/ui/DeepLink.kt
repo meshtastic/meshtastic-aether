@@ -63,9 +63,13 @@ private fun connectionsLink(address: String?): DeepLink {
     val lower = value.lowercase()
     return when {
         value.isEmpty() -> DeepLink.Connections
+
         lower.startsWith("ws://") || lower.startsWith("wss://") -> DeepLink.Connect(LinkChoice.WebSocket(value))
+
         value == "n" -> DeepLink.Disconnect
+
         value.length < 2 -> DeepLink.Connections
+
         else -> when (value[0]) {
             't' -> LinkChoice.parseTcp(value.substring(1))?.let(DeepLink::Connect)
             's' -> value.substring(1).trim().takeIf { it.isNotEmpty() }?.let { serialLink(it) }
@@ -98,10 +102,12 @@ internal fun percentDecode(text: String): String {
                 bytes += escaped.toByte()
                 i += ESCAPE_LENGTH
             }
+
             c == '+' -> {
                 bytes += ' '.code.toByte()
                 i++
             }
+
             else -> {
                 bytes += c.toString().encodeToByteArray().toList()
                 i++

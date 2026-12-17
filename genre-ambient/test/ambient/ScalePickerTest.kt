@@ -17,10 +17,14 @@ class ScalePickerTest {
     // Regression: a lean that stepped past Phrygian would land on Locrian, whose fifth is diminished.
     @Test
     fun `no input ever picks Locrian or a scale without a perfect fifth`() {
-        for (base in Mode.entries) for (lean in leans) for (bias in biases) {
-            val picked = ScalePicker().pick(base, lean, bias)
-            assertFalse(picked.semitones == locrian, "$base $lean $bias")
-            assertTrue(7 in picked.semitones, "$base $lean $bias gave ${picked.name}")
+        for (base in Mode.entries) {
+            for (lean in leans) {
+                for (bias in biases) {
+                    val picked = ScalePicker().pick(base, lean, bias)
+                    assertFalse(picked.semitones == locrian, "$base $lean $bias")
+                    assertTrue(7 in picked.semitones, "$base $lean $bias gave ${picked.name}")
+                }
+            }
         }
     }
 
@@ -28,10 +32,12 @@ class ScalePickerTest {
     fun `a lean moves the base at most one step along the brightness order`() {
         val order = ScalePicker.BRIGHT_TO_DARK
         assertEquals(listOf(Mode.Lydian, Mode.Ionian, Mode.Mixolydian, Mode.Dorian, Mode.Aeolian, Mode.Phrygian), order)
-        for ((i, base) in order.withIndex()) for (lean in leans) {
-            val picked = ScalePicker().pick(base, lean, 0.0)
-            assertTrue(picked in order)
-            assertTrue(kotlin.math.abs(order.indexOf(picked) - i) <= 1, "$base lean $lean gave ${picked.name}")
+        for ((i, base) in order.withIndex()) {
+            for (lean in leans) {
+                val picked = ScalePicker().pick(base, lean, 0.0)
+                assertTrue(picked in order)
+                assertTrue(kotlin.math.abs(order.indexOf(picked) - i) <= 1, "$base lean $lean gave ${picked.name}")
+            }
         }
     }
 
@@ -91,13 +97,17 @@ class ScalePickerTest {
         for (base in listOf(
             Mode.Lydian,
             Mode.Ionian,
-            Mode.Mixolydian
-        )) assertEquals(Mode.MajorPentatonic, ScalePicker().pick(base, 0.0, 1.0), base.name)
+            Mode.Mixolydian,
+        )) {
+            assertEquals(Mode.MajorPentatonic, ScalePicker().pick(base, 0.0, 1.0), base.name)
+        }
         for (base in listOf(
             Mode.Dorian,
             Mode.Aeolian,
-            Mode.Phrygian
-        )) assertEquals(Mode.MinorPentatonic, ScalePicker().pick(base, 0.0, 1.0), base.name)
+            Mode.Phrygian,
+        )) {
+            assertEquals(Mode.MinorPentatonic, ScalePicker().pick(base, 0.0, 1.0), base.name)
+        }
     }
 
     @Test

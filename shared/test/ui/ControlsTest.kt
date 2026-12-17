@@ -33,8 +33,10 @@ class ControlsTest {
             Key.Spacebar,
             Key.Enter,
             Key.DirectionLeft,
-            Key.Zero
-        )) assertNull(keyActionFor(other), "key $other")
+            Key.Zero,
+        )) {
+            assertNull(keyActionFor(other), "key $other")
+        }
     }
 
     @Test

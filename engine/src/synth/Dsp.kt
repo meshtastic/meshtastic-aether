@@ -10,11 +10,21 @@ private const val SEMITONES_PER_OCTAVE = 12.0
 
 fun semitonesToRatio(semitones: Double): Double = 2.0.pow(semitones / SEMITONES_PER_OCTAVE)
 
-fun clamp(x: Float, lo: Float, hi: Float): Float =
-    if (x != x || x < lo) lo else if (x > hi) hi else x
+fun clamp(x: Float, lo: Float, hi: Float): Float = if (x != x || x < lo) {
+    lo
+} else if (x > hi) {
+    hi
+} else {
+    x
+}
 
-fun clamp(x: Double, lo: Double, hi: Double): Double =
-    if (x != x || x < lo) lo else if (x > hi) hi else x
+fun clamp(x: Double, lo: Double, hi: Double): Double = if (x != x || x < lo) {
+    lo
+} else if (x > hi) {
+    hi
+} else {
+    x
+}
 
 /** The rate at which [Rng] noise is at its tuned level. */
 private const val NOISE_REF_RATE = 48000.0

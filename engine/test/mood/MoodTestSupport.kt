@@ -6,13 +6,8 @@ import org.meshtastic.aether.mesh.PacketKind
 internal const val MINUTE = 60_000L
 internal const val HOUR = 60 * MINUTE
 
-internal fun packet(
-    from: Long,
-    at: Long,
-    kind: PacketKind = PacketKind.Position,
-    snr: Float? = 5f,
-    hops: Int? = 2,
-) = MeshEvent.PacketHeard(from, kind, snr, null, hops, false, at)
+internal fun packet(from: Long, at: Long, kind: PacketKind = PacketKind.Position, snr: Float? = 5f, hops: Int? = 2) =
+    MeshEvent.PacketHeard(from, kind, snr, null, hops, false, at)
 
 internal fun environment(
     node: Long,

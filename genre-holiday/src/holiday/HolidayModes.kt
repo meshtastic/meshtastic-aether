@@ -15,7 +15,9 @@ internal object HolidayModes {
         return when {
             pentatonicBias >= PENTATONIC_THRESHOLD ->
                 if (isMinor(base)) Mode.MinorPentatonic else Mode.MajorPentatonic
+
             idx < 0 -> base
+
             else -> {
                 val step = when {
                     modeLean > LEAN_THRESHOLD -> 1

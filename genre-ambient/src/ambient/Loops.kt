@@ -108,8 +108,13 @@ internal class Loops(
             val length = score.clip(at, score.sec(loop.baseSeconds * PAD_LOOP_HOLD))
             if (levels.getValue(Voice.Pad) > PAD_LOOP_LEVEL && length >= score.sec(MIN_LOOP_NOTE_SECONDS)) {
                 score.notes += NoteEvent(
-                    at, Voice.Pad, score.padHz(tones[loop.index]), PAD_LOOP_VELOCITY,
-                    (loop.index - (PAD_LOOPS - 1) / 2f) * LOOP_PAN_SPREAD, Score.LOOP_SEND, length,
+                    at,
+                    Voice.Pad,
+                    score.padHz(tones[loop.index]),
+                    PAD_LOOP_VELOCITY,
+                    (loop.index - (PAD_LOOPS - 1) / 2f) * LOOP_PAN_SPREAD,
+                    Score.LOOP_SEND,
+                    length,
                     day.brightness.toFloat(),
                 )
             }
@@ -117,8 +122,14 @@ internal class Loops(
             val length = score.clip(at, score.sec(loop.baseSeconds * SHIMMER_LOOP_HOLD))
             if (levels.getValue(Voice.Shimmer) > SHIMMER_LOOP_LEVEL && length >= score.sec(MIN_LOOP_NOTE_SECONDS)) {
                 score.notes += NoteEvent(
-                    at, Voice.Shimmer, score.padHz(tones[TOP_VOICE]), SHIMMER_LOOP_VELOCITY, 0f, Score.SHIMMER_SEND,
-                    length, Score.SHIMMER_BRIGHTNESS,
+                    at,
+                    Voice.Shimmer,
+                    score.padHz(tones[TOP_VOICE]),
+                    SHIMMER_LOOP_VELOCITY,
+                    0f,
+                    Score.SHIMMER_SEND,
+                    length,
+                    Score.SHIMMER_BRIGHTNESS,
                 )
             }
         }

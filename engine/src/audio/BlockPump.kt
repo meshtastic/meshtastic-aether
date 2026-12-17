@@ -58,7 +58,13 @@ class BlockPump(
         /** Symmetric scale: full-scale +1.0 maps to 32767 and -1.0 to -32767; out-of-range and NaN are tamed. */
         fun toPcm16(sample: Float): Short {
             if (sample.isNaN()) return 0
-            val c = if (sample > 1f) 1f else if (sample < -1f) -1f else sample
+            val c = if (sample > 1f) {
+                1f
+            } else if (sample < -1f) {
+                -1f
+            } else {
+                sample
+            }
             return (c * Short.MAX_VALUE).roundToInt().toShort()
         }
     }

@@ -40,12 +40,12 @@ class HolidayBandTest {
                     val pcs = v.map { it.mod(12) }.toSet()
                     assertTrue(
                         chord.pc(3, Quality.THIRD) in pcs,
-                        "$q on $root shell=$shell lost its third: ${v.toList()}"
+                        "$q on $root shell=$shell lost its third: ${v.toList()}",
                     )
                     assertTrue(chord.pc(3, Quality.SEVENTH) in pcs, "$q on $root shell=$shell lost its seventh")
                     assertTrue(
                         v.toList().zipWithNext().all { (a, b) -> b > a },
-                        "voicing not stacked upward: ${v.toList()}"
+                        "voicing not stacked upward: ${v.toList()}",
                     )
                 }
             }
@@ -136,7 +136,7 @@ class HolidayBandTest {
             val openings = (1L..6L).map { seed -> bars(seed, pinned, count = 8).flatMap { it.beats } }
             assertTrue(
                 openings.toSet().size >= 3,
-                "pinned=$pinned: six sessions share ${openings.toSet().size} openings"
+                "pinned=$pinned: six sessions share ${openings.toSet().size} openings",
             )
         }
     }

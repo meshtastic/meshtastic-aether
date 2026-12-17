@@ -157,7 +157,7 @@ class SettingsTest {
         for ((name, level) in listOf(
             "OledNight" to Brightness.BLACK_UNTIL,
             "Standard" to Brightness.DEFAULT,
-            "Projector" to 1f
+            "Projector" to 1f,
         )) {
             val store = MemoryStore().also { it.put("palette", name) }
             assertEquals(level, Settings(store).savedBrightness, name)

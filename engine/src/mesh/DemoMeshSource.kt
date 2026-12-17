@@ -189,9 +189,12 @@ internal object DemoScript {
      */
     internal fun pace(atMs: Long): Double = when {
         atMs <= TRAFFIC_FROM_MS -> QUIET_PACE
+
         atMs < BUSY_FROM_MS ->
             QUIET_PACE + (BUSY_PACE - QUIET_PACE) * (atMs - TRAFFIC_FROM_MS) / (BUSY_FROM_MS - TRAFFIC_FROM_MS)
+
         atMs <= BUSY_UNTIL_MS -> BUSY_PACE
+
         else -> (BUSY_PACE + (QUIET_PACE - BUSY_PACE) * (atMs - BUSY_UNTIL_MS) / (TRAFFIC_UNTIL_MS - BUSY_UNTIL_MS))
             .coerceAtMost(QUIET_PACE)
     }
@@ -199,13 +202,12 @@ internal object DemoScript {
     private class Weather(val temperatureC: Float, val pressureHpa: Float, val windMps: Float)
 
     /** The weather at [atMs]: a calm cool spell, then a step to warm, low and gusty. */
-    private fun weather(atMs: Long, first: Boolean): Weather =
-        if (atMs < WEATHER_SHIFT_MS) {
-            val pressure = if (first) PRESSURE_START_HPA + HISTORY_RISE_HPA else LOW_PRESSURE_HPA
-            Weather(COOL_START_C + atMs / MS_PER_DEGREE, pressure, CALM_WIND_MPS)
-        } else {
-            Weather(WARM_C, LOW_PRESSURE_HPA, GUSTY_WIND_MPS)
-        }
+    private fun weather(atMs: Long, first: Boolean): Weather = if (atMs < WEATHER_SHIFT_MS) {
+        val pressure = if (first) PRESSURE_START_HPA + HISTORY_RISE_HPA else LOW_PRESSURE_HPA
+        Weather(COOL_START_C + atMs / MS_PER_DEGREE, pressure, CALM_WIND_MPS)
+    } else {
+        Weather(WARM_C, LOW_PRESSURE_HPA, GUSTY_WIND_MPS)
+    }
 
     /**
      * Every event of one pass, in time order, with `atMillis = base + offset`. The [first] pass also leads with the
@@ -290,8 +292,13 @@ internal object DemoScript {
             for (i in 0 until NODE_COUNT) {
                 val arrival = arrivalMs(i)
                 out += MeshEvent.NodeSeen(
-                    nodeNum(i), "Demo ${i + 1}", position(i), true, base + arrival,
-                    role = role(i), hardware = hardware(i),
+                    nodeNum(i),
+                    "Demo ${i + 1}",
+                    position(i),
+                    true,
+                    base + arrival,
+                    role = role(i),
+                    hardware = hardware(i),
                 )
                 heard(arrival + NODE_INFO_DELAY_MS, i, PacketKind.NodeInfo, i)
                 if (i % SENSOR_EVERY == 0) environment(arrival + FIRST_ENVIRONMENT_DELAY_MS, i)
@@ -301,9 +308,13 @@ internal object DemoScript {
                     else -> BATTERY_BASE_PCT + i * BATTERY_STEP_PCT % BATTERY_SPAN_PCT
                 }
                 out += MeshEvent.Health(
-                    nodeNum(i), pct, if (pct == POWERED) null else lipoVolts(pct), UPTIME_STEP_S * (i + 1),
+                    nodeNum(i),
+                    pct,
+                    if (pct == POWERED) null else lipoVolts(pct),
+                    UPTIME_STEP_S * (i + 1),
                     base + arrival + HEALTH_DELAY_MS,
-                    channelUtilPct = 8f + (i * 7 % 30), airUtilTxPct = 0.5f + (i % 5) * 0.4f,
+                    channelUtilPct = 8f + (i * 7 % 30),
+                    airUtilTxPct = 0.5f + (i % 5) * 0.4f,
                 )
             }
         }
@@ -319,11 +330,14 @@ internal object DemoScript {
                 val roll = rnd.nextDouble()
                 when {
                     roll < POSITION_UNTIL -> heard(t, node, PacketKind.Position, k)
+
                     roll < TELEMETRY_UNTIL -> {
                         heard(t, node, PacketKind.Telemetry, k)
                         if (node % SENSOR_EVERY == 0) environment(t, node)
                     }
+
                     roll < NODEINFO_UNTIL -> heard(t, node, PacketKind.NodeInfo, k)
+
                     else -> heard(t, node, PacketKind.Encrypted, k)
                 }
                 t += ((TRAFFIC_MIN_GAP_MS + rnd.nextDouble() * TRAFFIC_GAP_SPAN_MS) * pace(t)).toLong()
@@ -364,10 +378,7 @@ internal object DemoScript {
  * Plays [DemoScript] and its crowd forever: each pass starts at the clock's now, delays are divided by [speed], and
  * the events of a pass carry that pass's own times so the composer's clock stays real.
  */
-class DemoMeshSource(
-    private val nowMillis: () -> Long,
-    private val speed: Double = 1.0,
-) : MeshSource {
+class DemoMeshSource(private val nowMillis: () -> Long, private val speed: Double = 1.0) : MeshSource {
 
     init {
         require(speed > 0.0) { "speed must be positive" }

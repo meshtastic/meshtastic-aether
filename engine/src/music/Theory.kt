@@ -21,8 +21,10 @@ private val MODE_SEMITONES: List<List<Int>> = Mode.entries.map { mode ->
     when (mode) {
         Mode.MajorPentatonic ->
             majorRotation(Mode.Ionian.ordinal).filterIndexed { i, _ -> i !in MAJOR_PENTATONIC_DROPS }
+
         Mode.MinorPentatonic ->
             majorRotation(Mode.Aeolian.ordinal).filterIndexed { i, _ -> i !in MINOR_PENTATONIC_DROPS }
+
         else -> majorRotation(mode.ordinal)
     }
 }
@@ -39,7 +41,8 @@ enum class Mode {
     Mixolydian,
     Aeolian,
     MajorPentatonic,
-    MinorPentatonic;
+    MinorPentatonic,
+    ;
 
     val semitones: List<Int> get() = MODE_SEMITONES[ordinal]
 

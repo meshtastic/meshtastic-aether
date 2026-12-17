@@ -236,13 +236,18 @@ internal class MeshRecall {
     fun onEvent(e: MeshEvent) {
         when (e) {
             is MeshEvent.Self -> self = e
+
             is MeshEvent.NodeSeen -> nodes[e.node] = e
+
             is MeshEvent.NodeGone -> {
                 nodes.remove(e.node)
                 neighbors.remove(e.node)
             }
+
             is MeshEvent.Neighbors -> neighbors[e.node] = e
+
             is MeshEvent.Connection -> connection = e
+
             else -> Unit
         }
     }

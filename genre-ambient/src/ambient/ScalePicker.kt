@@ -28,8 +28,16 @@ class ScalePicker {
     /** One step brighter (1), darker (-1) or none: a held step lets go only once the lean falls back past the exit. */
     private fun nextLeanStep(lean: Double): Int = when (leanStep) {
         1 -> if (lean < LEAN_EXIT) (if (lean < -LEAN_ENTER) -1 else 0) else 1
+
         -1 -> if (lean > -LEAN_EXIT) (if (lean > LEAN_ENTER) 1 else 0) else -1
-        else -> if (lean > LEAN_ENTER) 1 else if (lean < -LEAN_ENTER) -1 else 0
+
+        else -> if (lean > LEAN_ENTER) {
+            1
+        } else if (lean < -LEAN_ENTER) {
+            -1
+        } else {
+            0
+        }
     }
 
     companion object {

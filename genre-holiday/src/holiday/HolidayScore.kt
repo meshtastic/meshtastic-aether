@@ -65,13 +65,7 @@ private const val TEX_DETUNE_BASE = 0.15f
 private const val TEX_NOISE_BASE = 0.12f
 private const val TEX_NOISE_NIGHT = 0.1f
 
-internal data class JazzStep(
-    val at: Long,
-    val step: Int,
-    val bar: Int,
-    val stepFrames: Double,
-    val day: DayState,
-)
+internal data class JazzStep(val at: Long, val step: Int, val bar: Int, val stepFrames: Double, val day: DayState)
 
 /**
  * The holiday jazz trio, after Vince Guaraldi: a long form of tunes ([HolidayForm]) played by a pianist's two hands

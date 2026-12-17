@@ -130,23 +130,51 @@ internal class LofiEmitter(private val nodes: NodeRegistry) {
             notes += NoteEvent(s.at, Voice.Kick, KICK_HZ, KICK_VEL, 0f, DRY_SEND, gate(s, KICK_GATE_STEPS), KICK_BRIGHT)
         } else if (s.bar % 2 == 1 && s.step == LofiPatterns.GHOST_KICK_STEP) {
             notes += NoteEvent(
-                s.at, Voice.Kick, KICK_HZ, GHOST_KICK_VEL, 0f, DRY_SEND, gate(s, KICK_GATE_STEPS), KICK_BRIGHT,
+                s.at,
+                Voice.Kick,
+                KICK_HZ,
+                GHOST_KICK_VEL,
+                0f,
+                DRY_SEND,
+                gate(s, KICK_GATE_STEPS),
+                KICK_BRIGHT,
             )
         }
         if (s.step in LofiPatterns.SNARE_STEPS) {
             notes += NoteEvent(
-                s.at, Voice.Snare, SNARE_HZ, SNARE_VEL, 0f, SNARE_SEND, gate(s, SNARE_GATE_STEPS), SNARE_BRIGHT,
+                s.at,
+                Voice.Snare,
+                SNARE_HZ,
+                SNARE_VEL,
+                0f,
+                SNARE_SEND,
+                gate(s, SNARE_GATE_STEPS),
+                SNARE_BRIGHT,
             )
         }
         emitHats(s, notes)
         if (s.step == 0) {
             notes += NoteEvent(
-                s.at, Voice.Sub, hz(Voice.Sub, s, role = 0), SUB_VEL, 0f, 0f, gate(s, SUB_GATE_STEPS), SUB_BRIGHT,
+                s.at,
+                Voice.Sub,
+                hz(Voice.Sub, s, role = 0),
+                SUB_VEL,
+                0f,
+                0f,
+                gate(s, SUB_GATE_STEPS),
+                SUB_BRIGHT,
             )
         } else if (s.step == SUB_PUSH_STEP) {
             val role = if (s.bar % 2 == 1) FIFTH_ROLE else 0
             notes += NoteEvent(
-                s.at, Voice.Sub, hz(Voice.Sub, s, role), SUB_PUSH_VEL, 0f, 0f, gate(s, SUB_PUSH_GATE_STEPS), SUB_BRIGHT,
+                s.at,
+                Voice.Sub,
+                hz(Voice.Sub, s, role),
+                SUB_PUSH_VEL,
+                0f,
+                0f,
+                gate(s, SUB_PUSH_GATE_STEPS),
+                SUB_BRIGHT,
             )
         }
     }

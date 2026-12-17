@@ -177,20 +177,29 @@ internal class Controls(
                 overlayOpen = !overlayOpen
                 Result(true, Effect.None)
             }
+
             KeyAction.ToggleFullscreen -> fullscreenSwitch(canFullscreen)
+
             KeyAction.Escape -> escape(fullscreen, canFullscreen)
+
             KeyAction.VolumeUp -> step(VOLUME_STEP)
+
             KeyAction.VolumeDown -> step(-VOLUME_STEP)
+
             KeyAction.ToggleMute -> {
                 muted = !muted
                 Result(true, Effect.None)
             }
+
             KeyAction.ToggleHeadphones -> {
                 headphones = !headphones
                 Result(true, Effect.None)
             }
+
             KeyAction.Disconnect -> disconnectPress(now)
+
             KeyAction.ChooseGenre -> chooseGenre()
+
             KeyAction.ChooseVisual -> chooseVisual()
         }
 
@@ -223,7 +232,9 @@ internal class Controls(
             overlayOpen = false
             Result(true, Effect.None)
         }
+
         fullscreen && canFullscreen -> Result(true, Effect.ToggleFullscreen)
+
         else -> Result(false, Effect.None)
     }
 
@@ -273,7 +284,9 @@ internal class Controls(
                 overlayOpen = false
                 false
             }
+
             !confirmLeave -> true
+
             else -> {
                 // A press of the Disconnect button is not half of a Back's confirmation.
                 if (!armedByBack) disconnect.clear()

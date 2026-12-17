@@ -90,7 +90,7 @@ class VideoEncoderTest {
 
     @Test
     fun `a push url with tee syntax in it is escaped`() {
-        assertEquals("srt://h:9000?streamid=a\\|b\\[c\\]\\'\\\\", teeEscaped("srt://h:9000?streamid=a|b[c]'\\"))
+        assertEquals("""srt://h:9000?streamid=a\|b\[c\]\'\\""", teeEscaped("srt://h:9000?streamid=a|b[c]'\\"))
         val args = ffmpegArgs(VideoFormat.DEFAULT, PcmInput(1, 48_000, ChannelLayout.Stereo), true, "udp://h:1?x=|")
         assertTrue(after(args, "tee").endsWith("udp://h:1?x=\\|"))
     }

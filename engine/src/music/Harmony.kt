@@ -36,8 +36,7 @@ class Chord(val mode: Mode, val rootStep: Int, val voicing: List<Int>) {
     }
 
     /** Just ratio of [semitone] above the key, tuned for this chord: pure intervals between its tones. */
-    fun ratio(semitone: Int): Double =
-        Theory.justRatio(semitone) * factors[semitone.mod(Theory.SEMITONES_PER_OCTAVE)]
+    fun ratio(semitone: Int): Double = Theory.justRatio(semitone) * factors[semitone.mod(Theory.SEMITONES_PER_OCTAVE)]
 
     companion object {
         /** Chord roles a node can play: root, third, fifth, seventh and ninth. */
@@ -134,10 +133,12 @@ class Harmony(seed: Long, initialMode: Mode = Mode.Ionian) {
     /** True when no pair of chord tones sits a syntonic comma off a simple interval. */
     private fun wolfFree(chord: Chord): Boolean {
         val ratios = chord.voiceSemitones.map { chord.ratio(it) }
-        for (i in ratios.indices) for (j in i + 1 until ratios.size) {
-            var interval = maxOf(ratios[i], ratios[j]) / minOf(ratios[i], ratios[j])
-            while (interval >= 2.0) interval /= 2.0
-            for (wolf in WOLVES) if (kotlin.math.abs(interval - wolf) < WOLF_EPS) return false
+        for (i in ratios.indices) {
+            for (j in i + 1 until ratios.size) {
+                var interval = maxOf(ratios[i], ratios[j]) / minOf(ratios[i], ratios[j])
+                while (interval >= 2.0) interval /= 2.0
+                for (wolf in WOLVES) if (kotlin.math.abs(interval - wolf) < WOLF_EPS) return false
+            }
         }
         return true
     }

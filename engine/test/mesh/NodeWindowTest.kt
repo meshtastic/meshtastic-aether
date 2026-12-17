@@ -5,8 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-private fun heard(node: Long, at: Long = 0L) =
-    MeshEvent.PacketHeard(node, PacketKind.Text, null, null, null, false, at)
+private fun heard(node: Long, at: Long = 0L) = MeshEvent.PacketHeard(node, PacketKind.Text, null, null, null, false, at)
 
 private fun seen(node: Long, name: String) = MeshEvent.NodeSeen(node, name, null, true, 0L)
 

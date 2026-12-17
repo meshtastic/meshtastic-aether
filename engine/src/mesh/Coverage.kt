@@ -26,6 +26,7 @@ class Coverage {
                 e.role?.let { roleOf[e.node] = it }
                 e.hardware?.let { hardwareOf[e.node] = it }
             }
+
             is MeshEvent.NodeGone -> {
                 known -= e.node
                 roleOf -= e.node
@@ -39,9 +40,13 @@ class Coverage {
                 volt -= e.node
                 chutil -= e.node
             }
+
             is MeshEvent.Environment -> addEnvironment(e)
+
             is MeshEvent.Health -> addHealth(e)
+
             is MeshEvent.Stats -> stats = true
+
             else -> Unit
         }
     }

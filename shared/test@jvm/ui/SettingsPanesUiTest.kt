@@ -82,7 +82,7 @@ class KioskConnectUiTest {
                     AppRoot(
                         Settings(MemoryStore()),
                         FakePlatform(),
-                        LaunchOptions(ask = true, kiosk = kiosk)
+                        LaunchOptions(ask = true, kiosk = kiosk),
                     )
                 }
                 waitForIdle()

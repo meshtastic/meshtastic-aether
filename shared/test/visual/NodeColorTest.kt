@@ -36,9 +36,11 @@ class NodeColorTest {
         val rng = Rng(5)
         val nodes = (0L..255L).flatMap { listOf(it, it shl 8, it shl 16, it * 0x010101L) } +
             List(3000) { (rng.nextDouble() * 0xFFFFFF).toLong() }
-        for (bg in backgrounds) for (n in nodes) {
-            val c = contrastRatio(nodeRgb(n, bg), bg)
-            assertTrue(c >= MIN_NODE_CONTRAST, "node ${n.toString(16)} on $bg has $c")
+        for (bg in backgrounds) {
+            for (n in nodes) {
+                val c = contrastRatio(nodeRgb(n, bg), bg)
+                assertTrue(c >= MIN_NODE_CONTRAST, "node ${n.toString(16)} on $bg has $c")
+            }
         }
     }
 

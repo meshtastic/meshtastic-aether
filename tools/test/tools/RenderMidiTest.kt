@@ -58,8 +58,7 @@ private class SmfReader(private val b: ByteArray, private val range: Int) {
     }
 
     /** Program and channel-pressure messages carry one data byte; the rest carry two. */
-    private fun secondDataByte(status: Int): Int =
-        if (status and 0xF0 == 0xC0 || status and 0xF0 == 0xD0) 0 else u8()
+    private fun secondDataByte(status: Int): Int = if (status and 0xF0 == 0xC0 || status and 0xF0 == 0xD0) 0 else u8()
 
     private fun track(index: Int) {
         check(tag() == "MTrk")
@@ -85,11 +84,13 @@ private class SmfReader(private val b: ByteArray, private val range: Int) {
                     if (sounding.any { it.first == ch }) problems += "channel $ch re-bent while sounding at tick $tick"
                     bend[ch] = d1 or (d2 shl 7)
                 }
+
                 0x90 -> {
                     if (!sounding.add(ch to d1)) problems += "key $d1 on twice on channel $ch at tick $tick"
                     val semis = d1 - 69 + (bend[ch] - 8192).toDouble() / 8192 * range
                     onsets += Onset(tick, index, ch, 440.0 * 2.0.pow(semis / 12))
                 }
+
                 0x80 -> if (!sounding.remove(ch to d1)) problems += "note-off for silent key $d1 at tick $tick"
             }
         }
@@ -105,7 +106,7 @@ class RenderMidiTest {
     @Test
     fun `the midi command reads its flags`() {
         val c = parseArgs(
-            listOf("midi", "3600", "out.mid", "--nodes", "150", "--speed", "30", "--range", "2", "--layout", "two")
+            listOf("midi", "3600", "out.mid", "--nodes", "150", "--speed", "30", "--range", "2", "--layout", "two"),
         )
         c as Command.Midi
         assertEquals(3600.0, c.spec.seconds)
@@ -134,7 +135,7 @@ class RenderMidiTest {
             seconds = 12 * 3600.0,
             nodes = 150,
             speed = 1.0,
-            startEpochMs = START_EPOCH_MS - 12 * 3_600_000L
+            startEpochMs = START_EPOCH_MS - 12 * 3_600_000L,
         )
         val r = renderMidi(spec) { notes += it.notes }
         val rx = SmfReader(r.bytes, 48).read()
@@ -145,7 +146,7 @@ class RenderMidiTest {
         assertEquals(0, r.stats.late)
         assertEquals(
             listOf(listOf(0xB0, 0x65, 0), listOf(0xB0, 0x64, 6), listOf(0xB0, 0x06, 14)),
-            rx.firstMessages.take(3)
+            rx.firstMessages.take(3),
         )
         // A tick is 25 frames at 48 kHz, so a note-on is within half a tick of its note.
         val byTick = notes.filter { it.voice != Voice.Breath }.groupBy { (it.atFrame + 12) / 25 }
@@ -164,8 +165,8 @@ class RenderMidiTest {
                 seconds = 300.0,
                 nodes = 40,
                 speed = 10.0,
-                config = MidiConfig(layout = MidiLayout.BedAndOrnaments)
-            )
+                config = MidiConfig(layout = MidiLayout.BedAndOrnaments),
+            ),
         )
         val rx = SmfReader(r.bytes, 48).read()
         assertEquals(1, rx.format)

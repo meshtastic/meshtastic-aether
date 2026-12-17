@@ -136,8 +136,14 @@ internal class WeatherGestures(private val score: Score, private val mood: MeshM
         if (length <= 0) return
         lowSwellUntilMs = Long.MIN_VALUE
         score.notes += NoteEvent(
-            nowFrame, Voice.Pad, score.keyHz * score.chord.ratio(score.chord.rootSemitone) / 2, LOW_SWELL_VELOCITY, 0f,
-            LOW_SWELL_SEND, length, LOW_SWELL_BRIGHTNESS,
+            nowFrame,
+            Voice.Pad,
+            score.keyHz * score.chord.ratio(score.chord.rootSemitone) / 2,
+            LOW_SWELL_VELOCITY,
+            0f,
+            LOW_SWELL_SEND,
+            length,
+            LOW_SWELL_BRIGHTNESS,
         )
     }
 

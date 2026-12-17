@@ -53,7 +53,7 @@ class StandardMidiFileTest {
         assertContentEquals("MTrk".encodeToByteArray(), bytes.copyOfRange(first, first + 4))
         assertContentEquals(
             hex(0, 0, 0, 8, 0x00, 0x92, 70, 90, 0x00, 0xFF, 0x2F, 0x00),
-            bytes.copyOfRange(first + 4, bytes.size)
+            bytes.copyOfRange(first + 4, bytes.size),
         )
         assertEquals(first + 16, bytes.size)
     }

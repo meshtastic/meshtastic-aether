@@ -88,7 +88,9 @@ private class JsonReader(private val text: String) {
         while (true) {
             when (val c = next()) {
                 '"' -> return out.toString()
+
                 '\\' -> out.append(escape())
+
                 else -> {
                     require(c >= ' ') { "control character in a string at ${pos - 1}" }
                     out.append(c)
@@ -99,11 +101,17 @@ private class JsonReader(private val text: String) {
 
     private fun escape(): Char = when (val c = next()) {
         '"', '\\', '/' -> c
+
         'b' -> '\b'
+
         'f' -> '\u000C'
+
         'n' -> '\n'
+
         'r' -> '\r'
+
         't' -> '\t'
+
         'u' -> {
             require(pos + HEX_DIGITS <= text.length) { "short \\u escape at $pos" }
             val code = text.substring(pos, pos + HEX_DIGITS).toIntOrNull(HEX_RADIX)
@@ -111,6 +119,7 @@ private class JsonReader(private val text: String) {
             pos += HEX_DIGITS
             code.toChar()
         }
+
         else -> throw IllegalArgumentException("bad escape \\$c at ${pos - 1}")
     }
 

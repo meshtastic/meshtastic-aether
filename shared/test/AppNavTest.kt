@@ -12,7 +12,7 @@ private fun session() = Session(
     object : MeshSource {
         override val events = emptyFlow<MeshEvent>()
     },
-    seed = 1L
+    seed = 1L,
 )
 
 class AppNavTest {

@@ -158,7 +158,7 @@ class OrnamentsTest {
         val pitched = PacketKind.entries - PacketKind.Encrypted
         pitched.forEach {
             assertTrue(
-                Ornaments.articulation(it).voice in listOf(Voice.Bell, Voice.Mallet, Voice.Pluck)
+                Ornaments.articulation(it).voice in listOf(Voice.Bell, Voice.Mallet, Voice.Pluck),
             )
         }
         assertEquals(Voice.Breath, Ornaments.articulation(PacketKind.Encrypted).voice)

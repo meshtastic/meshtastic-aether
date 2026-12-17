@@ -203,11 +203,7 @@ private fun isDrumVoice(v: Voice): Boolean =
  * One polyphonic jazz-trio voice for [HolidaySynth]: warm acoustic piano, upright walking bass, brushed ride & snare,
  * feathered jazz kick, vibraphone, celesta and plucked jazz guitar. Allocates nothing during [render].
  */
-internal class HolidayVoice(
-    private val sampleRate: Int,
-    seed: Int,
-    private val panner: SpeakerPanner,
-) {
+internal class HolidayVoice(private val sampleRate: Int, seed: Int, private val panner: SpeakerPanner) {
     var active = false
         private set
     var kind = Voice.Mallet
@@ -264,12 +260,14 @@ internal class HolidayVoice(
     /** Starts [note], or crossfades out if busy; returns false when already fading out for a steal. */
     fun begin(note: NoteEvent): Boolean = when {
         active && fadeFramesLeft > 0 -> false
+
         active -> {
             fadeTotal = max(1, (FADE_SECONDS * sampleRate).toInt())
             fadeFramesLeft = fadeTotal
             pendingNote = note
             true
         }
+
         else -> {
             start(note)
             true
@@ -311,25 +309,30 @@ internal class HolidayVoice(
         val durSec = (note.durationFrames / sampleRate.toDouble()).toFloat().coerceAtLeast(MIN_DURATION_SEC)
         when {
             isDrumVoice(kind) -> configureDrums(durSec)
+
             isPianoVoice(kind) -> {
                 env.trigger(PIANO_ATTACK, max(durSec, PIANO_DECAY_BASE), PIANO_SUSTAIN, PIANO_RELEASE)
                 strikeEnv.trigger(PIANO_ATTACK, PIANO_STRIKE_DECAY, 0f, PIANO_STRIKE_RELEASE)
                 burst.start(max(MIN_BURST_FRAMES, (PIANO_HAMMER_MS * sampleRate).toInt()), PIANO_HAMMER_HZ)
             }
+
             isBassVoice(kind) -> {
                 env.trigger(BASS_ATTACK, BASS_DECAY, BASS_SUSTAIN, BASS_RELEASE)
                 strikeEnv.trigger(BASS_ATTACK, BASS_STRIKE_DECAY, 0f, BASS_STRIKE_RELEASE)
                 burst.start(max(MIN_BURST_FRAMES, (BASS_PLUCK_MS * sampleRate).toInt()), BASS_PLUCK_HZ)
             }
+
             kind == Voice.Vibes -> {
                 env.trigger(VIBES_ATTACK, VIBES_DECAY, 0f, VIBES_RELEASE)
                 strikeEnv.trigger(VIBES_ATTACK, BELL_STRIKE_DECAY, 0f, BELL_STRIKE_DECAY)
                 filter1.setFq((VIBES_LP_HZ / sampleRate).toFloat(), PIANO_LP_Q)
             }
+
             isBellVoice(kind) -> {
                 env.trigger(BELL_ATTACK, BELL_DECAY, 0f, BELL_RELEASE)
                 strikeEnv.trigger(BELL_ATTACK, BELL_STRIKE_DECAY, 0f, BELL_STRIKE_DECAY)
             }
+
             kind == Voice.Pluck || kind == Voice.Harp -> {
                 val damp = (STRING_DAMP_BASE + durSec * STRING_DAMP_RATE).coerceAtMost(STRING_DAMP_MAX)
                 val periodFrames = max(MIN_BURST_FRAMES, (sampleRate / pitchHz).toInt())
@@ -340,6 +343,7 @@ internal class HolidayVoice(
                 filter1.setFq((STRING_LP_HZ / sampleRate).toFloat(), PIANO_LP_Q)
                 env.gate(STRING_ATTACK, STRING_RELEASE)
             }
+
             else -> {
                 val body = if (kind == Voice.Gong) GONG_BODY else KALIMBA_BODY
                 modal.configure(pitchHz, body, noteBrightness * STRING_BRIGHT_SCALE, max(durSec, MODAL_MIN_RING))
@@ -356,32 +360,38 @@ internal class HolidayVoice(
                 filter1.setFq((FOOT_HZ / sampleRate).toFloat(), FOOT_Q)
                 filter2.setFq((FOOT_HZ * 2 / sampleRate).toFloat(), FOOT_Q)
             }
+
             Voice.HiHatClosed, Voice.HiHatOpen -> {
                 val decay = if (kind == Voice.HiHatOpen) RIDE_OPEN_DECAY else RIDE_CLOSED_DECAY
                 env.trigger(RIDE_ATTACK, decay, 0f, RIDE_RELEASE)
                 filter1.setFq((RIDE_WASH_HZ / sampleRate).toFloat(), RIDE_WASH_Q)
                 filter2.setFq((RIDE_PING_HZ / sampleRate).toFloat(), RIDE_PING_Q)
             }
+
             Voice.Snare if durSec >= SWEEP_MIN_SEC -> {
                 env.trigger(durSec * SWEEP_RISE, durSec * (1f - SWEEP_RISE), 0f, SNARE_RELEASE)
                 strikeEnv.trigger(RIDE_ATTACK, RIDE_ATTACK, 0f, RIDE_ATTACK)
                 filter1.setFq((SWEEP_HZ / sampleRate).toFloat(), SNARE_BRUSH_Q)
             }
+
             Voice.Snare, Voice.Clap -> {
                 env.trigger(SNARE_ATTACK, SNARE_DECAY, 0f, SNARE_RELEASE)
                 strikeEnv.trigger(RIDE_ATTACK, SNARE_STRIKE_DECAY, 0f, SNARE_STRIKE_DECAY)
                 filter1.setFq((SNARE_BRUSH_HZ / sampleRate).toFloat(), SNARE_BRUSH_Q)
             }
+
             Voice.Kick -> {
                 osc1.reset(0.0)
                 env.trigger(KICK_ATTACK, KICK_DECAY, 0f, KICK_RELEASE)
                 filter1.setFq((KICK_LP_HZ / sampleRate).toFloat(), PIANO_LP_Q)
             }
+
             Voice.Shimmer, Voice.Perc -> {
                 env.trigger(SLEIGH_ATTACK, SLEIGH_DECAY, 0f, SLEIGH_RELEASE)
                 filter1.setFq((SLEIGH_HZ_1 / sampleRate).toFloat(), SLEIGH_Q)
                 filter2.setFq((SLEIGH_HZ_2 / sampleRate).toFloat(), SLEIGH_Q)
             }
+
             else -> {
                 env.trigger(BREATH_ATTACK, BREATH_DECAY, 0f, BREATH_RELEASE)
                 filter1.setFq((BREATH_HZ / sampleRate).toFloat(), BREATH_Q)
@@ -422,7 +432,9 @@ internal class HolidayVoice(
             }
             s
         }
+
         !active -> 0f
+
         else -> {
             val s = nextSample(normFreq)
             age++
@@ -443,14 +455,17 @@ internal class HolidayVoice(
                 val cutoff = (pitchHz * mult).coerceIn(PIANO_LP_MIN_HZ, minOf(PIANO_LP_MAX_HZ, maxHz))
                 filter1.setFq((cutoff / sampleRate).toFloat(), PIANO_LP_Q)
             }
+
             isBassVoice(kind) -> {
                 val cutoff = (BASS_LP_BASE_HZ + BASS_LP_SPAN_HZ * bright).coerceIn(MIN_CUTOFF_HZ, maxHz)
                 filter1.setFq((cutoff / sampleRate).toFloat(), PIANO_LP_Q)
             }
+
             isBellVoice(kind) -> {
                 val cutoff = (BELL_LP_BASE_HZ + BELL_LP_SPAN_HZ * bright).coerceIn(MIN_CUTOFF_HZ, maxHz)
                 filter1.setFq((cutoff / sampleRate).toFloat(), PIANO_LP_Q)
             }
+
             else -> Unit
         }
     }
@@ -460,19 +475,23 @@ internal class HolidayVoice(
         if (e <= 0f) return 0f
         val raw = when {
             isDrumVoice(kind) -> sampleDrum()
+
             isPianoVoice(kind) -> samplePiano(f)
+
             isBassVoice(kind) -> {
                 val st = strikeEnv.next()
                 val fund = osc1.next(f) * BASS_FUND_GAIN + osc2.next(f * 2.0) * BASS_H2_GAIN * st
                 val top = osc3.next(f * BASS_H3_RATIO) * BASS_H3_GAIN * st * st + burst.nextFading() * BASS_PLUCK_GAIN
                 filter1.lowPass(fund + top + DENORMAL_FLOOR) * BASS_GAIN
             }
+
             kind == Voice.Vibes -> {
                 val st = strikeEnv.next()
                 val trem = VIBES_TREM_BASE + VIBES_TREM_DEPTH * lfo.next(VIBES_TREM_HZ / sampleRate)
                 val body = osc1.next(f) * VIBES_FUND_GAIN + osc2.next(f * 2.0) * VIBES_OCT_GAIN * st
                 filter1.lowPass(body + DENORMAL_FLOOR) * trem * VIBES_GAIN
             }
+
             isBellVoice(kind) -> {
                 val st = strikeEnv.next()
                 val mix = osc1.next(f) * BELL_FUND_GAIN +
@@ -480,8 +499,10 @@ internal class HolidayVoice(
                     osc3.next(f * PIANO_H3_RATIO) * BELL_THIRD_GAIN * st
                 filter1.lowPass(mix + DENORMAL_FLOOR) * BELL_GAIN
             }
+
             kind == Voice.Pluck || kind == Voice.Harp ->
                 filter1.lowPass(string.process(burst.nextFlat() * PLUCK_GAIN) * STRING_GAIN + DENORMAL_FLOOR)
+
             else -> modal.process(burst.nextFading() * MODAL_STRIKE_GAIN) * MODAL_GAIN
         }
         return raw * e
@@ -492,16 +513,20 @@ internal class HolidayVoice(
         return when (kind) {
             Voice.HiHatClosed, Voice.HiHatOpen ->
                 (filter1.bandPass(n) + filter2.bandPass(n) * RIDE_PING_MIX) * RIDE_GAIN
+
             Voice.Snare, Voice.Clap -> {
                 val body = osc1.next(SNARE_BODY_HZ / sampleRate) * strikeEnv.next() * SNARE_BODY_MIX
                 (filter1.bandPass(n) + body) * SNARE_GAIN
             }
+
             Voice.Kick -> {
                 val hz = KICK_BASE_HZ + KICK_SWEEP_HZ * exp(-kickElapsedSec / KICK_SWEEP_TAU)
                 kickElapsedSec += 1.0 / sampleRate
                 filter1.lowPass(osc1.next(hz / sampleRate) + DENORMAL_FLOOR) * KICK_GAIN
             }
+
             Voice.Shimmer, Voice.Perc -> (filter1.bandPass(n) + filter2.bandPass(n)) * SLEIGH_GAIN
+
             else -> filter1.bandPass(n) * BREATH_GAIN
         }
     }

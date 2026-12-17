@@ -191,12 +191,14 @@ internal fun performAction(
 ): Boolean = when {
     // A kiosk offers no Disconnect: the key does nothing, not even arm the confirmation.
     action == KeyAction.Disconnect && disconnect == null -> false
+
     // While the system holds a pause, mute or play-pause brings the sound back in one press; a muted viewer's press
     // unmutes as usual, which ends the pause too.
     action == KeyAction.ToggleMute && sessions.paused && !controls.muted -> {
         sessions.pause(false)
         true
     }
+
     else -> applyAction(action, controls, host, disconnect)
 }
 

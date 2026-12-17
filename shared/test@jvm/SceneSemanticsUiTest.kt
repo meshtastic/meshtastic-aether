@@ -49,7 +49,7 @@ class SceneSemanticsUiTest {
         status = "The connection dropped. Retrying."
         val scene = onNodeWithContentDescription(SCENE_LABEL)
         scene.assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "The connection dropped. Retrying.")
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "The connection dropped. Retrying."),
         )
         scene.assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
     }

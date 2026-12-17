@@ -57,10 +57,12 @@ class SpeakerBus(sampleRate: Int, val layout: ChannelLayout, maxChunk: Int) {
             val mag = abs(az)
             when {
                 mag == 0.0 -> Unit
+
                 mag <= FRONT_DEGREES -> {
                     (if (left) bedL else bedR)[c] = BED_FRONT_GAIN
                     (if (left) frontL else frontR)[c] = wet
                 }
+
                 else -> {
                     (if (left) bedR else bedL)[c] = bedSurround
                     if (sides && mag < REAR_DEGREES) {

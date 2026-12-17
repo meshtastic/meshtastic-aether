@@ -48,9 +48,8 @@ private fun installerOf(context: Context): String? = try {
  */
 private class AndroidUpdater(private val app: Context, release: String) :
     HttpUpdater(release, BuildInfo.CODE, assetsBesideRelease = releaseOverride() != null) {
-    override fun modeFor(
-        latest: PublishedBuild
-    ): InstallMode = if (assetFor(latest) != null) InstallMode.INSTALL else InstallMode.OPEN_PAGE
+    override fun modeFor(latest: PublishedBuild): InstallMode =
+        if (assetFor(latest) != null) InstallMode.INSTALL else InstallMode.OPEN_PAGE
 
     override fun assetFor(latest: PublishedBuild): Asset? = latest.assets["android"]
 
@@ -112,7 +111,7 @@ private class AndroidUpdater(private val app: Context, release: String) :
             setSize(file.length())
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 setRequireUserAction(
-                    PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED
+                    PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED,
                 )
             }
         }
@@ -171,10 +170,12 @@ class UpdateStatusReceiver : BroadcastReceiver() {
                 }
                 updater?.onStatus(confirmationState(context, confirm))
             }
+
             // Installing this app ends its process first, so success is seldom heard.
             PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> updater?.onStatus(
-                InstallState.Idle
+                InstallState.Idle,
             )
+
             else -> {
                 val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
                 Log.w(TAG, "install failed with status $status: $message")

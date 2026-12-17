@@ -71,7 +71,7 @@ class TextureMixerTest {
         assertEquals(
             0.2f + (0.5f - 0.2f) * 0.5f,
             texture(neutral.copy(channelUse = 1.0, channelUseConfidence = 0.5)).detune,
-            1e-6f
+            1e-6f,
         )
     }
 

@@ -279,18 +279,20 @@ internal class HeatGrid(seed: Long) {
                 val across = COLS / spanX + 2
                 val down = MAP_ROWS / spanY
                 val lattice = DoubleArray(across * down) { rng.nextDouble() }
-                for (row in 0 until MAP_ROWS) for (c in 0 until COLS) {
-                    val gy = row.toDouble() / spanY
-                    val gx = c.toDouble() / spanX
-                    val y0 = gy.toInt()
-                    val x0 = gx.toInt()
-                    val ty = smoothstep(gy - y0)
-                    val tx = smoothstep(gx - x0)
-                    val ya = (y0 % down) * across
-                    val yb = ((y0 + 1) % down) * across
-                    val top = lattice[ya + x0] * (1 - tx) + lattice[ya + x0 + 1] * tx
-                    val bottom = lattice[yb + x0] * (1 - tx) + lattice[yb + x0 + 1] * tx
-                    map[row * COLS + c] += (weight * (top * (1 - ty) + bottom * ty)).toFloat()
+                for (row in 0 until MAP_ROWS) {
+                    for (c in 0 until COLS) {
+                        val gy = row.toDouble() / spanY
+                        val gx = c.toDouble() / spanX
+                        val y0 = gy.toInt()
+                        val x0 = gx.toInt()
+                        val ty = smoothstep(gy - y0)
+                        val tx = smoothstep(gx - x0)
+                        val ya = (y0 % down) * across
+                        val yb = ((y0 + 1) % down) * across
+                        val top = lattice[ya + x0] * (1 - tx) + lattice[ya + x0 + 1] * tx
+                        val bottom = lattice[yb + x0] * (1 - tx) + lattice[yb + x0 + 1] * tx
+                        map[row * COLS + c] += (weight * (top * (1 - ty) + bottom * ty)).toFloat()
+                    }
                 }
             }
             for (i in map.indices) map[i] = (map[i] * map[i] * CONTRAST).toFloat()

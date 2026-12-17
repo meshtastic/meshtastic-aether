@@ -44,34 +44,48 @@ class HarmonySoakTest {
 
     private fun assertWolfFree(mode: Mode, chord: Chord, wolves: List<Double>) {
         val r = chord.voiceSemitones.map { chord.ratio(it) }
-        for (i in r.indices) for (j in i + 1 until r.size) {
-            val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
-            assertTrue(
-                wolves.none { abs(interval - it) < 1e-6 },
-                "${mode.name} root ${chord.rootStep} voicing ${chord.voicing} has wolf $interval",
-            )
+        for (i in r.indices) {
+            for (j in i + 1 until r.size) {
+                val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
+                assertTrue(
+                    wolves.none { abs(interval - it) < 1e-6 },
+                    "${mode.name} root ${chord.rootStep} voicing ${chord.voicing} has wolf $interval",
+                )
+            }
         }
     }
 
     @Test
     fun `voicing stays within three octaves over a long progression in every mode`() {
-        for (mode in Mode.entries) for (seed in 1L..4L) run(mode, seed, 1500).forEach { chord ->
-            assertWithinThreeOctaves(mode, seed, chord)
+        for (mode in Mode.entries) {
+            for (seed in 1L..4L) {
+                run(mode, seed, 1500).forEach { chord ->
+                    assertWithinThreeOctaves(mode, seed, chord)
+                }
+            }
         }
     }
 
     @Test
     fun `every voice either holds or moves exactly one scale step over many seeds`() {
-        for (mode in Mode.entries) for (seed in 1L..5L) run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
-            assertStepsWithinOne(mode, seed, a, b)
+        for (mode in Mode.entries) {
+            for (seed in 1L..5L) {
+                run(mode, seed, 300).zipWithNext().forEach { (a, b) ->
+                    assertStepsWithinOne(mode, seed, a, b)
+                }
+            }
         }
     }
 
     @Test
     fun `consecutive chords hold a common tone over many seeds`() {
-        for (mode in Mode.entries) for (seed in 1L..5L) run(mode, seed, 200).zipWithNext().forEach { (a, b) ->
-            val held = a.voiceSemitones.zip(b.voiceSemitones).count { (x, y) -> x == y }
-            assertTrue(held >= 1, "${mode.name} seed $seed held none")
+        for (mode in Mode.entries) {
+            for (seed in 1L..5L) {
+                run(mode, seed, 200).zipWithNext().forEach { (a, b) ->
+                    val held = a.voiceSemitones.zip(b.voiceSemitones).count { (x, y) -> x == y }
+                    assertTrue(held >= 1, "${mode.name} seed $seed held none")
+                }
+            }
         }
     }
 
@@ -79,30 +93,36 @@ class HarmonySoakTest {
     // Ten changes is about one 20-60 minute section at 2-8 minutes a chord.
     @Test
     fun `the tonic chord returns every few changes`() {
-        for (mode in Mode.entries.filter { it.size == 7 }) for (seed in 1L..5L) {
-            val harmony = Harmony(seed, mode)
-            var longest = 0
-            var run = 0
-            repeat(301) {
-                run = if (harmony.next(mode).rootStep == 0) 0 else run + 1
-                longest = maxOf(longest, run)
+        for (mode in Mode.entries.filter { it.size == 7 }) {
+            for (seed in 1L..5L) {
+                val harmony = Harmony(seed, mode)
+                var longest = 0
+                var run = 0
+                repeat(301) {
+                    run = if (harmony.next(mode).rootStep == 0) 0 else run + 1
+                    longest = maxOf(longest, run)
+                }
+                assertTrue(longest <= 10, "${mode.name} seed $seed went $longest chords without the tonic")
             }
-            assertTrue(longest <= 10, "${mode.name} seed $seed went $longest chords without the tonic")
         }
     }
 
     @Test
     fun `every chord tone lies in the mode`() {
-        for (mode in Mode.entries) run(mode, 7L, 200).forEach { chord ->
-            chord.voiceSemitones.forEach { s -> assertTrue(s.mod(12) in mode.semitones, "${mode.name} has no $s") }
+        for (mode in Mode.entries) {
+            run(mode, 7L, 200).forEach { chord ->
+                chord.voiceSemitones.forEach { s -> assertTrue(s.mod(12) in mode.semitones, "${mode.name} has no $s") }
+            }
         }
     }
 
     @Test
     fun `chord roots always carry a perfect fifth so no diminished triad sounds`() {
-        for (mode in diatonic) run(mode, 11L, 300).forEach { chord ->
-            val root = chord.roleSemitone(0)
-            assertEquals(7, (chord.roleSemitone(2) - root).mod(12), "${mode.name} root step ${chord.rootStep}")
+        for (mode in diatonic) {
+            run(mode, 11L, 300).forEach { chord ->
+                val root = chord.roleSemitone(0)
+                assertEquals(7, (chord.roleSemitone(2) - root).mod(12), "${mode.name} root step ${chord.rootStep}")
+            }
         }
     }
 
@@ -110,8 +130,10 @@ class HarmonySoakTest {
     // progression stalled or threw.
     @Test
     fun `a pentatonic progression keeps every voice within one step and every tone in the scale`() {
-        for (mode in listOf(Mode.MajorPentatonic, Mode.MinorPentatonic)) for (seed in 1L..5L) {
-            run(mode, seed, 300).zipWithNext().forEach { (a, b) -> assertPentatonicStep(mode, seed, a, b) }
+        for (mode in listOf(Mode.MajorPentatonic, Mode.MinorPentatonic)) {
+            for (seed in 1L..5L) {
+                run(mode, seed, 300).zipWithNext().forEach { (a, b) -> assertPentatonicStep(mode, seed, a, b) }
+            }
         }
     }
 

@@ -82,11 +82,11 @@ class DemoMeshSourceTest {
             assertTrue(mine.last().atMillis - mine.first().atMillis >= 3 * 3_600_000L, "span of three hours")
             assertTrue(
                 mine.zipWithNext().all { (a, b) -> b.atMillis - a.atMillis >= 5 * 60_000L },
-                "readings five minutes apart or more"
+                "readings five minutes apart or more",
             )
             assertTrue(
                 mine.last().pressureHpa!! - mine.first().pressureHpa!! >= 4f,
-                "rising by hPa per 3 h before the front"
+                "rising by hPa per 3 h before the front",
             )
             assertTrue(mine.zipWithNext().all { (a, b) -> b.pressureHpa!! >= a.pressureHpa!! })
         }
@@ -96,7 +96,7 @@ class DemoMeshSourceTest {
         assertTrue(fallen.size >= 3, "the front reaches at least three of the reporting nodes")
         assertTrue(
             after.all { it.pressureHpa!! < history.minOf { h -> h.pressureHpa!! } },
-            "below everything the history read"
+            "below everything the history read",
         )
     }
 
@@ -126,7 +126,7 @@ class DemoMeshSourceTest {
         spoke(DemoScript.SENSOR_NODE, "SENSOR", DemoScript.SENSOR_MS)
         assertEquals(
             3,
-            seen.values.map { it.hardware }.distinct().count { it in setOf("STATION_G2", "T_ECHO", "RAK4631") }
+            seen.values.map { it.hardware }.distinct().count { it in setOf("STATION_G2", "T_ECHO", "RAK4631") },
         )
     }
 
@@ -139,7 +139,7 @@ class DemoMeshSourceTest {
         assertTrue(
             script.filterIsInstance<MeshEvent.PacketHeard>().any {
                 it.from == health.node && it.atMillis == DemoScript.LOW_BATTERY_MS
-            }
+            },
         )
         val high = script.filterIsInstance<MeshEvent.NodeSeen>().single {
             it.node == DemoScript.nodeNum(DemoScript.HIGH_GROUND_NODE)
@@ -150,12 +150,12 @@ class DemoMeshSourceTest {
             script.filterIsInstance<MeshEvent.PacketHeard>().any {
                 it.viaMqtt && it.atMillis == DemoScript.MQTT_MS &&
                     it.from != DemoScript.nodeNum(DemoScript.NODE_COUNT - 1)
-            }
+            },
         )
         assertTrue(
             script.filterIsInstance<MeshEvent.PacketHeard>().any {
                 it.atMillis == DemoScript.HIGH_GROUND_MS && it.from == high.node
-            }
+            },
         )
     }
 
@@ -212,7 +212,7 @@ class DemoMeshSourceTest {
         assertEquals(first, got.take(first.size).map { it.second })
         assertTrue(
             got.take(first.size).all { (at, e) -> at == maxOf(e.atMillis, 0L) },
-            "emitted at its own time and the history at once"
+            "emitted at its own time and the history at once",
         )
         val later = DemoScript.pass(DemoScript.LOOP_MS, first = false)
         val played = got.drop(first.size).map { it.second }

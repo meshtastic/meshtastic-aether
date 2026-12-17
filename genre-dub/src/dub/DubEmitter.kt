@@ -125,7 +125,13 @@ internal class DubEmitter(private val nodes: NodeRegistry) {
         val gate = (s.stepFrames * PERC_GATE_STEPS).toLong().coerceAtLeast(1L)
         val pan = (level - GHOST_PAN_CENTER) * GHOST_PAN_SPREAD
         notes += NoteEvent(
-            s.at, Voice.Perc, hz(Voice.Perc, s, role), vel, pan, PERC_SEND, gate,
+            s.at,
+            Voice.Perc,
+            hz(Voice.Perc, s, role),
+            vel,
+            pan,
+            PERC_SEND,
+            gate,
             GHOST_BRIGHT_FLOOR + GHOST_BRIGHT_SPAN * level,
         )
     }
