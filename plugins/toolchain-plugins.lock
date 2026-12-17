@@ -1,11 +1,11 @@
 # Vendored from meshtastic/kmp-toolchain by scripts/sync-toolchain-plugins.sh; check with `scripts/sync-toolchain-plugins.sh --check`.
-ref v0.2.1
-commit c7b2bb8eef6ac55f36cccc0c88941c58ba16448e
+ref v0.3.5
+commit a02ae766edf7340283cd8371aed6972c53599041
 plugin detekt
 2791f47db3de608376b57b45a7a2602833e083f360a3e374f70d9675f3b5b4d0  plugins/detekt/.gitattributes
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  plugins/detekt/LICENSE
 d5120ffce1f198ae2cf9c24bce8038281fa7a3a811cb6b93dda148537f8fdb46  plugins/detekt/module.yaml
-188499c962d1a6382ba214acc3cef61807f46635d6e529957018b2d082acc20b  plugins/detekt/plugin.yaml
-9c592ffeb61373af0d5e23b8beb4e76eea878dea3377c0c6e264a9d34f84edde  plugins/detekt/src/Settings.kt
-d251d496dc2988f5e04f29477b0e1a25607a0a510faa8af74d4a82ff80695001  plugins/detekt/src/runDetekt.kt
+894e91d38ee7df537b7439127060e6b733f589b3a10fda74d20ddd2445a38ccc  plugins/detekt/plugin.yaml
+4a3d5ee22f1f865bbe88f545dbe5881cf4c070a6ab22a87f2798f6f96c3007d2  plugins/detekt/src/Settings.kt
+8076a30bb6d71f1b01da8aceb315a9b8a9fb327497acf2c364fe93fa22b9a375  plugins/detekt/src/runDetekt.kt
 8100e2acdc52e457b5af8b8f985058b1f20676a558b5410e0c0c7f6dc9cfa2df  scripts/sync-toolchain-plugins.sh
