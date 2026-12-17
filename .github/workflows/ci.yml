@@ -40,6 +40,11 @@ jobs:
           konan: false # no Kotlin/Native target builds on Linux
           save: ${{ github.ref == 'refs/heads/main' }}
 
+      # Before any step rewrites a tracked file. Saved only from main, like the caches above.
+      - name: Restore build/
+        id: build-cache
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+
       # Kotlin/Native rejects commas and parentheses in test names, and only the iOS test compile shows it.
       - name: Test names are valid on Kotlin/Native
         run: |
@@ -85,6 +90,15 @@ jobs:
             build/coverage/report.xml
           if-no-files-found: ignore
           retention-days: 14
+
+      # build/coverage holds this run's JaCoCo data and report, which a later run must not start from.
+      - name: Save build/
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+          cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
+          save: ${{ github.ref == 'refs/heads/main' }}
+          drop: build/coverage
 
   # Decides whether the iOS shards run; scripts/ios-ci-scope.sh has the rules. The merge queue tests the exact commit
   # that lands, so pull requests and main skip iOS unless they change what only iOS builds, the toolchain or its pins.
@@ -139,6 +153,13 @@ jobs:
         with:
           save: ${{ matrix.shard == 'shared' && github.ref == 'refs/heads/main' }}
 
+      # Each shard builds different tasks, so each keeps its own build/ cache.
+      - name: Restore build/
+        id: build-cache
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-restore@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        with:
+          suffix: ios-${{ matrix.shard }}
+
       - name: Tests on the iOS simulator
         uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-test@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
         with:
@@ -149,6 +170,13 @@ jobs:
       - name: Build the iOS app
         if: ${{ matrix.shard == 'shared' }}
         run: ./kotlin build -m iosApp
+
+      - name: Save build/
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-build-cache-save@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        with:
+          key: ${{ steps.build-cache.outputs.key }}
+          cache-hit: ${{ steps.build-cache.outputs.cache-hit }}
+          save: ${{ github.ref == 'refs/heads/main' }}
 
   # The required check. It passes when both shards pass, or when the scope job skipped them, and fails otherwise.
   ios:
