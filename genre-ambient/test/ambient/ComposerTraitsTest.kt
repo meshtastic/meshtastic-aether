@@ -52,10 +52,8 @@ class ComposerTraitsTest {
     private fun fresh(seed: Long = 1L): Composer = Composer(seed, sr).also { it.advance(0, lookahead, moment(0)) }
 
     /** Notes the packet from [node] sounded, excluding the MQTT shimmer layer. */
-    private fun ornaments(
-        notes: List<NoteEvent>,
-        node: Long
-    ) = notes.filter { it.node == node && it.voice != Voice.Shimmer }.sortedBy { it.atFrame }
+    private fun ornaments(notes: List<NoteEvent>, node: Long) =
+        notes.filter { it.node == node && it.voice != Voice.Shimmer }.sortedBy { it.atFrame }
 
     private fun first(setup: Composer.() -> Unit = {}, event: MeshEvent.PacketHeard): NoteEvent {
         val c = fresh()
@@ -160,7 +158,7 @@ class ComposerTraitsTest {
         if (altitude != null) c.onEvent(MeshEvent.NodeSeen(node, null, GeoPoint(45.0, 10.0, altitude), false, t0))
         if (referenceAltitude != null) {
             c.onEvent(
-                MeshEvent.NodeSeen(9999L, null, GeoPoint(45.0, 10.0, referenceAltitude), false, t0)
+                MeshEvent.NodeSeen(9999L, null, GeoPoint(45.0, 10.0, referenceAltitude), false, t0),
             )
         }
         c.onEvent(heard(node))
@@ -250,13 +248,13 @@ class ComposerTraitsTest {
             router.isNotEmpty() && router.all {
                 it in setOf(Voice.Sub, Voice.Drone, Voice.Gong)
             },
-            "router played $router"
+            "router played $router",
         )
         assertTrue(
-            hardware.flatMap { voicesFor("SENSOR", it) }.all { it in setOf(Voice.Glass, Voice.Kalimba, Voice.Bell) }
+            hardware.flatMap { voicesFor("SENSOR", it) }.all { it in setOf(Voice.Glass, Voice.Kalimba, Voice.Bell) },
         )
         assertTrue(
-            hardware.flatMap { voicesFor("TRACKER", it) }.all { it in setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba) }
+            hardware.flatMap { voicesFor("TRACKER", it) }.all { it in setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba) },
         )
         assertTrue(hardware.flatMap { voicesFor("REPEATER", it) }.all { it in setOf(Voice.Vibes, Voice.Glass) })
         val client = setOf(Voice.Marimba, Voice.Bell, Voice.Mallet, Voice.Bowed)
@@ -276,7 +274,7 @@ class ComposerTraitsTest {
             "T_ECHO",
             "STATION_G2",
             "HELTEC_V4",
-            "TLORA_T3_S3"
+            "TLORA_T3_S3",
         )
             .map { voicesFor("ROUTER", it).single() }.toSet()
         assertTrue(played.size >= 2, "all hardware sounded as $played")
@@ -323,7 +321,7 @@ class ComposerTraitsTest {
         for (speed in listOf(0.5, 0.75, 1.0, 1.5)) {
             assertTrue(
                 abs(gapFrames(speed) - gap / speed * sr) <= 1.0,
-                "speed $speed gap $gap gave ${gapFrames(speed)}"
+                "speed $speed gap $gap gave ${gapFrames(speed)}",
             )
         }
     }

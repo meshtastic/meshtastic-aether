@@ -104,8 +104,13 @@ internal object DemoCrowd {
         val out = ArrayList<MeshEvent>(traffic.size + 2 * nodes.size)
         nodes.forEachIndexed { i, n ->
             out += MeshEvent.NodeSeen(
-                n.num, n.name, n.position, firstThisSession = false,
-                atMillis = base + stagger(i, JOIN_FROM_MS, JOIN_UNTIL_MS), role = n.role, hardware = n.hw,
+                n.num,
+                n.name,
+                n.position,
+                firstThisSession = false,
+                atMillis = base + stagger(i, JOIN_FROM_MS, JOIN_UNTIL_MS),
+                role = n.role,
+                hardware = n.hw,
             )
         }
         for (e in traffic) out += e.shiftedBy(base)

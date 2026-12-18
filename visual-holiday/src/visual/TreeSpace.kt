@@ -194,14 +194,7 @@ internal abstract class TreeSpace {
     }
 
     @Suppress("LongMethod", "LongParameterList")
-    private fun emitBough(
-        idx: Int,
-        a: Double,
-        back: Boolean,
-        snow: TreeSnow,
-        look: TreeLook,
-        out: DisplayList,
-    ) {
+    private fun emitBough(idx: Int, a: Double, back: Boolean, snow: TreeSnow, look: TreeLook, out: DisplayList) {
         val k = idx / BoughTable.PER_WHORL
         val rTip = BoughTable.tipR[idx]
         val fade = if (back) BACK_ALPHA else 1f
@@ -228,7 +221,13 @@ internal abstract class TreeSpace {
             val dr = NEEDLE_RADIUS * size * (1f - NEEDLE_TAPER * f)
             val dt = NEEDLE_DROP * size
             for (side in 0 until 2) {
-                val spread = if (side == 0) 0.0 else if (n % 2 == 0) needleSpread else -needleSpread
+                val spread = if (side == 0) {
+                    0.0
+                } else if (n % 2 == 0) {
+                    needleSpread
+                } else {
+                    -needleSpread
+                }
                 val long = if (side == 0) 1f else NEEDLE_SHORT
                 project(rTip * f + dr * long, a + spread, t0 + dt * (NEEDLE_SHORT + 1f - long), pb)
                 out.line(pa, pb, color, needleAlpha, dp * NEEDLE_STROKE_DP)

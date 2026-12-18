@@ -17,7 +17,7 @@ class ConnectLinkTest {
         assertEquals(
             Transport.Network,
             initialTransport(web, null, Transport.Bluetooth),
-            "kinds the platform lacks are skipped"
+            "kinds the platform lacks are skipped",
         )
     }
 
@@ -29,7 +29,7 @@ class ConnectLinkTest {
         )
         assertEquals(
             listOf(Transport.Network, Transport.Mqtt, Transport.Demo),
-            availableTransports(bluetooth = false, serial = false)
+            availableTransports(bluetooth = false, serial = false),
         )
     }
 
@@ -102,8 +102,10 @@ class ConnectLinkTest {
             "http://node/ws",
             "node.local",
             "ws://",
-            "ws:///ws"
-        )) assertEquals(WS_SCHEME_ERROR, webSocketError(bad), bad)
+            "ws:///ws",
+        )) {
+            assertEquals(WS_SCHEME_ERROR, webSocketError(bad), bad)
+        }
     }
 
     // Regression: Connect now used the saved link and not the fields on screen.
@@ -129,7 +131,7 @@ class ConnectLinkTest {
         assertEquals(NetworkEntry.Invalid(WS_BLANK_ERROR), networkEntry("", "", tcp = false))
         assertEquals(
             NetworkEntry.Valid(LinkChoice.WebSocket("wss://n/ws")),
-            networkEntry("wss://n/ws", "", tcp = false)
+            networkEntry("wss://n/ws", "", tcp = false),
         )
     }
 

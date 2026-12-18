@@ -98,15 +98,19 @@ class HouseComposer(seed: Long, private val sampleRate: Int, private val pinForm
                 nodes.selfNode = e.node
                 e.position?.let { nodes.origin = it }
             }
+
             is MeshEvent.NodeSeen -> {
                 nodes.place(e.node, e.position)
                 cast.seen(e.node, e.role, e.hardware)
             }
+
             is MeshEvent.NodeGone -> {
                 nodes.remove(e.node)
                 cast.gone(e.node)
             }
+
             is MeshEvent.PacketHeard -> onPacket(e)
+
             is MeshEvent.Neighbors, is MeshEvent.Route, is MeshEvent.Connection, is MeshEvent.Environment,
             is MeshEvent.Health, is MeshEvent.Stats, is MeshEvent.Vitals, is MeshEvent.Hearing,
             -> Unit

@@ -72,7 +72,7 @@ class DebugPanelUiTest {
 
     private fun content(status: () -> EngineStatus) = SettingsContent(
         updates = null,
-        debug = DebugContent(status)
+        debug = DebugContent(status),
     )
 
     // The pins: Pin holds a row at its live value, Lower steps it within its range, and pressing Pin again lets go.

@@ -56,10 +56,12 @@ class RotationTest {
         val r = RotationIntegrator()
         var prev = r.step(0.0, target()).angularVelocity
         val targets = listOf(target(period = 150.0), target(period = 1200.0), target(period = 150.0, direction = -1))
-        for (t in targets) repeat(200) {
-            val s = r.step(0.5, t)
-            assertTrue(abs(s.angularVelocity - prev) <= RotationIntegrator.MAX_ACCELERATION * 0.5 + 1e-12)
-            prev = s.angularVelocity
+        for (t in targets) {
+            repeat(200) {
+                val s = r.step(0.5, t)
+                assertTrue(abs(s.angularVelocity - prev) <= RotationIntegrator.MAX_ACCELERATION * 0.5 + 1e-12)
+                prev = s.angularVelocity
+            }
         }
     }
 
@@ -161,11 +163,13 @@ class RotationTest {
             Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY, -50.0, 0.0, 7.0, 14.0, 20.0, 35.0, 1e9,
         )
         var worst = 0.0
-        for (a in wild) for (b in wild) {
-            val t = target(tilt = a, wobble = b)
-            repeat(400) {
-                val s = r.step(5.0, t)
-                worst = maxOf(worst, abs(s.tiltRadians) + abs(s.wobbleRadians))
+        for (a in wild) {
+            for (b in wild) {
+                val t = target(tilt = a, wobble = b)
+                repeat(400) {
+                    val s = r.step(5.0, t)
+                    worst = maxOf(worst, abs(s.tiltRadians) + abs(s.wobbleRadians))
+                }
             }
         }
         assertTrue(worst <= 20.0 * deg + 1e-12, "worst ${worst / deg} deg")
@@ -194,7 +198,7 @@ class RotationTest {
             val s = r.step(dt, nan)
             assertTrue(
                 s.yawRadians.isFinite() && s.angularVelocity.isFinite() && s.tiltRadians.isFinite() &&
-                    s.wobbleRadians.isFinite()
+                    s.wobbleRadians.isFinite(),
             )
         }
         assertEquals(RotationState(0.0, 0.0, 0.0, 0.0, 1).direction, r.step(0.0, nan).direction)

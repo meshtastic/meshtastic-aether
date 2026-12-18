@@ -6,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/**
+/*
  * Where a view builds the hearth: a fire on a dark hearth floor across a flat frame's pixels ([FlatHearth]) or a fire
  * pit in metres on the floor ahead of a viewer ([PitHearth]). The coals are the unit disc as [DiscLayout] lays it out
  * (x east, y south); the fire stands at [fire]'s `across` -1..1 of the firebox and `up` 0..1 of its height.

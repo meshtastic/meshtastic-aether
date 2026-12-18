@@ -27,7 +27,7 @@ class HolidayVisualTest {
         val b = bearingDeg * PI / 180.0
         return GeoPoint(
             origin.lat + km * cos(b) / 111.32,
-            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180.0))
+            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180.0)),
         )
     }
 
@@ -122,7 +122,7 @@ class HolidayVisualTest {
                 val limit = tree.halfW * TreeProfile.widthAt(t) * BoughTable.MAX_TIP_SHARE + 0.5
                 assertTrue(
                     abs(at.x - tree.cx) <= limit,
-                    "node $n at t=$t is ${abs(at.x - tree.cx)} from the spine, limit $limit"
+                    "node $n at t=$t is ${abs(at.x - tree.cx)} from the spine, limit $limit",
                 )
                 assertTrue(t in 0.0..1.05, "node $n at t=$t is off the tree")
             }

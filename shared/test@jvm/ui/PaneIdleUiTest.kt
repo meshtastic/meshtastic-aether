@@ -60,7 +60,7 @@ class PaneIdleUiTest {
                 open,
                 PaneActivity(),
                 screenReaderActive = true,
-                idleMillis = WAIT
+                idleMillis = WAIT,
             ) { open = false }
         }
         mainClock.advanceTimeBy(WAIT * 2)

@@ -12,7 +12,7 @@ class CoverageTest {
         true,
         0L,
         role = role,
-        hardware = hw
+        hardware = hw,
     )
 
     private fun env(n: Long, temp: Float? = null, wind: Float? = null, gust: Float? = null) =
@@ -39,7 +39,7 @@ class CoverageTest {
                 4.0f,
                 10,
                 0L,
-                10f
+                10f,
             ),
             MeshEvent.Health(1, 79, 3.9f, 20, 0L, 11f), MeshEvent.Health(2, 101, null, 5, 0L, 20f),
             MeshEvent.Health(3, null, null, 5, 0L),

@@ -30,8 +30,7 @@ data class Rgb(val r: Int, val g: Int, val b: Int) {
         get() = LUMINANCE_RED * linear(r) + LUMINANCE_GREEN * linear(g) + LUMINANCE_BLUE * linear(b)
 
     /** This color moved [amount] (0..1) of the way to white. */
-    fun towardWhite(amount: Double): Rgb =
-        Rgb(mixUp(r, amount), mixUp(g, amount), mixUp(b, amount))
+    fun towardWhite(amount: Double): Rgb = Rgb(mixUp(r, amount), mixUp(g, amount), mixUp(b, amount))
 
     private fun mixUp(channel: Int, amount: Double) =
         (channel + amount * (CHANNEL_MAX - channel)).roundToInt().coerceIn(0, CHANNEL_MAX)

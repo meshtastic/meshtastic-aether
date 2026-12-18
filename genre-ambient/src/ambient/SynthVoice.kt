@@ -309,12 +309,14 @@ internal class SynthVoice(
                 modal.configure(freq, MALLET_BODY, bright, ring)
                 burst.start(frames = (sr * 0.004).toInt(), cutoffHz = 600.0 + 7000.0 * bright)
             }
+
             Voice.Marimba -> {
                 env.gate(attackSec = 0.001f, releaseSec = 0.2f)
                 val ring = noteShare(durSec, MARIMBA_RING_PER_NOTE, shortest = 0.15f, longest = 2.5f)
                 modal.configure(freq, MARIMBA_BODY, brightness = bright * 0.8f, ring)
                 burst.start(frames = (sr * 0.003).toInt(), cutoffHz = 600.0 + 3500.0 * bright)
             }
+
             Voice.Vibes -> {
                 env.gate(attackSec = 0.001f, releaseSec = 0.4f)
                 val ring = noteShare(durSec, VIBES_RING_PER_NOTE, shortest = 0.5f, longest = 12f)
@@ -322,6 +324,7 @@ internal class SynthVoice(
                 burst.start(frames = (sr * 0.004).toInt(), cutoffHz = 500.0 + 2500.0 * bright)
                 sine1.reset(0.0)
             }
+
             Voice.Kalimba -> {
                 env.gate(attackSec = 0.001f, releaseSec = 0.2f)
                 val ring = noteShare(durSec, KALIMBA_RING_PER_NOTE, shortest = 0.3f, longest = 4f)
@@ -329,6 +332,7 @@ internal class SynthVoice(
                 burst.start(frames = (sr * 0.002).toInt(), cutoffHz = 900.0 + 5000.0 * bright)
                 gain = KALIMBA_GAIN
             }
+
             else -> {
                 env.gate(attackSec = 0.02f, releaseSec = 0.6f)
                 val ring = noteShare(durSec, GONG_RING_PER_NOTE, shortest = 2f, longest = 20f)
@@ -370,6 +374,7 @@ internal class SynthVoice(
                 fm1.reset()
                 fm2.reset()
             }
+
             Voice.Glass -> {
                 val decay = noteShare(durSec, fraction = 1.1f, shortest = 0.4f, longest = 30f)
                 env.trigger(attackSec = 0.003f, decaySec = decay, sustainLevel = 0f, releaseSec = 0.4f)
@@ -377,6 +382,7 @@ internal class SynthVoice(
                 sine2.reset(0.0)
                 sine3.reset(0.0)
             }
+
             Voice.Breath -> {
                 env.gate(
                     attackSec = noteShare(durSec, fraction = 0.35f, shortest = 0.05f),
@@ -384,6 +390,7 @@ internal class SynthVoice(
                 )
                 filter.setFq(f = ((500.0 + 5500.0 * bright) / sr).toFloat(), q = 2.5f)
             }
+
             Voice.Bowed -> {
                 env.gate(
                     attackSec = noteShare(durSec, fraction = 0.25f, shortest = 0.05f, longest = 0.4f),
@@ -393,6 +400,7 @@ internal class SynthVoice(
                 sine1.reset(0.0)
                 noteAgeFrames = 0L
             }
+
             else -> {
                 env.gate(
                     attackSec = 0.03f,
@@ -438,16 +446,19 @@ internal class SynthVoice(
                 saw2.reset(startPhase = 0.33)
                 saw3.reset(startPhase = 0.66)
             }
+
             Voice.Drone -> {
                 sine1.reset(0.0)
                 sine2.reset(startPhase = 0.25)
                 saw1.reset(0.0)
             }
+
             Voice.Shimmer -> {
                 sine1.reset(0.0)
                 sine2.reset(startPhase = 0.3)
                 sine3.reset(startPhase = 0.6)
             }
+
             else -> {
                 saw1.reset(0.0)
                 saw2.reset(startPhase = 0.33)
@@ -505,16 +516,19 @@ internal class SynthVoice(
                     cutoff((PAD_CUTOFF_HZ + PAD_CUTOFF_RANGE_HZ * tex * tex + freq * 2.0) * breathScale, sr),
                     q = 0.8f,
                 )
+
             Voice.Drone ->
                 filter.setFq(
                     cutoff((DRONE_CUTOFF_HZ + DRONE_CUTOFF_RANGE_HZ * tex + freq) * breathScale, sr),
                     q = 0.7f,
                 )
+
             Voice.Bowed ->
                 filter.setFq(
                     cutoff((BOWED_CUTOFF_HZ + BOWED_CUTOFF_RANGE_HZ * tex + freq * 2.0) * breathScale, sr),
                     q = 0.9f,
                 )
+
             Voice.Choir -> {
                 filter.setFq(
                     cutoff((CHOIR_CUTOFF_HZ + CHOIR_CUTOFF_RANGE_HZ * tex + freq * 2.0) * breathScale, sr),
@@ -529,6 +543,7 @@ internal class SynthVoice(
                 formant.setFq(cutoff(f1, sr), q = 3.0f)
                 formant2.setFq(cutoff(f2, sr), q = 3.5f)
             }
+
             else -> Unit
         }
     }
@@ -542,35 +557,44 @@ internal class SynthVoice(
                 val carrier = fm1.next(f, BELL_RATIO, idx) * BELL_CARRIER_GAIN
                 (carrier + fm2.next(f * BELL_PARTIAL_RATIO, 1.0, idx * BELL_PARTIAL_INDEX) * BELL_PARTIAL_GAIN * e) * e
             }
+
             Voice.Mallet, Voice.Marimba, Voice.Kalimba, Voice.Gong ->
                 modal.process(burst.nextFading() * STRIKE_GAIN) * e * gain
+
             Voice.Vibes -> {
                 val s = modal.process(burst.nextFading() * STRIKE_GAIN) * e * gain
                 s * (1f - VIBES_TREMOLO_DEPTH * ((1f + sine1.next(VIBES_TREMOLO_HZ / sr)) / 2))
             }
+
             Voice.Pluck, Voice.Harp -> string.process(burst.nextFlat() * PLUCK_GAIN) * STRING_GAIN * e
+
             Voice.Breath -> filter.bandPass(rng.nextSigned() * noise) * e * BREATH_GAIN
+
             Voice.Pad -> {
                 val raw = (saw1.saw(f) + saw2.saw(f * ratioUp) + saw3.saw(f * ratioDown)) * THREE_SAW_MIX
                 filter.lowPass(raw) * e * PAD_GAIN
             }
+
             Voice.Drone -> {
                 val raw = sine1.next(f) * DRONE_SINE_LEVEL + sine2.next(f * ratioUp) * DRONE_DETUNED_LEVEL +
                     saw1.saw(f) * DRONE_SAW_LEVEL
                 filter.lowPass(raw) * e * DRONE_GAIN
             }
+
             Voice.Shimmer -> {
                 val raw = sine1.next(f * 2.0) * SHIMMER_OCTAVE_LEVEL +
                     sine2.next(f * TWELFTH * ratioUp) * SHIMMER_TWELFTH_LEVEL +
                     sine3.next(f * DOUBLE_OCTAVE * ratioDown) * SHIMMER_DOUBLE_OCTAVE_LEVEL
                 raw * e * SHIMMER_GAIN
             }
+
             Voice.Glass -> {
                 val raw = sine1.next(f) * GLASS_FUNDAMENTAL_LEVEL +
                     sine2.next(f * GLASS_PARTIAL_2) * GLASS_PARTIAL_2_LEVEL * e +
                     sine3.next(f * GLASS_PARTIAL_3) * GLASS_PARTIAL_3_LEVEL * e * e
                 raw * e
             }
+
             Voice.Bowed -> {
                 val ageSec = noteAgeFrames / sr
                 noteAgeFrames++
@@ -578,13 +602,16 @@ internal class SynthVoice(
                 val raw = saw1.saw(f * (1.0 + BOW_VIBRATO_DEPTH * vibRamp * sine1.next(BOW_VIBRATO_HZ / sr)))
                 filter.lowPass(raw) * e * BOWED_GAIN
             }
+
             Voice.Choir -> {
                 val raw = (saw1.saw(f * CHOIR_DETUNE) + saw2.saw(f) + saw3.saw(f / CHOIR_DETUNE)) * THREE_SAW_MIX
                 val vocal = filter.lowPass(raw) + CHOIR_FORMANT_LEVEL * formant.bandPass(raw) +
                     CHOIR_FORMANT2_LEVEL * formant2.bandPass(raw)
                 vocal * e * CHOIR_GAIN
             }
+
             Voice.Sub -> (sine1.next(f) * SUB_FUNDAMENTAL_LEVEL + sine2.next(f * 2.0) * SUB_OCTAVE_LEVEL) * e
+
             else -> 0f
         }
     }

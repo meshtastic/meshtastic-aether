@@ -138,7 +138,7 @@ class AmbientEmitterTest {
         assertTrue(f.g(pulses).segmentEnd > f.g(pulses).segmentStart, "the route draws a pulse")
         assertEquals(
             f.g(pulses).segmentEnd - f.g(pulses).segmentStart,
-            m.g(pulses).segmentEnd - m.g(pulses).segmentStart
+            m.g(pulses).segmentEnd - m.g(pulses).segmentStart,
         )
         assertEquals(crisp(f, pulses), crisp(m, pulses))
         assertTrue(f.ringCount > 0, "the text packet draws a ripple")

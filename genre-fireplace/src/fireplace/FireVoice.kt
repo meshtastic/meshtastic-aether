@@ -103,33 +103,47 @@ internal class FireVoice(private val sampleRate: Int, seed: Int, private val pan
         val level = clamp(v, 0f, MAX_VELOCITY)
         when (kind) {
             Voice.HiHatClosed -> beginSnap(SnapKind.Tick, hz, level * TICK_GAIN)
+
             Voice.Snare -> {
                 beginSnap(SnapKind.Snap, hz, level * SNAP_GAIN)
                 secondAt = (CRACK_GAP_SEC * sampleRate).toLong()
                 secondHz = hz
                 endAt += secondAt
             }
+
             Voice.Perc -> {
                 gain = level * KNOCK_GAIN
                 val bright = KNOCK_BRIGHT_FLOOR + (1f - KNOCK_BRIGHT_FLOOR) * clamp(note.brightness, 0f, 1f)
                 endAt = thunk.begin(
-                    hz * KNOCK_BODY_TIMES, KNOCK_BODY_DECAY_SEC, hz * KNOCK_CLICK_TIMES, bright, KNOCK_BODY_SHARE,
+                    hz * KNOCK_BODY_TIMES,
+                    KNOCK_BODY_DECAY_SEC,
+                    hz * KNOCK_CLICK_TIMES,
+                    bright,
+                    KNOCK_BODY_SHARE,
                 )
             }
+
             Voice.Kick -> {
                 gain = level * THUMP_GAIN
                 endAt = thunk.begin(
-                    hz * THUMP_BODY_TIMES, THUMP_BODY_DECAY_SEC, hz * THUMP_CLICK_TIMES, THUMP_BRIGHT, THUMP_BODY_SHARE,
+                    hz * THUMP_BODY_TIMES,
+                    THUMP_BODY_DECAY_SEC,
+                    hz * THUMP_CLICK_TIMES,
+                    THUMP_BRIGHT,
+                    THUMP_BODY_SHARE,
                 )
             }
+
             Voice.HiHatOpen -> {
                 gain = level * HISS_GAIN
                 endAt = sap.begin(hz)
             }
+
             Voice.Breath -> {
                 gain = level * DRAUGHT_GAIN
                 endAt = draught.begin()
             }
+
             else -> beginCrackle(hz, level, note.durationFrames.toDouble() / sampleRate)
         }
         active = true
@@ -164,12 +178,16 @@ internal class FireVoice(private val sampleRate: Int, seed: Int, private val pan
 
     private fun next(): Float = when (kind) {
         Voice.Perc, Voice.Kick -> thunk.next() * gain
+
         Voice.HiHatOpen -> sap.next(age) * gain
+
         Voice.Breath -> draught.next(age) * gain
+
         Voice.Snare -> {
             if (age == secondAt) snap.begin(SnapKind.Snap, secondHz)
             snap.next() * gain
         }
+
         else -> snap.next() * gain
     }
 

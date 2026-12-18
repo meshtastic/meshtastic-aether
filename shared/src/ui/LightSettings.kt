@@ -67,9 +67,11 @@ internal fun lightFlags(targetValue: String?, ledsValue: String?): LightFlags {
     val error = when {
         targetValue != null && target == null ->
             "Cannot use --wled \"$targetValue\": expected host or host:port with a port from 1 to 65535."
+
         ledsValue != null && leds == null ->
             "Cannot use --wled-leds \"$ledsValue\": expected a count from ${LightChoice.MIN_LEDS} to " +
                 "${LightChoice.MAX_LEDS}."
+
         else -> null
     }
     return LightFlags(target, leds, error)

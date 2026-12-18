@@ -91,9 +91,8 @@ data class EngineStatus(
 )
 
 /** Whether the radio link is up: everything but `Connecting` and `Lost` shows the field in full color. */
-internal fun isLinked(
-    state: ConnectionState
-): Boolean = state != ConnectionState.Connecting && state != ConnectionState.Lost
+internal fun isLinked(state: ConnectionState): Boolean =
+    state != ConnectionState.Connecting && state != ConnectionState.Lost
 
 /** What one composer tick hands the main thread: the notes to show and the state to display. */
 private class TickResult(
@@ -382,6 +381,7 @@ class AmbientEngine(
         link.filter { it == ConnectionState.Connected || it == ConnectionState.Lost }.collectLatest { state ->
             when (state) {
                 ConnectionState.Connected -> backoff.reset()
+
                 ConnectionState.Lost -> while (true) {
                     delay(backoff.next())
                     Log.i(TAG, "link lost, reopening")
@@ -394,6 +394,7 @@ class AmbientEngine(
                         Log.w(TAG, "reopen failed", e)
                     }
                 }
+
                 else -> Unit
             }
         }

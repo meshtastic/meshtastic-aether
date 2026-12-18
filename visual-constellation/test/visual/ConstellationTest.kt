@@ -158,8 +158,11 @@ class ConstellationTest {
                     assertEquals(1, g.ringEnd - g.ringStart)
                     assertRingRgb(flat, g.ringStart, colors.self)
                 }
+
                 ScenePasses.CORES -> assertCoreColors(flat, g, colors)
+
                 ScenePasses.PULSES -> assertPulseColor(flat, g, colors.bright)
+
                 ScenePasses.RIPPLES -> {
                     assertTrue(g.ringEnd > g.ringStart)
                     for (ri in g.ringStart until g.ringEnd) assertRingRgb(flat, ri, colors.bright)
@@ -193,7 +196,7 @@ class ConstellationTest {
                 Rgb(
                     (flat.sprites[at + 4] * 255).toInt(),
                     (flat.sprites[at + 5] * 255).toInt(),
-                    (flat.sprites[at + 6] * 255).toInt()
+                    (flat.sprites[at + 6] * 255).toInt(),
                 )
             if (rgb == colors.bright) brightCount++
             if (rgb == colors.dark) darkCount++
@@ -246,11 +249,11 @@ class ConstellationTest {
         // Role, battery flicker, texture, mood params, packet flare, encrypted haze and routing MQTT ripple traits.
         s.onEvent(
             MeshEvent.NodeSeen(1L, null, GeoPoint(0.01, 0.0), true, 0, role = "ROUTER", hardware = "HELTEC_V3"),
-            sr.toLong()
+            sr.toLong(),
         )
         s.onEvent(
             MeshEvent.Health(1L, batteryPct = 8, voltage = 3.4f, uptimeSeconds = 864000L, atMillis = 0),
-            sr.toLong()
+            sr.toLong(),
         )
         s.onTexture(Texture(440.0, 0.8f, 0.5f, 0.5f, 0.2f, 0.1f, 0.1f, mapOf(Voice.Pad to 0.7f)))
         s.onParams(ParamValues(breathPeriodScale = 0.5, gravity = 0.9, anchorPeriodScale = 0.5))

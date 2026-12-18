@@ -13,8 +13,8 @@ class JsonTest {
         assertEquals(
             mapOf(
                 "a" to listOf(1.0, -25.0, true, false, null),
-                "s" to "q\"\\/\b\u000C\n\r\tæ",
-                "o" to emptyMap<String, Any?>()
+                "s" to """q"\/""" + listOf('\b', '\u000C', '\n', '\r', '\t').joinToString("") + "æ",
+                "o" to emptyMap<String, Any?>(),
             ),
             value,
         )
@@ -39,6 +39,6 @@ class JsonTest {
 
     @Test
     fun `a raw control character in a string is refused`() {
-        assertFailsWith<IllegalArgumentException> { parseJson("\"a\nb\"") }
+        assertFailsWith<IllegalArgumentException> { parseJson(""""a""" + '\n' + """b"""") }
     }
 }

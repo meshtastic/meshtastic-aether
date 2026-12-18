@@ -129,13 +129,7 @@ internal class FireplaceHearth(private val rng: Rng, private val sampleRate: Int
     }
 
     /** One snap at [at]: mostly a tiny high tick, sometimes a snap, now and then a pop with a low thump. */
-    fun crackle(
-        at: Long,
-        node: Long?,
-        pan: Float,
-        azimuth: Float = Float.NaN,
-        velocityScale: Float = 1f,
-    ): NoteEvent {
+    fun crackle(at: Long, node: Long?, pan: Float, azimuth: Float = Float.NaN, velocityScale: Float = 1f): NoteEvent {
         val roll = rng.nextDouble()
         val skew = wood * (BRIGHT_FLOOR + BRIGHT_SKEW * brightness)
         val shape = when {

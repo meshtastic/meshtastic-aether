@@ -143,14 +143,16 @@ class EventLookTest {
         for (k in listOf(
             PacketKind.Routing,
             PacketKind.Traceroute,
-            PacketKind.NeighborInfo
-        )) assertEquals(RingStyle.Dashed, RippleLook.ringStyle(k))
+            PacketKind.NeighborInfo,
+        )) {
+            assertEquals(RingStyle.Dashed, RippleLook.ringStyle(k))
+        }
         for (k in listOf(
             PacketKind.Text,
             PacketKind.Position,
             PacketKind.Telemetry,
             PacketKind.NodeInfo,
-            PacketKind.Other
+            PacketKind.Other,
         )) {
             assertEquals(RingStyle.Solid, RippleLook.ringStyle(k))
         }

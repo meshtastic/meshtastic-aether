@@ -55,11 +55,7 @@ private data class NodeInfo(var role: String? = null, var hardware: String? = nu
  * [pinFormFull] holds the band in the head with the whole trio playing. Packet thinning and each part of the band
  * draw from their own random streams.
  */
-class HolidayComposer(
-    seed: Long,
-    private val sampleRate: Int,
-    pinFormFull: Boolean = false,
-) : MusicComposer {
+class HolidayComposer(seed: Long, private val sampleRate: Int, pinFormFull: Boolean = false) : MusicComposer {
     private val rng = Rng.stream(seed, RNG_STREAM)
     private val score = HolidayScore(sampleRate, seed, pinFormFull)
     private val mood = MeshMood()
@@ -105,6 +101,7 @@ class HolidayComposer(
                 nodes.selfNode = e.node
                 e.position?.let { nodes.origin = it }
             }
+
             is MeshEvent.NodeSeen -> {
                 nodes.place(e.node, e.position)
                 val entry = info.getOrPut(e.node) { NodeInfo() }
@@ -114,13 +111,16 @@ class HolidayComposer(
                     welcomes.addLast(e.node)
                 }
             }
+
             is MeshEvent.NodeGone -> {
                 nodes.remove(e.node)
                 info.remove(e.node)
                 welcomes.remove(e.node)
                 licks.remove(e.node)
             }
+
             is MeshEvent.PacketHeard -> onPacket(e)
+
             is MeshEvent.Connection,
             is MeshEvent.Environment,
             is MeshEvent.Neighbors,

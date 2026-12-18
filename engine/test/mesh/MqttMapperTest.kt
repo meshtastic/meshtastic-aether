@@ -158,7 +158,7 @@ class MqttMapperTest {
         val named = mapper.map(
             TOPIC,
             envelope(sealed(0x42, 1, data(PortNum.NODEINFO_APP, User.ADAPTER.encode(user)))),
-            0L
+            0L,
         )
         val seen = named.filterIsInstance<MeshEvent.NodeSeen>().single()
         assertEquals("Hilltop", seen.name)
@@ -169,7 +169,7 @@ class MqttMapperTest {
         val placed = mapper.map(
             TOPIC,
             envelope(sealed(0x42, 2, data(PortNum.POSITION_APP, Position.ADAPTER.encode(pos)))),
-            1L
+            1L,
         )
         val moved = placed.filterIsInstance<MeshEvent.NodeSeen>().single()
         assertEquals("Hilltop", moved.name, "a position keeps the name already known")
@@ -197,7 +197,7 @@ class MqttMapperTest {
         val events = MqttMapper().map(
             TOPIC,
             envelope(sealed(0x42, 1, data(PortNum.TELEMETRY_APP, Telemetry.ADAPTER.encode(t)))),
-            0L
+            0L,
         )
         assertEquals(80, events.filterIsInstance<MeshEvent.Health>().single().batteryPct)
     }
@@ -230,7 +230,7 @@ class MqttMapperTest {
         val q = sealed(0x1234, 9, data(PortNum.TEXT_MESSAGE_APP, "x".encodeToByteArray()))
         assertEquals(
             PacketKind.Text,
-            MqttMapper().map("lab/2/map/x/2/e/LongFast/!0000beef", envelope(q), 0L).heard().kind
+            MqttMapper().map("lab/2/map/x/2/e/LongFast/!0000beef", envelope(q), 0L).heard().kind,
         )
     }
 
@@ -261,7 +261,7 @@ class MqttMapperTest {
         val p = overAir(
             sealed(0x1234, 77, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 3) },
             snr = 6.25f,
-            rssi = -90
+            rssi = -90,
         )
         val events = MqttMapper().map(TOPIC, envelope(p), 5L)
         assertEquals(listOf(MeshEvent.Hearing(0x1234L, 0xbeefL, 6.25f, 5L)), events.hearings())
@@ -286,15 +286,15 @@ class MqttMapperTest {
         val relayed = overAir(
             sealed(0x1234, 2, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 2) },
             snr = -4f,
-            relay = 0x01
+            relay = 0x01,
         )
         assertEquals(
             listOf(MeshEvent.Hearing(0x5501L, 0xbeefL, -4f, 2L)),
-            mapper.map(TOPIC, envelope(relayed), 2L).hearings()
+            mapper.map(TOPIC, envelope(relayed), 2L).hearings(),
         )
         val unknown = overAir(
             sealed(0x1234, 3, data(PortNum.POSITION_APP, ByteArray(0))) { hops(3, 2) },
-            relay = 0x77
+            relay = 0x77,
         )
         assertTrue(mapper.map(TOPIC, envelope(unknown), 3L).hearings().isEmpty())
     }

@@ -10,17 +10,16 @@ import kotlin.test.assertEquals
 class NodeSnapshotSeedTest {
     private val now = 10 * HOUR
 
-    private fun node(num: Long, heardAgo: Long?, hops: Int?, snr: Float?) =
-        MeshEvent.NodeSeen(
-            node = num,
-            name = null,
-            position = null,
-            firstThisSession = true,
-            atMillis = now,
-            lastHeardMillis = heardAgo?.let { now - it },
-            snrDb = snr,
-            hopsAway = hops,
-        )
+    private fun node(num: Long, heardAgo: Long?, hops: Int?, snr: Float?) = MeshEvent.NodeSeen(
+        node = num,
+        name = null,
+        position = null,
+        firstThisSession = true,
+        atMillis = now,
+        lastHeardMillis = heardAgo?.let { now - it },
+        snrDb = snr,
+        hopsAway = hops,
+    )
 
     private fun connected(vararg nodes: MeshEvent.NodeSeen): MeshMood {
         val m = MeshMood()

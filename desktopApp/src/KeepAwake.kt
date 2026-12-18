@@ -20,10 +20,12 @@ internal object KeepAwake {
         val os = System.getProperty("os.name").orEmpty().lowercase()
         val command = when {
             "mac" in os -> listOf("caffeinate", "-d", "-i", "-w", pid)
+
             "linux" in os -> listOf(
                 "systemd-inhibit", "--what=idle:sleep", "--who=Aether", "--why=Ambient display", "--mode=block",
                 "tail", "--pid=$pid", "-f", "/dev/null",
             )
+
             else -> {
                 Log.w(TAG, "no keep-awake tool for $os; the screen may blank")
                 return

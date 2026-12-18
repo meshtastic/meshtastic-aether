@@ -22,7 +22,7 @@ enum class ParamKey(val label: String, val min: Double, val max: Double, val ste
         "breath period",
         octaves(-VisualClocks.BREATH_OCTAVES),
         octaves(VisualClocks.BREATH_OCTAVES),
-        SCALE_STEP
+        SCALE_STEP,
     ),
     DriftPeriod("drift period", octaves(-VisualClocks.DRIFT_OCTAVES), octaves(VisualClocks.DRIFT_OCTAVES), SCALE_STEP),
     AnchorPeriod(
@@ -51,10 +51,12 @@ enum class ParamKey(val label: String, val min: Double, val max: Double, val ste
         val held = hold(value) ?: return requireNotNull(hold(min))
         return when (this) {
             RotationDirection -> if (steps % 2 == 0) held else -held
+
             PhraseSpeed -> {
                 val at = PHRASE_SPEED_BANDS.indexOfFirst { it == held }
                 PHRASE_SPEED_BANDS[(at + steps).coerceIn(0, PHRASE_SPEED_BANDS.lastIndex)]
             }
+
             // Rounded to the step so repeated presses land on tidy values and not on float drift.
             else -> requireNotNull(hold(((held + steps * step) / step).roundToInt() * step))
         }
@@ -132,7 +134,7 @@ class ParamPins private constructor(private val values: Map<ParamKey, Double>) {
             wobbleDegrees = if (rotating) {
                 RotationTargets.cappedWobble(
                     tilt,
-                    held(ParamKey.Wobble)
+                    held(ParamKey.Wobble),
                 )
             } else {
                 p.wobbleDegrees

@@ -171,7 +171,7 @@ class HolidayLinesTest {
                     assertEquals(
                         1,
                         abs(next.pitch - n.pitch),
-                        "seed $seed bar $bar: approach ${n.pitch} to ${next.pitch}"
+                        "seed $seed bar $bar: approach ${n.pitch} to ${next.pitch}",
                     )
                 }
             }

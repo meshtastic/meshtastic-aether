@@ -178,33 +178,40 @@ class MeshMood {
                 sync(e.atMillis)
                 if (!warming) onPacket(e)
             }
+
             is MeshEvent.NodeSeen -> {
                 sync(e.atMillis)
                 if (warming) seedFrom(e)
             }
+
             is MeshEvent.NodeGone -> {
                 sync(e.atMillis)
                 lastHeard.remove(e.node)
                 rhythm.forget(e.node)
                 readings.forget(e.node)
             }
+
             is MeshEvent.Environment -> {
                 sync(e.atMillis)
                 readings.onEnvironment(e)
             }
+
             is MeshEvent.Health -> {
                 sync(e.atMillis)
                 readings.onHealth(e)
             }
+
             is MeshEvent.Vitals -> {
                 sync(e.atMillis)
                 util.add(e.channelUtilPct)
             }
+
             is MeshEvent.Stats -> {
                 sync(e.atMillis)
                 localStats.onStats(e)
                 radio.onStats(e)
             }
+
             is MeshEvent.Connection -> {
                 sync(e.atMillis)
                 warming = e.state == ConnectionState.WarmingUp
@@ -213,6 +220,7 @@ class MeshMood {
                     connect.onWarmUp(e.spreadFactor, heldWeight = max(hopsWeight.value, snrWeight.value))
                 }
             }
+
             else -> Unit
         }
     }
@@ -549,12 +557,11 @@ private fun blend(phone: Double, fill: Double?, radio: Double?, phoneShare: Doub
 }
 
 /** How far a decayed rate of [tauSeconds] has climbed since the first packet at [firstMs], 0..1; null before any. */
-private fun filled(firstMs: Long, now: Long, tauSeconds: Double): Double? =
-    if (firstMs == Long.MIN_VALUE) {
-        null
-    } else {
-        1.0 - exp(-(now - firstMs).coerceAtLeast(0L) / MS_PER_SECOND_D / tauSeconds)
-    }
+private fun filled(firstMs: Long, now: Long, tauSeconds: Double): Double? = if (firstMs == Long.MIN_VALUE) {
+    null
+} else {
+    1.0 - exp(-(now - firstMs).coerceAtLeast(0L) / MS_PER_SECOND_D / tauSeconds)
+}
 
 /** What a connect sets: the SNR floor of the radio's preset, and which nodes have seeded reach and link. */
 private class ConnectSeed {

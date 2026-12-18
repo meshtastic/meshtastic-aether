@@ -98,7 +98,13 @@ class PeakLimiter(sampleRate: Int, val channels: Int = 2) {
         return min(1f, (boxSum / lookahead).toFloat())
     }
 
-    private fun clampUnit(x: Float): Float = if (x > 1f) 1f else if (x < -1f) -1f else x
+    private fun clampUnit(x: Float): Float = if (x > 1f) {
+        1f
+    } else if (x < -1f) {
+        -1f
+    } else {
+        x
+    }
 
     companion object {
         /** About -1.9 dBFS, so the peaks between samples stay under -1 dBTP (docs/tools.md, Loudness). */

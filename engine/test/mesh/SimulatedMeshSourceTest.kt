@@ -116,7 +116,9 @@ class SimulatedMeshSourceTest {
             .filterIsInstance<MeshEvent.Environment>()
         assertTrue(ev.isNotEmpty())
         assertTrue(
-            ev.all { it.temperatureC!! in -10f..45f && it.humidityPct!! in 0f..100f && it.pressureHpa!! in 950f..1050f }
+            ev.all {
+                it.temperatureC!! in -10f..45f && it.humidityPct!! in 0f..100f && it.pressureHpa!! in 950f..1050f
+            },
         )
     }
 
@@ -160,12 +162,12 @@ class SimulatedMeshSourceTest {
             nb.all {
                 it.node in known && it.neighbors.isNotEmpty() && it.node !in it.neighbors &&
                     known.containsAll(it.neighbors)
-            }
+            },
         )
         assertTrue(
             routes.all {
                 it.nodes.first() == src.self.num && it.nodes.drop(1).all { n -> n in known } && it.nodes.size >= 2
-            }
+            },
         )
     }
 
@@ -175,7 +177,7 @@ class SimulatedMeshSourceTest {
         val seen = run(src, 1_000L).filterIsInstance<MeshEvent.NodeSeen>()
         assertEquals(200, seen.size)
         assertTrue(
-            seen.all { it.role in SIM_ROLES.map { r -> r.first } && it.hardware in SIM_HARDWARE.map { h -> h.first } }
+            seen.all { it.role in SIM_ROLES.map { r -> r.first } && it.hardware in SIM_HARDWARE.map { h -> h.first } },
         )
         val roles = seen.groupingBy { it.role }.eachCount()
         assertTrue(roles.size >= 5, "roles $roles")
@@ -191,11 +193,11 @@ class SimulatedMeshSourceTest {
         val health = run(src, 12 * HOUR).filterIsInstance<MeshEvent.Health>()
         val known = src.nodes.map { it.num }.toSet()
         assertTrue(
-            health.all { it.node in known && it.batteryPct != null && it.voltage != null && it.uptimeSeconds != null }
+            health.all { it.node in known && it.batteryPct != null && it.voltage != null && it.uptimeSeconds != null },
         )
         assertTrue(
             health.map { it.node }.toSet().size > 50,
-            "only ${health.map { it.node }.toSet().size} nodes reported"
+            "only ${health.map { it.node }.toSet().size} nodes reported",
         )
         val powered = health.filter { it.batteryPct == 101 }
         val cell = health.filter { it.batteryPct != 101 }
@@ -207,12 +209,12 @@ class SimulatedMeshSourceTest {
             assertTrue(
                 list.zipWithNext().all { (a, b) ->
                     b.uptimeSeconds!! > a.uptimeSeconds!! && b.batteryPct!! <= a.batteryPct!!
-                }
+                },
             )
         }
         assertTrue(
             health.groupBy { it.node }.values.any { it.size >= 20 },
-            "a node should report about every 30 minutes"
+            "a node should report about every 30 minutes",
         )
     }
 
@@ -241,7 +243,7 @@ class SimulatedMeshSourceTest {
     fun `some environment nodes report wind with gust above speed above lull`() = runTest {
         val env = run(
             SimulatedMeshSource(34L, nodeCount = 100) { currentTime },
-            6 * HOUR
+            6 * HOUR,
         ).filterIsInstance<MeshEvent.Environment>()
         val wind = env.filter { it.windMps != null }
         assertTrue(wind.isNotEmpty(), "no wind reports")
@@ -250,12 +252,12 @@ class SimulatedMeshSourceTest {
             wind.all {
                 it.windDirectionDeg!! in 0f..360f && it.windGustMps!! >= it.windMps!! &&
                     it.windMps >= it.windLullMps!! && it.windLullMps >= 0f
-            }
+            },
         )
         assertTrue(
             env.filter {
                 it.windMps == null
-            }.all { it.windDirectionDeg == null && it.windGustMps == null && it.windLullMps == null }
+            }.all { it.windDirectionDeg == null && it.windGustMps == null && it.windLullMps == null },
         )
     }
 
@@ -263,7 +265,7 @@ class SimulatedMeshSourceTest {
     fun `packets carry payload sizes and channels`() = runTest {
         val heard = run(
             SimulatedMeshSource(35L, nodeCount = 60) { currentTime },
-            12 * HOUR
+            12 * HOUR,
         ).filterIsInstance<MeshEvent.PacketHeard>()
         val text = heard.filter { it.kind == PacketKind.Text }
         assertTrue(text.size > 20 && heard.size > 200)

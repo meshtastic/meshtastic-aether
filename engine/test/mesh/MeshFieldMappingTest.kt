@@ -97,14 +97,14 @@ class MeshFieldMappingTest {
                 it.latitude_i = 450_000_000
                 it.longitude_i = -1_220_000_000
                 it.altitude = 123
-            }.build()
+            }.build(),
         ).toNodeSeen(true, 0L)
         assertEquals(GeoPoint(45.0, -122.0, 123), withAlt.position)
         val without = node(
             position = Position.Builder().also {
                 it.latitude_i = 450_000_000
                 it.longitude_i = -1_220_000_000
-            }.build()
+            }.build(),
         ).toNodeSeen(true, 0L)
         assertNull(without.position?.altitudeM)
     }

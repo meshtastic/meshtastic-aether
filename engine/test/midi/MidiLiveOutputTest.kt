@@ -28,7 +28,7 @@ class MidiLiveOutputTest {
         from: Double,
         until: Double,
         port: FakeMidiOutput,
-        deliver: Boolean = true
+        deliver: Boolean = true,
     ) {
         var rendered = (from * SR).toLong()
         while (rendered <= (until * SR).toLong()) {
@@ -70,8 +70,8 @@ class MidiLiveOutputTest {
             live.schedule(
                 ComposerOutput(
                     listOf(bell(now, 261.6255653005986 * (1 + k % 5 * 0.25), 0.3), bell(now + 0.35, 392.0, 0.3)),
-                    emptyList()
-                )
+                    emptyList(),
+                ),
             )
             live.pump(rendered, FrameTime(rendered - BUFFER, playsAt(rendered - BUFFER)))
             rendered += SR / 40 + (k % 3) * SR / 40
@@ -95,7 +95,7 @@ class MidiLiveOutputTest {
             live.gain = gain
             val now = rendered.toDouble() / SR
             live.schedule(
-                ComposerOutput(listOf(bell(now + 0.05, 261.6255653005986 * (1 + k % 4 * 0.25), 3.0)), emptyList())
+                ComposerOutput(listOf(bell(now + 0.05, 261.6255653005986 * (1 + k % 4 * 0.25), 3.0)), emptyList()),
             )
             live.pump(rendered, FrameTime(rendered - BUFFER, playsAt(rendered - BUFFER)))
             port.now = playsAt(rendered - BUFFER)
@@ -112,7 +112,7 @@ class MidiLiveOutputTest {
         assertEquals(
             onsBefore,
             port.sent.count { (it.second[0].toInt() and 0xF0) == 0x90 },
-            "a note went out while muted"
+            "a note went out while muted",
         )
         repeat(30) { tick(0.5f) }
         val velocities = port.sent.filter {
@@ -150,7 +150,7 @@ class MidiLiveOutputTest {
         val before = port.sent.count { (it.second[0].toInt() and 0xF0) == 0x90 }
         repeat(10) { tick(1f) }
         val after = port.sent.filter { (it.second[0].toInt() and 0xF0) == 0x90 }.drop(
-            before
+            before,
         ).map { it.second[2].toInt() }
         assertTrue(after.isNotEmpty(), "nothing played after unmuting")
         assertTrue(after.all { it == 32 }, "velocities after unmuting: $after")
@@ -180,7 +180,10 @@ class MidiLiveOutputTest {
         val port = FakeMidiOutput()
         val live = MidiLiveOutput(port, SR)
         live.schedule(
-            ComposerOutput(listOf(bell(1.0, 261.6255653005986, 0.5)), listOf(ControlEvent.SetTempo(SR.toLong(), 120.0)))
+            ComposerOutput(
+                listOf(bell(1.0, 261.6255653005986, 0.5)),
+                listOf(ControlEvent.SetTempo(SR.toLong(), 120.0)),
+            ),
         )
         pumpTo(live, 0.0, 2.5, port, deliver = false)
         assertTrue(port.stamped.none { it.second[0] == 0xFF.toByte() })

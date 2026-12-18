@@ -217,7 +217,11 @@ internal class FireplaceEmitter(private val instance: FireplaceInstance) {
     private fun place(scene: SceneModel, node: Long, hearth: Hearth, out: Placed): Boolean {
         val heart = node == scene.anchor?.node
         val coal = if (heart) null else scene.orb(node)?.visualState(FireplaceVisual) as? Coal
-        if (heart) hearth.bed(0.0, 0.0, out) else if (coal != null) hearth.bed(coal.shownX, coal.shownY, out)
+        if (heart) {
+            hearth.bed(0.0, 0.0, out)
+        } else if (coal != null) {
+            hearth.bed(coal.shownX, coal.shownY, out)
+        }
         return heart || coal != null
     }
 

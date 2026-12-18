@@ -14,7 +14,13 @@ internal fun centered(v: Double): Double = (v - MoodSignal.NEUTRAL.value) * 2.0
 /** 0 with no samples, 1 once [full] samples (or an equivalent decayed weight) exist. */
 internal fun ramp(n: Double, full: Double): Double = if (full <= 0.0) 1.0 else clamp01(n / full)
 
-internal fun sign(v: Double): Int = if (v > 0.0) 1 else if (v < 0.0) -1 else 0
+internal fun sign(v: Double): Int = if (v > 0.0) {
+    1
+} else if (v < 0.0) {
+    -1
+} else {
+    0
+}
 
 /** Median of the first [n] entries of [values] (which it reorders); 0 for none. */
 internal fun median(values: DoubleArray, n: Int): Double {

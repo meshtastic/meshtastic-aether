@@ -30,12 +30,7 @@ class DubComposerTest {
      * Ticks [composer] every 100 ms from [from] for [ticks] ticks, calling [before] ahead of each;
      * returns its notes.
      */
-    private fun run(
-        composer: DubComposer,
-        ticks: Int,
-        from: Long = 0L,
-        before: (Long) -> Unit = {},
-    ): List<NoteEvent> {
+    private fun run(composer: DubComposer, ticks: Int, from: Long = 0L, before: (Long) -> Unit = {}): List<NoteEvent> {
         val notes = ArrayList<NoteEvent>()
         var frame = from
         repeat(ticks) {
@@ -151,7 +146,7 @@ class DubComposerTest {
         val composer = DubGenre.createComposer(
             seed = 3L,
             sampleRate = sr,
-            options = ComposerOptions(pinFormFull = true)
+            options = ComposerOptions(pinFormFull = true),
         )
         composer.advance(0L, lookahead, moment(0L))
         val status = composer.statusAt(0L, moment(0L))

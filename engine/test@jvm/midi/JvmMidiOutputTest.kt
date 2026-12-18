@@ -8,7 +8,9 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /** A device whose receiver records what reaches it. */
-private class RecordingDevice : MidiDevice, Receiver {
+private class RecordingDevice :
+    MidiDevice,
+    Receiver {
     val got = java.util.Collections.synchronizedList(ArrayList<List<Int>>())
     private var open = false
 
@@ -17,8 +19,12 @@ private class RecordingDevice : MidiDevice, Receiver {
     }
 
     override fun getDeviceInfo(): MidiDevice.Info = object : MidiDevice.Info("recording", "test", "", "1") {}
-    override fun open() { open = true }
-    override fun close() { open = false }
+    override fun open() {
+        open = true
+    }
+    override fun close() {
+        open = false
+    }
     override fun isOpen() = open
     override fun getMicrosecondPosition() = -1L
     override fun getMaxReceivers() = -1

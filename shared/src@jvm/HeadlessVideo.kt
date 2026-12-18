@@ -84,11 +84,15 @@ internal fun videoPlan(args: Array<String>, stream: Int?): Pair<VideoPlan?, Stri
     return when {
         toAt >= 0 && (pushTo == null || "://" !in pushTo) ->
             null to "Cannot use --video-to: expected a URL, like rtsp://localhost:8554/aether or srt://host:9000."
+
         value != null && format == null ->
             null to "Cannot use --video \"$value\": expected WxH or WxH@FPS with even sides, like 960x540@30."
+
         encoderError != null -> null to encoderError
+
         stream == null && pushTo == null ->
             null to "--video needs --stream [PORT] to serve it, or --video-to URL to push it."
+
         else -> VideoPlan(format ?: VideoFormat.DEFAULT, pushTo, encoder = encoder) to null
     }
 }
@@ -106,8 +110,10 @@ private fun encoderArg(args: Array<String>, hasVideo: Boolean): Pair<H264Encoder
     val encoder = value?.let(H264Encoder::fromFlag)
     return when {
         !hasVideo -> H264Encoder.X264 to "--video-encoder needs --video or --video-to."
+
         encoder == null ->
             H264Encoder.X264 to "Cannot use --video-encoder \"${value.orEmpty()}\": expected x264 or nvenc."
+
         else -> encoder to null
     }
 }
@@ -118,8 +124,11 @@ internal fun tapFor(stream: AudioStreamServer?, encoder: VideoEncoder?): ((Float
         stream.offer(block, frames)
         encoder.offerAudio(block, frames)
     }
+
     stream != null -> stream::offer
+
     encoder != null -> encoder::offerAudio
+
     else -> null
 }
 
@@ -129,7 +138,7 @@ internal class VideoOut(val plan: VideoPlan, val encoder: VideoEncoder, val fanO
     private val executor = Executors.newSingleThreadExecutor { r ->
         Thread(
             r,
-            "aether-video"
+            "aether-video",
         ).apply { isDaemon = true }
     }
     val pixels = executor.asCoroutineDispatcher()
@@ -172,7 +181,7 @@ internal fun logVideo(video: VideoOut, stream: AudioStreamServer?) {
     Log.i(
         TAG,
         "video=${f.width}x${f.height}@${f.fps} H.264 (${video.plan.encoder.flag}) under ${f.maxKbps} kbit/s, " +
-            "${video.raster.strips} drawing threads"
+            "${video.raster.strips} drawing threads",
     )
     stream?.let { Log.i(TAG, "video at http://${hostName()}:${it.port}$VIDEO_PATH") }
     video.plan.pushTo?.let { Log.i(TAG, "video pushed to ${redacted(it)}") }

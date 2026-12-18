@@ -212,12 +212,12 @@ class ConnectScreenUiTest {
         onNode(hasText("Scan for USB devices") and hasClickAction()).performClick()
         waitForIdle()
         val rows = onAllNodes(
-            hasClickAction() and (hasText("RAK4631") or hasText("CP2102 bridge"))
+            hasClickAction() and (hasText("RAK4631") or hasText("CP2102 bridge")),
         ).fetchSemanticsNodes()
         assertEquals(2, rows.size)
         assertTrue(
             rows[0].boundsInRoot.top < rows[1].boundsInRoot.top && rows[0].config.toString().contains("RAK4631"),
-            "the likely radio is listed first"
+            "the likely radio is listed first",
         )
         onNode(hasText("RAK4631") and hasClickAction()).performClick()
         assertEquals(listOf<LinkChoice>(LinkChoice.Serial("/dev/serial/by-id/usb-RAK-if00", "RAK4631")), chosen)
@@ -251,7 +251,7 @@ class ConnectScreenUiTest {
         onNode(hasSetTextAction() and hasText("Address")).performTextClearance()
         waitForIdle()
         onNode(
-            hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.Error, HOST_ERROR)
+            hasSetTextAction() and SemanticsMatcher.expectValue(SemanticsProperties.Error, HOST_ERROR),
         ).assertExists()
     }
 
@@ -299,7 +299,7 @@ class ConnectScreenUiTest {
         onNodeWithText("Connect").performClick()
         assertEquals(
             listOf<LinkChoice>(LinkChoice.Mqtt("mqtt.meshtastic.org", "msh/US", "meshdev", "large4cats")),
-            chosen
+            chosen,
         )
     }
 
@@ -338,7 +338,7 @@ class ConnectScreenUiTest {
         show(failure = "Could not reach the node")
         onNode(
             hasText("Could not reach the node") and
-                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
         )
             .assertExists()
     }
@@ -351,12 +351,12 @@ class ConnectScreenUiTest {
             onNodeWithContentDescription(label).performClick()
             waitForIdle()
             onAllNodes(
-                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)
+                SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange),
             ).fetchSemanticsNodes().forEach {
                 assertEquals(
                     0f,
                     it.config[SemanticsProperties.VerticalScrollAxisRange].maxValue(),
-                    "$label pane scrolls"
+                    "$label pane scrolls",
                 )
             }
         }

@@ -129,7 +129,7 @@ class SdkMeshSourceTest {
                 ConnectionState.Connecting,
                 ConnectionState.WarmingUp,
                 ConnectionState.Connected,
-                ConnectionState.Lost
+                ConnectionState.Lost,
             ),
             got.map { it.state },
         )
@@ -327,7 +327,7 @@ class SdkMeshSourceTest {
         runCurrent()
         assertEquals(
             listOf(MeshEvent.Neighbors(7L, listOf(8L), currentTime)),
-            got.filterIsInstance<MeshEvent.Neighbors>()
+            got.filterIsInstance<MeshEvent.Neighbors>(),
         )
         assertEquals(listOf(listOf(0x10L, 0x11L, 0x20L)), got.filterIsInstance<MeshEvent.Route>().map { it.nodes })
     }

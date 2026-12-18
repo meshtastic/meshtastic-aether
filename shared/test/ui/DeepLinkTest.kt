@@ -59,7 +59,7 @@ class DeepLinkTest {
         assertEquals(
             DeepLink.Connect(LinkChoice.WebSocket("wss://meshtastic.local/api/v1/ws")),
             parseDeepLink(
-                "https://aether.meshtastic.org/connections?address=wss%3A%2F%2Fmeshtastic.local%2Fapi%2Fv1%2Fws"
+                "https://aether.meshtastic.org/connections?address=wss%3A%2F%2Fmeshtastic.local%2Fapi%2Fv1%2Fws",
             ),
         )
         assertEquals(

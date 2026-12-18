@@ -120,9 +120,8 @@ internal class Strand(node: Long) : DiscPoint() {
     }
 
     /** The strand's swing from hanging straight down at [seconds] of the visual's clock, in radians. */
-    fun swing(seconds: Double): Double =
-        SWING * sin(TAU * seconds / period + phase) +
-            BREEZE * sin(TAU * seconds / BREEZE_PERIOD - bearing)
+    fun swing(seconds: Double): Double = SWING * sin(TAU * seconds / period + phase) +
+        BREEZE * sin(TAU * seconds / BREEZE_PERIOD - bearing)
 
     /** The strand's live swing paced by the mood's [breezePhase], [gravity] and [wobble], plus any packet kick. */
     fun swing(seconds: Double, breezePhase: Double, gravity: Double, wobble: Double): Double {

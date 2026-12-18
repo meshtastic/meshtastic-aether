@@ -250,9 +250,8 @@ private const val PRIMARY_CHANNEL_UNTIL = 0.7
 private const val SECONDARY_CHANNEL_UNTIL = 0.9
 
 /** A text's payload size in bytes. */
-private fun textBytes(rnd: Rng): Int =
-    TEXT_MIN_CHARS +
-        (-ln(1.0 - rnd.nextDouble()) * TEXT_MEAN_EXTRA_CHARS).toInt().coerceAtMost(TEXT_MAX_CHARS - TEXT_MIN_CHARS)
+private fun textBytes(rnd: Rng): Int = TEXT_MIN_CHARS +
+    (-ln(1.0 - rnd.nextDouble()) * TEXT_MEAN_EXTRA_CHARS).toInt().coerceAtMost(TEXT_MAX_CHARS - TEXT_MIN_CHARS)
 
 private fun channelIndex(rnd: Rng): Int {
     val roll = rnd.nextDouble()
@@ -393,14 +392,18 @@ class SimulatedMeshSource(
             var idx = -1
             var hidx = -1
             var next = minOf(envDue, vitalsDue, statsDue)
-            for (i in due.indices) if (due[i] < next) {
-                next = due[i]
-                idx = i
+            for (i in due.indices) {
+                if (due[i] < next) {
+                    next = due[i]
+                    idx = i
+                }
             }
-            for (i in healthDue.indices) if (healthDue[i] < next) {
-                next = healthDue[i]
-                hidx = i
-                idx = -1
+            for (i in healthDue.indices) {
+                if (healthDue[i] < next) {
+                    next = healthDue[i]
+                    hidx = i
+                    idx = -1
+                }
             }
             if (next > now) delay(((next - now) / speed).toLong().coerceAtLeast(0))
             now = next
@@ -409,6 +412,7 @@ class SimulatedMeshSource(
                     emit(health(nodes[hidx], now, rnd))
                     healthDue[hidx] = now + (HEALTH_PERIOD_MS * (1.0 + rnd.range(-SIM_JITTER, SIM_JITTER))).toLong()
                 }
+
                 idx >= 0 -> {
                     val s = streams[idx]
                     val node = nodes[s.node]
@@ -421,14 +425,17 @@ class SimulatedMeshSource(
                     }
                     due[idx] = now + (s.periodMs * (1.0 + rnd.range(-s.jitter, s.jitter))).toLong()
                 }
+
                 next == statsDue -> {
                     emit(stats(now, rxCount))
                     statsDue += STATS_PERIOD_MS
                 }
+
                 next == envDue -> {
                     for (n in nodes) if (n.climate.hasEnvironment) emit(environment(n, now, rnd))
                     envDue += ENV_PERIOD_MS
                 }
+
                 else -> {
                     emit(vitals(now, rnd))
                     vitalsDue += VITALS_PERIOD_MS

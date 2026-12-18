@@ -108,7 +108,7 @@ class SynthSurroundTest {
                 power(
                     x,
                     layout.channels,
-                    it
+                    it,
                 )
             }
             val diff = db(total) - db(stereoPower)

@@ -62,7 +62,8 @@ data class VideoFormat(val width: Int, val height: Int, val fps: Int) {
 /** The H.264 encoder ffmpeg runs, named by `--video-encoder`: x264 on the CPU, or NVENC on an NVIDIA GPU. */
 enum class H264Encoder(val flag: String) {
     X264("x264"),
-    NVENC("nvenc");
+    NVENC("nvenc"),
+    ;
 
     /** The ffmpeg video encode options at a rate cap of [kbps] with a keyframe every [gop] pictures. */
     internal fun args(kbps: Int, gop: Int): List<String> = when (this) {
@@ -70,6 +71,7 @@ enum class H264Encoder(val flag: String) {
             "-c:v", "libx264", "-preset", "veryfast", "-tune", "zerolatency", "-pix_fmt", "yuv420p",
             "-g", "$gop", "-crf", "23", "-maxrate", "${kbps}k", "-bufsize", "${kbps * 2}k",
         )
+
         NVENC -> listOf(
             "-c:v", "h264_nvenc", "-preset", "p1", "-tune", "ll", "-rc", "vbr", "-cq", "23", "-b:v", "0", "-bf", "0",
             "-pix_fmt", "yuv420p", "-g", "$gop", "-maxrate", "${kbps}k", "-bufsize", "${kbps * 2}k",
@@ -245,7 +247,7 @@ class VideoEncoder(
             if (droppedAudio++ % AUDIO_QUEUE_BLOCKS == 0L) {
                 Log.w(
                     TAG,
-                    "ffmpeg is behind on audio; dropped $droppedAudio blocks"
+                    "ffmpeg is behind on audio; dropped $droppedAudio blocks",
                 )
             }
         }

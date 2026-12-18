@@ -56,7 +56,7 @@ class VisualClocksTest {
                 for (x in listOf(
                     VisualClocks.breathScale(sig(v)),
                     VisualClocks.driftScale(sig(v), sig(w)),
-                    VisualClocks.anchorScale(sig(v))
+                    VisualClocks.anchorScale(sig(v)),
                 )) {
                     assertTrue(x in 0.25..4.0, "$x")
                 }

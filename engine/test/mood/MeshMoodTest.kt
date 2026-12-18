@@ -344,7 +344,7 @@ class MeshMoodTest {
         trendingSeries(
             warm,
             listOf(1, 2, 3),
-            2.5 / 3
+            2.5 / 3,
         ) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
         val w = warm.advance(3 * HOUR + MINUTE)
         assertEquals(0.5, w.temperatureTrend, 1e-6)
@@ -356,7 +356,7 @@ class MeshMoodTest {
         trendingSeries(
             cool,
             listOf(1, 2, 3),
-            -2.5 / 3
+            -2.5 / 3,
         ) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
         val c = cool.advance(3 * HOUR + MINUTE)
         assertEquals(-1, c.params.rotationDirection)
@@ -404,7 +404,7 @@ class MeshMoodTest {
         trendingSeries(
             m,
             listOf(1, 2, 3),
-            -2.5 / 3
+            -2.5 / 3,
         ) { n, at, d -> environment(n, at, temperature = (10.0 + d).toFloat()) }
         val s = m.advance(3 * HOUR + MINUTE)
         assertEquals(-1, s.params.rotationDirection)

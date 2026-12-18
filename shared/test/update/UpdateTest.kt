@@ -30,7 +30,7 @@ class UpdateTest {
     ) = """
         {"url":"https://api.github.com/repos/meshtastic/meshtastic-aether/releases/1","tag_name":"$tag",
          "name":"$title","prerelease":true,"body":"An unreleased build of `main`.\r\n\n- \u00e6ther","assets":[${assets.joinToString(
-        ","
+        ",",
     )}]}
     """.trimIndent()
 
@@ -59,8 +59,8 @@ class UpdateTest {
             release(
                 assets = listOf(
                     asset("aether-$old-android.apk", "d".repeat(64)),
-                    asset("aether-$label-android.apk", apkSha)
-                )
+                    asset("aether-$label-android.apk", apkSha),
+                ),
             ),
         )!!
         assertEquals(Asset("aether-$label-android.apk", apkSha), build.assets["android"])
@@ -72,7 +72,7 @@ class UpdateTest {
     @Test
     fun `an unsigned apk is never a platform file`() {
         val build = PublishedBuild.parse(
-            release(assets = listOf(asset("aether-$label-android-unsigned.apk", apkSha)))
+            release(assets = listOf(asset("aether-$label-android-unsigned.apk", apkSha))),
         )!!
         assertNull(build.assets["android"])
     }
@@ -130,11 +130,11 @@ class UpdateTest {
     fun `each channel reads its own release and a local build none`() {
         assertEquals(
             "https://api.github.com/repos/meshtastic/meshtastic-aether/releases/latest",
-            releaseUrl(Channel.RELEASE)
+            releaseUrl(Channel.RELEASE),
         )
         assertEquals(
             "https://api.github.com/repos/meshtastic/meshtastic-aether/releases/tags/snapshot",
-            releaseUrl(Channel.SNAPSHOT)
+            releaseUrl(Channel.SNAPSHOT),
         )
         assertNull(releaseUrl(Channel.DEV))
     }
@@ -155,7 +155,7 @@ class UpdateTest {
         val app = "org.meshtastic.aether"
         assertEquals(
             InstallFailure.DIFFERENT_KEY,
-            packageVerdict(app, app, versionCode = 60, installedVersionCode = 57, sameKey = false)
+            packageVerdict(app, app, versionCode = 60, installedVersionCode = 57, sameKey = false),
         )
         assertEquals(InstallFailure.NOT_THIS_APP, packageVerdict("com.example", app, 60, 57, sameKey = true))
         assertEquals(InstallFailure.NOT_NEWER, packageVerdict(app, app, 57, 57, sameKey = true))
@@ -169,7 +169,7 @@ class UpdateTest {
         val snapshot = "org.meshtastic.aether.snapshot"
         assertEquals(
             InstallFailure.NOT_THIS_APP,
-            packageVerdict("org.meshtastic.aether", snapshot, 60, 57, sameKey = true)
+            packageVerdict("org.meshtastic.aether", snapshot, 60, 57, sameKey = true),
         )
     }
 }

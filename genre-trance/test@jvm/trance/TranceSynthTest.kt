@@ -94,8 +94,8 @@ class TranceSynthTest {
                             0f,
                             0f,
                             (0.04 * rate).toLong(),
-                            0.6f
-                        )
+                            0.6f,
+                        ),
                     )
                 }
             }
@@ -115,7 +115,7 @@ class TranceSynthTest {
                 add(NoteEvent(0L, Voice.Pad, 220.0, 0.8f, 0f, 0f, (2.0 * rate).toLong(), 0.6f))
                 if (withKick) {
                     add(
-                        NoteEvent((0.5 * rate).toLong(), Voice.Kick, 48.0, 1.0f, 0f, 0f, (0.1 * rate).toLong(), 0.8f)
+                        NoteEvent((0.5 * rate).toLong(), Voice.Kick, 48.0, 1.0f, 0f, 0f, (0.1 * rate).toLong(), 0.8f),
                     )
                 }
             }
@@ -136,7 +136,7 @@ class TranceSynthTest {
         val composer = TranceComposer(seed = 7L, sampleRate = rate, pinFormFull = true)
         val synth = StepSynth(rate, TranceTuning)
         composer.onEvent(
-            MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L)
+            MeshEvent.NodeSeen(1L, "Router", GeoPoint(40.0, -74.0), firstThisSession = true, atMillis = 0L),
         )
         composer.onEvent(
             MeshEvent.PacketHeard(
@@ -146,8 +146,8 @@ class TranceSynthTest {
                 rssi = -80,
                 hopsTaken = 1,
                 viaMqtt = false,
-                atMillis = 500L
-            )
+                atMillis = 500L,
+            ),
         )
         composer.onEvent(
             MeshEvent.PacketHeard(
@@ -157,8 +157,8 @@ class TranceSynthTest {
                 rssi = -92,
                 hopsTaken = 2,
                 viaMqtt = false,
-                atMillis = 1500L
-            )
+                atMillis = 1500L,
+            ),
         )
 
         val totalSeconds = 8
@@ -236,7 +236,7 @@ class TranceSynthTest {
         assertTrue(events.any { (it.data[0].toInt() and 0xFF) == 0x99 }, "expected GM channel 10 drum note-ons")
         assertTrue(
             events.any { (it.data[0].toInt() and 0xF0) == 0x90 && (it.data[0].toInt() and 0x0F) != 9 },
-            "expected melodic note-ons"
+            "expected melodic note-ons",
         )
     }
 }

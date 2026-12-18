@@ -44,14 +44,13 @@ internal class Session(
 }
 
 /** A session on a live radio link; a failed open names [target]. */
-private fun liveSession(link: LiveLink, target: String, transport: Transport): Session =
-    Session(
-        link.source,
-        link::connect,
-        link::disconnect,
-        failureText = { unreachableText(target) },
-        transport = transport,
-    )
+private fun liveSession(link: LiveLink, target: String, transport: Transport): Session = Session(
+    link.source,
+    link::connect,
+    link::disconnect,
+    failureText = { unreachableText(target) },
+    transport = transport,
+)
 
 /**
  * The local network permission for one session: the first [check] asks, and after a denial later checks only look,
@@ -93,25 +92,30 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
         Log.i("app", "session demo")
         Session(DemoMeshSource(::nowMillis), transport = Transport.Demo)
     }
+
     LinkChoice.Replay -> {
         Log.i("app", "session replay")
         Session(LoopingReplaySource(DemoCapture::lines, speed = 1.0, nowMillis = ::nowMillis))
     }
+
     is LinkChoice.Tcp -> {
         val link = LiveLink.tcp(choice.host, choice.port) ?: error("TCP is not available on this target")
         Log.i("app", "session tcp ${choice.host}:${choice.port}")
         networkSession(link, "${choice.host}:${choice.port}", choice.host, Transport.Network)
     }
+
     is LinkChoice.Ble -> {
         val link = LiveLink.ble(choice.radio) ?: error("Bluetooth is not available on this target")
         Log.i("app", "session ble ${choice.radio.name} ${choice.radio.address}")
         liveSession(link, choice.radio.name ?: choice.radio.address, Transport.Bluetooth)
     }
+
     is LinkChoice.Serial -> {
         val link = LiveLink.serial(choice.path) ?: error("USB serial is not available on this target")
         Log.i("app", "session serial ${choice.path}")
         liveSession(link, choice.label, Transport.Serial)
     }
+
     is LinkChoice.WebSocket -> {
         require(choice.url.startsWith("ws://") || choice.url.startsWith("wss://")) {
             "WebSocket address must start with ws:// or wss://"
@@ -120,6 +124,7 @@ internal fun sessionFor(choice: LinkChoice): Session = when (choice) {
         Log.i("app", "session websocket ${choice.url}")
         networkSession(link, choice.url, webSocketHost(choice.url), Transport.Network)
     }
+
     is LinkChoice.Mqtt -> {
         mqttChoiceError(choice)?.let { throw IllegalArgumentException(it) }
         val link = MqttLink(choice)

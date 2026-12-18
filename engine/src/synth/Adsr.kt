@@ -60,6 +60,7 @@ class Adsr(private val sampleRate: Int) {
                     stage = DECAY
                 }
             }
+
             DECAY -> {
                 level = sustain + (level - sustain) * decayCoef
                 if (level - sustain < SETTLED) {
@@ -67,6 +68,7 @@ class Adsr(private val sampleRate: Int) {
                     stage = if (sustain < SETTLED) IDLE else SUSTAIN
                 }
             }
+
             RELEASE -> {
                 level *= releaseCoef
                 if (level < SILENT) {
@@ -74,6 +76,7 @@ class Adsr(private val sampleRate: Int) {
                     stage = IDLE
                 }
             }
+
             else -> Unit
         }
         return level

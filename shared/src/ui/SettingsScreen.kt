@@ -63,15 +63,20 @@ private val SettingsWidth = 640.dp
 /** What the check row says about [state] for the build that is running as [runningCode]. */
 internal fun checkStatus(state: UpdateState, runningCode: Long = BuildInfo.CODE): String = when (state) {
     UpdateState.Idle -> "Not checked"
+
     UpdateState.Checking -> "Checking"
+
     // A build newer than its channel's newest (a dispatch rebuilt it, or the release lags) is not "up to date with" it.
     is UpdateState.UpToDate -> if (state.latest.code < runningCode) {
         "Nothing newer than this build; the latest is ${state.latest.version}"
     } else {
         "Up to date with ${state.latest.version}"
     }
+
     is UpdateState.Available -> "Aether ${state.latest.version} is ready"
+
     UpdateState.NothingPublished -> "Nothing is published for this build"
+
     UpdateState.Failed -> "Couldn't check for updates. Check the network connection and try again."
 }
 

@@ -161,10 +161,12 @@ internal abstract class HttpUpdater(
         // An offer can be a day old and a snapshot's files are pruned on every push, so install what is published now.
         val current = when (val fresh = check()) {
             is UpdateState.Available -> fresh.latest
+
             is UpdateState.UpToDate -> {
                 installState.value = InstallState.Idle
                 return
             }
+
             else -> latest
         }
         val asset = assetFor(current)

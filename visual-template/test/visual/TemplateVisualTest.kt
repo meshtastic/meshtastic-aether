@@ -67,7 +67,7 @@ class TemplateVisualTest {
             Rgb(
                 (flat.sprites[at + 4] * 255).toInt(),
                 (flat.sprites[at + 5] * 255).toInt(),
-                (flat.sprites[at + 6] * 255).toInt()
+                (flat.sprites[at + 6] * 255).toInt(),
             )
         }.toSet()
         assertEquals(setOf(brightColor, darkColor), spriteRgbs)

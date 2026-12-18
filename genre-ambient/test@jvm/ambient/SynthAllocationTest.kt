@@ -20,9 +20,11 @@ class SynthAllocationTest {
                 .copy(reverbSend = 0.5f)
         }
         synth.schedule(ComposerOutput(list, emptyList()))
-        for (i in 0 until 5) synth.schedule(
-            controls(i * 2L * rate, texture(wet = 0.3f + 0.1f * i, size = 0.2f * i).copy(noise = 0.2f))
-        )
+        for (i in 0 until 5) {
+            synth.schedule(
+                controls(i * 2L * rate, texture(wet = 0.3f + 0.1f * i, size = 0.2f * i).copy(noise = 0.2f)),
+            )
+        }
         val out = FloatArray(1024)
         synth.render(out, 512)
         val bean = ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean

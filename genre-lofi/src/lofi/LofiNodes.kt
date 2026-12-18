@@ -29,8 +29,7 @@ internal class LofiNodes {
     }
 
     /** The voice a packet strikes: a breath when encrypted, else its node's voice. */
-    fun voiceFor(e: MeshEvent.PacketHeard): Voice =
-        if (LofiPatterns.isBreath(e.kind)) Voice.Breath else voiceOf(e.from)
+    fun voiceFor(e: MeshEvent.PacketHeard): Voice = if (LofiPatterns.isBreath(e.kind)) Voice.Breath else voiceOf(e.from)
 
     /** [node]'s chord role: its chop's, root when it has none. */
     fun roleOf(node: Long): Int = chops.chopOf(node)?.role ?: 0

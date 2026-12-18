@@ -31,7 +31,7 @@ class ComposerTest : ComposerTestBase() {
                 t.reverbWet,
                 t.detune,
                 t.shimmer,
-                t.noise
+                t.noise,
             ).forEach { assertTrue(it in 0f..1f) }
             assertTrue(t.layerLevels.values.all { it in 0f..1f })
             assertTrue(t.rootHz.isFinite() && t.rootHz > 0.0)
@@ -99,7 +99,7 @@ class ComposerTest : ComposerTestBase() {
         assertTrue(first.all { it.atFrame <= 2L * sr }, "a first burst note started at ${first.maxOf { it.atFrame }}")
         assertTrue(
             second.all { it.atFrame <= 5L * sr },
-            "a second burst note started at ${second.maxOf { it.atFrame }}"
+            "a second burst note started at ${second.maxOf { it.atFrame }}",
         )
     }
 
@@ -162,7 +162,7 @@ class ComposerTest : ComposerTestBase() {
         assertTrue(notes.size < 450, "nothing was thinned: ${notes.size} notes for 1000 packets")
         assertTrue(
             stream.waits.average() < 1.0,
-            "notes waited ${stream.waits.average()} s: the slot queue is pinned at its TTL"
+            "notes waited ${stream.waits.average()} s: the slot queue is pinned at its TTL",
         )
     }
 

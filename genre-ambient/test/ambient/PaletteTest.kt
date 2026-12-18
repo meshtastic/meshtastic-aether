@@ -18,8 +18,10 @@ class PaletteTest {
     fun `router and router late play only the low voices`() {
         for (role in listOf(
             "ROUTER",
-            "ROUTER_LATE"
-        )) assertEquals(setOf(Voice.Sub, Voice.Drone, Voice.Gong), voices(role), role)
+            "ROUTER_LATE",
+        )) {
+            assertEquals(setOf(Voice.Sub, Voice.Drone, Voice.Gong), voices(role), role)
+        }
     }
 
     @Test
@@ -32,8 +34,10 @@ class PaletteTest {
         for (role in listOf(
             "TRACKER",
             "TAK",
-            "TAK_TRACKER"
-        )) assertEquals(setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba), voices(role), role)
+            "TAK_TRACKER",
+        )) {
+            assertEquals(setOf(Voice.Harp, Voice.Pluck, Voice.Kalimba), voices(role), role)
+        }
     }
 
     @Test
@@ -64,14 +68,18 @@ class PaletteTest {
     // Regression: a voice that moved with the node number would change every time a node was re-seen under another id.
     @Test
     fun `the same role and hardware always give the same voice whatever the node`() {
-        for (hw in hardware) for (role in listOf("ROUTER", "SENSOR", null)) {
-            val first = Palette.voiceFor(role, hw, 1L)
-            for (node in listOf(
-                2L,
-                99L,
-                0xFFFFFFFFL,
-                123456789L
-            )) assertEquals(first, Palette.voiceFor(role, hw, node), "$role $hw")
+        for (hw in hardware) {
+            for (role in listOf("ROUTER", "SENSOR", null)) {
+                val first = Palette.voiceFor(role, hw, 1L)
+                for (node in listOf(
+                    2L,
+                    99L,
+                    0xFFFFFFFFL,
+                    123456789L,
+                )) {
+                    assertEquals(first, Palette.voiceFor(role, hw, node), "$role $hw")
+                }
+            }
         }
     }
 

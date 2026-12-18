@@ -27,8 +27,20 @@ class SynthTest {
         while (t < 58L * rate) {
             for (v in Voice.entries) {
                 val hz = pitches[(k + v.ordinal) % pitches.size]
-                val vel = if (k % 3 == 0) 0f else if (k % 3 == 1) 1f else 0.5f
-                val dur = if (k % 4 == 0) 1L else if (k % 4 == 1) 40L * rate else 3L * rate
+                val vel = if (k % 3 == 0) {
+                    0f
+                } else if (k % 3 == 1) {
+                    1f
+                } else {
+                    0.5f
+                }
+                val dur = if (k % 4 == 0) {
+                    1L
+                } else if (k % 4 == 1) {
+                    40L * rate
+                } else {
+                    3L * rate
+                }
                 list += NoteEvent(t, v, hz, vel, if (k % 2 == 0) -1f else 1f, 1f, dur, if (k % 5 == 0) 0f else 1f)
                 k++
             }
@@ -124,7 +136,7 @@ class SynthTest {
         val atTick = deepestDip(out, steady, 19.5, 26.0)
         assertTrue(
             atTick < ownBeat + 1.0,
-            "the bed dipped $atTick dB at the tick against $ownBeat dB of its own beating"
+            "the bed dipped $atTick dB at the tick against $ownBeat dB of its own beating",
         )
     }
 
@@ -133,7 +145,7 @@ class SynthTest {
         // Carrying a voice on must not step its level to a quieter note's or cut a longer note short.
         for (second in listOf(
             note(Voice.Pad, 10L * rate, 220.0, 0.1f, 5.0),
-            note(Voice.Pad, 10L * rate, 220.0, 0.5f, 5.0)
+            note(Voice.Pad, 10L * rate, 220.0, 0.5f, 5.0),
         )) {
             val synth = Synth(rate)
             synth.schedule(controls(0, texture()))
@@ -314,7 +326,7 @@ class SynthTest {
             fullSynth(
                 *breaths.toTypedArray(),
                 note(Voice.Pluck, 0, 500.0, 1f, 40.0),
-                note(Voice.Bell, rate.toLong(), 880.0, 1f, 2.0)
+                note(Voice.Bell, rate.toLong(), 880.0, 1f, 2.0),
             )
         synth.renderAll(rate + 2000)
         val pitches = synth.soundingPitches()

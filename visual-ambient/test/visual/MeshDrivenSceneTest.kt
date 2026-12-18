@@ -103,7 +103,7 @@ class MeshDrivenSceneTest {
         assertTrue(worst <= RotationIntegrator.MAX_ACCELERATION * 1.0 + 1e-9, "per-second change in step $worst")
         assertTrue(
             s.look.rotation.angularVelocity > 2 * PI / 600.0 * 1.5,
-            "it did speed up: ${s.look.rotation.angularVelocity}"
+            "it did speed up: ${s.look.rotation.angularVelocity}",
         )
         assertTrue(s.look.rotation.angularVelocity <= RotationIntegrator.MAX_ANGULAR_VELOCITY + 1e-12)
     }
@@ -142,7 +142,7 @@ class MeshDrivenSceneTest {
         assertEquals(
             -1,
             s.look.rotation.direction,
-            "the first flip finished near 110 s so 1850 s is inside the 30 minutes"
+            "the first flip finished near 110 s so 1850 s is inside the 30 minutes",
         )
         s.run(1850.0, 2100.0)
         assertEquals(1, s.look.rotation.direction)
@@ -164,9 +164,11 @@ class MeshDrivenSceneTest {
         val hour = 3_600_000L
         var t = 0L
         while (t <= 7 * hour / 2) {
-            for (n in 1L..3L) m.onEvent(
-                MeshEvent.Environment(n, null, null, (1010.0 + perHour * t / hour).toFloat(), null, null, t)
-            )
+            for (n in 1L..3L) {
+                m.onEvent(
+                    MeshEvent.Environment(n, null, null, (1010.0 + perHour * t / hour).toFloat(), null, null, t),
+                )
+            }
             t += hour / 2
         }
         return m
@@ -317,7 +319,7 @@ class MeshDrivenSceneTest {
         s.run(200.0, 208.0, 0.1)
         assertTrue(
             abs(s.look.anchorBreath - now) > 0.05,
-            "a third of a 24 s cycle on it has moved: ${s.look.anchorBreath - now}"
+            "a third of a 24 s cycle on it has moved: ${s.look.anchorBreath - now}",
         )
         s.run(208.0, 224.0, 0.1)
         assertEquals(now, s.look.anchorBreath, 1e-4, "the linked 8 s cycle at scale 3 takes 24 s")
@@ -483,7 +485,7 @@ class MeshDrivenSceneTest {
         s.onEvent(heard(1, rssi = -120), 0)
         assertTrue(
             s.orb(1)!!.rssi!! in -80.0..-40.0,
-            "one weak packet moves the average only part way: ${s.orb(1)!!.rssi}"
+            "one weak packet moves the average only part way: ${s.orb(1)!!.rssi}",
         )
     }
 
@@ -522,8 +524,8 @@ class MeshDrivenSceneTest {
             ParamValues(
                 rotationPeriodSeconds = Double.NaN,
                 tiltDegrees = Double.NaN,
-                wobbleDegrees = Double.POSITIVE_INFINITY
-            )
+                wobbleDegrees = Double.POSITIVE_INFINITY,
+            ),
         )
         s.at(0.0)
         s.run(0.0, 100.0)

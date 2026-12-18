@@ -177,7 +177,9 @@ private class RecentPackets(private val capacity: Int) {
         val key = (from shl ID_BITS) xor id
         return when {
             id == 0L -> true
+
             key in members -> false
+
             else -> {
                 if (filled == capacity) members.remove(ring[next]) else filled++
                 ring[next] = key

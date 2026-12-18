@@ -23,8 +23,11 @@ private fun soundable(mode: Mode, root: Int): Boolean =
  * progressions, which cost the Wasm suite most of its 30 s. Each chord tunes itself once, on first use.
  */
 private val EVERY_CHORD: List<Chord> = buildList {
-    for (mode in Mode.entries) for (root in 0 until mode.size) {
-        if (soundable(mode, root)) for (order in VOICE_ORDERS) add(Chord(mode, root, List(4) { root + 2 * order[it] }))
+    for (mode in Mode.entries) {
+        for (root in 0 until mode.size) {
+            if (!soundable(mode, root)) continue
+            for (order in VOICE_ORDERS) add(Chord(mode, root, List(4) { root + 2 * order[it] }))
+        }
     }
 }
 
@@ -70,12 +73,14 @@ class HarmonyTest {
         EVERY_CHORD.forEach { chord ->
             val banned = if (chord.mode.size == 7) wolves else wolves.take(2)
             val r = chord.voiceSemitones.map { chord.ratio(it) }
-            for (i in r.indices) for (j in i + 1 until r.size) {
-                val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
-                assertTrue(
-                    banned.none { abs(interval - it) < 1e-6 },
-                    "${chord.mode.name} root step ${chord.rootStep} has a wolf $interval",
-                )
+            for (i in r.indices) {
+                for (j in i + 1 until r.size) {
+                    val interval = fold(maxOf(r[i], r[j]) / minOf(r[i], r[j]))
+                    assertTrue(
+                        banned.none { abs(interval - it) < 1e-6 },
+                        "${chord.mode.name} root step ${chord.rootStep} has a wolf $interval",
+                    )
+                }
             }
         }
     }
@@ -109,10 +114,12 @@ class HarmonyTest {
     fun `no node role sounds a minor ninth over its chord root`() {
         // On the chord of each mode's Phrygian degree the ninth is a semitone over the root; about one node in five
         // plays role 4.
-        for (mode in Mode.entries) for (root in 0 until mode.size) {
-            val chord = Chord(mode, root, List(4) { root + 2 * it })
-            val ninth = (chord.roleSemitone(4) - chord.roleSemitone(0)).mod(12)
-            assertTrue(ninth != 1, "${mode.name} root step $root")
+        for (mode in Mode.entries) {
+            for (root in 0 until mode.size) {
+                val chord = Chord(mode, root, List(4) { root + 2 * it })
+                val ninth = (chord.roleSemitone(4) - chord.roleSemitone(0)).mod(12)
+                assertTrue(ninth != 1, "${mode.name} root step $root")
+            }
         }
     }
 
@@ -143,7 +150,7 @@ class HarmonyTest {
             Mode.Aeolian,
             Mode.MinorPentatonic,
             Mode.Ionian,
-            Mode.MajorPentatonic
+            Mode.MajorPentatonic,
         )
         repeat(700) { i ->
             val mode = sequence[(i / 5) % sequence.size]

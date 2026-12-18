@@ -75,10 +75,12 @@ internal class Snap(private val sampleRate: Int, private val rng: Rng) {
                 decay = decayFor(TICK_DECAY_SEC)
                 seconds = TICK_DECAY_SEC
             }
+
             SnapKind.Snap -> {
                 shape.setFq(f, SNAP_Q)
                 decay = decayFor(SNAP_DECAY_SEC)
             }
+
             SnapKind.Pop -> {
                 shape.setFq((hz * POP_SNAP_HZ_TIMES / sampleRate).toFloat(), SNAP_Q)
                 body.setFq(f, SHAPE_Q)
@@ -96,7 +98,9 @@ internal class Snap(private val sampleRate: Int, private val rng: Rng) {
     fun next(): Float {
         val y = when (kind) {
             SnapKind.Tick -> shape.highPass(burst.nextFading()) * env
+
             SnapKind.Snap -> shape.bandPass(rng.nextSigned() * noiseLevel) / SNAP_Q * env
+
             SnapKind.Pop -> {
                 val rise = if (age < bodyAttack) (age + 1).toFloat() / bodyAttack else 1f
                 val low = body.lowPass(rng.nextSigned() * noiseLevel) * bodyEnv * rise * POP_BODY_GAIN

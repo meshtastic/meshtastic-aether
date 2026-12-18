@@ -51,10 +51,7 @@ private class FakeUpdater(
 
 @OptIn(ExperimentalTestApi::class)
 class SettingsUpdateUiTest {
-    private fun androidx.compose.ui.test.ComposeUiTest.settings(
-        updater: Updater,
-        canBrowse: Boolean,
-    ) = setContent {
+    private fun androidx.compose.ui.test.ComposeUiTest.settings(updater: Updater, canBrowse: Boolean) = setContent {
         AmbientTheme {
             val updates = TrackedUpdates(updater, canBrowse)
             SettingsTopicPane(SettingsTopic.About, SettingsContent(updates), PaneChrome(onBack = {}))

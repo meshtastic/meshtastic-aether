@@ -43,7 +43,7 @@ data class PublishedBuild(
 
     companion object {
         private val SHA256_DIGEST = Regex("sha256:([0-9a-fA-F]{64})")
-        private val SAFE_TAG = Regex("snapshot|v\\d+\\.\\d+\\.\\d+")
+        private val SAFE_TAG = Regex("""snapshot|v\d+\.\d+\.\d+""")
 
         /** `Snapshot <label> (build <code>)` or `Aether <label> (build <code>)`, as the workflows title a release. */
         private val TITLE = Regex("""(?:Snapshot|Aether) ([0-9A-Za-z.+-]+) \(build ([1-9][0-9]{0,17})\)""")
@@ -127,13 +127,12 @@ fun packageVerdict(
     versionCode: Long,
     installedVersionCode: Long,
     sameKey: Boolean?,
-): InstallFailure? =
-    when {
-        packageName != appPackage -> InstallFailure.NOT_THIS_APP
-        sameKey == false -> InstallFailure.DIFFERENT_KEY
-        versionCode <= installedVersionCode -> InstallFailure.NOT_NEWER
-        else -> null
-    }
+): InstallFailure? = when {
+    packageName != appPackage -> InstallFailure.NOT_THIS_APP
+    sameKey == false -> InstallFailure.DIFFERENT_KEY
+    versionCode <= installedVersionCode -> InstallFailure.NOT_NEWER
+    else -> null
+}
 
 /** How long to wait before the next check: a day after an answer, an hour after a failure or an empty channel. */
 fun nextCheckDelayMillis(state: UpdateState): Long = when (state) {

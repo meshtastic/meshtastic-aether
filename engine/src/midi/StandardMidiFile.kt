@@ -86,8 +86,7 @@ class StandardMidiFile(private val sampleRate: Int, private val parts: Int) {
         track.put(event.data)
     }
 
-    private fun tickOf(frame: Long): Long =
-        baseTick + ((frame - baseFrame) / framesPerTick).roundToLong()
+    private fun tickOf(frame: Long): Long = baseTick + ((frame - baseFrame) / framesPerTick).roundToLong()
 
     private fun framesPerTick(microsPerQuarter: Long): Double =
         microsPerQuarter.toDouble() * sampleRate / (TICKS_PER_QUARTER * MICROS_PER_SECOND)

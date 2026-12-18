@@ -54,10 +54,13 @@ class MqttMeshSource(
         feed.state.collect { s ->
             val link = when (s) {
                 BrokerState.Connecting -> ConnectionState.Connecting
+
                 BrokerState.Connected -> ConnectionState.Connected.also { wasConnected = true }
+
                 // The client starts out disconnected, and a first connect that fails throws to the engine, which shows
                 // why and retries; only a drop after a connection is Lost.
                 BrokerState.Disconnected -> if (wasConnected) ConnectionState.Lost else ConnectionState.Connecting
+
                 BrokerState.Lost -> ConnectionState.Lost.also { wasConnected = true }
             }
             send(MeshEvent.Connection(link, nowMillis()))

@@ -40,7 +40,7 @@ class OrbitalFieldTest {
         edges: List<Edge> = emptyList(),
         drive: Drive = Drive(),
         each: () -> Unit = {
-        }
+        },
     ) {
         repeat((seconds / dt).toInt()) {
             step(orbs, edges, drive)
@@ -185,11 +185,11 @@ class OrbitalFieldTest {
             listOf(a, b),
             30.0,
             listOf(Edge(10, 20, 0)),
-            Drive(gravity = 1.0)
+            Drive(gravity = 1.0),
         ) { maxOffset = maxOf(maxOffset, offset(a), offset(b)) }
         assertTrue(
             maxOffset < OrbitalField.MAX_OFFSET * 0.95,
-            "an orb reached $maxOffset of the ${OrbitalField.MAX_OFFSET} limit"
+            "an orb reached $maxOffset of the ${OrbitalField.MAX_OFFSET} limit",
         )
     }
 }

@@ -74,7 +74,7 @@ class TooltipFocusUiTest {
     @Test
     fun `a clicked toolbar button names itself on hover and drops it when the mouse leaves`() = runDesktopComposeUiTest(
         1000,
-        700
+        700,
     ) {
         val controls = Controls().also { it.togglePointer() }
         hud(controls)
@@ -112,7 +112,7 @@ class TooltipFocusUiTest {
     @Test
     fun `a popout opened with the mouse leaves focus off the hud when it closes`() = runDesktopComposeUiTest(
         1000,
-        700
+        700,
     ) {
         val controls = Controls().also { it.togglePointer() }
         hud(controls)

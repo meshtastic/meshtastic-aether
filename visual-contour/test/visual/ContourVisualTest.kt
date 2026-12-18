@@ -203,9 +203,13 @@ class ContourVisualTest {
             flat.group(gi, g)
             when (g.pass) {
                 ScenePasses.EDGES -> assertTerrainLines(flat, g)
+
                 ScenePasses.PULSES -> assertLineColor(flat, g, colors.bright)
+
                 ScenePasses.CORES -> assertMarkColors(flat, g, colors)
+
                 ScenePasses.RIPPLES -> assertRippleColor(flat, g, colors.bright)
+
                 ScenePasses.ANCHOR -> {
                     assertEquals(1, g.ringEnd - g.ringStart)
                     val at = g.ringStart * DisplayList.RING_STRIDE
@@ -266,7 +270,7 @@ class ContourVisualTest {
             Rgb(
                 (flat.rings[at + 5] * 255).toInt(),
                 (flat.rings[at + 6] * 255).toInt(),
-                (flat.rings[at + 7] * 255).toInt()
+                (flat.rings[at + 7] * 255).toInt(),
             )
         }.toSet()
         assertEquals(setOf(colors.bright, colors.dark), markRgbs)
@@ -294,7 +298,7 @@ class ContourVisualTest {
                     Rgb(
                         (spatial.lines[at + 3] * 255).toInt(),
                         (spatial.lines[at + 4] * 255).toInt(),
-                        (spatial.lines[at + 5] * 255).toInt()
+                        (spatial.lines[at + 5] * 255).toInt(),
                     )
                 }.toSet()
                 assertEquals(setOf(colors.bright, colors.dark), stakeRgbs)
@@ -337,7 +341,7 @@ class ContourVisualTest {
                         1920f,
                         1080f,
                         2f,
-                        out
+                        out,
                     )
                 } else {
                     spatial.emit(s, light, 0.0, out)

@@ -60,9 +60,8 @@ class NodeRegistry {
     fun relayFor(e: MeshEvent.PacketHeard): Long? = resolveRelay(nodes.keys, e.relayByte, e.from, selfNode)
 
     /** Up to [count] nodes heard at least once, most recent first. */
-    fun recentlyHeard(count: Int): List<Long> =
-        nodes.entries.filter { it.value.lastHeard != Long.MIN_VALUE }
-            .sortedByDescending { it.value.lastHeard }.take(count).map { it.key }
+    fun recentlyHeard(count: Int): List<Long> = nodes.entries.filter { it.value.lastHeard != Long.MIN_VALUE }
+        .sortedByDescending { it.value.lastHeard }.take(count).map { it.key }
 
     /** The node silent longest, at least [silentMs] as of [nowMs], that is not in [skip]; ties go to the lower id. */
     fun longestSilent(nowMs: Long, silentMs: Long, skip: Set<Long>): Long? {

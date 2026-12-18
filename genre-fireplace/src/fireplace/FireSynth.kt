@@ -38,10 +38,8 @@ private const val MIX_SNAP = 1.0e-4f
  * layer is the bed's level (night dims it) and its noise is how lively the fire burns. Surround runs four decorrelated
  * bed chains, the rears 4 dB down. [render] allocates nothing.
  */
-class FireSynth(
-    val sampleRate: Int,
-    override val layout: ChannelLayout = ChannelLayout.Stereo,
-) : QueuedSynth(sampleRate) {
+class FireSynth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLayout.Stereo) :
+    QueuedSynth(sampleRate) {
     private val channels = layout.channels
     private val bus = SpeakerBus(sampleRate, layout, MAX_CHUNK)
     private val panner = SpeakerPanner(layout)
@@ -90,7 +88,11 @@ class FireSynth(
         texture.ease(n)
         val target = if (headphones) 1f else 0f
         binauralMix += (target - binauralMix) * (1f - exp(-n.toFloat() / (sampleRate * OUTPUT_MODE_SECONDS)))
-        if (binauralMix < MIX_SNAP) binauralMix = 0f else if (binauralMix > 1f - MIX_SNAP) binauralMix = 1f
+        if (binauralMix < MIX_SNAP) {
+            binauralMix = 0f
+        } else if (binauralMix > 1f - MIX_SNAP) {
+            binauralMix = 1f
+        }
 
         bus.clear(n)
         sendBus.fill(0f, 0, n)

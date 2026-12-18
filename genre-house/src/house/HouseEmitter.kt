@@ -94,11 +94,16 @@ internal data class HouseStep(
 /** Pitch of scale [degree] for a melodic voice, of chord [role] for the bass and stabs; drums ignore both. */
 private fun hz(voice: Voice, s: HouseStep, degree: Int = 0, role: Int = 0): Double = when (voice) {
     Voice.Sub, Voice.Acid -> s.keyHz * s.chord.ratio(s.chord.roleSemitone(role)) / 2
+
     Voice.Pluck, Voice.Bell, Voice.Glass, Voice.Stab ->
         s.keyHz * s.chord.ratio(s.chord.mode.semitoneOfStep(degree)) * 2
+
     Voice.Breath -> Ornaments.BREATH_HZ
+
     Voice.Kick -> KICK_HZ
+
     Voice.Clap -> CLAP_HZ
+
     else -> HAT_HZ
 }
 

@@ -34,7 +34,6 @@ class MidiRender(val bytes: ByteArray, val stats: MidiStats)
 private val MIDI_FLAGS = setOf("nodes", "speed", "seed", "at", "range", "layout", "allowance", "genre")
 private val LAYOUTS = mapOf("one" to MidiLayout.OnePart, "two" to MidiLayout.BedAndOrnaments)
 
-/** Resolves `--genre <id>` to a [MusicGenre], defaulting to [Genres.default] when absent. */
 /** The speaker layout `--channels` names, or stereo when the flag is absent ([value] null). */
 internal fun parseChannelsFlag(value: String?): ChannelLayout {
     if (value == null) return ChannelLayout.Stereo

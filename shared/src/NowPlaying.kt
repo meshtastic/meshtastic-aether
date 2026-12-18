@@ -23,5 +23,4 @@ internal fun nowPlaying(picks: Picks, transport: Transport?, nodes: Int): NowPla
 )
 
 /** The transport as Now Playing names it: Demo Mode by its full name, so it never reads as a live mesh. */
-private fun sourceName(transport: Transport): String =
-    if (transport == Transport.Demo) "Demo Mode" else transport.label
+private fun sourceName(transport: Transport): String = if (transport == Transport.Demo) "Demo Mode" else transport.label

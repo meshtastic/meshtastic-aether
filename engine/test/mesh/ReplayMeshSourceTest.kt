@@ -34,7 +34,7 @@ class ReplayMeshSourceTest {
                     rx_snr = -2f
                     rx_rssi = -110
                 },
-            )
+            ),
         ),
         line(
             7_000,

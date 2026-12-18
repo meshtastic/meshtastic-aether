@@ -161,8 +161,7 @@ private const val BELL_GAIN = 0.4f
 
 private val HAT_RATIOS = doubleArrayOf(1.0, 1.342, 1.617, 1.926, 2.502, 2.66)
 
-private fun normCutoff(hz: Double, sampleRate: Double): Float =
-    clamp(hz / sampleRate, MIN_CUTOFF, MAX_CUTOFF).toFloat()
+private fun normCutoff(hz: Double, sampleRate: Double): Float = clamp(hz / sampleRate, MIN_CUTOFF, MAX_CUTOFF).toFloat()
 
 /** One polyphonic slot for [StepSynth]; allocates nothing in [render]. */
 internal class StepVoice(
@@ -284,6 +283,7 @@ internal class StepVoice(
                 clickEnv = 1f
                 clickDecay = exp(-1.0 / (sr * KICK_CLICK_DECAY_SEC)).toFloat()
             }
+
             Voice.HiHatClosed, Voice.HiHatOpen -> {
                 val decay = if (kind == Voice.HiHatOpen) {
                     clamp(durSec * HAT_OPEN_SCALE, HAT_OPEN_MIN, HAT_OPEN_MAX)
@@ -294,16 +294,19 @@ internal class StepVoice(
                 for (i in hatPhases.indices) hatPhases[i] = 0.0
                 filter.setFq(normCutoff(HAT_HP_HZ + HAT_HP_BRIGHT_HZ * bright, sr), HAT_HP_Q)
             }
+
             Voice.Snare -> {
                 env.trigger(SNARE_ATTACK, clamp(durSec, SNARE_DECAY_MIN, SNARE_DECAY_MAX), 0f, SNARE_RELEASE)
                 sine1.reset(0.0)
                 filter.setFq(normCutoff(SNARE_HP_HZ, sr), SNARE_HP_Q)
             }
+
             Voice.Clap -> {
                 env.trigger(CLAP_ATTACK, clamp(durSec, CLAP_DECAY_MIN, CLAP_DECAY_MAX), 0f, CLAP_RELEASE)
                 filter.setFq(normCutoff(freq, sr), CLAP_Q)
                 burstFrames = 0.0
             }
+
             else -> {
                 env.trigger(PERC_ATTACK, clamp(durSec, PERC_DECAY_MIN, PERC_DECAY_MAX), 0f, PERC_RELEASE)
                 fm.reset()
@@ -322,6 +325,7 @@ internal class StepVoice(
                 auxEnv = 1f
                 auxDecay = exp(-1.0 / (sr * tuning.acidEnvDecaySec)).toFloat()
             }
+
             Voice.Stab -> {
                 env.gate(STAB_ATTACK, STAB_RELEASE)
                 osc1.reset(0.0)
@@ -330,6 +334,7 @@ internal class StepVoice(
                 auxEnv = 1f
                 auxDecay = exp(-1.0 / (sr * STAB_ENV_DECAY_SEC)).toFloat()
             }
+
             Voice.Pluck -> {
                 env.trigger(PLUCK_ATTACK, clamp(durSec, PLUCK_DECAY_MIN, PLUCK_DECAY_MAX), 0f, PLUCK_RELEASE)
                 osc1.reset(0.0)
@@ -337,15 +342,18 @@ internal class StepVoice(
                 auxEnv = 1f
                 auxDecay = exp(-1.0 / (sr * PLUCK_ENV_DECAY_SEC)).toFloat()
             }
+
             Voice.Bell, Voice.Glass -> {
                 env.trigger(BELL_ATTACK, clamp(durSec, BELL_DECAY_MIN, BELL_DECAY_MAX), 0f, BELL_RELEASE)
                 fm.reset()
             }
+
             Voice.Sub -> {
                 env.gate(SUB_ATTACK, SUB_RELEASE)
                 sine1.reset(0.0)
                 sine2.reset(0.0)
             }
+
             Voice.Pad -> {
                 val att = clamp(durSec * PAD_ATTACK_SHARE, PAD_ATTACK_MIN, PAD_ATTACK_MAX)
                 val rel = clamp(durSec * PAD_RELEASE_SHARE, PAD_RELEASE_MIN, PAD_RELEASE_MAX)
@@ -356,12 +364,14 @@ internal class StepVoice(
                 osc4.reset(PHASE_FIFTH)
                 osc5.reset(PHASE_FOUR_FIFTHS)
             }
+
             Voice.Breath -> {
                 val att = clamp(durSec * BREATH_ATTACK_SHARE, BREATH_ATTACK_MIN, BREATH_ATTACK_MAX)
                 val rel = clamp(durSec * BREATH_RELEASE_SHARE, BREATH_RELEASE_MIN, BREATH_RELEASE_MAX)
                 env.gate(att, rel)
                 filter.setFq(normCutoff(BREATH_CUTOFF_HZ + BREATH_CUTOFF_SPAN_HZ * bright, sr), BREATH_FILTER_Q)
             }
+
             else -> {
                 val decay = clamp(durSec, FALLBACK_DECAY_MIN, FALLBACK_DECAY_MAX)
                 env.trigger(FALLBACK_ATTACK, decay, 0f, FALLBACK_RELEASE)
@@ -415,6 +425,7 @@ internal class StepVoice(
             clickEnv *= clickDecay
             tanh(((sine1.next(instHz / sr) + click) * tuning.kickDrive).toDouble()).toFloat() * e * KICK_OUT_GAIN
         }
+
         Voice.HiHatClosed, Voice.HiHatOpen -> {
             var metal = 0f
             for (i in hatPhases.indices) {
@@ -425,10 +436,12 @@ internal class StepVoice(
             val raw = (metal / hatPhases.size) * HAT_METAL_MIX + rng.nextSigned() * noise * HAT_NOISE_MIX
             filter.highPass(raw) * e * HAT_GAIN
         }
+
         Voice.Snare -> {
             val tone = sine1.next(freq / sr) * SNARE_TONE_MIX
             (tone + filter.highPass(rng.nextSigned() * noise) * SNARE_NOISE_MIX) * e * SNARE_GAIN
         }
+
         Voice.Clap -> {
             // A few quick bursts before the tail, the way hands never quite land together.
             val burst = burstFrames / (sr * CLAP_BURST_SEC)
@@ -436,6 +449,7 @@ internal class StepVoice(
             val open = burst >= CLAP_BURSTS || burst - burst.toInt() < HALF
             if (open) filter.bandPass(rng.nextSigned() * noise) * e * CLAP_GAIN else 0f
         }
+
         else -> {
             val f = (freq * (1.0 + PERC_PITCH_SWEEP * auxEnv.toDouble())) / sr
             auxEnv *= auxDecay
@@ -453,6 +467,7 @@ internal class StepVoice(
             filter.setFq(normCutoff(cutoffHz, sr), tuning.acidQFloor + tuning.acidQRange * blockTex)
             tanh((filter.lowPass(raw) * tuning.acidDrive).toDouble()).toFloat() * e * ACID_GAIN
         }
+
         Voice.Stab -> {
             val f = freq / sr
             val raw = (osc1.saw(f) + osc2.saw(f * STAB_FIFTH_RATIO) + osc3.saw(f * STAB_OCTAVE_RATIO)) *
@@ -462,6 +477,7 @@ internal class StepVoice(
             filter.setFq(normCutoff(cutoffHz, sr), STAB_Q)
             filter.lowPass(raw) * e * STAB_GAIN
         }
+
         Voice.Pluck -> {
             val f = freq / sr
             val raw = (osc1.saw(f * ratioUp) + osc2.saw(f * ratioDown)) * HALF.toFloat()
@@ -470,9 +486,13 @@ internal class StepVoice(
             filter.setFq(normCutoff(cutoffHz, sr), PLUCK_Q)
             filter.lowPass(raw) * e * PLUCK_GAIN
         }
+
         Voice.Bell -> fm.next(freq / sr, BELL_RATIO, BELL_INDEX * e * blockTex) * e * BELL_GAIN
+
         Voice.Glass -> fm.next(freq / sr, GLASS_RATIO, GLASS_INDEX * e * blockTex) * e * BELL_GAIN
+
         Voice.Sub -> (sine1.next(freq / sr) * SUB_FUNDAMENTAL + sine2.next(2.0 * freq / sr) * SUB_OCTAVE) * e * SUB_GAIN
+
         Voice.Pad -> {
             val f = freq / sr
             val raw = (
@@ -481,7 +501,9 @@ internal class StepVoice(
                 ) * FIVE_SAW_MIX
             filter.lowPass(raw) * e * tuning.padGain
         }
+
         Voice.Breath -> filter.bandPass(rng.nextSigned() * noise) * e * BREATH_GAIN
+
         else -> fm.next(freq / sr, PERC_FM_RATIO, FALLBACK_FM_INDEX * e) * e * PERC_GAIN
     }
 

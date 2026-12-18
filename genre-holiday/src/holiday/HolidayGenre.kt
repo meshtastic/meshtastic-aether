@@ -19,6 +19,5 @@ object HolidayGenre : MusicGenre {
     override fun createComposer(seed: Long, sampleRate: Int, options: ComposerOptions): MusicComposer =
         HolidayComposer(seed, sampleRate, options.pinFormFull)
 
-    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth =
-        HolidaySynth(sampleRate, layout)
+    override fun createSynth(sampleRate: Int, layout: ChannelLayout): MusicSynth = HolidaySynth(sampleRate, layout)
 }

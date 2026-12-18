@@ -115,7 +115,9 @@ class VideoFanOut {
         for (v in viewers) {
             val sent = when {
                 !v.waiting -> v.queue.offer(copy)
+
                 start == null -> true
+
                 else -> {
                     v.waiting = false
                     v.queue.offer(start)
@@ -135,11 +137,14 @@ class VideoFanOut {
                     chunk.copyInto(pat, 0, at, at + TS_PACKET)
                     pmtPid = pidAt(chunk, at + PAT_PMT_PID_AT)
                 }
+
                 pmtPid -> {
                     chunk.copyInto(pmt, 0, at, at + TS_PACKET)
                     videoPid = h264Pid(chunk, at)
                 }
+
                 videoPid -> if (keyAt < 0 && isRandomAccess(chunk, at)) keyAt = at
+
                 else -> Unit
             }
             at += TS_PACKET

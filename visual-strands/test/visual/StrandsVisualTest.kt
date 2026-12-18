@@ -29,7 +29,7 @@ class StrandsVisualTest {
         val b = bearingDeg * PI / 180
         return GeoPoint(
             origin.lat + km * cos(b) / 111.32,
-            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180))
+            origin.lon + km * sin(b) / (111.32 * cos(origin.lat * PI / 180)),
         )
     }
 
@@ -273,7 +273,9 @@ class StrandsVisualTest {
             flat.group(gi, g)
             when (g.pass) {
                 ScenePasses.EDGES -> assertStrandColors(flat, g, colors)
+
                 ScenePasses.CORES -> assertBeadColors(flat, g, colors)
+
                 ScenePasses.ANCHOR -> {
                     assertEquals(1, g.ringEnd - g.ringStart)
                     val at = g.ringStart * DisplayList.RING_STRIDE
@@ -281,6 +283,7 @@ class StrandsVisualTest {
                     assertEquals(colors.self.g / 255f, flat.rings[at + 6], 1e-5f)
                     assertEquals(colors.self.b / 255f, flat.rings[at + 7], 1e-5f)
                 }
+
                 ScenePasses.RIPPLES -> assertRippleColor(flat, g, colors.bright)
             }
         }
@@ -314,7 +317,7 @@ class StrandsVisualTest {
             Rgb(
                 (flat.lines[at + 3] * 255).toInt(),
                 (flat.lines[at + 4] * 255).toInt(),
-                (flat.lines[at + 5] * 255).toInt()
+                (flat.lines[at + 5] * 255).toInt(),
             )
         }.toSet()
         assertEquals(setOf(colors.bright, colors.dark), strandRgbs)
@@ -327,7 +330,7 @@ class StrandsVisualTest {
             Rgb(
                 (flat.sprites[at + 4] * 255).toInt(),
                 (flat.sprites[at + 5] * 255).toInt(),
-                (flat.sprites[at + 6] * 255).toInt()
+                (flat.sprites[at + 6] * 255).toInt(),
             )
         }.toSet()
         assertEquals(setOf(colors.bright, colors.dark), beadRgbs)

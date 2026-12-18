@@ -144,7 +144,11 @@ class Synth(val sampleRate: Int, override val layout: ChannelLayout = ChannelLay
     private fun easeOutputMode(n: Int) {
         val target = if (headphones) 1f else 0f
         binauralMix += (target - binauralMix) * (1f - exp(-n.toFloat() / (sampleRate * OUTPUT_MODE_SECONDS)))
-        if (binauralMix < MIX_SNAP) binauralMix = 0f else if (binauralMix > 1f - MIX_SNAP) binauralMix = 1f
+        if (binauralMix < MIX_SNAP) {
+            binauralMix = 0f
+        } else if (binauralMix > 1f - MIX_SNAP) {
+            binauralMix = 1f
+        }
     }
 
     /** Renders [v] and adds it to the pad bus, or to the dry bus panned or placed for headphones, and to the send. */

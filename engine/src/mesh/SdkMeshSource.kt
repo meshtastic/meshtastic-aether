@@ -103,10 +103,12 @@ class SdkMeshSource internal constructor(
                     }
                     launch { observeNodes(this, seenThisSession) { send(it) } }
                 }
+
                 is RadioState.Connecting, is RadioState.Configuring -> {
                     gate.warmingUp = true
                     send(MeshEvent.Connection(ConnectionState.Connecting, nowMillis()))
                 }
+
                 else -> {
                     gate.warmingUp = true
                     send(MeshEvent.Connection(ConnectionState.Lost, nowMillis()))
@@ -141,13 +143,17 @@ class SdkMeshSource internal constructor(
         feed.nodes.collect { change ->
             when (change) {
                 is NodeChange.Snapshot -> change.nodes.values.forEach { seen(it) }
+
                 is NodeChange.Added -> seen(change.node)
+
                 is NodeChange.Updated -> seen(change.node)
+
                 is NodeChange.Removed -> {
                     val num = change.nodeId.raw.toNodeNum()
                     watching.remove(num)?.cancel()
                     emit(MeshEvent.NodeGone(num, nowMillis()))
                 }
+
                 else -> Unit
             }
         }

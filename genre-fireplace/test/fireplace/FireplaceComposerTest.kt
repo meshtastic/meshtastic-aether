@@ -91,7 +91,7 @@ class FireplaceComposerTest {
     fun `overlapping lookahead windows never repeat a crackle`() {
         val notes = run(
             FireplaceComposer(seed = 4L, sampleRate = sr),
-            ticks = 600
+            ticks = 600,
         ).notes.filter { it.voice == Voice.Clap }
         val frames = notes.map { it.atFrame }
         assertEquals(frames.size, frames.toSet().size)
@@ -112,12 +112,11 @@ class FireplaceComposerTest {
     // Design: weekday picks the wood by stretching the band centres 2^(semitones/24); it must land once and in band.
     @Test
     fun `knocks sit in the weekday's wood band and never repeat across a day change`() {
-        fun knocks(day: Int): List<NoteEvent> =
-            run(
-                FireplaceComposer(seed = 12L, sampleRate = sr),
-                ticks = 6000,
-                clock = Clock(day = day),
-            ).notes.filter { it.voice == Voice.Perc }
+        fun knocks(day: Int): List<NoteEvent> = run(
+            FireplaceComposer(seed = 12L, sampleRate = sr),
+            ticks = 6000,
+            clock = Clock(day = day),
+        ).notes.filter { it.voice == Voice.Perc }
         val days = (1..7).associateWith { knocks(it) }
         for ((day, list) in days) {
             val wood = FireplacePatterns.woodFor(org.meshtastic.aether.music.Theory.keySemitones(day).toDouble())
@@ -154,9 +153,11 @@ class FireplaceComposerTest {
         var frame = start
         repeat(30) { k ->
             if (k < 10) {
-                for (n in 0 until 20) composer.onEvent(
-                    heard(from = 100L + n, frame = frame, kind = PacketKind.Position)
-                )
+                for (n in 0 until 20) {
+                    composer.onEvent(
+                        heard(from = 100L + n, frame = frame, kind = PacketKind.Position),
+                    )
+                }
             }
             notes += composer.advance(frame, lookahead, moment(frame)).notes.filter { it.node != null }
             frame += tick
@@ -307,7 +308,7 @@ class FireplaceComposerTest {
             null,
             null,
             false,
-            atMillis = 20 * tick * 1000 / sr
+            atMillis = 20 * tick * 1000 / sr,
         )
         composer.onEvent(e)
         val note = composer.advance(20 * tick, lookahead, moment(20 * tick)).notes.single { it.node == 77L }

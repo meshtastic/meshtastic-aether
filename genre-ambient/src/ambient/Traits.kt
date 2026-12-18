@@ -82,7 +82,13 @@ object Traits {
     fun registerOffset(altitudeM: Int?, referenceM: Double?): Int {
         if (altitudeM == null || referenceM == null) return 0
         val d = altitudeM - referenceM
-        return if (d >= ALTITUDE_STEP_M) 1 else if (d <= -ALTITUDE_STEP_M) -1 else 0
+        return if (d >= ALTITUDE_STEP_M) {
+            1
+        } else if (d <= -ALTITUDE_STEP_M) {
+            -1
+        } else {
+            0
+        }
     }
 
     const val UPTIME_LONGEST_HOURS = 720.0

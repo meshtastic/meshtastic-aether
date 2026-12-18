@@ -154,7 +154,11 @@ class StepSynth(
     private fun easeOutputMode(n: Int) {
         val target = if (headphones) 1f else 0f
         binauralMix += (target - binauralMix) * (1f - exp(-n.toFloat() / (sampleRate * OUTPUT_MODE_SECONDS)))
-        if (binauralMix < MIX_SNAP) binauralMix = 0f else if (binauralMix > 1f - MIX_SNAP) binauralMix = 1f
+        if (binauralMix < MIX_SNAP) {
+            binauralMix = 0f
+        } else if (binauralMix > 1f - MIX_SNAP) {
+            binauralMix = 1f
+        }
     }
 
     private fun mixVoice(v: StepVoice, n: Int) {

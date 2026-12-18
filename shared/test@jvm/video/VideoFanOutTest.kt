@@ -48,7 +48,7 @@ class VideoFanOutTest {
     @Test
     fun `a viewer starts on the next video keyframe with the program tables ahead of it`() {
         val conn = URI(
-            "http://127.0.0.1:${server.address.port}$VIDEO_PATH"
+            "http://127.0.0.1:${server.address.port}$VIDEO_PATH",
         ).toURL().openConnection() as HttpURLConnection
         conn.readTimeout = 5_000
         assertEquals(200, conn.responseCode)

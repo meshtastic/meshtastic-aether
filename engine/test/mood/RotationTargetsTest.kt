@@ -21,9 +21,11 @@ class RotationTargetsTest {
 
     @Test
     fun `period never drops under the 150 second floor for any activity or confidence`() {
-        for (a in listOf(-5.0, 0.0, 0.7, 1.0, 9.0, Double.NaN)) for (c in listOf(-1.0, 0.0, 0.3, 1.0, 4.0)) {
-            val p = RotationTargets.periodSeconds(a, c)
-            assertTrue(p.isFinite() && p >= 150.0, "period $p")
+        for (a in listOf(-5.0, 0.0, 0.7, 1.0, 9.0, Double.NaN)) {
+            for (c in listOf(-1.0, 0.0, 0.3, 1.0, 4.0)) {
+                val p = RotationTargets.periodSeconds(a, c)
+                assertTrue(p.isFinite() && p >= 150.0, "period $p")
+            }
         }
     }
 
@@ -70,7 +72,7 @@ class RotationTargetsTest {
     fun `the neutral wobble is within the driven range`() {
         assertTrue(
             RotationTargets.NEUTRAL_WOBBLE_DEGREES in
-                RotationTargets.WOBBLE_MIN_DEGREES..RotationTargets.WOBBLE_MAX_DEGREES
+                RotationTargets.WOBBLE_MIN_DEGREES..RotationTargets.WOBBLE_MAX_DEGREES,
         )
     }
 
@@ -94,19 +96,19 @@ class RotationTargetsTest {
         assertEquals(RotationTargets.DirectionChoice(-1, 0.4, RotationTargets.DirectionSource.Pressure), all)
         assertEquals(
             RotationTargets.DirectionChoice(1, 0.7, RotationTargets.DirectionSource.Temperature),
-            choose(0.4 to 0.0, 0.7 to 0.5, -0.8 to 1.0, -0.9 to 1.0)
+            choose(0.4 to 0.0, 0.7 to 0.5, -0.8 to 1.0, -0.9 to 1.0),
         )
         assertEquals(
             RotationTargets.DirectionChoice(-1, 0.8, RotationTargets.DirectionSource.Battery),
-            choose(noData, noData, -0.8 to 1.0, 0.9 to 1.0)
+            choose(noData, noData, -0.8 to 1.0, 0.9 to 1.0),
         )
         assertEquals(
             RotationTargets.DirectionChoice(-1, 0.9, RotationTargets.DirectionSource.Activity),
-            choose(noData, noData, noData, -0.9 to 1.0)
+            choose(noData, noData, noData, -0.9 to 1.0),
         )
         assertEquals(
             RotationTargets.DirectionChoice(1, 0.0, RotationTargets.DirectionSource.None),
-            choose(noData, noData, noData, noData)
+            choose(noData, noData, noData, noData),
         )
     }
 
@@ -114,11 +116,11 @@ class RotationTargetsTest {
     fun `a flat trend falls through to the next source and a weak activity trend is not a source`() {
         assertEquals(
             RotationTargets.DirectionSource.Battery,
-            choose(0.0 to 1.0, 0.0 to 1.0, 0.3 to 1.0, noData).source
+            choose(0.0 to 1.0, 0.0 to 1.0, 0.3 to 1.0, noData).source,
         )
         assertEquals(
             RotationTargets.DirectionChoice(1, 0.0, RotationTargets.DirectionSource.None),
-            choose(noData, noData, noData, -0.2 to 1.0)
+            choose(noData, noData, noData, -0.2 to 1.0),
         )
         assertEquals(RotationTargets.DirectionSource.Activity, choose(noData, noData, noData, 0.25 to 1.0).source)
     }
@@ -126,10 +128,12 @@ class RotationTargetsTest {
     @Test
     fun `capped tilt and wobble together stay within 20 degrees for any inputs`() {
         val inputs = listOf(Double.NaN, Double.POSITIVE_INFINITY, -4.0, 0.0, 3.0, 14.0, 19.5, 25.0, 1e12)
-        for (t in inputs) for (w in inputs) {
-            val tilt = RotationTargets.cappedTilt(t)
-            val wob = RotationTargets.cappedWobble(t, w)
-            assertTrue(tilt >= 0.0 && wob >= 0.0 && tilt + wob <= 20.0 + 1e-12, "tilt $tilt wobble $wob")
+        for (t in inputs) {
+            for (w in inputs) {
+                val tilt = RotationTargets.cappedTilt(t)
+                val wob = RotationTargets.cappedWobble(t, w)
+                assertTrue(tilt >= 0.0 && wob >= 0.0 && tilt + wob <= 20.0 + 1e-12, "tilt $tilt wobble $wob")
+            }
         }
         assertEquals(14.0, RotationTargets.cappedTilt(14.0))
         assertEquals(6.0, RotationTargets.cappedWobble(14.0, 6.0))

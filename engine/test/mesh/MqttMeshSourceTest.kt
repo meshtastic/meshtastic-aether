@@ -32,7 +32,7 @@ class MqttMeshSourceTest {
                 feed,
                 listOf(ChannelKeys.DEFAULT),
                 { 0L },
-                EmptyCoroutineContext
+                EmptyCoroutineContext,
             ).events.collect { got += it }
         }
         runCurrent()
@@ -48,9 +48,9 @@ class MqttMeshSourceTest {
                 ConnectionState.Connecting,
                 ConnectionState.Connecting,
                 ConnectionState.Connected,
-                ConnectionState.Lost
+                ConnectionState.Lost,
             ),
-            states
+            states,
         )
     }
 
@@ -64,7 +64,7 @@ class MqttMeshSourceTest {
                 feed,
                 listOf(ChannelKeys.DEFAULT),
                 { 0L },
-                EmptyCoroutineContext
+                EmptyCoroutineContext,
             ).events.collect { got += it }
         }
         runCurrent()
@@ -82,7 +82,7 @@ class MqttMeshSourceTest {
                 feed,
                 listOf(ChannelKeys.DEFAULT),
                 { 42L },
-                EmptyCoroutineContext
+                EmptyCoroutineContext,
             ).events.collect { got += it }
         }
         runCurrent()
@@ -90,7 +90,7 @@ class MqttMeshSourceTest {
             .decoded(Data.Builder().portnum(PortNum.TEXT_MESSAGE_APP).payload(ByteArray(2).toByteString()).build())
             .build()
         val bytes = ServiceEnvelope.ADAPTER.encode(
-            ServiceEnvelope.Builder().packet(packet).channel_id("LongFast").build()
+            ServiceEnvelope.Builder().packet(packet).channel_id("LongFast").build(),
         )
         feed.frames.emit(MqttFrame("msh/US/2/e/LongFast/!00000001", bytes))
         runCurrent()

@@ -111,10 +111,12 @@ class PlaybackService : Service() {
             snapshotFlow { sessions.isRunning to sessions.paused }.collect { (running, paused) ->
                 when {
                     !running -> stopSelf()
+
                     // Every unpause, the first play included, needs focus: refused during a call, the session stays
                     // silent until the person plays it again.
                     !paused && audio.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED ->
                         pause(resume = false)
+
                     else -> publish(paused)
                 }
             }
@@ -204,7 +206,7 @@ class PlaybackService : Service() {
                 .setState(
                     if (paused) PlaybackState.STATE_PAUSED else PlaybackState.STATE_PLAYING,
                     PlaybackState.PLAYBACK_POSITION_UNKNOWN,
-                    1f
+                    1f,
                 )
                 .build(),
         )

@@ -30,7 +30,7 @@ private fun texture(at: Double, pad: Float) = ControlEvent.SetTexture(
         0.2f,
         0.2f,
         0.1f,
-        mapOf(Voice.Pad to pad, Voice.Drone to pad, Voice.Shimmer to 0.5f)
+        mapOf(Voice.Pad to pad, Voice.Drone to pad, Voice.Shimmer to 0.5f),
     ),
 )
 
@@ -171,7 +171,7 @@ class MidiMapperTest {
                 hz,
                 0.3 + next(30) / 10.0,
                 voice = if (i % 3 == 0) Voice.Marimba else Voice.Bell,
-                node = i.toLong()
+                node = i.toLong(),
             )
         }
     }
@@ -186,7 +186,7 @@ class MidiMapperTest {
         // The crowd ends by 63.3 s; a note still sounding at 80 s was ended by the close, not by its own end.
         assertTrue(
             rx.heard.all { it.off in it.on until sec(70.0) },
-            "a note-off before its note-on or left to the close"
+            "a note-off before its note-on or left to the close",
         )
         assertEquals(mapper.stats.notes, rx.heard.size + mapper.stats.carried + mapper.stats.held)
     }
@@ -368,7 +368,7 @@ class MidiMapperTest {
         assertTrue(
             rx.events.none {
                 (it.data[0].toInt() and 0xF0) == 0xB0 && it.data[1].toInt() == 0x64 && it.data[2].toInt() == 6
-            }
+            },
         )
         val ranges = rx.events.filter {
             (it.data[0].toInt() and 0xF0) == 0xB0 && it.data[1].toInt() == 0x06
@@ -405,8 +405,8 @@ class MidiMapperTest {
         mapper.schedule(
             ComposerOutput(
                 listOf(note(1.0, C4_HZ, 30.0), note(1.0, C4_HZ * 3 / 2, 30.0), note(9.0, C4_HZ, 5.0)),
-                emptyList()
-            )
+                emptyList(),
+            ),
         )
         var f = 0L
         while (f < sec(5.0)) {
@@ -424,7 +424,7 @@ class MidiMapperTest {
             rx.events.count {
                 (it.data[0].toInt() and 0xF0) == 0xE0 && it.data[1].toInt() == 0 && it.data[2].toInt() == 0x40 &&
                     it.frame == f
-            }
+            },
         )
     }
 
@@ -539,7 +539,7 @@ class MidiMapperTest {
         val metas = rx.events.filter { it.isMeta }.map { e -> e.frame to e.data.map { it.toInt() and 0xFF } }
         assertEquals(
             listOf(0L to listOf(0xFF, 0x51, 3, 0x07, 0xA1, 0x20), change to listOf(0xFF, 0x51, 3, 0x07, 0x53, 0x00)),
-            metas
+            metas,
         )
         val pulses = rx.events.filter { it.data.size == 1 && it.data[0] == 0xF8.toByte() }.map { it.frame }
         // 120 bpm: 1,000 frames a pulse; 125 bpm: 960.

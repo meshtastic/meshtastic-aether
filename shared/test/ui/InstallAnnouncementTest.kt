@@ -15,7 +15,7 @@ class InstallAnnouncementTest {
             2,
             57,
             100,
-            null
+            null,
         ).map { installAnnouncement(InstallState.Downloading(it), InstallMode.INSTALL) }
         assertEquals(listOf("Downloading"), spoken.distinct())
     }

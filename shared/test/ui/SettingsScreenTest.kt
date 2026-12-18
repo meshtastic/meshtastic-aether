@@ -15,7 +15,7 @@ class SettingsScreenTest {
     fun `a build ahead of its channel says nothing is newer and not up to date`() {
         assertEquals(
             "Nothing newer than this build; the latest is 1.2.0",
-            checkStatus(UpdateState.UpToDate(latest(50)), runningCode = 70)
+            checkStatus(UpdateState.UpToDate(latest(50)), runningCode = 70),
         )
         assertEquals("Up to date with 1.2.0", checkStatus(UpdateState.UpToDate(latest(70)), runningCode = 70))
     }
@@ -24,7 +24,7 @@ class SettingsScreenTest {
     fun `the speakers line says what plays and when a change applies`() {
         assertEquals(
             "Applies when a session starts. An output with fewer speakers plays stereo.",
-            speakersDetail(ChannelLayout.Surround51, null)
+            speakersDetail(ChannelLayout.Surround51, null),
         )
         assertEquals("Playing 5.1 surround.", speakersDetail(ChannelLayout.Surround51, ChannelLayout.Surround51))
         assertEquals(
@@ -37,7 +37,7 @@ class SettingsScreenTest {
     fun `the speakers topic leads the list and sums up the choice`() {
         val content = SettingsContent(
             updates = null,
-            speakers = SpeakersState(ChannelLayout.Surround71, null) {}
+            speakers = SpeakersState(ChannelLayout.Surround71, null) {},
         )
         assertEquals(listOf(SettingsTopic.Speakers, SettingsTopic.About), content.topics)
         assertEquals("7.1 surround", topicSummary(SettingsTopic.Speakers, content))

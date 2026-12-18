@@ -107,9 +107,12 @@ private fun flagRefusal(launch: LaunchArgs, stream: Int?, video: String?): Strin
 /** What in the connection and the MIDI output stops a headless run. */
 private fun targetRefusal(link: LinkChoice?, output: String?, outputs: List<String>): String? = when {
     link == null -> "No connection to open: add --demo, --replay, --tcp host[:port], --serial PORT or --mqtt [BROKER]."
+
     link is LinkChoice.Ble -> "Bluetooth needs the connect screen: use --tcp, --serial or --mqtt with --headless."
+
     output != null && outputs.none { it == output || it.contains(output, ignoreCase = true) } ->
         "No MIDI output matches \"$output\". Outputs: ${outputs.joinToString().ifEmpty { "none" }}."
+
     else -> null
 }
 
@@ -139,7 +142,9 @@ internal fun headlessPlan(
     )
     return when {
         refusal != null -> HeadlessResolution.Refused(refusal)
+
         link == null -> HeadlessResolution.Refused("No connection to open.")
+
         else -> HeadlessResolution.Ready(
             HeadlessPlan(
                 link = link,
@@ -180,10 +185,11 @@ fun runHeadless(args: Array<String>): Int {
         )
         when (r) {
             is HeadlessResolution.Refused -> throw Refusal(r.message)
+
             is HeadlessResolution.Ready -> {
                 if (r.plan.video != null && !ffmpegAvailable()) {
                     throw Refusal(
-                        "--video needs ffmpeg: install it (apt install ffmpeg, brew install ffmpeg) and try again."
+                        "--video needs ffmpeg: install it (apt install ffmpeg, brew install ffmpeg) and try again.",
                     )
                 }
                 play(r.plan)

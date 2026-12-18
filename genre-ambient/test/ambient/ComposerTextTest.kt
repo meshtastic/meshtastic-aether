@@ -24,7 +24,7 @@ class ComposerTextTest : ComposerTestBase() {
         assertEquals(
             chordBefore.rootStep,
             c.chord.rootStep,
-            "the chord changed inside forty five seconds of the last one"
+            "the chord changed inside forty five seconds of the last one",
         )
         assertTrue(phrase.notes.count { it.node == 9L && it.voice == Voice.Mallet } >= 3)
         assertTrue(before.notes.none { it.node == 9L })
@@ -79,15 +79,15 @@ class ComposerTextTest : ComposerTestBase() {
         assertEquals(0L, changes[0])
         assertTrue(
             changes[1] in 45L * sr..80L * sr,
-            "the first text moved the chord at ${changes[1] / sr.toDouble()} s"
+            "the first text moved the chord at ${changes[1] / sr.toDouble()} s",
         )
         // A chord's own duration is two to eight minutes.
         changes.drop(
-            1
+            1,
         ).zipWithNext().forEach { (a, b) ->
             assertTrue(
                 b - a >= 120L * sr,
-                "changes ${(b - a) / sr.toDouble()} s apart"
+                "changes ${(b - a) / sr.toDouble()} s apart",
             )
         }
     }
@@ -167,7 +167,7 @@ class ComposerTextTest : ComposerTestBase() {
                 LocalMoment(
                     7,
                     minutes.toInt(),
-                    epoch
+                    epoch,
                 )
             } else {
                 LocalMoment(1, (minutes - 1440).toInt(), epoch)
@@ -177,16 +177,16 @@ class ComposerTextTest : ComposerTestBase() {
         val textures = run.controls.filterIsInstance<ControlEvent.SetTexture>()
         assertTrue(
             textures.all { it.texture.rootHz == sunday || it.texture.rootHz == monday },
-            "a glide value reached the synth"
+            "a glide value reached the synth",
         )
         val firstMonday = textures.first { it.texture.rootHz == monday }.atFrame
         assertTrue(
             textures.filter { it.atFrame >= firstMonday }.all { it.texture.rootHz == monday },
-            "the key went back"
+            "the key went back",
         )
         assertTrue(
             firstMonday in 300L * sr..321L * sr,
-            "key changed at ${firstMonday / sr.toDouble()} s, midnight is 300 s"
+            "key changed at ${firstMonday / sr.toDouble()} s, midnight is 300 s",
         )
         assertTrue(firstMonday in changes, "the key changed away from a chord change")
         val spanning = run.notes.filter {

@@ -62,7 +62,7 @@ class SessionHostTest {
             flow {
                 emit(MeshEvent.Connection(ConnectionState.Simulated, base))
                 awaitCancellation()
-            }
+            },
         )
         val engine = AmbientEngine(
             source,
@@ -71,7 +71,7 @@ class SessionHostTest {
             timing = EngineTiming(
                 400,
                 now = { base + currentTime },
-                composerContext = StandardTestDispatcher(testScheduler)
+                composerContext = StandardTestDispatcher(testScheduler),
             ),
         )
         lateinit var played: Played

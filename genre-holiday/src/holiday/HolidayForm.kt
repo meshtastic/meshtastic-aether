@@ -65,12 +65,7 @@ internal class BarPlan {
 }
 
 /** One tune: its phrases, feel and key family, with the [mode] that colors its tonic chords. */
-private class TunePlan(
-    val phrases: List<PhraseSpec>,
-    val feel: Feel,
-    val minor: Boolean,
-    val mode: Mode,
-)
+private class TunePlan(val phrases: List<PhraseSpec>, val feel: Feel, val minor: Boolean, val mode: Mode)
 
 /**
  * The trio's long form: tune after tune, each an intro, an AABA head, a piano solo chorus, trading fours with the
@@ -196,12 +191,11 @@ internal class HolidayForm(seed: Long, private val pinned: Boolean) {
     }
 
     /** Either the strain's own last four bars, as a band often vamps in, or one of the written intros. */
-    private fun intro(minorKey: Boolean, a: List<Change>): List<Change> =
-        if (rng.nextDouble() < HALF) {
-            lastBars(a, INTRO_BARS)
-        } else {
-            rng.pick(if (minorKey) MINOR_INTROS else MAJOR_INTROS)
-        }
+    private fun intro(minorKey: Boolean, a: List<Change>): List<Change> = if (rng.nextDouble() < HALF) {
+        lastBars(a, INTRO_BARS)
+    } else {
+        rng.pick(if (minorKey) MINOR_INTROS else MAJOR_INTROS)
+    }
 
     /** One beat per entry: [spec]'s chart for this pass, colored by [tune]'s mode. Intros and endings as written. */
     private fun realize(spec: PhraseSpec, tune: TunePlan, tension: Double): Array<JazzChord> {
@@ -247,8 +241,10 @@ internal class HolidayForm(seed: Long, private val pinned: Boolean) {
                     val colored = colorDominant(c.chord, t, resolves)
                     dominant(c, colored, splitOk = prev?.root != iiRoot, minor, out)
                 }
+
                 (q == Quality.Maj7 || q == Quality.SixNine) && rng.nextDouble() < TONIC_COLOR_CHANCE ->
                     out += Change(JazzChord(c.chord.root, TONIC_COLORS[rng.nextInt(TONIC_COLORS.size)]), c.beats)
+
                 else -> out += c
             }
         }
@@ -355,10 +351,12 @@ private fun lastBars(template: List<Change>, bars: Int): List<Change> {
     for (c in template) {
         when {
             skip >= c.beats -> skip -= c.beats
+
             skip > 0 -> {
                 out += Change(c.chord, c.beats - skip)
                 skip = 0
             }
+
             else -> out += c
         }
     }

@@ -24,7 +24,9 @@ internal fun speakersLabel(layout: ChannelLayout): String =
  */
 internal fun speakersDetail(choice: ChannelLayout, playing: ChannelLayout?): String = when (playing) {
     null -> "Applies when a session starts. An output with fewer speakers plays stereo."
+
     choice -> "Playing ${speakersLabel(playing).lowercase()}."
+
     else -> "Playing ${speakersLabel(playing).lowercase()}. ${speakersLabel(choice)} applies when a session starts, " +
         "on an output that takes it."
 }

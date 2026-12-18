@@ -68,22 +68,27 @@ fun shiftColor(c: Int, hueDeg: Double, saturation: Double, value: Double): Int {
             r1 = chroma
             g1 = x
         }
+
         YELLOW_SECTOR -> {
             r1 = x
             g1 = chroma
         }
+
         GREEN_SECTOR -> {
             g1 = chroma
             b1 = x
         }
+
         CYAN_SECTOR -> {
             g1 = x
             b1 = chroma
         }
+
         BLUE_SECTOR -> {
             r1 = x
             b1 = chroma
         }
+
         else -> {
             r1 = chroma
             b1 = x
@@ -116,28 +121,26 @@ fun timeHueOffset(minuteOfDay: Int): Double =
 private val COOL_TINT = argb(0.55f, 0.70f, 1.0f)
 
 /** ARGB [c] pulled toward a cool blue by [mix] 0..1. */
-fun cool(c: Int, mix: Float): Int =
-    if (mix <= 0f) {
-        c
-    } else {
-        val r = red(c)
-        val g = green(c)
-        val b = blue(c)
-        argb(
-            r + (red(COOL_TINT) - r) * mix,
-            g + (green(COOL_TINT) - g) * mix,
-            b + (blue(COOL_TINT) - b) * mix,
-            alpha(c),
-        )
-    }
+fun cool(c: Int, mix: Float): Int = if (mix <= 0f) {
+    c
+} else {
+    val r = red(c)
+    val g = green(c)
+    val b = blue(c)
+    argb(
+        r + (red(COOL_TINT) - r) * mix,
+        g + (green(COOL_TINT) - g) * mix,
+        b + (blue(COOL_TINT) - b) * mix,
+        alpha(c),
+    )
+}
 
 /** ARGB [c] at opacity [alpha] 0..1. */
 fun withAlpha(c: Int, alpha: Float): Int = argb(red(c), green(c), blue(c), alpha)
 
 /** The 8-bit channels of ARGB [c]. */
-fun rgbOf(c: Int): Rgb =
-    Rgb(
-        round(red(c) * CHANNEL_MAX).toInt(),
-        round(green(c) * CHANNEL_MAX).toInt(),
-        round(blue(c) * CHANNEL_MAX).toInt(),
-    )
+fun rgbOf(c: Int): Rgb = Rgb(
+    round(red(c) * CHANNEL_MAX).toInt(),
+    round(green(c) * CHANNEL_MAX).toInt(),
+    round(blue(c) * CHANNEL_MAX).toInt(),
+)

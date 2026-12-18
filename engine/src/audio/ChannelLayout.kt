@@ -51,12 +51,16 @@ enum class ChannelLayout(val label: String, val speakers: List<Speaker>) {
             val az = s.azimuthDegrees ?: continue
             when {
                 s === FL -> m[i * 2] = 1f
+
                 s === FR -> m[i * 2 + 1] = 1f
+
                 az == 0.0 -> {
                     m[i * 2] = MINUS_3_DB
                     m[i * 2 + 1] = MINUS_3_DB
                 }
+
                 az < 0.0 -> m[i * 2] = MINUS_3_DB
+
                 else -> m[i * 2 + 1] = MINUS_3_DB
             }
         }

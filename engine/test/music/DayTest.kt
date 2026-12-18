@@ -49,8 +49,10 @@ class DayTest {
 
     @Test
     fun `no moment of any day picks a mode outside the six`() {
-        for (d in 1..7) for (m in 0 until 1440 step 7) {
-            assertTrue(Day.at(LocalMoment(d, m, 0L)).mode in Mode.entries)
+        for (d in 1..7) {
+            for (m in 0 until 1440 step 7) {
+                assertTrue(Day.at(LocalMoment(d, m, 0L)).mode in Mode.entries)
+            }
         }
     }
 

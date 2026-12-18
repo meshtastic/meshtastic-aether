@@ -73,11 +73,14 @@ class Orb(val node: Long, var name: String?, position: GeoPoint?) {
     fun setVisualState(visual: SceneVisual, state: Any?) {
         when {
             ownerA === visual -> stateA = state
+
             ownerB === visual -> stateB = state
+
             ownerA == null -> {
                 ownerA = visual
                 stateA = state
             }
+
             else -> {
                 ownerB = visual
                 stateB = state
@@ -130,11 +133,7 @@ class Orb(val node: Long, var name: String?, position: GeoPoint?) {
 }
 
 /** The attributes of a heard packet that shape its ripple; each is neutral when absent. */
-data class PacketTraits(
-    val viaMqtt: Boolean = false,
-    val payloadBytes: Int? = null,
-    val channel: Int? = null,
-) {
+data class PacketTraits(val viaMqtt: Boolean = false, val payloadBytes: Int? = null, val channel: Int? = null) {
     companion object {
         val NONE = PacketTraits()
     }
@@ -311,21 +310,30 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
     fun onEvent(e: MeshEvent, dueFrame: Long) {
         when (e) {
             is MeshEvent.Connection -> warming = e.state == ConnectionState.WarmingUp
+
             is MeshEvent.NodeSeen -> roster.seen(e, lastFrame)
+
             is MeshEvent.Health -> roster.health(e, lastFrame)
+
             is MeshEvent.NodeGone -> roster.remove(e.node)
+
             is MeshEvent.PacketHeard -> if (!warming) enqueue(e, dueFrame)
+
             is MeshEvent.Environment, is MeshEvent.Vitals, is MeshEvent.Stats -> Unit
+
             is MeshEvent.Self -> {
                 roster.self(e.node)
                 anchor = Anchor(e.node)
                 e.position?.let { origin = it }
             }
+
             is MeshEvent.Neighbors -> edgeSet.neighbors(e, lastFrame, roster)
+
             is MeshEvent.Route -> {
                 pulseQueue.route(e, dueFrame, lastFrame, roster)
                 edgeSet.route(e, lastFrame, roster)
             }
+
             is MeshEvent.Hearing -> edgeSet.add(e.from, e.by, lastFrame, roster, e.snrDb)
         }
     }
@@ -517,12 +525,11 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
         }
 
         /** Maps a distance to a unit-disc radius: linear to [FIT_EDGE] at [fit], saturating at 1.0 beyond it. */
-        fun screenRadius(distance: Double, fit: Double): Double =
-            if (distance <= fit) {
-                FIT_EDGE * distance / fit
-            } else {
-                FIT_EDGE + (1.0 - FIT_EDGE) * (1.0 - exp(-(distance - fit) / fit))
-            }
+        fun screenRadius(distance: Double, fit: Double): Double = if (distance <= fit) {
+            FIT_EDGE * distance / fit
+        } else {
+            FIT_EDGE + (1.0 - FIT_EDGE) * (1.0 - exp(-(distance - fit) / fit))
+        }
 
         /**
          * Fraction of the full depth reach an orb at the cloud's edge keeps, so the cloud is an ellipsoid with a lumpy
@@ -595,11 +602,6 @@ class SceneModel(val sampleRate: Int, chosen: SceneVisual) {
     }
 }
 
-/**
- * The haze's encrypted share of the packets of the last few seconds, faded in by how many there were: one encrypted
- * packet on a quiet mesh shows a fifth of full, and an all-encrypted packet a second about two thirds. Echoes never
- * count.
- */
 /** Queues [p]; past [SceneModel.MAX_PENDING] the oldest drops and counts toward [haze] only. */
 private fun ArrayList<Pending>.queue(haze: HazeShare, p: Pending) {
     add(p)

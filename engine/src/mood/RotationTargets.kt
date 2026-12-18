@@ -103,10 +103,14 @@ object RotationTargets {
         activity: MoodSignal,
     ): DirectionChoice = when {
         pressure.isMoving() -> choice(pressure.value, DirectionSource.Pressure)
+
         temperature.isMoving() -> choice(temperature.value, DirectionSource.Temperature)
+
         battery.isMoving() -> choice(battery.value, DirectionSource.Battery)
+
         activity.known && abs(activity.value) >= RotationIntegrator.HYSTERESIS ->
             choice(activity.value, DirectionSource.Activity)
+
         else -> DirectionChoice(1, 0.0, DirectionSource.None)
     }
 

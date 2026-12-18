@@ -38,7 +38,7 @@ class SpatialFrameTest {
             it.fill(
                 scene,
                 Brightness.light(Brightness.DEFAULT),
-                playbackFrame.toDouble() / sr
+                playbackFrame.toDouble() / sr,
             )
         }
     }
