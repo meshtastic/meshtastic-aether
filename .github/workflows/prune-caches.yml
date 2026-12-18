@@ -1,0 +1,32 @@
+name: Prune caches
+
+# Each save CI makes on main supersedes an older entry that holds its share of the repository's 10 GB cache quota
+# until evicted. A workflow of its own, not a CI job: release.yml calls CI, and a called workflow gets no more
+# permissions than its caller grants. Runs no repository code.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    name: Prune superseded caches
+    if: >-
+      ${{ !github.event.repository.private && (github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the newest main entry of each Toolchain cache
+        uses: meshtastic/kmp-toolchain/actions/prune-caches@4e9b473ba65855ef538a41a11acee45b2f196acd # main

@@ -88,7 +88,7 @@ cd meshtastic-aether
 - A lint job: the changelog fragment check, actionlint and shellcheck.
 - macOS: the engine, genre, visual and shared tests on the iOS simulator plus the iOS app build, where `scripts/ios-ci-scope.sh` decides whether the iOS shards run.
 
-The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`.
+The `./kotlin` wrapper provisions the toolchain and its JDK, and CI caches both under `~/kotlin-cache`. CI also restores each job's `build/` from main, so unchanged modules are not recompiled; only main saves these caches, and `prune-caches.yml` deletes the entries a newer save supersedes.
 
 Renovate follows `.github/renovate.json`, which extends the org's `kmp-library` policy. Non-major updates automerge once the required CI checks pass. The preset reads Kotlin in `common.module-template.yaml` and holds it for a person, who checks the meshtastic-sdk's compiler first; a local regex manager reads Compose there. `./kotlin update` updates the toolchain itself, rewriting the wrapper's version and checksum together. `.github/workflows/toolchain-update.yml` runs it nightly and opens a pull request for a person to merge. `.github/workflows/toolchain-plugins-update.yml` does the same nightly for the vendored `plugins/detekt` when `meshtastic/kmp-toolchain` has a newer tag.
 
