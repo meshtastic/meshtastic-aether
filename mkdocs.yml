@@ -106,6 +106,7 @@ nav:
       - Changelog: CHANGELOG.md
   - Explanation:
       - Design: docs/design.md
+      - Architecture: docs/architecture.md
       - Prior art: docs/prior-art.md
   - Contributing:
       - Contributing: CONTRIBUTING.md
