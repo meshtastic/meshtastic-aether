@@ -233,6 +233,9 @@ jobs:
       - name: Build the static site
         run: ./kotlin build -m webApp -v release
 
+      - name: Patch skiko.mjs for Safari 27.2
+        run: scripts/patch-skiko-safari.py build/tasks/_webApp_buildWasmJsAppWasmJsRelease
+
       # The Toolchain does not run Binaryen, which cuts the app's wasm module from 17 MB to 8.3 MB. skiko.wasm is the
       # library's own build and is shipped as is.
       - name: Optimize the wasm module
