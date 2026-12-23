@@ -1,0 +1,1 @@
+- The web app draws in Safari 27.2, where it was a blank page.
