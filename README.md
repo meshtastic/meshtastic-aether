@@ -75,7 +75,8 @@ Reference and design:
 - [`docs/tools.md`](docs/tools.md): the offline render, analysis, video and MIDI export tools.
 - [`docs/visuals.md`](docs/visuals.md): how to write a new visual from the template.
 - [`docs/verified-on.md`](docs/verified-on.md): what has been built, tested and run on each target.
-- [`AGENTS.md`](AGENTS.md): architecture and rules for coding agents.
+- [`docs/architecture.md`](docs/architecture.md): the modules, hosts and launch flags.
+- [`AGENTS.md`](AGENTS.md): rules for coding agents.
 - [`RELEASING.md`](RELEASING.md): versions, snapshots, the release workflow and how updates work.
 - [`SECURITY.md`](SECURITY.md): how to report a vulnerability, and what is in scope.
 - [`CHANGELOG.md`](CHANGELOG.md): what changed in each release.
