@@ -62,7 +62,7 @@ jobs:
       # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves; a dry run
       # (channel dev) restores the caches but leaves them as they are.
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           konan: false
           save: ${{ inputs.channel != 'dev' }}
@@ -167,7 +167,7 @@ jobs:
       # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves; a dry run
       # (channel dev) restores the caches but leaves them as they are.
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           konan: false
           save: ${{ inputs.channel != 'dev' }}
@@ -223,7 +223,7 @@ jobs:
       # Snapshot and release runs start from workflow_run and tag pushes, where the action's auto never saves; a dry run
       # (channel dev) restores the caches but leaves them as they are.
       - name: Kotlin Toolchain setup
-        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@96f1b794452b7df2b8401facd15550e8be5ea6a8 # main
+        uses: meshtastic/kmp-toolchain/actions/kotlin-toolchain-setup@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
         with:
           konan: false
           save: ${{ inputs.channel != 'dev' }}

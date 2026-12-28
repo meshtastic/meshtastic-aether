@@ -29,4 +29,4 @@ jobs:
       actions: write
     steps:
       - name: Keep the newest main entry of each Toolchain cache
-        uses: meshtastic/kmp-toolchain/actions/prune-caches@4e9b473ba65855ef538a41a11acee45b2f196acd # main
+        uses: meshtastic/kmp-toolchain/actions/prune-caches@53c80d8035758f7148a6372a5a5d983dd4bcfcc9 # main
