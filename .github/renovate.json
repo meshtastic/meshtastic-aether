@@ -1,7 +1,7 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Extends the org policy for Kotlin Multiplatform repos (3-day soak, kotlin-toolchain and first-party holds; see meshtastic/.github:kmp-library.json). Aether is an app built with the Kotlin Toolchain, not Gradle, so two versions live outside the catalog, in common.module-template.yaml: Kotlin, which the preset reads and holds in its kotlin-toolchain group, and Compose, read here by a regex manager. The toolchain itself (kotlin_cli_version and its sha256 in the ./kotlin wrapper) is updated by `./kotlin update` in the nightly toolchain-update workflow, never by Renovate, because a regex cannot recompute the checksum. packageRules apply in order and the last match wins.",
-  "extends": ["local>meshtastic/.github:kmp-library"],
+  "description": "Extends the org policy for Kotlin Multiplatform repos (3-day soak, kotlin-toolchain and first-party holds; see meshtastic/kmp-toolchain:kmp-library.json). Aether is an app built with the Kotlin Toolchain, not Gradle, so two versions live outside the catalog, in common.module-template.yaml: Kotlin, which the preset reads and holds in its kotlin-toolchain group, and Compose, read here by a regex manager. The toolchain itself (kotlin_cli_version and its sha256 in the ./kotlin wrapper) is updated by `./kotlin update` in the nightly toolchain-update workflow, never by Renovate, because a regex cannot recompute the checksum. packageRules apply in order and the last match wins.",
+  "extends": ["local>meshtastic/kmp-toolchain:kmp-library"],
   "customManagers": [
     {
       "customType": "regex",
