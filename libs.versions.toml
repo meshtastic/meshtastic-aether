@@ -16,7 +16,7 @@ androidx-xr-scenecore = "1.1.0-alpha03"
 androidx-xr-runtime = "1.1.0-alpha03"
 androidx-xr-arcore = "1.1.0-alpha03"
 # The ARCore SDK that androidx-xr-arcore already ships at runtime; the phone AR view calls it directly for the camera image.
-arcore = "1.56.0"
+arcore = "1.58.0"
 
 [libraries]
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidx-activity-compose" }
