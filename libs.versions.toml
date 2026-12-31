@@ -13,7 +13,7 @@ androidx-activity-compose = "1.13.1"
 kotlinx-coroutines = "1.11.0"
 # MeshBuffer.createDynamic, which redraws the cloud every frame in one mesh, first ships in scenecore 1.1.0-alpha02.
 androidx-xr-scenecore = "1.1.0-alpha03"
-androidx-xr-runtime = "1.1.0-alpha03"
+androidx-xr-runtime = "1.1.0-alpha04"
 androidx-xr-arcore = "1.1.0-alpha03"
 # The ARCore SDK that androidx-xr-arcore already ships at runtime; the phone AR view calls it directly for the camera image.
 arcore = "1.58.0"
