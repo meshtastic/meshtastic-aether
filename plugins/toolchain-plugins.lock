@@ -1,6 +1,6 @@
 # Vendored from meshtastic/kmp-toolchain by scripts/sync-toolchain-plugins.sh; check with `scripts/sync-toolchain-plugins.sh --check`.
-ref v0.3.5
-commit a02ae766edf7340283cd8371aed6972c53599041
+ref v0.3.6
+commit 540e8ecc7059a4478955b07ed2e0905c04839ad1
 plugin detekt
 2791f47db3de608376b57b45a7a2602833e083f360a3e374f70d9675f3b5b4d0  plugins/detekt/.gitattributes
 cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30  plugins/detekt/LICENSE
